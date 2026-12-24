@@ -49,7 +49,9 @@ The doors overlap so that a fault in one doesn't reach an app.
 | `LicenseAudit::OptInHoldings` | what a runtime lacks of the opt-in only components that Outfit's SBOM lists |
 | `LicenseAudit::PhoneApp` | where a phone's app holds a file of Outfit's ruby, which the app's build moves |
 | `LicenseAudit::CopyleftText` | finds copyleft license text in files, such as inside a cached gem, which must have been reviewed |
-| `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle` | write the runtime's `NOTICES`, its SPDX SBOM accounting for every file and link, and the bundle of LGPL components' sources and build instructions |
+| `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle` | write the runtime's `NOTICES`, its SPDX SBOM accounting for every file and link, and the bundle of the sources and build instructions of the components whose licenses ask for them |
+| `LicenseAudit::SourceFolder`, `::SourceReadme` | one folder of source that a runtime and its bundle hold, a class for each kind, and the bundle's `README.txt` |
+| `LicenseAudit::BuildFile` | the paths a `BUILD.txt` gives, each of which must lead to a file |
 | `LicenseAudit::Report`, `::Violation`, `::Failure`, `::CLI` | the result, each breach of the rulings, and the command CI runs |
 | `LicensingPage`, `::OptInSection` | writes `docs/reference/licensing.md` and `runtime/audited.yml` from every platform's runtime and its opt-in runtime; the section on what only an opt-in runtime contains |
 | `.github/workflows/licensing-record.yml` | once a run of CI on trunk passes, pushes the `audited.yml` that run wrote, and the page written from it, when trunk's differ (`.github/scripts/licensing-record.sh`) |
@@ -83,6 +85,14 @@ NSIS's `makensis.exe` contains NSIS's LZMA encoder, under the CPL-1.0, whichever
 GCC links glibc's start code into every program. glibc 2.28's, for ARM64, has no exception for linking and is under the LGPL-2.1-or-later. ARM64's opt-in runtime is built against glibc 2.28, so its launcher and `bin/ruby` contain it, and its map entry, `glibc-start`, says they do. Its default runtime is built against 2.39, whose start code has the exception. No string in the code says which glibc it is from, so the entry has no evidence string, and the audit reads what the program needs of glibc instead. Start code calls `__libc_start_main`, which glibc 2.34 gave a version of its own: a program linked against 2.39 needs `GLIBC_2.34`, and one linked against 2.28 needs nothing newer than `GLIBC_2.17` for it (read with `objdump -T` in v0.31.0's two ARM64 runtimes). So the entry's `until_glibc: "2.34"` gives the component to each program that needs nothing that new, and a default runtime with such a program fails. glibc 2.34 to 2.36 would pass with no exception; no image that `runtime/sources.yml` pins has one of them.
 
 LGPL-2.1, section 6(a), asks for the library's source and for what is needed to link the program again with a modified library. The audit fails an opt-in runtime unless both folders of `source_in_runtime` hold a file: Outfit's glibc source, which Outfit's ruby has in `notices/outfit/sources/glibc/`, and the source of Fledge's launcher and `bin/ruby` with `BUILD.txt`, in `notices/sources/fledge-programs/`. `SourceBundle` writes the second into every opt-in runtime of a platform whose map entry says `own_source`, and into that platform's release bundle. It copies `runtime/launcher/` whole, and `BUILD.txt` names the files each program is compiled from (`RuntimeBuilder::OutfitLinux::LAUNCHER_FILES`, `RUBY_FILES`), so that the build and the text can't differ.
+
+## The release's source bundle
+
+A release's bundle has to be enough by itself for the code inside the programs Fledge adds, so it holds those sources and doesn't point to another file for them. Outfit's glibc source is one, and the bundle copies it from the runtime it is published beside. Which folders of Outfit's it takes follows from the map's `source_in_runtime`, which the audit already holds to Outfit's SBOM. A library of Outfit's that a program only loads, such as GNU MP, is in the runtime with its source, and the bundle's `README.txt` gives that folder and the file of Outfit's release that has it too, the address from Outfit's notices and the tag from the pin.
+
+The bundle lays its folders out as `notices/` does, `sources/` and `outfit/sources/`, so that one `BUILD.txt`, the same bytes in the runtime and the bundle, can give a path such as `../../outfit/sources/glibc/`. `BuildFile` fails the build when a path leads to no file.
+
+Outfit's `BUILD.txt` files stay as Outfit wrote them, since the audit takes a file as Outfit's only by its SHA-256. Their paths start at the folder of Outfit's ruby, where a runtime's `notices/outfit/` is Outfit's `notices/`, so Fledge's `BUILD.txt` beside them says so, and `BuildFile` reads their `notices/` paths that way. A path Fledge gives in its own `BUILD.txt` without `../` is checked only when the code that writes the text records it, as each `SourceFolder` does with `here`.
 
 ## What the audit refuses
 

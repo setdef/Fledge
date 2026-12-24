@@ -8,7 +8,7 @@ class LicenseAudit
     class Libfuse < Pinned
       private def instructions
         <<~BUILD
-          libfuse #{pin.fetch('version')}, #{File.basename(pin.fetch('url'))} in this folder (SHA-256
+          libfuse #{pin.fetch('version')}, #{here(File.basename(pin.fetch('url')))} in this folder (SHA-256
           #{pin.fetch('sha256')}, from #{pin.fetch('url')}), is the
           libfuse that AppImage's type 2 runtime links statically into
           tools/appimage-runtime, unchanged, built with meson as a static

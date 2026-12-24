@@ -19,7 +19,7 @@ class LicenseAudit
           (RuntimeBuilder::AppImageRuntime) built it at Fledge commit #{commit}
           from the commit #{pin.fetch('commit')} of
           https://github.com/AppImage/type2-runtime, whose source is
-          #{File.basename(source.fetch('url'))} in this folder (SHA-256 #{source.fetch('sha256')},
+          #{here(File.basename(source.fetch('url')))} in this folder (SHA-256 #{source.fetch('sha256')},
           from #{source.fetch('url')}). fledge build puts it, unchanged, at the
           front of every AppImage it writes.
 

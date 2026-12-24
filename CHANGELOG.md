@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The source bundle a release publishes beside ARM64 Linux's opt-in runtime holds glibc's source, whose start code is in that runtime's launcher and `bin/ruby`. Every source bundle keeps its folders under `sources/`, and glibc's under `outfit/sources/`, as the runtime keeps them in `notices/`, so that a path in a `BUILD.txt` leads to the same file in both. Its `README.txt` says where the source is that it doesn't hold, such as GNU MP's: in the runtime's `notices/outfit/sources/`, and in a file of Outfit's release.
 - `fledge ios project` and `fledge android project` compile a gem whose `extconf.rb` asks mkmf for a value of the phone's, as with `check_sizeof` or `check_signedness`, where the build stopped.
 - On macOS and Linux, `fledge android project` compiles gems' extensions when the Android NDK, the output folder, or the temporary folder has a space in its path, where the compilers stopped. It builds in a folder of its own without one, and refuses the build, naming the folder to move, when it can't make one.
 - An Android app no longer asks for the permissions `READ_PHONE_STATE`, `READ_EXTERNAL_STORAGE`, and `WRITE_EXTERNAL_STORAGE`, which Android's Gradle plugin added to every app because of Ruby's library in it.

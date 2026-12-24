@@ -28,6 +28,9 @@ class LicenseAudit
     FOLDER = "notices/outfit"
     # The SPDX id by which Fledge's SBOM refers to Outfit's.
     DOCUMENT = "DocumentRef-outfit-ruby"
+    # The address Outfit's notices give for the source of what its ruby
+    # holds, with TAG where the release's tag goes.
+    SOURCES_URL = %r{https://\S+/releases/download/TAG/\S+\.sources\.tar\.gz}
 
     # Outfit's ruby in the runtime tree at +tree+, by the pin of
     # +sources+ (runtime/sources.yml) for +platform+'s default ruby, or
@@ -152,6 +155,24 @@ class LicenseAudit
 
     # The path of Outfit's SBOM in the runtime.
     def sbom = "#{FOLDER}/sbom.spdx.json"
+
+    # Each folder of source that the runtime has from this ruby, by its
+    # path there.
+    def source_folders
+      Dir.glob("*", base: File.join(@tree, FOLDER, "sources")).sort.map { |name| "#{FOLDER}/sources/#{name}" }
+    end
+
+    # Where the release of Outfit's that the pin lists publishes the
+    # source of what this ruby holds: the file that Outfit's notices give,
+    # at the tag of the ruby's address in the pin. Raises when either says
+    # neither.
+    def sources_url
+      url = File.read(File.join(@tree, notices), encoding: "UTF-8")[SOURCES_URL]
+      tag = @pin.fetch("url")[%r{/releases/download/([^/]+)/}, 1]
+      raise "#{notices} gives no address of its source, or the outfit pin no tag" unless url && tag
+
+      url.sub("/TAG/", "/#{tag}/")
+    end
 
     # Where Outfit's release publishes the notices and the SBOM.
     def urls = [@pin.fetch("notices").fetch("url"), @pin.fetch("sbom").fetch("url")]

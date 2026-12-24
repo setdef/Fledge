@@ -344,7 +344,7 @@ class RuntimeBuilder
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))
-    bundle = source_bundle.write(@work, version: Fledge::VERSION)
+    bundle = source_bundle.write(@work, version: Fledge::VERSION, runtime: stage)
     puts "Wrote #{bundle}" if bundle
   end
 

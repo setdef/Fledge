@@ -470,7 +470,9 @@ class LicensingPage
   private def published_by_fledge(platform, summary)
     return "" if summary.optin.empty?
 
-    " Fledge's release publishes what is in `#{LicenseAudit::SourceBundle::FOLDER}/` as `#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in: true)}`."
+    bundle = LicenseAudit::SourceBundle.new(platform:, opt_in: true, map: @map_file)
+    folders = [LicenseAudit::SourceBundle::FOLDER, *bundle.outfit_sources.keys].map { |folder| "`#{folder}/`" }
+    " Fledge's release publishes what is in #{Fledge::Config::Node.sentence(folders)} as `#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in: true)}`."
   end
 
   private def published_by_outfit(platform)

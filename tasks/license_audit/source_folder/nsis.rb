@@ -15,7 +15,7 @@ class LicenseAudit
           #{binary.fetch('sha256')}, from #{binary.fetch('url')}),
           unchanged: makensis, which fledge build runs to compile an app's setup
           program, and the stub, plug-ins, and Modern UI it compiles one from.
-          NSIS built that release from #{File.basename(source.fetch('url'))}, which is in
+          NSIS built that release from #{here(File.basename(source.fetch('url')))}, which is in
           this folder (SHA-256 #{source.fetch('sha256')}, from
           #{source.fetch('url')}).
 

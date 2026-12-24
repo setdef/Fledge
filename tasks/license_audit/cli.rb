@@ -11,14 +11,14 @@ class LicenseAudit
   # The command line:
   #
   #   ruby tasks/license_audit.rb --platform PLATFORM --tree DIR [--opt-in] [--out DIR] [--write] [--expect FILE]
-  #   ruby tasks/license_audit.rb --platform PLATFORM --sources DIR
+  #   ruby tasks/license_audit.rb --platform PLATFORM --tree DIR [--opt-in] --sources DIR
   #
   # The first audits the tree, prints what it found, writes the SBOM and
   # NOTICES into --out (and with --write into the tree's notices/), and
   # exits 1 on any violation, or, with --expect, on any difference from
-  # the violations that file lists. The second writes the platform's LGPL
-  # source bundle into DIR. With --opt-in, the tree is the platform's
-  # opt-in runtime (ADR 111), whose ruby is Outfit's opt-in one.
+  # the violations that file lists. The second writes into DIR the source
+  # bundle of the runtime in --tree. With --opt-in, the tree is the
+  # platform's opt-in runtime (ADR 111), whose ruby is Outfit's opt-in one.
   class CLI
     def initialize(arguments, out: $stdout, pins: SOURCES)
       @arguments = arguments.dup
@@ -53,13 +53,17 @@ class LicenseAudit
     end
 
     private def sources
-      path = SourceBundle.new(platform: @options.fetch(:platform)).write(@options.fetch(:sources), version:)
-      @out.puts(path ? "Wrote #{path}" : "#{@options.fetch(:platform)} ships no LGPL library")
+      bundle = SourceBundle.new(platform: @options.fetch(:platform), sources: @pins, opt_in: @options.fetch(:opt_in, false))
+      path = bundle.write(@options.fetch(:sources), version:, runtime: tree)
+      @out.puts(path ? "Wrote #{path}" : "#{@options.fetch(:platform)} publishes no source bundle")
       0
     end
 
+    private def tree
+      @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
+    end
+
     private def audit
-      tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
       commit = LicenseAudit.commit
       audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, fledge: commit, opt_in: @options.fetch(:opt_in, false), sources: @pins)
       report = audit.call

@@ -639,13 +639,13 @@ class LicenseAuditTest < Minitest::Test
   # runtime, beside the default runtime's.
   def test_a_opt_in_runtimes_source_bundle_is_named_for_it
     Dir.mktmpdir do |directory|
-      path = linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0")
+      path = linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0", runtime: @tree)
 
       assert_equal "fledge-runtime-0.0.0-x86_64-linux-optin-lgpl-sources.tar.gz", File.basename(path)
       unpacked = Fledge::Archive.unpack(path, into: File.join(directory, "unpacked"))
       assert_equal ["fledge-runtime-x86_64-linux-optin-lgpl-sources"], Dir.children(unpacked)
       readme = File.read(File.join(unpacked, "fledge-runtime-x86_64-linux-optin-lgpl-sources", "README.txt"))
-      assert_includes readme, "Fledge's\nx86_64-linux opt-in runtime ships"
+      assert_includes readme, "beside its x86_64-linux opt-in\nruntime"
     end
   end
 
@@ -656,7 +656,7 @@ class LicenseAuditTest < Minitest::Test
       bundle = linux_bundle(directory)
 
       assert_empty bundle.components.map { |entry| entry.fetch("id") }
-      assert_nil bundle.write(directory, version: "0.0.0")
+      assert_nil bundle.write(directory, version: "0.0.0", runtime: @tree)
       assert_nil bundle.copy_into(File.join(directory, "runtime"))
     end
   end
@@ -678,6 +678,7 @@ class LicenseAuditTest < Minitest::Test
       "squashfuse" => { "version" => "9.9.9", "url" => "https://example.com/squashfuse-9.9.9.tar.gz", "sha256" => "1" * 64 },
       "appimage-zlib" => { "version" => "9.9", "url" => "https://example.com/zlib-9.9.tar.gz", "sha256" => "2" * 64 },
       "alpine-packages" => %w[gcc musl-dev zstd-static mimalloc2-dev meson samurai].to_h { |name| [name, "1.0-r0"] },
+      "outfit" => YAML.safe_load_file(@sources).fetch("outfit"),
     }.to_yaml)
     LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, opt_in:)
   end
@@ -760,6 +761,8 @@ class LicenseAuditTest < Minitest::Test
       bundle = LicenseAudit::SourceBundle.new(platform: "aarch64-linux", sources: File.join(directory, "sources.yml"),
         downloads: File.join(directory, "downloads"), opt_in: true)
       runtime = File.join(directory, "runtime")
+      FileUtils.mkdir_p(File.join(runtime, "notices/outfit/sources/glibc"))
+      File.write(File.join(runtime, "notices/outfit/sources/glibc/BUILD.txt"), "how bin/ruby was linked\n")
       bundle.copy_into(runtime)
       programs = File.join(runtime, "notices/sources/fledge-programs")
       build = File.read(File.join(programs, "BUILD.txt"))
@@ -849,19 +852,19 @@ class LicenseAuditTest < Minitest::Test
   def test_the_source_bundle_holds_the_pinned_sources_their_licenses_and_how_they_were_built
     Dir.mktmpdir do |directory|
       bundle = linux_bundle(directory, opt_in: true)
-      path = bundle.write(directory, version: "0.0.0")
+      path = bundle.write(directory, version: "0.0.0", runtime: @tree)
       top = File.join(Fledge::Archive.unpack(path, into: File.join(directory, "unpacked")), "fledge-runtime-x86_64-linux-optin-lgpl-sources")
       runtime = File.join(directory, "runtime")
       bundle.copy_into(runtime)
-      assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
+      assert_equal Dir.glob("**/*", base: File.join(top, "sources")).sort, Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
 
-      assert_equal "pretend type2-runtime.tar.gz", File.read(File.join(top, "appimage-runtime/type2-runtime.tar.gz"))
-      assert_includes File.read(File.join(top, "appimage-runtime/BUILD.txt")), "To replace it, build libfuse"
-      assert_path_exists File.join(top, "appimage-runtime/LICENSE")
-      assert_equal "pretend fuse-3.15.0.tar.xz", File.read(File.join(top, "libfuse/fuse-3.15.0.tar.xz"))
-      assert_path_exists File.join(top, "libfuse/LGPL2.txt")
+      assert_equal "pretend type2-runtime.tar.gz", File.read(File.join(top, "sources/appimage-runtime/type2-runtime.tar.gz"))
+      assert_includes File.read(File.join(top, "sources/appimage-runtime/BUILD.txt")), "To replace it, build libfuse"
+      assert_path_exists File.join(top, "sources/appimage-runtime/LICENSE")
+      assert_equal "pretend fuse-3.15.0.tar.xz", File.read(File.join(top, "sources/libfuse/fuse-3.15.0.tar.xz"))
+      assert_path_exists File.join(top, "sources/libfuse/LGPL2.txt")
       readme = File.read(File.join(top, "README.txt"))
-      %w[appimage-runtime libfuse].each { |id| assert_includes readme, "  #{id}/" }
+      %w[appimage-runtime libfuse].each { |id| assert_includes readme, "  sources/#{id}/" }
     end
   end
 
@@ -871,10 +874,11 @@ class LicenseAuditTest < Minitest::Test
   # /usr/bin.
   def test_the_source_bundle_builds_libfuse_as_its_authors_released_it
     Dir.mktmpdir do |directory|
-      top = File.join(Fledge::Archive.unpack(linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0"), into: File.join(directory, "unpacked")),
+      path = linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0", runtime: @tree)
+      top = File.join(Fledge::Archive.unpack(path, into: File.join(directory, "unpacked")),
         "fledge-runtime-x86_64-linux-optin-lgpl-sources")
-      runtime = File.read(File.join(top, "appimage-runtime/BUILD.txt"))
-      libfuse = File.read(File.join(top, "libfuse/BUILD.txt"))
+      runtime = File.read(File.join(top, "sources/appimage-runtime/BUILD.txt"))
+      libfuse = File.read(File.join(top, "sources/libfuse/BUILD.txt"))
 
       refute_includes runtime, "patch -p1"
       assert_includes runtime, "--bindir=/usr/bin"

@@ -2,9 +2,10 @@
 # The license audit's own checks on one platform's runtimes, as ci.yml's
 # x86_64 Linux leg runs them for each runtime its run built: that the
 # release assets beside the archive in RUNTIMES are the very notices the
-# runtime carries, and an opt-in runtime's notices/sources/ the release's
-# source bundle byte for byte, but its README (a default Windows runtime
-# has the bundle, of NSIS's source, and no notices/sources/); that a second audit of the unpacked
+# runtime carries, and an opt-in runtime's notices/sources/ the bundle's
+# sources/ byte for byte, as its notices/outfit/sources/ are the bundle's
+# outfit/sources/ (a default Windows runtime has the bundle, of NSIS's
+# source, and no notices/sources/); that a second audit of the unpacked
 # archive agrees with the build's; that the audit still fails when a
 # GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
 # and that the SPDX project's own tool accepts the SBOM. It checks the
@@ -50,8 +51,11 @@ check() {
       mkdir -p "$work-bundle"
       tar -xzf "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz -C "$work-bundle"
       bundle=$(echo "$work-bundle"/fledge-runtime-*-lgpl-sources)
-      rm "$bundle/README.txt"
-      diff -r "$bundle" "$tree/notices/sources"
+      diff -r "$bundle/sources" "$tree/notices/sources"
+      for folder in "$bundle"/outfit/sources/*; do
+        [ -e "$folder" ] || continue
+        diff -r "$folder" "$tree/notices/outfit/sources/$(basename "$folder")"
+      done
       ;;
     *-mingw-ucrt:*)
       mkdir -p "$work-bundle"

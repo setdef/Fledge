@@ -93,6 +93,7 @@ class LicensingPageTest < Minitest::Test
     assert_equal 1, text.scan("9.8.7").size
     assert_includes linux(text), "`fledge-runtime-VERSION-aarch64-linux-optin-lgpl-sources.tar.gz`"
     refute_includes linux(text), "`fledge-runtime-VERSION-aarch64-linux-lgpl-sources.tar.gz`"
+    assert_includes linux(text), "what is in `notices/sources/` and `notices/outfit/sources/glibc/` as"
     assert_match(/^\| Fledge launcher and RubyGems defaults \| VERSION \| `MIT` \|/, linux(text))
     refute_includes text, Fledge::VERSION
   end

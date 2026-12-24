@@ -37,7 +37,7 @@ module Fledge
         read(bytes, headers)
       rescue Unsound => e
         raise Error, "#{name} is a damaged PE file: #{e.message}"
-      rescue
+      rescue StandardError
         raise Error, "#{name} is a damaged PE file: its headers or tables don't fit one another"
       end
 

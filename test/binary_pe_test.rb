@@ -104,12 +104,12 @@ class BinaryPeTest < Minitest::Test
       "cut short in its headers" => bytes.byteslice(0, OPTIONAL + 10),
       "cut short in its tables" => bytes.byteslice(0, RAW + 8),
       "no PE signature" => patch(bytes, PE, 0, "V"),
-      "a signature past its end" => patch(bytes, 0x3c, 2 ** 31, "V"),
+      "a signature past its end" => patch(bytes, 0x3c, 2**31, "V"),
       "more sections than Windows loads" => patch(bytes, PE + 6, 0xffff, "v"),
       "a table outside every section" => patch(bytes, directories + 8, 0x90_0000, "V"),
       "a name outside every section" => patch(bytes, RAW + 12, 0x90_0000, "V"),
       "a name with no end" => patch(bytes, RAW + 12, RVA + 0x3f0, "V").tap { |copy| copy[RAW + 0x3f0, 16] = "x" * 16 },
-      "a table with no end" => bytes.dup.tap { |copy| copy[RAW, 0x400] = ([RVA, 0, 0, RVA, RVA].pack("V5") * 51) + ("\x01".b * 4) },
+      "a table with no end" => bytes.dup.tap { |copy| copy[RAW, 0x400] = [RVA, 0, 0, RVA, RVA].pack("V5") * 51 + ("\x01".b * 4) },
     }.each do |what, damaged|
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 

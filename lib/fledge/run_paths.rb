@@ -112,7 +112,7 @@ module Fledge
 
     private def settle(path, content)
       case loaded?(content) && @format
-      when :elf then elf(path, content)
+      when :elf then @done[Digest::SHA256.digest(content)] ||= elf(path, content)
       when :macho then @done[Digest::SHA256.digest(content)] ||= universal?(content) ? universal(path, content) : macho(path, content)
       else [content, []]
       end
@@ -184,11 +184,10 @@ module Fledge
 
     private def elf(path, content)
       # Read before patchelf is asked, which follows whatever a damaged
-      # file says. A file with nothing to drop needs no patchelf, and no
-      # digest to keep it by, which would cost more than reading it did.
+      # file says. A file with nothing to drop needs no patchelf.
       return [content, []] if Binary::Elf.every_run_path(content, path).all?(RELATIVE)
 
-      @done[Digest::SHA256.digest(content)] ||= rewritten(path, content)
+      rewritten(path, content)
     end
 
     private def rewritten(path, content)

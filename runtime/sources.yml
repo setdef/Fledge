@@ -515,9 +515,9 @@ replaceability:
 # What fledge build runs or copies, which a
 # runtime keeps in its tools/ folder and no app holds.
 #
-# Windows: llvm-readobj, LLVM's reader of compiled files, which fledge
-# build runs on Windows to read the DLLs an app's compiled gems import
-# and delay-load, since Windows has no such tool of its own.
+# Windows: llvm-readobj, LLVM's reader of compiled files, which
+# test/integration/binary_pe_readobj_test.rb compares Fledge's PE reader
+# with over a runtime's DLLs.
 # It is one file (path) of LLVM's own release for Windows, statically
 # linked with the zlib and Zstandard that LLVM's
 # llvm/utils/release/build_llvm_release.bat names at the release's tag

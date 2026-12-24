@@ -162,7 +162,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 |---|---|---|---|
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261215 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
-| llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import | 23.1.7 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive |
+| llvm-readobj, which reads the DLLs a compiled file imports | 23.1.7 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, in the runtime alone, and never in an app's folder or archive |
 | NSIS's bzip2 and zlib stubs, plug-ins, and Modern UI, which an app's setup program is made of | 3.13 | `Zlib AND bzip2-1.0.6` | the setup program fledge build compiles from tools/nsis/, but for its compiler |
 | NSIS's compiler, makensis, which makes an app's setup program | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | tools/nsis/Bin/makensis.exe, which fledge build runs, and in an app's folder and archive only when fledge.kdl sets build-tools and opts in |
 | Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
@@ -192,7 +192,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 |---|---|---|---|
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261215 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
-| llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import | 23.1.7 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive |
+| llvm-readobj, which reads the DLLs a compiled file imports | 23.1.7 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, in the runtime alone, and never in an app's folder or archive |
 | NSIS's bzip2 and zlib stubs, plug-ins, and Modern UI, which an app's setup program is made of | 3.13 | `Zlib AND bzip2-1.0.6` | the setup program fledge build compiles from tools/nsis/, but for its compiler |
 | NSIS's compiler, makensis, which makes an app's setup program | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | tools/nsis/Bin/makensis.exe, which fledge build runs, and in an app's folder and archive only when fledge.kdl sets build-tools and opts in |
 | Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |

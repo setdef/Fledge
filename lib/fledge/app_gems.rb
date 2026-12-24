@@ -67,7 +67,6 @@ module Fledge
   #++
   class AppGems
     # The llvm-readobj a Windows runtime keeps in its tools folder.
-    READOBJ = "llvm-readobj.exe"
 
     # The folder of the built app that holds the project's files.
     PROJECT = "app/"
@@ -468,22 +467,21 @@ module Fledge
     # later.
     private def desktop_problems(packages, platform, runtime)
       way = @app.config.visual_c_runtime if platform.windows?
-      readers(platform, runtime) do |readers|
-        linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
-          visual_c_runtime: way, shipped: @app.config.shipped_libraries(platform.os))
-        found = packages.flat_map do |gem, package|
-          files = package.gem_files
-          problems = linkage.problems(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files),
-            compiled: package.is_a?(CompiledGem))
-          @libraries[gem] = linkage.libraries(gem.to_s)
-          refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *problems])
-        end
-        redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
-        @visual_c_entries = redistributable.entries(runtime.bin_dir)
-        @shipped_dlls = redistributable.sources
-        @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
-        [*found, *linkage.unused, *redistributable.problems]
+      readers = Binary::Readers.local(platform.os)
+      linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
+        visual_c_runtime: way, shipped: @app.config.shipped_libraries(platform.os))
+      found = packages.flat_map do |gem, package|
+        files = package.gem_files
+        problems = linkage.problems(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files),
+          compiled: package.is_a?(CompiledGem))
+        @libraries[gem] = linkage.libraries(gem.to_s)
+        refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *problems])
       end
+      redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
+      @visual_c_entries = redistributable.entries(runtime.bin_dir)
+      @shipped_dlls = redistributable.sources
+      @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
+      [*found, *linkage.unused, *redistributable.problems]
     end
 
     # +files+ (bytes by path) as the app ships them: with the run paths of
@@ -530,23 +528,6 @@ module Fledge
 
       @shipping = ShippedLibraries::AppFiles.new(names, entries:, originals:, platform:, provided: runtime.libraries,
         readers: Binary::Readers.local(platform.os), run_paths: @run_paths)
-    end
-
-    # Yields the tools that read +platform+'s compiled files
-    # (Fledge::Binary::Readers): on Windows, which has none of its own,
-    # the llvm-readobj the runtime carries.
-    private def readers(platform, runtime)
-      return yield Binary::Readers.local(platform.os) unless platform.windows?
-
-      dir = Dir.mktmpdir("fledge-readobj")
-      begin
-        yield Binary::Readers.local(platform.os, readobj: runtime.tool(READOBJ, into: dir))
-      ensure
-        # Windows on ARM's x86-64 emulator may hold llvm-readobj.exe open
-        # for a while after it exits, as with makensis (Fledge::Nsis); what
-        # is left is the system's temporary folder's to clear.
-        FileUtils.rm_rf(dir)
-      end
     end
 
     # What keeps each gem from running on a phone: the Ruby it asks for,

@@ -66,7 +66,7 @@ class CppExtensionTest < Minitest::Test
     compiled = Dir.glob(File.join(built, "app", "gems", "census", "lib", "census", "census.{so,bundle}"))
     assert_equal 1, compiled.size, compiled.inspect
 
-    needed = readers { |readers| Fledge::Binary.read(compiled, readers:).fetch(compiled.first).needed }
+    needed = Fledge::Binary.read(compiled, readers: Fledge::Binary::Readers.local(@platform.os)).fetch(compiled.first).needed
 
     runtime = CXX_RUNTIMES[@platform.libraries]
     return assert_includes(needed, runtime) if runtime
@@ -92,17 +92,6 @@ class CppExtensionTest < Minitest::Test
 
     root = ENV.fetch("SystemRoot")
     { "SystemRoot" => root, "PATH" => File.join(root, "System32") }
-  end
-
-  # Yields what reads this platform's compiled files: on Windows, the
-  # runtime's own llvm-readobj, as fledge build uses it.
-  private def readers
-    return yield Fledge::Binary::Readers.local(@platform.libraries) unless @platform.windows?
-
-    Dir.mktmpdir do |dir|
-      contents = Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform)))
-      yield Fledge::Binary::Readers.local(@platform.libraries, readobj: contents.tool("llvm-readobj.exe", into: dir))
-    end
   end
 
   # The folder fledge build wrote for the fixture, built once for every

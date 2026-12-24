@@ -215,7 +215,7 @@ module FakeRuntime
     attr_accessor :real
   end
 
-  # The launchers and llvm-readobj of the real Windows runtime, in
+  # The launchers of the real Windows runtime, in
   # FLEDGE_RUNTIME_DIR or tmp/runtime, on Windows, where they run, for an
   # integration test (FakeRuntime.real); or nil.
   def self.windows
@@ -240,7 +240,7 @@ module FakeRuntime
     Dir.mktmpdir("windows-runtime") do |dir|
       Fledge::Archive.unpack(archive, into: dir)
       top = Dir.glob(File.join(dir, "*")).first.to_s
-      %w[launcher.exe launcherw.exe tools/llvm-readobj.exe].map do |path|
+      %w[launcher.exe launcherw.exe].map do |path|
         Fledge::Entry.file(path, File.binread(File.join(top, path)), mode: 0o755)
       end
     end
@@ -282,31 +282,13 @@ module TestReaders
     RUBY_PLATFORM.include?("darwin") ? "darwin" : "linux"
   end
 
-  # The readers, all of them: with the real Windows runtime's
-  # llvm-readobj only in an integration test (FakeRuntime.real).
+  # The readers, all of them.
   def self.all
-    @all ||= {}
-    @all[FakeRuntime.real] ||= begin
-      local = Fledge::Binary::Readers.local(os, readobj: (readobj if FakeRuntime.real))
+    @all ||= begin
+      local = Fledge::Binary::Readers.local(os)
       llvm = ENV.fetch("FLEDGE_LLVM", "")
       llvm.empty? ? local : local.merge(Fledge::Binary::Readers.llvm(llvm))
     end
-  end
-
-  # The real Windows runtime's llvm-readobj, on Windows, written where
-  # it runs, or nil.
-  def self.readobj
-    return @readobj if defined?(@readobj)
-
-    @readobj = unpack_readobj
-  end
-
-  private_class_method def self.unpack_readobj
-    entry = FakeRuntime.windows&.find { |file| file.path == "tools/llvm-readobj.exe" } or return nil
-    dir = Dir.mktmpdir("readobj")
-    Minitest.after_run { FileUtils.rm_rf(dir) }
-    entry.write_into(dir)
-    File.join(dir, entry.path)
   end
 
   # Skips +test+ unless a tool here reads each of +formats+.

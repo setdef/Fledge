@@ -2,10 +2,11 @@
 
 require "digest"
 require "fileutils"
-require "json"
 require "tmpdir"
 require_relative "archive"
 require_relative "error"
+require_relative "long_path"
+require_relative "runtime_join/kit"
 require_relative "runtime_contents"
 
 module Fledge
@@ -13,10 +14,6 @@ module Fledge
   # which is what Fledge adds to that ruby or changes in it. Each runtime
   # that Fledge's CI builds is made by it.
   class RuntimeJoin
-    # The file at a kit's top that gives the URL and SHA-256 of the
-    # archive of Outfit's the kit was built on. No runtime holds it.
-    MANIFEST = "fledge-kit.json"
-
     # What a mode may say in a runtime: nobody but a file's owner may write
     # it, whatever an archive's header says, as Outfit's Windows ruby says
     # anyone may.
@@ -102,29 +99,35 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def call(kit:, outfit:, to:)
-      manifest = Archive.names(kit).find { |name| File.basename(name) == MANIFEST } or raise Error, "#{kit} is no kit: it holds no #{MANIFEST}"
-      top = File.dirname(manifest)
-      refuse_another(kit, manifest, outfit)
+      read = Kit.read(kit)
+      refuse_another(read, outfit)
       FileUtils.mkdir_p(File.dirname(to))
-      Dir.mktmpdir(WORK, File.dirname(to)) do |work|
-        stage = File.join(work, top)
-        unpack(outfit, into: stage)
-        Archive.unpack(kit, into: work)
-        FileUtils.rm(File.join(stage, MANIFEST))
-        joined = File.join(work, "joined#{Archive::TAR_GZ}")
-        Archive.pack(stage, to: joined, known: known(outfit, kit))
-        File.rename(joined, to)
-      end
+      Dir.mktmpdir(WORK, LongPath.of(Dir.tmpdir)) { |work| write(work, read, outfit, to) }
       to
     end
 
-    private def refuse_another(kit, manifest, outfit)
-      tested = JSON.parse(Archive.read(kit, manifest)).fetch("outfit")
-      actual = Digest::SHA256.file(outfit).hexdigest
-      return if actual == tested.fetch("sha256")
+    # Joins the two in the folder +work+, and renames the archive to +to+
+    # once it is whole, from a file beside it, since +work+ may be on
+    # another disk.
+    private def write(work, kit, outfit, to)
+      stage = File.join(work, kit.top)
+      unpack(outfit, into: stage)
+      Archive.unpack(kit.path, into: work)
+      FileUtils.rm(File.join(stage, MANIFEST))
+      part = "#{to}.#{Process.pid}.part#{Archive::TAR_GZ}"
+      begin
+        Archive.pack(stage, to: part, known: known(outfit, kit.path))
+        File.rename(part, to)
+      ensure
+        FileUtils.rm_f(part)
+      end
+    end
 
-      raise Error, "#{outfit} has SHA-256 #{actual}, but #{kit} was tested with #{tested.fetch('url')}, " \
-        "whose SHA-256 is #{tested.fetch('sha256')}."
+    private def refuse_another(kit, outfit)
+      actual = Digest::SHA256.file(outfit).hexdigest
+      return if actual == kit.sha256
+
+      raise Error, "#{outfit} has SHA-256 #{actual}, but #{kit.path} was tested with #{kit.url}, whose SHA-256 is #{kit.sha256}."
     end
 
     private def move(from, to)

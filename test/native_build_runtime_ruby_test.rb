@@ -36,7 +36,7 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
 
   def test_a_computer_at_the_floor_or_without_glibc_runs_the_runtimes_ruby
     [["aarch64-linux", "2.39"], ["aarch64-linux", "2.36", { opt_in: true }], ["x86_64-linux", "2.28"], ["arm64-darwin", nil]].each do |platform, glibc, options = {}|
-      assert_match(/\AFLEDGE_RUNTIME_DIR is .*, which has no fledge-runtime-/, refusal(platform, glibc, **options), platform)
+      assert_match(/\AFLEDGE_RUNTIME_DIR is .*, which has no fledge-kit-/, refusal(platform, glibc, **options), platform)
     end
   end
 

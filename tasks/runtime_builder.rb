@@ -15,7 +15,7 @@ require_relative "../lib/fledge/runtime_join"
 require_relative "../lib/fledge/runtimes"
 require_relative "../lib/fledge/version"
 
-# Builds a runtime (ADR 109).
+# Builds a runtime (ADR 112).
 #
 # On macOS and Linux, a runtime is the launcher in runtime/launcher/,
 # beside Ruby's own program (bin/ruby, Ruby's main.c with Fledge's code),
@@ -62,7 +62,10 @@ require_relative "../lib/fledge/version"
 # as ruby tasks/runtime_builder.rb [PLATFORM [optin]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/runtime_builder.rb name PLATFORM
 # FOLDER renames PLATFORM's runtimes in FOLDER for this version
-# (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime
+# (#name_assets, RuntimeBuilder.released), ruby tasks/runtime_builder.rb
+# outfit FOLDER puts into FOLDER the archives of Outfit's that the kits
+# there are joined with (.keep_outfits), and ruby
+# tasks/runtime_builder.rb appimage-runtime
 # PLATFORM FILE builds AppImage's runtime into FILE, in Alpine (AppImageRuntime),
 # for .github/scripts/linux-runtime.sh to give PLATFORM's glibc Linux runtime,
 # and ruby tasks/runtime_builder.rb appimage-runtime-check PLATFORM FILE exits 0
@@ -175,7 +178,10 @@ class RuntimeBuilder
     key = self.key
     reason = rebuild_reason(key)
     say(reason)
-    return archive_path if reason.nil?
+    if reason.nil?
+      keep_outfit
+      return archive_path
+    end
 
     FileUtils.rm_rf(build_dir)
     FileUtils.rm_f([key_path, *assets.values.map { |name| File.join(@work, name) }])
@@ -187,8 +193,34 @@ class RuntimeBuilder
     license(stage, readers: recipe.readers)
     path = archive
     publish(stage)
+    keep_outfit
     File.write(key_path, key.to_json)
     path
+  end
+
+  # Puts into +folder+ the archive of Outfit's that each kit there was
+  # tested with, as the kit says it, under the name Outfit publishes it,
+  # so that the folder holds both parts of each runtime, as
+  # FLEDGE_RUNTIME_DIR takes them. It asks the kits and no pin, so that a
+  # folder of another commit's kits gets the archives those take.
+  def self.keep_outfits(folder, downloads: DownloadCache.folder)
+    Dir.glob("fledge-kit-*#{Fledge::Runtimes::EXTENSION}", base: folder).sort.each do |name|
+      kit = Fledge::RuntimeJoin::Kit.read(File.join(folder, name))
+      keep(DownloadCache.new(downloads).fetch(kit.url, kit.sha256), kit.sha256, folder)
+    end
+  end
+
+  # Copies the archive at +path+, whose SHA-256 is +sha256+, into +folder+,
+  # unless it is there.
+  def self.keep(path, sha256, folder)
+    kept = File.join(folder, File.basename(path))
+    FileUtils.cp(path, kept) unless File.file?(kept) && Digest::SHA256.file(kept).hexdigest == sha256
+  end
+
+  # Puts the archive of Outfit's that this runtime's kit is joined with
+  # beside the runtime, in the work folder.
+  private def keep_outfit
+    self.class.keep(fetch_pin(outfit_pin), outfit_pin.fetch("sha256"), @work)
   end
 
   # What this runtime is built from (Key).
@@ -270,11 +302,11 @@ class RuntimeBuilder
   end
 
   # The file names of what a build of this runtime can write at
-  # +version+, by kind: the runtime archive Fledge::Runtimes downloads,
-  # its SPDX SBOM and NOTICES (the same files as the archive's notices/),
-  # for a desktop runtime the source bundle of its LGPL libraries, named
-  # whether or not the runtime ships one (#published), and its kit
-  # (Kit), which no release publishes yet (.release_assets).
+  # +version+, by kind: the runtime archive Fledge::Runtimes joins, its
+  # SPDX SBOM and NOTICES (the same files as the archive's notices/), for a
+  # desktop runtime the source bundle of its LGPL libraries, named whether
+  # or not the runtime ships one (#published), and its kit (Kit), which a
+  # release publishes in place of the archive (.release_assets).
   def assets(version: Fledge::VERSION)
     archive = Fledge::Runtimes.file_name(platform, version:, opt_in: @opt_in)
     base = File.basename(archive, Fledge::Runtimes::EXTENSION)
@@ -292,16 +324,16 @@ class RuntimeBuilder
 
   # Every asset a release of +version+ publishes but SHA256SUMS, sorted:
   # what each runtime released for each desktop and mobile platform
-  # (RuntimeBuilder.released) #published, but for its kit.
-  # tasks/release_files.rb checks the release against it.
+  # (RuntimeBuilder.released) #published, its kit in place of the runtime
+  # itself. tasks/release_files.rb checks the release against it.
   def self.release_assets(version: Fledge::VERSION)
-    every_published(version).flat_map { |published| published.except(:kit).values }.sort
+    every_published(version).flat_map { |published| published.except(:runtime).values }.sort
   end
 
-  # The kit of each of those runtimes, sorted, which a run of CI uploads
-  # beside it.
-  def self.kits(version: Fledge::VERSION)
-    every_published(version).map { |published| published.fetch(:kit) }.sort
+  # The archive of each of those runtimes, sorted, which a run of CI
+  # uploads beside its kit, tests, and no release publishes.
+  def self.runtimes(version: Fledge::VERSION)
+    every_published(version).map { |published| published.fetch(:runtime) }.sort
   end
 
   private_class_method def self.every_published(version)
@@ -547,6 +579,12 @@ if $PROGRAM_NAME == __FILE__
     _, name, folder = ARGV
     abort "usage: ruby tasks/runtime_builder.rb name PLATFORM FOLDER" unless folder
     RuntimeBuilder.released(name).flat_map { |builder| builder.name_assets(folder) }.each { |file| puts "Named #{file}" }
+    exit
+  end
+  if ARGV.first == "outfit"
+    _, folder = ARGV
+    abort "usage: ruby tasks/runtime_builder.rb outfit FOLDER" unless folder
+    RuntimeBuilder.keep_outfits(folder)
     exit
   end
   if ARGV.first == "glibc-image"

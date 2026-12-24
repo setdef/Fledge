@@ -135,6 +135,38 @@ class RuntimeJoinTest < Minitest::Test
     assert_equal [:symlink, 0o777, "libruby.so.4.1"], found.fetch("x86_64-linux/lib/libruby.so")
   end
 
+  # What lets a runtime joined on one system stand for the one CI tested on
+  # another: every file, folder, and link of the two parts, with the mode,
+  # the link's target, and the bytes that the parts give, whatever the disk
+  # of the computer that joins them keeps.
+  def test_every_system_joins_the_same_files_modes_links_and_bytes
+    runtime = joined
+
+    found = headers(runtime).map do |path, (type, mode, link)|
+      [path, type, format("%o", mode), (type == :file) ? Fledge::Archive.read(runtime, path) : link]
+    end
+
+    assert_equal [
+      ["x86_64-linux", :directory, "755", ""],
+      ["x86_64-linux/RUBY_DESCRIPTION", :file, "644", "ruby 4.1.0dev\n"],
+      ["x86_64-linux/bin", :directory, "755", ""],
+      ["x86_64-linux/bin/ruby", :file, "755", "Fledge's ruby\n"],
+      ["x86_64-linux/launcher", :file, "755", "launcher\n"],
+      ["x86_64-linux/lib", :directory, "755", ""],
+      ["x86_64-linux/lib/libruby.so", :symlink, "777", "libruby.so.4.1"],
+      ["x86_64-linux/lib/libruby.so.4.1", :file, "644", "libruby\n"],
+      ["x86_64-linux/libexec", :directory, "755", ""],
+      ["x86_64-linux/libexec/shared", :file, "644", "shared\n"],
+      ["x86_64-linux/notices", :directory, "755", ""],
+      ["x86_64-linux/notices/NOTICES.txt", :file, "644", "Fledge's notices\n"],
+      ["x86_64-linux/notices/outfit", :directory, "755", ""],
+      ["x86_64-linux/notices/outfit/NOTICES.txt", :file, "644", "Outfit's notices\n"],
+      ["x86_64-linux/notices/outfit/sources", :directory, "755", ""],
+      ["x86_64-linux/notices/outfit/sources/glibc", :directory, "755", ""],
+      ["x86_64-linux/notices/outfit/sources/glibc/BUILD.txt", :file, "644", "how\n"],
+    ], found.sort_by(&:first)
+  end
+
   def test_a_windows_runtime_holds_outfits_ruby_in_its_ruby_folder
     added = { "launcher.exe" => "launcher\n", "ruby" => :directory, "ruby/bin" => :directory, "ruby/bin/ruby" => "Fledge's\n" }
 
@@ -200,6 +232,7 @@ class RuntimeJoinTest < Minitest::Test
   def unpacked_into
     unpack = Fledge::Archive.method(:unpack)
     seen = []
+    Fledge::Archive.singleton_class.__send__(:remove_method, :unpack)
     Fledge::Archive.define_singleton_method(:unpack) do |archive, into:, only: []|
       seen << [File.dirname(into), File.basename(into)]
       unpack.call(archive, into:, only:)
@@ -207,18 +240,20 @@ class RuntimeJoinTest < Minitest::Test
     yield
     seen
   ensure
+    Fledge::Archive.singleton_class.__send__(:remove_method, :unpack)
     Fledge::Archive.define_singleton_method(:unpack, unpack)
   end
 
-  def test_each_folder_a_join_works_in_is_beside_what_it_writes_and_says_what_it_is
+  # The join works in the computer's temporary folder, and lays Outfit's
+  # ruby out inside it.
+  def test_each_folder_a_join_works_in_says_what_it_is
     ruby = outfit
     pinned = kit(ruby:)
-    out = File.join(@dir, "out")
 
-    seen = unpacked_into { Fledge::RuntimeJoin.new(LINUX).call(kit: pinned, outfit: ruby, to: File.join(out, "runtime.tar.gz")) }
+    seen = unpacked_into { Fledge::RuntimeJoin.new(LINUX).call(kit: pinned, outfit: ruby, to: File.join(@dir, "out", "runtime.tar.gz")) }
 
     (ruby_in, ruby_work), (kit_in, join_work) = seen
-    assert_equal [File.join(out, join_work), out], [ruby_in, kit_in]
+    assert_equal [File.join(kit_in, join_work), Fledge::LongPath.of(Dir.tmpdir)], [ruby_in, kit_in]
     assert [ruby_work, join_work].all? { |name| name.start_with?(".fledge-join-") }, "#{ruby_work} #{join_work}"
   end
 
@@ -232,6 +267,19 @@ class RuntimeJoinTest < Minitest::Test
     assert_equal "#{ruby} has SHA-256 #{Digest::SHA256.file(ruby).hexdigest}, but #{pinned} was tested with " \
       "https://example.invalid/ruby.tar.gz, whose SHA-256 is #{'0' * 64}.", error.message
     refute_path_exists File.dirname(to)
+  end
+
+  # The archive is written beside the runtime before it takes its place,
+  # and a join that can't put it there takes it away.
+  def test_a_join_that_cannot_put_the_runtime_in_place_leaves_nothing_beside_it
+    ruby = outfit
+    pinned = kit(ruby:)
+    to = File.join(@dir, "out", "runtime.tar.gz")
+    FileUtils.mkdir_p(File.join(to, "in-the-way"))
+
+    assert_raises(SystemCallError) { Fledge::RuntimeJoin.new(LINUX).call(kit: pinned, outfit: ruby, to:) }
+
+    assert_equal ["runtime.tar.gz"], Dir.children(File.dirname(to))
   end
 
   def test_a_join_that_fails_leaves_the_runtime_that_was_there

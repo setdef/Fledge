@@ -38,19 +38,22 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
-  # A run of CI uploads each runtime's kit beside it, and a release
-  # publishes none yet, but a runtime with no kit is one whose job
-  # uploaded less than it built.
-  def test_a_runtime_without_its_kit_is_refused_and_no_kit_is_gathered
+  # A run of CI uploads each runtime beside its kit, and a release
+  # publishes the kit alone, but a kit with no runtime is one whose job
+  # uploaded less than it built, and tested none.
+  def test_a_kit_without_its_runtime_is_refused_and_no_runtime_is_gathered
     in_folders do |runtimes, page, out|
-      kit = "fledge-kit-#{VERSION}-x86_64-linux.tar.gz"
-      File.delete(File.join(runtimes, kit))
+      runtime = "fledge-runtime-#{VERSION}-x86_64-linux.tar.gz"
+      built = File.binread(File.join(runtimes, runtime))
+      File.delete(File.join(runtimes, runtime))
 
       error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION) }
-      assert_equal "The runtimes are not the release's (missing: #{kit}; unexpected: )", error.message
+      assert_equal "The runtimes are not the release's (missing: #{runtime}; unexpected: )", error.message
 
-      File.write(File.join(runtimes, kit), kit)
-      assert_empty ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION).grep(/kit/)
+      File.binwrite(File.join(runtimes, runtime), built)
+      gathered = ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION)
+      assert_includes gathered, "fledge-kit-#{VERSION}-x86_64-linux.tar.gz"
+      refute_includes gathered, runtime
     end
   end
 
@@ -90,7 +93,7 @@ class ReleaseFilesTest < Minitest::Test
     in_folders do |runtimes, page, out|
       gathered = ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION)
 
-      assert_empty gathered.grep(/\Afledge-(?!runtime-|\d)/)
+      assert_empty gathered.grep(/\Afledge-(?!runtime-|kit-|\d)/)
     end
   end
 
@@ -154,7 +157,7 @@ class ReleaseFilesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       runtimes = File.join(dir, "runtimes")
       FileUtils.mkdir_p(runtimes)
-      [*RuntimeBuilder.release_assets(version:), *RuntimeBuilder.kits(version:)].each { |name| File.write(File.join(runtimes, name), name) }
+      [*RuntimeBuilder.release_assets(version:), *RuntimeBuilder.runtimes(version:)].each { |name| File.write(File.join(runtimes, name), name) }
       default_runtimes(version).each { |name| pack(runtimes, name, FakeRuntime.sbom("Fledge" => "MIT")) }
       page = File.join(dir, "licensing.md")
       File.write(page, "# What Ships\n")

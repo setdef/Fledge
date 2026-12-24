@@ -131,7 +131,8 @@ jobs:
 
       # Every file the release holds matches the SHA-256 its SHA256SUMS
       # lists, every file is listed, and every runtime asset the tag's
-      # Fledge asks for (RuntimeBuilder.release_assets) is there.
+      # Fledge asks for (RuntimeBuilder.release_assets) is there: runtimes
+      # up to 0.32.0, and kits after.
       - name: Download every file and check it
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,7 +147,7 @@ jobs:
           for asset in *; do
             [ "$asset" = SHA256SUMS ] || grep -q "  $asset\$" SHA256SUMS || { echo "::error::$asset is not in SHA256SUMS"; exit 1; }
           done
-          printf "%s\n" fledge-runtime-* | LC_ALL=C sort | diff "$RUNNER_TEMP/expected" -
+          printf "%s\n" * | grep -E '^fledge-(runtime|kit)-' | LC_ALL=C sort | diff "$RUNNER_TEMP/expected" -
 
   installed:
     name: Install, build, and deliver (${{ matrix.platform }})
@@ -280,7 +281,7 @@ jobs:
             }
           done
           cat "$RUNNER_TEMP/build.err"
-          grep -F "Downloading fledge-runtime-" "$RUNNER_TEMP/build.err"
+          grep -E "Downloading fledge-(runtime|kit)-" "$RUNNER_TEMP/build.err"
           grep -F "${FLEDGE_RUNTIME_MIRROR:-https://github.com/setdef/Fledge/releases/download}/$TAG" "$RUNNER_TEMP/build.err"
           ls -l "$XDG_CACHE_HOME/fledge/runtimes" "$RUNNER_TEMP/dist"
 
@@ -331,7 +332,7 @@ jobs:
           fledge build -o "$RUNNER_TEMP/dist" "$GITHUB_WORKSPACE/test/fixtures/my_cool_app" 2> "$RUNNER_TEMP/compiled.err" ||
             { cat "$RUNNER_TEMP/compiled.err"; exit 1; }
           cat "$RUNNER_TEMP/compiled.err"
-          if grep -F "Downloading fledge-runtime-" "$RUNNER_TEMP/compiled.err"; then
+          if grep -E "Downloading (fledge-(runtime|kit)|ruby)-" "$RUNNER_TEMP/compiled.err"; then
             echo "::error::Compiling my_cool_app's gems downloaded a file beside the runtime the step before downloaded"
             exit 1
           fi
@@ -543,7 +544,7 @@ jobs:
             exit 1
           }
           cat "$RUNNER_TEMP/build.err"
-          grep -F "Downloading fledge-runtime-" "$RUNNER_TEMP/build.err" | grep -F -- "-$PHONE.tar.gz"
+          grep -E "Downloading fledge-(runtime|kit)-" "$RUNNER_TEMP/build.err" | grep -F -- "-$PHONE.tar.gz"
           grep -F "${FLEDGE_RUNTIME_MIRROR:-https://github.com/setdef/Fledge/releases/download}/$TAG" "$RUNNER_TEMP/build.err"
           ls -l "$XDG_CACHE_HOME/fledge/runtimes" "$RUNNER_TEMP/dist"
 
@@ -565,7 +566,7 @@ jobs:
             exit 1
           }
           cat "$RUNNER_TEMP/opt-in.err"
-          grep -F "Downloading fledge-runtime-" "$RUNNER_TEMP/opt-in.err" | grep -F -- "-$PHONE-optin.tar.gz"
+          grep -E "Downloading fledge-(runtime|kit)-" "$RUNNER_TEMP/opt-in.err" | grep -F -- "-$PHONE-optin.tar.gz"
           grep -F "opt-in-components: $PHONE's opt-in runtime" "$RUNNER_TEMP/opt-in.err"
 
       - name: Build each Xcode project for the iOS Simulator and, unsigned, for devices

@@ -62,13 +62,19 @@ module FakeRuntime
       "  CONFIG[\"arch\"] = \"#{ARCH.fetch(platform.name)}\"\nend\n"
   end
 
-  # Writes a SHA256SUMS of every runtime archive in +directory+, as a
-  # release's lists its runtimes, and returns the file's path: a build of
-  # the test's own runtimes then checks them as fledge build checks a
-  # release's, with no network.
+  # The archive of Outfit's every fake kit is joined with, which holds a
+  # folder and nothing in it, so that the runtime is what the kit holds;
+  # and where its kit says Outfit publishes it.
+  OUTFIT = "ruby-fake.tar.gz"
+  OUTFIT_URL = "https://example.invalid/releases/download/v0.0.0/#{OUTFIT}".freeze
+
+  # Writes a SHA256SUMS of every kit in +directory+, as a release's lists
+  # its kits, and returns the file's path: a build of the test's own
+  # runtimes then checks them as fledge build checks a release's, with no
+  # network.
   def self.sums(directory)
     path = File.join(directory, "SHA256SUMS")
-    archives = Dir.glob("fledge-runtime-*", base: directory).sort
+    archives = Dir.glob("fledge-kit-*", base: directory).sort
     File.write(path, archives.map { |name| "#{Digest::SHA256.file(File.join(directory, name)).hexdigest}  #{name}\n" }.join)
     path
   end
@@ -78,20 +84,31 @@ module FakeRuntime
     Fledge::Runtimes.file_name(platform, opt_in:)
   end
 
-  # Writes the runtime for +platform+ into +directory+, named as
-  # Fledge::Runtimes expects, and returns its path. +extra+ entries
-  # (paths relative to the runtime's top folder) go in after the rest.
-  def self.write(directory, platform, extra: [], launcher: LAUNCHER)
-    name = archive_name(platform)
-    top = File.basename(name, Fledge::Runtimes::EXTENSION)
-    path = File.join(directory, name)
-    pack(path, top, [
+  # Writes the runtime for +platform+ into +directory+, and beside it the
+  # kit and the archive of Outfit's that Fledge::Runtimes joins into it,
+  # each named as it expects, and returns the runtime's path. +extra+
+  # entries (paths relative to the runtime's top folder) go in after the
+  # rest.
+  def self.write(directory, platform, extra: [], launcher: LAUNCHER, opt_in: false, outfit_url: OUTFIT_URL)
+    write_runtime(directory, platform, opt_in:, outfit_url:, entries: [
       *launchers(platform, launcher),
       *ruby(platform.windows? ? "ruby/lib/ruby" : "lib/ruby", platform),
       *((platform.windows? || Gem.win_platform?) ? [] : [Fledge::Entry.symlink("lib/current", "ruby")]),
       *(extra.map(&:path).include?(Fledge::Sbom::PATH) ? [] : [sbom("Fledge" => "MIT")]),
       *extra,
     ])
+  end
+
+  # Writes the runtime of +entries+ for +platform+ and its two parts into
+  # +directory+, and returns the runtime's path.
+  def self.write_runtime(directory, platform, entries:, opt_in:, outfit_url: OUTFIT_URL)
+    name = archive_name(platform, opt_in:)
+    top = File.basename(name, Fledge::Runtimes::EXTENSION)
+    outfit = pack(File.join(directory, OUTFIT), File.basename(OUTFIT, Fledge::Runtimes::EXTENSION), [])
+    pair = { "outfit" => { "url" => outfit_url, "sha256" => Digest::SHA256.file(outfit).hexdigest } }
+    pack(File.join(directory, Fledge::Runtimes.kit_name(platform, opt_in:)), top,
+      [*entries, Fledge::Entry.file(Fledge::RuntimeJoin::MANIFEST, JSON.generate(pair))])
+    pack(File.join(directory, name), top, entries)
   end
 
   # A runtime's software bill of materials, called +name+, of components
@@ -165,16 +182,13 @@ module FakeRuntime
   # whose Ruby is +dynamic+ holds OutfittedRuby.framework in each slice, and
   # lists no extensions, whose frameworks only Xcode's tools could make.
   def self.write_mobile(directory, phone, links: true, dynamic: false, more_links: "", opt_in: false, extra: [])
-    name = archive_name(phone, opt_in:)
-    top = File.basename(name, Fledge::Runtimes::EXTENSION)
-    path = File.join(directory, name)
     rubies = (phone.name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "OutfittedRuby.xcframework/#{slice}/" } : [""]
     libraries = if phone.name == "ios"
       %w[FledgeRuby.xcframework OutfittedRuby.xcframework].map { |xcframework| Fledge::Entry.file("#{xcframework}/Info.plist", "<plist/>\n") }
     else
       %w[FledgeRuby.aar OutfittedRuby.aar].map { |aar| Fledge::Entry.file(aar, "PK aar") }
     end
-    pack(path, top, [
+    write_runtime(directory, phone, opt_in:, entries: [
       *libraries,
       *rubies.flat_map do |prefix|
         [

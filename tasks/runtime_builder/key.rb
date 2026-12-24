@@ -38,7 +38,11 @@ class RuntimeBuilder
         lib/fledge/platform.rb
         lib/fledge/linux_floor.rb
         lib/fledge/runtimes.rb
+        lib/fledge/runtimes/**/*.rb
         lib/fledge/runtime_join.rb
+        lib/fledge/runtime_join/**/*.rb
+        lib/fledge/file_lock.rb
+        lib/fledge/long_path.rb
         lib/fledge/download.rb
         lib/fledge/download/meter.rb
         lib/fledge/archive.rb

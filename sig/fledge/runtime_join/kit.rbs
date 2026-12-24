@@ -1,0 +1,20 @@
+module Fledge
+  class RuntimeJoin
+    MANIFEST: String
+
+    class Kit < Data
+      attr_reader path: String
+      attr_reader top: String
+      attr_reader url: String
+      attr_reader sha256: String
+
+      def self.new: (path: String, top: String, url: String, sha256: String) -> instance
+
+      def self.read: (String path) -> Kit
+
+      def name: () -> String
+
+      def release: () -> String?
+    end
+  end
+end

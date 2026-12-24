@@ -28,11 +28,11 @@ require_relative "runtime_builder"
 # platform (tasks/fledge_app.rb), it gathers those too, as ci.yml does
 # in a run Cutter releases from (issue 513).
 #
-# Nothing is gathered unless the runtimes are exactly the ones this
-# commit's Fledge downloads (RuntimeBuilder.release_assets), each with its
-# kit (RuntimeBuilder.kits), which no release publishes yet, so that a
-# platform whose job uploaded nothing, or a stray file, stops the release
-# before anything is published.
+# Nothing is gathered unless the run's files are exactly the ones a release
+# publishes (RuntimeBuilder.release_assets), each kit among them, and the
+# runtime of each kit (RuntimeBuilder.runtimes), which this checks and
+# doesn't publish, so that a platform whose job uploaded nothing, or a
+# stray file, stops the release before anything is published.
 module ReleaseFiles
   # The files found are not exactly the ones a release publishes.
   class Mismatch < StandardError; end
@@ -49,7 +49,7 @@ module ReleaseFiles
   # when a default runtime holds what an app may only with the opt-in.
   def self.gather(runtimes:, page:, to:, apps: nil, version: Fledge::VERSION)
     assets = RuntimeBuilder.release_assets(version:)
-    exactly("runtimes", Dir.children(runtimes), assets + RuntimeBuilder.kits(version:))
+    exactly("runtimes", Dir.children(runtimes), assets + RuntimeBuilder.runtimes(version:))
     check_default(runtimes, version)
 
     platforms = apps ? Fledge::Platform.names.map { |name| Fledge::Platform.find(name) } : []

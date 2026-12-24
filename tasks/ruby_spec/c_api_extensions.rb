@@ -60,7 +60,7 @@ class RubySpec
     # to +log+. +env+ is the environment, where the NDK is found.
     def initialize(phone:, runtimes:, work:, log:, env: ENV, host: Fledge::Platform.local)
       @phone = phone
-      @runtimes = Fledge::Runtimes.new(folder: File.expand_path(runtimes), unchecked: true)
+      @runtimes = Fledge::Runtimes.new(folder: File.expand_path(runtimes), unchecked: true, cache_home: env["XDG_CACHE_HOME"])
       @work = work
       @log = log
       @env = env

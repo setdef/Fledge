@@ -34,10 +34,16 @@ module BuildFromHelpers
   )
     out = StringIO.new
     err = StringIO.new
-    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), sums:,
+    command = Fledge::CLI::Build.new(out:, err:, env: cached_here(env), host: Gem::Platform.new(host), sums:,
       gemspec_loads: NO_GEMSPEC_LOADS, fledge:)
     status = Dir.chdir(@dir) { command.call(argv) }
     [out.string, err.string, status]
+  end
+
+  # +env+ with a cache of this test's own, unless it says one, so that the
+  # runtimes a build joins are no other test's, and none of the computer's.
+  def cached_here(env)
+    { "XDG_CACHE_HOME" => File.join(@dir, "cache") }.merge(env)
   end
 
   # A gem in +folder+ whose lib/NAME.rb defines +body+.

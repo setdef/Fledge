@@ -60,7 +60,8 @@ module Fledge
     EXITED = " exited with status "
 
     # The status the host's line +text+ gives for the app named +name+,
-    # or +nil+ when it is no such line.
+    # or +nil+ when it is no such line. The names compare composed, since
+    # Xcode writes an app's name, which the host logs, decomposed.
     #
     # === Example
     #
@@ -74,7 +75,11 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.status(name, text)
-      digits = text.delete_prefix("#{name}#{EXITED}") if text.start_with?("#{name}#{EXITED}")
+      return unless text.valid_encoding?
+
+      said = "#{name}#{EXITED}".unicode_normalize(:nfc)
+      line = text.unicode_normalize(:nfc)
+      digits = line.delete_prefix(said) if line.start_with?(said)
       Integer(digits, 10) if digits&.match?(/\A-?\d+\z/)
     end
 

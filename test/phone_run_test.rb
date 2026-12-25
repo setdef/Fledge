@@ -47,6 +47,12 @@ class PhoneRunTest < Minitest::Test
     [status, out.string, err.string]
   end
 
+  # Xcode writes a letter outside ASCII in an app's name as a letter and
+  # its mark, and the host logs the name it finds in Info.plist.
+  def test_the_status_of_an_app_whose_name_xcode_decomposed_is_read
+    assert_equal 3, Fledge::PhoneRun.status("Caf\u00e9", "Cafe\u0301 exited with status 3")
+  end
+
   def test_it_prints_each_line_once_as_it_comes_and_returns_the_status_the_host_logged
     first = [Line.new(text: "Run options: --seed 1", error: false)]
     more = [*first, Line.new(text: "oops", error: true), Line.new(text: "1 runs, 1 failures", error: false)]

@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fledge ios project` runs on Linux and Windows, for an app whose gems have no extension to compile and whose host has no `project.yml`, and says to copy the folder to a Mac and open its `.xcodeproj` there ([Write the iOS project on Linux or Windows](docs/how-to/phones.md#write-the-ios-project-on-linux-or-windows)).
 - `fledge ios project` refuses an app with two files or folders whose names differ only in case, or in the form of their Unicode, since a Mac's usual disk keeps one of them.
 
+### Fixed
+
+- `fledge ios run` returns the program's status for an app whose name has a letter outside ASCII, such as `é`, where it said the app ended without one, since Xcode writes such a letter as a letter and its mark.
+
 ### Changed
 
 - `fledge ios project` writes the Xcode project itself, so XcodeGen is needed only for an app whose host has a `project.yml`. A project written without one holds no `project.yml` or `fledge-spec.yml`, and builds with Xcode 16 or later ([ios](docs/reference/fledge-kdl.md#ios)).

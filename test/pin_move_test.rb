@@ -696,6 +696,7 @@ class PinMoveTest < Minitest::Test
   # move of them moves it, beside a gem whose version is the same, and
   # another whose version is not.
   OUTFIT_LOCK = {
+    "Gemfile" => "",
     "Gemfile.lock" => <<~LOCK,
       CHECKSUMS
         bigdecimal (#{OUTFIT_OLD_BUNDLER}) sha256=#{'b1' * 32}
@@ -1046,6 +1047,23 @@ class PinMoveTest < Minitest::Test
       lockfile = OUTFIT_EXAMPLE.fetch("examples/basket/Gemfile.lock").gsub("1.1.8", "1.1.9").sub("e8" * 32, "f9" * 32)
       assert_equal lockfile, move.read("examples/basket/Gemfile.lock")
       assert_equal OUTFIT_EXAMPLE.fetch("examples/basket/Gemfile").sub("1.1.8", "1.1.9"), move.read("examples/basket/Gemfile")
+    end
+  end
+
+  # Fledge's tools run on the release's Ruby, and Fledge builds itself as
+  # an app on its runtimes, so its own lockfile moves as an example's does.
+  def test_outfit_moves_fledges_own_lockfile_to_the_versions_of_the_gems_its_sboms_list
+    fledge = {
+      "Gemfile" => "gem \"fiddle\"\n",
+      "Gemfile.lock" => "GEM\n  specs:\n    fiddle (1.1.8)\n\nDEPENDENCIES\n  fiddle\n\nCHECKSUMS\n  fiddle (1.1.8) sha256=#{'e8' * 32}\n",
+    }
+    checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, fledge)) do |root|
+      answers = outfit_answers("0.1.1", gems: { "fiddle (bundled gem)" => "1.1.9" }, releases: { "#{RUBYGEMS_API}/fiddle/versions/1.1.9.json" => rubygems_release("f9" * 32) },
+        bundler: OUTFIT_OLD_BUNDLER)
+      move = PinMove.new(root, outfit_entries, answers)
+      move.call(finding("outfit", "0.1.0", "0.1.1"))
+
+      assert_equal fledge.fetch("Gemfile.lock").gsub("1.1.8", "1.1.9").sub("e8" * 32, "f9" * 32), move.read("Gemfile.lock")
     end
   end
 

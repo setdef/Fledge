@@ -244,7 +244,7 @@ watched:
         gem: https://rubygems.org/gems/bundler-{version}.gem
       lockfiles:
         package: '\A(?<name>\S+) \((?:default|bundled) gem\)\z'
-        glob: examples/*/Gemfile.lock
+        glob: "{Gemfile.lock,examples/*/Gemfile.lock}"
         gem: https://rubygems.org/api/v2/rubygems/{name}/versions/{version}.json
     build_tools:
       pin: outfit-build-tools

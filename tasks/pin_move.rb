@@ -153,10 +153,10 @@ class PinMove
     raise Error, e.message
   end
 
-  # Moves each gem that an example's app ships, and the release's rubies
-  # carry at another version, to that version, with the SHA-256 of its gem
-  # file, and the version into the example's Gemfile where it pins one, so
-  # that the examples of a release build with its runtimes. Stops the move
+  # Moves each gem that the app of Fledge or of an example ships, and the
+  # release's rubies carry at another version, to that version, with the
+  # SHA-256 of its gem file, and the version into the app's Gemfile where
+  # it pins one, so that each builds with the release's runtimes. Stops the move
   # when a lockfile lacks a gem that a version it would write needs. Each
   # release's record is asked for once.
   private def lock_carried(lockfiles, bodies, changed)

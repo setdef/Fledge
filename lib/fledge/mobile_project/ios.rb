@@ -2,13 +2,11 @@
 
 require "fileutils"
 require "json"
-require "yaml"
-require_relative "../command"
 require_relative "../icon"
 require_relative "../binary"
 require_relative "../mac_bundle"
-require_relative "ios_host_spec"
 require_relative "ios_libraries"
+require_relative "ios_xcodegen"
 
 module Fledge
   class MobileProject
@@ -66,10 +64,6 @@ module Fledge
       # XcodeGen's spec of Fledge's part of the project, which the
       # template's <tt>project.yml</tt> includes, as a host's does.
       SPEC = "fledge-spec.yml"
-
-      # How to get XcodeGen, for the message when it is missing.
-      INSTALL = "Install XcodeGen, which writes the Xcode project: brew install xcodegen, or its release from " \
-        "https://github.com/yonaskolb/XcodeGen/releases."
 
       # Where the runtime's Ruby for devices is in its archive, for
       # Fledge::RuntimeContents.read.
@@ -223,53 +217,6 @@ module Fledge
         end
       end
 
-      # Raises Fledge::Error when a target of +project+'s <tt>project.yml</tt>
-      # lists <tt>FledgeRuby.xcframework</tt>, which the runtime does not
-      # hold (#refuse_xcframework); or builds FRAMEWORK into an app without
-      # embedding OUTFIT_FRAMEWORK, which FledgeRuby links: the app would
-      # stop as it starts, since iOS's loader would find no OutfittedRuby
-      # in it.
-      private def check_ruby_frameworks(project)
-        spec = load_spec(project, "project.yml")
-        targets = spec.is_a?(Hash) ? spec["targets"] : nil
-        listed = targets.is_a?(Hash) ? targets : {} # : Hash[untyped, untyped]
-        nothing = {} # : Hash[String, untyped]
-        included = IOSHostSpec.new(spec, fledge: nothing).includes?
-        listed.each { |name, target| check_target_frameworks(name.to_s, target, included:) if target.is_a?(Hash) }
-      end
-
-      private def check_target_frameworks(name, target, included:)
-        listed = Array(target["dependencies"]).grep(Hash) # : Array[Hash[String, untyped]]
-        refuse_xcframework(name, included:) if listed.any? { |dependency| dependency["framework"] == "#{FRAMEWORK}.xcframework" }
-        return unless target["type"] == "application" && listed.any? { |dependency| dependency["target"] == FRAMEWORK }
-
-        outfit = listed.select { |dependency| dependency["framework"] == OUTFIT_FRAMEWORK }
-        return if outfit.any? && outfit.all? { |dependency| dependency["embed"] == true }
-
-        raise Error, "#{shown('project.yml')} builds #{FRAMEWORK}, which links #{OUTFIT_FRAMEWORK}, into an app that does not embed it: add " \
-          "- framework: #{OUTFIT_FRAMEWORK} with embed: true to the app's target"
-      end
-
-      # Refuses the dependency of the target +name+ on FledgeRuby.xcframework,
-      # which a host from before FledgeRuby was a target of the project
-      # lists, with the line to write: a <tt>project.yml</tt> that includes
-      # SPEC (+included+) names the target FRAMEWORK in its place, but for
-      # the app's own target, which SPEC gives it already, and one that
-      # doesn't is a copy of Fledge's template, whose build phase would
-      # make no framework of any extension.
-      private def refuse_xcframework(name, included:)
-        old = "- framework: #{FRAMEWORK}.xcframework"
-        start = "#{shown('project.yml')}: #{name} depends on #{FRAMEWORK}.xcframework, which the runtime does not hold."
-        unless included
-          raise Error, "#{start} This file is a copy of fledge's template: in its place, write a project.yml with " \
-            "include: [#{SPEC}] and only what your host adds"
-        end
-
-        raise Error, "#{start} Take the line #{old} out: #{SPEC} gives #{name} #{FRAMEWORK} already" if name == @app.name
-
-        raise Error, "#{start} In place of the line #{old}, write - target: #{FRAMEWORK}"
-      end
-
       private def ruby_root(project)
         File.join(project, OUTFIT_FRAMEWORK, SLICE)
       end
@@ -281,36 +228,9 @@ module Fledge
         place_icon(icon.png(Icon::IOS, "ios"), "#{ASSETS}/AppIcon.appiconset/AppIcon.png", project)
       end
 
-      # Raises Fledge::Error when +project+'s <tt>project.yml</tt>
-      # includes SPEC and gives a list or mapping of SPEC's as another
-      # kind of value, or with <tt>:REPLACE</tt>, which XcodeGen would
-      # take in place of Fledge's (IOSHostSpec).
-      private def check_host_spec(project)
-        spec = IOSHostSpec.new(load_spec(project, "project.yml"), fledge: load_spec(project, SPEC))
-        replaced = spec.replaced
-        return if replaced.empty?
-
-        raise Error, "#{shown('project.yml')} gives #{replaced.join(', ')} in place of #{SPEC}'s, and XcodeGen would leave out fledge's " \
-          "values: give a list where #{SPEC} has a list, and a mapping where it has a mapping, without :REPLACE, so that " \
-          "XcodeGen adds yours to fledge's"
-      end
-
-      # The spec at +path+ in +project+, as YAML reads it, anchors and
-      # aliases included, which XcodeGen reads too; or +nil+ for a file
-      # that isn't YAML or isn't a file, as a host's folder, or link to
-      # nothing, at +path+ isn't, which XcodeGen then refuses with its own
-      # message.
-      private def load_spec(project, path)
-        YAML.safe_load_file(File.join(project, path), aliases: true)
-      rescue Psych::SyntaxError, SystemCallError
-        nil
-      end
-
       # Has XcodeGen write the Xcode project from <tt>project.yml</tt>.
       private def finish(project)
-        check_host_spec(project)
-        check_ruby_frameworks(project)
-        Command.run("xcodegen", "generate", "--quiet", "--spec", File.join(project, "project.yml"), "--project", project, install: INSTALL)
+        IOSXcodeGen.new(project, app_name: @app.name, spec_name: shown("project.yml")).call
       end
     end
   end

@@ -1,0 +1,25 @@
+module Fledge
+  class MobileProject
+    class IOSXcodeGen
+      INSTALL: String
+
+      @project: String
+      @app_name: String
+      @spec_name: String
+
+      def initialize: (String project, app_name: String, spec_name: String) -> void
+
+      def call: () -> void
+
+      private def check_ruby_frameworks: () -> void
+
+      private def check_target_frameworks: (String name, Hash[String, Object] target, included: bool) -> void
+
+      private def refuse_xcframework: (String name, included: bool) -> void
+
+      private def check_host_spec: () -> void
+
+      private def load_spec: (String path) -> Object
+    end
+  end
+end

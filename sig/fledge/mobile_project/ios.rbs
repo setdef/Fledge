@@ -7,7 +7,6 @@ module Fledge
       SLICE: String
       ASSETS: String
       SPEC: String
-      INSTALL: String
 
       @libraries: IOSLibraries?
 
@@ -38,16 +37,6 @@ module Fledge
       private def place_runtime: (String tree, String project) -> void
 
       private def start_library_lists: (String project) -> void
-
-      private def check_ruby_frameworks: (String project) -> void
-
-      private def check_target_frameworks: (String name, Hash[String, Object] target, included: bool) -> void
-
-      private def refuse_xcframework: (String name, included: bool) -> void
-
-      private def check_host_spec: (String project) -> void
-
-      private def load_spec: (String project, String path) -> Object
 
       private def ruby_root: (String project) -> String
 

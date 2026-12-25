@@ -58,7 +58,7 @@ jq = "1.8.2"
 # iOS device and Simulator, and Android's arm64-v8a and x86_64), and
 # rust_lengths' for the desktop. mise installs it with rustup, which
 # checks every component it downloads against the SHA-256 that release's
-# manifest lists (channel-rust-1.100.1.toml). The pin watch moves all
+# manifest lists (channel-rust-1.101.0.toml). The pin watch moves all
 # three entries with runtime/sources.yml's rust (runtime/upstreams.yml,
 # rust). On Windows the toolchain's name carries Rust's GNU target for the
 # processor, the one rb-sys compiles for Outfit's Ruby, a MinGW build:
@@ -67,9 +67,9 @@ jq = "1.8.2"
 # installs the entry for its own system alone, as mise does since the
 # release min_version names.
 rust = [
-  { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] },
-  { version = "1.100.1-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },
-  { version = "1.100.1-aarch64-pc-windows-gnullvm", profile = "minimal", os = ["windows/arm64"] },
+  { version = "1.101.0", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] },
+  { version = "1.101.0-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },
+  { version = "1.101.0-aarch64-pc-windows-gnullvm", profile = "minimal", os = ["windows/arm64"] },
 ]
 
 # Fledge's tools, its tests, and CI's jobs run on Outfit's default ruby

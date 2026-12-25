@@ -642,7 +642,7 @@ mobile:
 # version and the places that name it together (runtime/upstreams.yml,
 # rust).
 rust:
-  version: 1.100.1
+  version: 1.101.0
 
 # What each runtime ships, under which license, and with which notice,
 # is runtime/licenses.yml's: the license audit derives it from each built

@@ -20,9 +20,9 @@ module FakeRepo
       folder = File.join(root, "gems", gem)
       files.each do |path, content|
         FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
-        File.write(File.join(folder, path), content)
+        File.binwrite(File.join(folder, path), content)
       end
-      File.write(File.join(folder, "#{gem}.gemspec"), gemspec(gem, version, extensions.fetch(gem, []), licenses, executables.fetch(gem, [])))
+      File.binwrite(File.join(folder, "#{gem}.gemspec"), gemspec(gem, version, extensions.fetch(gem, []), licenses, executables.fetch(gem, [])))
     end
     git(root, "init", "--quiet", "--initial-branch=trunk")
     git(root, "add", ".")

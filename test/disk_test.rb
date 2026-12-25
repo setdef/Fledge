@@ -92,16 +92,26 @@ class DiskTest < Minitest::Test
     assert_includes error.message, "git could not say which files of #{@dir} are executable or links:"
   end
 
-  def test_a_computer_without_git_is_told_to_install_it
-    write("run", "")
-    entries = Fledge::Entry.at(@dir, ["run"])
+  def without_git
     path = ENV.fetch("PATH")
     ENV["PATH"] = @dir
-
-    error = assert_raises(Fledge::Error) { Fledge::Disk::FromGit.new.recorded(@dir, entries) }
-
-    assert_includes error.message, "Install git"
+    yield
   ensure
     ENV["PATH"] = path if path
+  end
+
+  def test_a_repository_read_on_a_computer_without_git_says_to_install_it
+    write("run", "")
+    write(".git/HEAD", "ref: refs/heads/trunk\n")
+
+    error = without_git { assert_raises(Fledge::Error) { recorded(["run"]) } }
+
+    assert_includes error.message, "Install git"
+  end
+
+  def test_a_folder_in_no_repository_needs_no_git
+    write("run", "")
+
+    assert_equal [:file, 0o644, ""], without_git { recorded(["run"]) }.fetch("run")
   end
 end

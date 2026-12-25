@@ -30,6 +30,8 @@ module Fledge
       private def index: (String folder) -> Hash[String, String]
 
       private def listing: (String folder) -> String
+
+      private def repository?: (String folder) -> bool
     end
   end
 end

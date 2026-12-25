@@ -60,7 +60,15 @@ module Fledge
 
         raise Error, "git could not say which files of #{folder} are executable or links:\n#{said}"
       rescue SystemCallError => e
+        return "" unless repository?(folder)
+
         raise Command.missing(["git"], e, install: INSTALL)
+      end
+
+      # A folder in no repository has no file git records, so a computer
+      # without git builds it.
+      private def repository?(folder)
+        Pathname(folder).expand_path.ascend.any? { |above| File.exist?(above.join(".git")) }
       end
     end
   end

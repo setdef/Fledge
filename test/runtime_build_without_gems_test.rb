@@ -11,7 +11,8 @@ require "rbconfig"
 # what RuntimeBuilder loads and runs may need nothing but Ruby's standard
 # library. A child Ruby with gems disabled reads a compiled file the ways
 # a runtime's build does: its license audit and glibc floor through
-# Fledge::Binary, and its hardening check through the tools that
+# Fledge::Binary (Binary::Pe, Binary::Objdump, PortableExecutable), and its
+# hardening check through the tools that
 # Fledge::Binary::Readers names (RuntimeBuilder::Hardening).
 class RuntimeBuildWithoutGemsTest < Minitest::Test
   BUILD = <<~RUBY

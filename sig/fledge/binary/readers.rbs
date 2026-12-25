@@ -1,7 +1,7 @@
 module Fledge
   class Binary
     class Readers < Data
-      DIALECTS: Hash[Symbol, singleton(Objdump) | singleton(Readobj)]
+      DIALECTS: Hash[Symbol, singleton(Objdump)]
       BATCH: Integer
 
       attr_reader commands: Hash[Symbol, String]
@@ -10,7 +10,7 @@ module Fledge
       def self.new: (commands: Hash[Symbol, String], install: String) -> instance
 
 
-      def self.local: (String os, ?readobj: String?) -> Readers
+      def self.local: (String os) -> Readers
 
       def self.llvm: (String bin) -> Readers
 

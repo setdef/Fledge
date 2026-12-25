@@ -92,8 +92,8 @@ module Fledge
     WINDOWED_LAUNCHER = "launcherw"
 
     # The runtime's folder of what fledge build runs or copies and no app
-    # holds: the AppImage runtime in a Linux runtime, and NSIS and
-    # llvm-readobj in a Windows one.
+    # holds: the AppImage runtime in a Linux runtime, and NSIS in a
+    # Windows one, which also holds llvm-readobj.
     TOOLS = "tools"
 
     # The file beside the launcher that says what it runs. The launcher

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `fledge build` stops, naming the file, at a gem's Windows compiled file that is damaged, where it could pass over one that it couldn't read.
 - `fledge build` names every gem that `Gemfile.lock` locks no build of for the app's platform, where it named one and stopped.
 - The files of a gem from git ship with LF line endings, unless the gem's `.gitattributes` asks for others, whatever your git settings say. Git for Windows converts text files to CRLF by default, so an app built on Windows shipped other bytes than the same app built elsewhere.
 - On x64 Windows, `fledge android project` compiles gems' extensions when the Android NDK, the project, the output folder, or the temporary folder has a space in its path, where the compilers stopped, as it does on macOS and Linux. It needs no administrator rights, builds in a folder that only you can use, and refuses the build, naming the folder to move, when it can't make one.

@@ -158,7 +158,7 @@ class BinaryTest < Minitest::Test
     skip "FLEDGE_LLVM names no LLVM bin folder" if llvm.empty?
 
     files = Binaries::CATALOG.to_h { |spec| [Binaries.name(spec), Binaries.file(spec, "")] }
-    own = Fledge::Binary::Readers.local(TestReaders.os, readobj: TestReaders.readobj)
+    own = Fledge::Binary::Readers.local(TestReaders.os)
     mine = files.select { |_, bytes| own.reads?(Fledge::Binary.format_of(bytes)) }
 
     assert_equal Fledge::Binary.parse(mine, readers: own), Fledge::Binary.parse(mine, readers: Fledge::Binary::Readers.llvm(llvm))
@@ -171,12 +171,20 @@ class BinaryTest < Minitest::Test
     assert_equal Fledge::Binary::Readers.local("linux"), Fledge::Binary::Readers.local("linux-musl")
   end
 
-  def test_a_format_no_tool_here_reads_is_an_error_that_says_what_to_install
+  def test_a_format_no_tool_here_reads_is_an_error_that_says_what_to_do
     readers = Fledge::Binary::Readers.local("windows")
 
-    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) }, readers:) }
-    assert_includes error.message, "no tool on this computer reads pe files"
-    assert_includes error.message, "tools/llvm-readobj.exe"
+    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.bundle" => Binaries.macho(needed: []) }, readers:) }
+    assert_includes error.message, "no tool on this computer reads macho files"
+    assert_includes error.message, "Build a Mac app on a Mac."
+  end
+
+  # A runtime's build runs a tool on its programs to see the protections
+  # they were built with (RuntimeBuilder::Hardening), PE ones too.
+  def test_the_tools_a_runtimes_build_runs_are_named_for_each_format
+    assert_equal %i[elf], Fledge::Binary::Readers.local("linux").commands.keys
+    assert_equal %i[elf macho], Fledge::Binary::Readers.local("darwin").commands.keys
+    assert_equal({ elf: "bin/llvm-objdump", macho: "bin/llvm-objdump", pe: "bin/llvm-readobj" }, Fledge::Binary::Readers.llvm("bin").commands)
   end
 
   def test_a_tool_that_cannot_run_says_what_to_install

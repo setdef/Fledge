@@ -557,18 +557,18 @@ components:
     files: [tools/nsis/Bin/makensis.exe]
     binaries: [tools/nsis/Bin/makensis.exe]
 
-  # llvm-readobj, which fledge build runs on Windows to read what an
-  # app's compiled gems import: the one file of LLVM's release
+  # llvm-readobj, which the test of Fledge's PE reader compares it with:
+  # the one file of LLVM's release
   # runtime/sources.yml pins, with zlib and Zstandard linked in, as LLVM's
   # build_llvm_release.bat builds it.
   - id: llvm-readobj
-    name: llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import
+    name: llvm-readobj, which reads the DLLs a compiled file imports
     version: 23.1.7
     license: Apache-2.0 WITH LLVM-exception
     kind: program
     download: https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7
     notice: llvm
-    ships: tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive
+    ships: tools/llvm-readobj.exe, in the runtime alone, and never in an app's folder or archive
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: [tools/llvm-readobj.exe]
     binaries: [tools/llvm-readobj.exe]

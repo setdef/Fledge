@@ -5,18 +5,19 @@ require "open3"
 module Fledge
   class Binary
     # Which tool reads which format of compiled file on this computer,
-    # and how to get them.
+    # and how to get them. PE files need none for what Fledge::Binary says
+    # of them: Fledge reads them itself (Fledge::Binary::Pe), the same on
+    # every computer.
     #
     # Each platform's app is built on that platform, so
     # <tt>fledge build</tt> reads its own platform's format with that
     # platform's tool: on a Mac, Xcode's command line tools' objdump
     # (LLVM's), which compiling a gem needs anyway; on Linux, binutils'
-    # objdump; on Windows, the llvm-readobj the Windows runtime carries in
-    # its <tt>tools</tt> folder, since Windows has no such tool. The
-    # license audit, which reads every format of every platform's runtime
-    # on one Linux computer in CI, uses LLVM's own llvm-objdump and
-    # llvm-readobj, from the llvm-mingw or Android NDK that
-    # <tt>runtime/sources.yml</tt> pins (#llvm).
+    # objdump. The license audit, which reads every platform's runtime on
+    # one Linux computer in CI, uses LLVM's own tools, from the llvm-mingw
+    # or Android NDK that <tt>runtime/sources.yml</tt> pins (#llvm), and a
+    # runtime's build runs a PE tool to see the protections a program was
+    # built with.
     #
     # === Example
     #
@@ -25,7 +26,7 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Binary::Readers.local("linux").reads?(:elf)                 # => true
+    #   Fledge::Binary::Readers.local("linux").reads?(:elf)                # => true
     #   Fledge::Binary::Readers.llvm("tmp/llvm-mingw/bin").reads?(:macho)  # => true
     #--
     # SPDX-SnippetEnd
@@ -40,15 +41,14 @@ module Fledge
       # What to install when a tool is missing.
 
       # How each format's tool prints what Fledge reads.
-      DIALECTS = { elf: Objdump, macho: Objdump, pe: Readobj }.freeze
+      DIALECTS = { elf: Objdump, macho: Objdump }.freeze
 
       # How many files to hand a tool at once, well inside Windows' limit
       # on the length of a command line.
       BATCH = 64
 
       # The readers <tt>fledge build</tt> uses on a computer whose
-      # operating system is +os+ (Fledge::Platform#os): on Windows,
-      # +readobj+, the runtime's llvm-readobj.
+      # operating system is +os+ (Fledge::Platform#os).
       #
       # === Example
       #
@@ -57,11 +57,11 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::Binary::Readers.local("windows", readobj: "tools/llvm-readobj.exe").reads?(:pe) # => true
+      #   Fledge::Binary::Readers.local("darwin").reads?(:macho) # => true
       #--
       # SPDX-SnippetEnd
       #++
-      def self.local(os, readobj: nil)
+      def self.local(os)
         case os
         when "darwin"
           new(commands: { elf: "objdump", macho: "objdump" },
@@ -70,11 +70,11 @@ module Fledge
           new(commands: { elf: "objdump" },
             install: "Install binutils, whose objdump reads compiled files (sudo apt install binutils, sudo dnf install binutils).")
         else
-          new(commands: readobj ? { pe: readobj } : {}, install: "Windows runtimes from Fledge 0.0.1.pre.11 on carry tools/llvm-readobj.exe.")
+          new(commands: {}, install: "Build a Mac app on a Mac.")
         end
       end
 
-      # LLVM's readers in the folder +bin+, which read every format.
+      # LLVM's tools in the folder +bin+.
       #
       # === Example
       #
@@ -93,9 +93,10 @@ module Fledge
           install: "#{bin} needs LLVM's llvm-objdump and llvm-readobj, as the llvm-mingw runtime/sources.yml pins has them.")
       end
 
-      # Whether a tool here reads +format+.
+      # Whether files of +format+ can be read here. PE files can anywhere,
+      # since Fledge reads them itself.
       def reads?(format)
-        commands.key?(format)
+        IN_RUBY.include?(format) || commands.key?(format)
       end
 
       # These readers, with +other+'s for the formats these do not read.

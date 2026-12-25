@@ -264,9 +264,9 @@ class MobileParityTest < Minitest::Test
   end
 
   # setdef/Fledge#619: on iOS, Ruby's IO.popen goes through a shell and
-  # raises nothing when the program is missing, so in the Simulator, which
-  # runs the shell, the answer is empty. That answer alone is set aside,
-  # and there alone.
+  # raises nothing when the program is missing, so the answer is empty, on
+  # a device as in the Simulator. The check runs in the Simulator, so that
+  # answer alone is set aside, and there alone.
   def test_an_empty_answer_from_a_missing_ruby_is_set_aside_in_the_ios_simulator_alone
     reference = { "child ENV" => { "PATH" => "/bin" }, "RbConfig.ruby runs" => "42" }
     justified = lambda do |answer, platform|

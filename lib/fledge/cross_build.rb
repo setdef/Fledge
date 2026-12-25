@@ -3,7 +3,6 @@
 require_relative "config"
 require_relative "error"
 require_relative "installers"
-require_relative "signing"
 
 module Fledge
   # A build on one Fledge::Platform, +computer+, of an app for another or
@@ -62,7 +61,7 @@ module Fledge
     # What compiles the app's gems: +native+, a Fledge::NativeBuild, for
     # the computer's platform, and for another, a Compiler that refuses.
     def compiler(native)
-      cross? ? Compiler.new(target) : native
+      cross? ? Compiler.new(system) : native
     end
 
     # Whether the build writes the installers fledge.kdl's +installers+
@@ -80,11 +79,11 @@ module Fledge
       return if formats.empty?
 
       noun = (formats.size == 1) ? "installer" : "installers"
-      "Left out the #{formats.join(' and ')} #{noun}, which fledge build writes for #{target} only on #{a_computer}."
+      "Left out the #{formats.join(' and ')} #{noun}, which fledge build writes for #{target} only on #{system.computer}."
     end
 
-    private def a_computer
-      "an #{target} computer"
+    private def system
+      Target.for(target)
     end
 
     private def unsupported
@@ -100,73 +99,46 @@ module Fledge
            "--from builds only for the computer it runs on, since an app keeps the runtime and gems it was built with. " \
              "Take out --from, or --target."
         end),
-        *(target.windows? ? windows_signing_problems(options) : [linux_signing_problem(options)]),
-        (unsigned_from_the_environment if sign_command && !options.sign && !options.sign_command),
+        *system.signing_problems(options),
+        (system.environment_problem if sign_command && !options.sign && !options.sign_command),
       ]
-    end
-
-    private def windows_signing_problems(options)
-      [
-        (windows_signer("--sign signs a Windows app with a tool") if options.sign),
-        (windows_signer("--sign-command signs a Windows app with a command") if options.sign_command),
-        (Signing::NOT_APPLE if options.notarize),
-      ]
-    end
-
-    private def linux_signing_problem(options)
-      Signing.for(target, options.sign, command: options.sign_command, notarize: options.notarize)
-      nil
-    rescue Error => e
-      e.message
-    end
-
-    private def windows_signer(what)
-      "#{what} fledge build runs only on Windows. Build without it, or build on a Windows computer."
-    end
-
-    private def unsigned_from_the_environment
-      unless target.windows?
-        return "FLEDGE_SIGN_COMMAND is set, and a Linux app carries no signature for its system to check, so the command " \
-          "would sign nothing. Unset it to build the app."
-      end
-
-      "FLEDGE_SIGN_COMMAND is set, and fledge build runs it only on Windows, so the app would go unsigned. " \
-        "Unset it to build an unsigned app, or build on a Windows computer."
     end
 
     private def config_problems(config)
       [
         (if config.build_tools
            "#{Config::FILE}'s build-tools puts Fledge and its compiled gems, as this computer has them, in the app, which " \
-             "#{target} can't run. Take build-tools out, or build on #{a_computer}."
+             "#{target} can't run. Take build-tools out, or build on #{system.computer}."
         end),
-        (if target.windows? && config.visual_c_runtime == "local"
-           "#{Config::FILE}'s #{Config::AdditionalLicenseObligations.block('visual-c-runtime')} copies Microsoft's DLLs from the " \
-             "computer that builds, and only Windows has them. Write windows { visual-c-runtime central } in their place, or " \
-             "build on a Windows computer."
-        end),
+        system.config_problem(config),
       ]
     end
 
     # Takes a Fledge::NativeBuild's place in a build for another platform,
     # where no Ruby of the target's runs: it hands back gems that need
     # nothing compiled, and refuses the rest.
-    class Compiler < Data.define(:platform)
+    class Compiler < Data.define(:system)
       ##
-      # :attr_reader: platform
+      # :attr_reader: system
+      # The CrossBuild::Target of the platform the app is for.
+
       # The Fledge::Platform the app is for.
+      def platform
+        system.platform
+      end
 
       # +packages+ as they are. Raises Fledge::GemError naming every gem
-      # that has an extension to compile.
+      # that can't be in the app.
       def call(packages, build_args:)
-        compiling = packages.select { |_, package| package.extensions? }.keys
-        return packages if compiling.empty?
+        problems = packages.filter_map { |gem, package| (why = system.package_problem(package)) && [gem, why] } # : Array[[locked_gem, String]]
+        return packages if problems.empty?
 
-        lines = compiling.map { |gem| "  #{gem} has an extension to compile, and fledge build compiles only for the computer it runs on." }
-        raise GemError.new("#{platform} apps with these gems can't be built on this computer:\n#{lines.join("\n")}\n" \
-          "Lock a build of each for #{platform} if it publishes one (fledge bundle lock --add-platform #{platform}), " \
-          "or build the app on an #{platform} computer.", gems: compiling.map(&:name))
+        lines = problems.map { |gem, why| "  #{gem} #{why}" }
+        raise GemError.new("#{platform} apps with these gems can't be built on this computer:\n#{lines.join("\n")}\n#{system.remedy}",
+          gems: problems.map { |gem, _| gem.name })
       end
     end
   end
 end
+
+require_relative "cross_build/target"

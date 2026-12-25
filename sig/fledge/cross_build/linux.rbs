@@ -1,0 +1,10 @@
+module Fledge
+  class CrossBuild
+    # A Linux app's part of a build on another computer.
+    class Linux < Target
+      def signing_problems: (CLI::Build::Options options) -> Array[String?]
+
+      def environment_problem: () -> String
+    end
+  end
+end

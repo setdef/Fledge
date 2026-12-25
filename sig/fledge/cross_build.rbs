@@ -32,19 +32,11 @@ module Fledge
     # leaves out, or +nil+ when it leaves out none.
     def left_out: (App app) -> String?
 
-    private def a_computer: () -> String
+    private def system: () -> system_target
 
     private def unsupported: () -> String?
 
     private def option_problems: (CLI::Build::Options options, String? sign_command) -> Array[String?]
-
-    private def windows_signing_problems: (CLI::Build::Options options) -> Array[String?]
-
-    private def linux_signing_problem: (CLI::Build::Options options) -> String?
-
-    private def windows_signer: (String what) -> String
-
-    private def unsigned_from_the_environment: () -> String?
 
     private def config_problems: (Config config) -> Array[String?]
 
@@ -52,12 +44,15 @@ module Fledge
     # Ruby of the target's runs: it hands back gems that need nothing
     # compiled, and refuses the rest.
     class Compiler < Data
-      attr_reader platform: Platform
+      attr_reader system: system_target
 
-      def self.new: (Platform platform) -> instance
+      def self.new: (system_target system) -> instance
+
+      # The Fledge::Platform the app is for.
+      def platform: () -> Platform
 
       # +packages+ as they are. Raises Fledge::GemError naming every gem
-      # that has an extension to compile.
+      # that can't be in the app.
       def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
     end
   end

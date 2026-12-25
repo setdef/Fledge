@@ -213,6 +213,19 @@ class MobileExtensionsTest < Minitest::Test
     end
   end
 
+  def test_an_ios_extension_is_compiled_on_a_mac_alone
+    gem, package = native_gem
+
+    %w[x86_64-linux x64-mingw-ucrt].each do |name|
+      problems = Fledge::MobileExtensions.problems(gem, package, ios, Fledge::Platform.find(name))
+
+      assert_equal [
+"native 1.0.0 has an extension to compile for ios, which takes Xcode's compilers, so write the project on a Mac. " \
+  "Leave it out of the app's ios build (gem \"native\", platforms: [...] in the Gemfile) to write it here.",
+], problems, name
+    end
+  end
+
   # Google publishes no NDK that runs as ARM64 Windows' own.
   def test_arm64_windows_compiles_no_extension_for_android
     gem, package = native_gem

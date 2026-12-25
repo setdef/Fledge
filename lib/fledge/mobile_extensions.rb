@@ -319,7 +319,8 @@ module Fledge
     # Why each of the gem's extensions cannot be compiled for +platform+
     # from +host+, as sentences naming +gem+ and what to do, or none:
     # an extension that something other than an <tt>extconf.rb</tt> or a
-    # Rakefile builds, and, for Android, any on ARM64 Windows.
+    # Rakefile builds; for iOS, any but on a Mac; and, for Android, any on
+    # ARM64 Windows.
     #
     # === Example
     #
@@ -343,6 +344,9 @@ module Fledge
 "#{gem} has an extension built by #{other.join(', ')}, and Fledge compiles for #{platform} only extensions that an " \
   "extconf.rb or a Rakefile builds (an extconf.rb may run CMake first). #{advice}, or ask its author for an extconf.rb.",
 ]
+      end
+      if platform.name == "ios" && host.name != "arm64-darwin"
+        return ["#{gem} has an extension to compile for ios, which takes Xcode's compilers, so write the project on a Mac. #{advice} to write it here."]
       end
       # Google publishes no NDK for ARM64 Windows.
       if platform.name == "android" && host.windows? && host.name != "x64-mingw-ucrt"

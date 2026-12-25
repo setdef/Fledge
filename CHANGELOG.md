@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-25
+
 ### Added
 
 - `fledge build --target PLATFORM` builds a Windows or Linux app on macOS or Linux, when each of its gems is Ruby alone or has a build locked for that platform. It writes the app's folder, its archive, and its packages, and no installer ([Build for Windows or Linux on macOS or Linux](docs/reference/platforms.md#build-for-windows-or-linux-on-macos-or-linux)).
@@ -944,7 +946,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/setdef/Fledge/releases/tag/v0.33.0
 [0.32.0]: https://github.com/setdef/Fledge/releases/tag/v0.32.0
 [0.31.0]: https://github.com/setdef/Fledge/releases/tag/v0.31.0
 [0.30.3]: https://github.com/setdef/Fledge/releases/tag/v0.30.3

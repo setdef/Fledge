@@ -164,4 +164,17 @@ class MobileIOSArchiveTest < Minitest::Test
       assert_equal %w[fledge/lib/ext.bundle fledge/lib/fat.so], MobileParity::IOSArchive.mach_o_files(dir, except: "Exe")
     end
   end
+
+  # Xcode writes a letter outside ASCII in an app's name as a letter and
+  # its mark, in Info.plist and in the names of the files.
+  def test_an_app_whose_name_xcode_decomposed_is_the_app_fledge_named
+    decomposed = info.merge("CFBundleExecutable" => "Cafe\u0301")
+
+    assert_empty MobileParity::IOSArchive.info_problems(decomposed, identifier: APP["identifier"], executable: "Caf\u00e9", icon: true)
+    Dir.mktmpdir do |dir|
+      File.binwrite(File.join(dir, "Cafe\u0301"), "#{[0xfeedfacf].pack('V')}x")
+
+      assert_empty MobileParity::IOSArchive.mach_o_files(dir, except: "Caf\u00e9")
+    end
+  end
 end

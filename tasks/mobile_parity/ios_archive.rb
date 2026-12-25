@@ -55,6 +55,13 @@ class MobileParity
     # frameworks (Doc/using/ios.rst at v3.14.0, lines 348 to 361).
     OPENSSL = "_OPENSSL_init_crypto"
 
+    # +value+ as a name compares: a String composed, as Ruby reads
+    # fledge.kdl's, since Xcode writes an app's name, in its Info.plist and
+    # its files' names, decomposed; anything else as it is.
+    def self.composed(value)
+      value.is_a?(String) ? value.dup.force_encoding(Encoding::UTF_8).unicode_normalize(:nfc) : value
+    end
+
     # The problems with an app's +info+ (its Info.plist as a Hash): one
     # message for each, naming the key. +identifier+ and +executable+ are
     # what the project names; +icon+ is whether the app has an icon.
@@ -78,7 +85,7 @@ class MobileParity
         "MinimumOSVersion" => "15.0",
         "DTPlatformName" => "iphoneos",
       }.filter_map do |key, expected|
-        "Info.plist's #{key} is #{info[key].inspect}, not #{expected.inspect}" if info.key?(key) && info[key] != expected
+        "Info.plist's #{key} is #{info[key].inspect}, not #{expected.inspect}" if info.key?(key) && composed(info[key]) != composed(expected)
       end
     end
 
@@ -187,7 +194,7 @@ class MobileParity
     def self.mach_o_files(root, except:)
       Dir.glob("**/*", File::FNM_DOTMATCH, base: root).select do |relative|
         path = File.join(root, relative)
-        File.file?(path) && !File.symlink?(path) && relative != except && File.size(path) > 4 && mach_o?(path)
+        File.file?(path) && !File.symlink?(path) && composed(relative) != composed(except) && File.size(path) > 4 && mach_o?(path)
       end.sort
     end
 
@@ -260,7 +267,7 @@ class MobileParity
       properties = IOSArchive.read_plist(File.join(archive, "Info.plist"), "ApplicationProperties")
       problems = []
       problems << "the archive's Info.plist names #{properties['ApplicationPath'].inspect}, not Applications/#{@app.name}.app" unless
-        properties["ApplicationPath"] == "Applications/#{@app.name}.app"
+        IOSArchive.composed(properties["ApplicationPath"]) == IOSArchive.composed("Applications/#{@app.name}.app")
       problems << "the archive's Info.plist names the architectures #{properties['Architectures'].inspect}, not [\"arm64\"]" unless
         properties["Architectures"] == ["arm64"]
       problems << "the archive has no dSYM for #{@app.name}" unless

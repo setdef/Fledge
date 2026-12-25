@@ -41,6 +41,32 @@ class CrossBuildTest < Minitest::Test
     end
   end
 
+  def test_an_app_is_built_for_the_other_processors_windows_on_windows
+    root = pure_project
+
+    { "aarch64-mingw-ucrt" => WINDOWS, WINDOWS => "aarch64-mingw-ucrt" }.each do |target, computer|
+      out, err, status = cross(root, target, host: computer)
+
+      assert_equal [0, "#{absolute("dist/MyApp-#{target}.zip")}\n"], [status, out], "#{computer}: #{err}"
+    end
+  end
+
+  # Windows' signing tool and a command sign an app for either processor,
+  # so only what no Windows computer can do is refused there.
+  def test_signing_a_windows_app_for_the_other_processor_is_not_refused_on_windows
+    root = pure_project
+    remove_runtimes
+    [[%w[--sign me], {}], [%w[--sign-command sign.cmd], {}], [[], { "FLEDGE_SIGN_COMMAND" => "sign.cmd %1" }]].each do |argv, env|
+      File.write(File.join(root, "fledge.kdl"), "build-tools #true\n")
+
+      _, err, status = cross(root, "aarch64-mingw-ucrt", *argv, host: WINDOWS, env:)
+
+      assert_equal 1, status, argv.inspect
+      assert_equal 1, err.lines.size, err
+      assert_includes err, "build-tools"
+    end
+  end
+
   def test_the_installers_left_out_are_named_once_just_before_the_paths
     root = pure_project
     File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n")
@@ -90,9 +116,9 @@ class CrossBuildTest < Minitest::Test
     out, err, status = cross(root, "x86_64-linux", host: "x64-mingw-ucrt")
 
     assert_equal [1, ""], [status, out]
-    assert_equal "fledge build: fledge build can't build for x86_64-linux on x64-mingw-ucrt yet. It builds for x64-mingw-ucrt, " \
-      "aarch64-mingw-ucrt, the four Linux platforms, and console apps for arm64-darwin, on macOS and Linux, and every platform on a " \
-      "computer of that platform.\n", err
+    assert_equal "fledge build: fledge build can't build for x86_64-linux on x64-mingw-ucrt yet. A Windows computer builds for " \
+      "x64-mingw-ucrt and aarch64-mingw-ucrt, and macOS and Linux also build for the four Linux platforms, and console apps for " \
+      "arm64-darwin.\n", err
     assert_empty @server.requests
   end
 
@@ -190,7 +216,7 @@ class CrossBuildTest < Minitest::Test
       "fledge.kdl's build-tools puts Fledge and its compiled gems, as this computer has them, in the app, which #{WINDOWS} can't run. " \
         "Take build-tools out, or build on an #{WINDOWS} computer.",
       "fledge.kdl's accept-additional-license-obligations { visual-c-runtime } copies Microsoft's DLLs from the computer that builds, and " \
-        "only Windows has them. Write windows { visual-c-runtime central } in their place, or build on a Windows computer.",
+        "this one has none for #{WINDOWS}. Write windows { visual-c-runtime central } in their place, or build on an #{WINDOWS} computer.",
       "Gemfile.lock locks no gems for #{WINDOWS}. Run fledge bundle lock --add-platform #{WINDOWS}, then build again.",
     ].map { |line| "fledge build: #{line}\n" }.join, err
     assert_empty @server.requests

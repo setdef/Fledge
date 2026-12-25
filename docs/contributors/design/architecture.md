@@ -98,7 +98,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 
 ## What Fledge deliberately doesn't do
 
-- Compile for another desktop platform. `--target` builds a Windows or Linux app on macOS or Linux, and a Mac console app on Linux, from gems that need no compiler, and refuses every other pair.
+- Compile for another desktop platform. `--target` builds a Windows or Linux app on macOS or Linux, and a Mac console app on Linux, and a Windows app on the other processor's Windows, from gems that need no compiler, and refuses every other pair.
 - Give an app's Ruby a module, method, bridge, or screen of Fledge's, on a desktop or a phone.
 - Make the app a single file that unpacks itself or mounts a file system to start (ADR 001). The app is a folder that runs as it is. An AppImage wraps that folder for people who want one file, and AppImage's runtime, not Fledge's launcher, mounts it.
 - Judge an app's gems by their licenses.

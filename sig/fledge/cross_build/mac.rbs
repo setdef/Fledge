@@ -4,7 +4,7 @@ module Fledge
     class Mac < Target
       WITHOUT: String
 
-      def app_problem: (App app, on: Platform) -> String?
+      def app_problem: (App app) -> String?
 
       def signing_problems: (CLI::Build::Options options) -> Array[String?]
 

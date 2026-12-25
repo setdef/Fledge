@@ -11,10 +11,10 @@ module Fledge
     # sign.
     class Mac < Target # :nodoc:
       # A windowed Mac app is a bundle, which Apple's tools write and sign.
-      def app_problem(app, on:)
+      def app_problem(app)
         return unless app.main.identity.windowed?
 
-        "fledge build can't build a windowed app for #{platform} on #{on} yet, since it makes a Mac app's bundle with " \
+        "fledge build can't build a windowed app for #{platform} on #{@host} yet, since it makes a Mac app's bundle with " \
           "Apple's tools. Build it on #{computer}."
       end
 

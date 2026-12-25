@@ -110,7 +110,7 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
 
     flag "--target <platform>" help="Build for another platform than this computer's" {
         long_help """
-            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. macOS and Linux build the others, without installers, if no gem needs compiling; a Mac app must be a console app.
+            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. Another platform gets no installer, and compiles no gem. Windows builds only Windows apps; a Mac app must be console.
             """
     }
 

@@ -83,15 +83,14 @@ module Fledge
     end
 
     private def system
-      Target.for(target)
+      Target.for(target, host: computer)
     end
 
     private def unsupported(app)
-      return system.app_problem(app, on: computer) unless computer.windows?
+      return system.app_problem(app) if !computer.windows? || target.windows?
 
-      "fledge build can't build for #{target} on #{computer} yet. It builds for x64-mingw-ucrt, aarch64-mingw-ucrt, " \
-        "the four Linux platforms, and console apps for arm64-darwin, on macOS and Linux, and every platform on a computer " \
-        "of that platform."
+      "fledge build can't build for #{target} on #{computer} yet. A Windows computer builds for x64-mingw-ucrt and " \
+        "aarch64-mingw-ucrt, and macOS and Linux also build for the four Linux platforms, and console apps for arm64-darwin."
     end
 
     private def option_problems(options, sign_command)

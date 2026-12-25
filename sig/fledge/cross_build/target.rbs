@@ -11,15 +11,17 @@ module Fledge
       attr_reader platform: Platform
 
       # The Target of +platform+'s system.
-      def self.for: (Platform platform) -> system_target
+      def self.for: (Platform platform, host: Platform) -> system_target
 
-      def initialize: (Platform platform) -> void
+      @host: Platform
+
+      def initialize: (Platform platform, host: Platform) -> void
 
       # What a refusal calls a computer of the platform.
       def computer: () -> String
 
-      # Why +app+ can't be built on the platform +on+, or +nil+.
-      def app_problem: (App app, on: Platform) -> String?
+      # Why +app+ can't be built on the host, or +nil+.
+      def app_problem: (App app) -> String?
 
       # Why +config+ can't be built, or +nil+.
       def config_problem: (Config config) -> String?

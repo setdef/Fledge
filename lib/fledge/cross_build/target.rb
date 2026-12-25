@@ -10,17 +10,19 @@ module Fledge
     class Target # :nodoc:
       attr_reader :platform
 
-      # The Target of +platform+'s system.
-      def self.for(platform)
+      # The Target of +platform+'s system, for a build on the computer of
+      # the platform +host+.
+      def self.for(platform, host:)
         case platform.os
-        when "windows" then Windows.new(platform)
-        when "darwin" then Mac.new(platform)
-        else Linux.new(platform)
+        when "windows" then Windows.new(platform, host:)
+        when "darwin" then Mac.new(platform, host:)
+        else Linux.new(platform, host:)
         end
       end
 
-      def initialize(platform)
+      def initialize(platform, host:)
         @platform = platform
+        @host = host
       end
 
       # What a refusal calls a computer of the platform.
@@ -28,9 +30,8 @@ module Fledge
         "an #{platform} computer"
       end
 
-      # Why +app+, a Fledge::App, can't be built on the platform +on+, or
-      # +nil+.
-      def app_problem(app, on:)
+      # Why +app+, a Fledge::App, can't be built on the host, or +nil+.
+      def app_problem(app)
         nil
       end
 

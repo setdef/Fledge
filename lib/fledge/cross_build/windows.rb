@@ -7,17 +7,20 @@ module Fledge
   class CrossBuild
     class Windows < Target # :nodoc:
       # Why what +options+ asks of signing can't be done: Windows'
-      # signing tools and commands run on Windows.
+      # signing tools and commands run on Windows, where they sign an app
+      # for either processor.
       def signing_problems(options)
         [
-          (only_on_windows("--sign signs a Windows app with a tool") if options.sign),
-          (only_on_windows("--sign-command signs a Windows app with a command") if options.sign_command),
+          (only_on_windows("--sign signs a Windows app with a tool") if options.sign && !@host.windows?),
+          (only_on_windows("--sign-command signs a Windows app with a command") if options.sign_command && !@host.windows?),
           (Signing::NOT_APPLE if options.notarize),
         ]
       end
 
       # Why FLEDGE_SIGN_COMMAND, when it is set, can't be left unused.
       def environment_problem
+        return if @host.windows?
+
         "FLEDGE_SIGN_COMMAND is set, and fledge build runs it only on Windows, so the app would go unsigned. " \
           "Unset it to build an unsigned app, or build on a Windows computer."
       end
@@ -26,8 +29,8 @@ module Fledge
         return unless config.visual_c_runtime == "local"
 
         "#{Config::FILE}'s #{Config::AdditionalLicenseObligations.block('visual-c-runtime')} copies Microsoft's DLLs from the " \
-          "computer that builds, and only Windows has them. Write windows { visual-c-runtime central } in their place, or " \
-          "build on a Windows computer."
+          "computer that builds, and this one has none for #{platform}. Write windows { visual-c-runtime central } in their place, " \
+          "or build on #{computer}."
       end
 
       private def only_on_windows(what)

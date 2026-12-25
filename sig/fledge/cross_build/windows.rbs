@@ -4,7 +4,7 @@ module Fledge
     class Windows < Target
       def signing_problems: (CLI::Build::Options options) -> Array[String?]
 
-      def environment_problem: () -> String
+      def environment_problem: () -> String?
 
       def config_problem: (Config config) -> String?
 

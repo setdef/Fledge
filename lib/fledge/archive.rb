@@ -102,12 +102,13 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.unpack(archive, into:, only: [])
+    def self.unpack(archive, into:, only: [], except: [])
       FileUtils.mkdir_p(into)
+      skip = except.map { |name| "--exclude=#{name}" }
       if Gem.win_platform?
-        Command.run(tar, "-xf", "-", *only, chdir: into, input: archive, install: INSTALL)
+        Command.run(tar, "-xf", "-", *skip, *only, chdir: into, input: archive, install: INSTALL)
       else
-        Command.run(tar, "-xf", archive, "-C", into, *only, install: INSTALL)
+        Command.run(tar, "-xf", archive, "-C", into, *skip, *only, install: INSTALL)
       end
       into
     end

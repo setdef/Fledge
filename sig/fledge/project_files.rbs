@@ -3,10 +3,12 @@ module Fledge
     @app: App
     @ignored: IgnoredFiles
     @skip: Array[String]
+
+    @disk: Disk
     @listed: Paths
     @note: Note
 
-    def initialize: (App app, ?ignored: IgnoredFiles, ?skip: Array[String]) -> void
+    def initialize: (App app, ?ignored: IgnoredFiles, ?skip: Array[String], ?disk: Disk) -> void
 
     def ask: () -> self
 

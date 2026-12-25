@@ -6,7 +6,7 @@ module Fledge
 
     def self.pack: (String folder, to: String, ?known: Hash[String, Entry]?) -> String
 
-    def self.unpack: (String archive, into: String, ?only: Array[String]) -> String
+    def self.unpack: (String archive, into: String, ?only: Array[String], ?except: Array[String]) -> String
 
     def self.names: (String archive) -> Array[String]
 

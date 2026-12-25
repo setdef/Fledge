@@ -41,6 +41,12 @@ module Fledge
       computer != target
     end
 
+    # The Fledge::Disk that says which files of the app are executable or
+    # links (Target#disk).
+    def disk
+      system.disk
+    end
+
     # Raises Fledge::Error with every reason, one a line, that shows before
     # a download why +app+'s build with +options+ can't be made for the
     # target. +sign_command+ is FLEDGE_SIGN_COMMAND's value, or +nil+. The
@@ -49,7 +55,7 @@ module Fledge
     def check(app, options, sign_command:)
       return unless cross?
 
-      problems = [unsupported(app), *option_problems(options, sign_command), *config_problems(app.config)].compact
+      problems = [system.app_problem(app), *option_problems(options, sign_command), *config_problems(app.config)].compact
       begin
         yield
       rescue Error => e
@@ -86,13 +92,6 @@ module Fledge
       Target.for(target, host: computer)
     end
 
-    private def unsupported(app)
-      return system.app_problem(app) if !computer.windows? || target.windows?
-
-      "fledge build can't build for #{target} on #{computer} yet. A Windows computer builds for x64-mingw-ucrt and " \
-        "aarch64-mingw-ucrt, and macOS and Linux also build for the four Linux platforms, and console apps for arm64-darwin."
-    end
-
     private def option_problems(options, sign_command)
       [
         (if options.from
@@ -110,7 +109,7 @@ module Fledge
            "#{Config::FILE}'s build-tools puts Fledge and its compiled gems, as this computer has them, in the app, which " \
              "#{target} can't run. Take build-tools out, or build on #{system.computer}."
         end),
-        system.config_problem(config),
+        *system.config_problems(config),
       ]
     end
 

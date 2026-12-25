@@ -11,7 +11,7 @@ module Fledge
 
     def scope: () -> String
 
-    def initialize: (GitGem gem, String checkout) -> void
+    def initialize: (GitGem gem, String checkout, ?disk: Disk) -> void
 
     def problems: (ruby_version: String) -> Array[String]
 

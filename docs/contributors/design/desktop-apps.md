@@ -117,7 +117,18 @@ Fledge writes both formats itself, so that a macOS or Linux app's archive is rig
 
 A `.tar.gz` is ustar with a pax header for what ustar can't say: a path too long for its two fields, or one outside ASCII. A `.zip` holds files and empty folders, with UTF-8 names, and no link or mode: it is a Windows app's, which has neither, and rubyzip would record the modes of a computer that has them, so the app's archive would differ by where it was built.
 
+### A build on Windows for macOS or Linux
+
+NTFS keeps no executable bit, and Windows lets only some accounts make a symbolic link, so a Windows build of a macOS or Linux app never asks its disk for either. It unpacks the runtime without its links and writes none of the project's, and the archive takes both from the runtime's headers and from the entries, as `Archive::Members` adds a recorded link the disk lacks. `Disk` is where an entry read from the project or from a gem's folder gets its mode: `Disk::FromGit` asks git's index, the one place a Windows checkout keeps them. The packages are written from the folder, so such a build refuses them.
+
 Options that lost:
+
+- **Making the links, and failing for an account that can't.** A developer would have to turn on Developer Mode, though the archive, which is what ships, needs no link on disk.
+- **Executable files by their first bytes** (`#!`, ELF, or Mach-O). The app would differ from one built on Linux wherever a script's bit and its first line disagree.
+- **A list of executable files in `fledge.kdl`,** a second copy of what git records.
+- **Writing the packages from the record of the build's entries** instead of from the folder, which would give each package's writer the record too. It can be added without changing what a project says.
+
+Options that lost for the archives:
 
 - **The system's `tar`, and .NET through PowerShell for a `.zip`.** Each takes modes and links from the disk, and the two `tar`s and .NET each write another archive.
 - **Modes and links from the unpacked runtime.** Right on macOS and Linux, and wrong on Windows.

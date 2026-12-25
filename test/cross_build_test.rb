@@ -4,6 +4,7 @@ require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/fledge_folder"
 require_relative "support/gem_app_build"
+require_relative "support/git_repos"
 
 # fledge build --target, through real streams: an app for another platform
 # than the computer's, from real gems served over HTTP into fake runtimes.
@@ -109,16 +110,56 @@ class CrossBuildTest < Minitest::Test
     assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
   end
 
-  def test_a_target_fledge_cannot_build_for_here_is_refused_before_anything_is_downloaded
+  # A Windows disk keeps no executable bit and no link, so the archive
+  # takes the runtime's from the runtime, and the project's from git.
+  def test_an_archive_for_linux_made_on_windows_keeps_executable_files_and_links
     root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n")
+    File.write(File.join(root, "start.sh"), "#!/bin/sh\n")
+    File.write(File.join(root, "latest"), "start.sh")
+    FakeRepo.git(root, "init", "--quiet")
+    FakeRepo.git(root, "add", ".")
+    FakeRepo.git(root, "update-index", "--chmod=+x", "start.sh")
+    blob = FakeRepo.git(root, "hash-object", "-w", "latest").strip
+    FakeRepo.git(root, "update-index", "--cacheinfo", "120000,#{blob},latest")
+    linux = Fledge::Platform.find("x86_64-linux")
+    FakeRuntime.write(@runtimes, linux, extra: [Fledge::Entry.symlink("lib/libruby.so", "ruby")])
+
+    out, err, status = cross(root, "x86_64-linux", host: WINDOWS)
+
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
+    members = Fledge::Archive::Headers.read(out.chomp).to_h { |entry| [entry.path.delete_prefix("MyApp-x86_64-linux/"), entry] }
+    assert_equal 0o755, members.fetch("app/start.sh").mode
+    assert_equal 0o644, members.fetch("app/fledge.kdl").mode
+    assert_equal 0o755, members.fetch("MyApp").mode
+    assert_equal [:symlink, "start.sh"], [members.fetch("app/latest").type, members.fetch("app/latest").link]
+    assert_equal [:symlink, "ruby"], [members.fetch("lib/libruby.so").type, members.fetch("lib/libruby.so").link]
+    refute File.symlink?(File.join(@dir, "dist/MyApp-x86_64-linux/lib/libruby.so"))
+    refute_path_exists File.join(@dir, "dist/MyApp-x86_64-linux/app/latest")
+  end
+
+  def test_a_console_app_is_built_for_a_mac_on_windows
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n")
+
+    out, err, status = cross(root, "arm64-darwin", host: WINDOWS)
+
+    assert_equal [0, "#{absolute('dist/MyApp-arm64-darwin.tar.gz')}\n"], [status, out], err
+  end
+
+  # A package is written from the app's folder, which on Windows has lost
+  # what an app for macOS or Linux needs.
+  def test_packages_for_linux_are_refused_on_windows_before_anything_is_downloaded
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"console\"\npackages { rubygems \"my-app\" }\n")
     remove_runtimes
 
-    out, err, status = cross(root, "x86_64-linux", host: "x64-mingw-ucrt")
+    _, err, status = cross(root, "x86_64-linux", host: WINDOWS)
 
-    assert_equal [1, ""], [status, out]
-    assert_equal "fledge build: fledge build can't build for x86_64-linux on x64-mingw-ucrt yet. A Windows computer builds for " \
-      "x64-mingw-ucrt and aarch64-mingw-ucrt, and macOS and Linux also build for the four Linux platforms, and console apps for " \
-      "arm64-darwin.\n", err
+    assert_equal 1, status
+    assert_equal "fledge build: fledge.kdl's packages are written from the app's folder, which keeps no symbolic link or " \
+      "executable file on Windows, so this computer can't write them for x86_64-linux. Take packages out, or build on macOS " \
+      "or Linux.\n", err
     assert_empty @server.requests
   end
 

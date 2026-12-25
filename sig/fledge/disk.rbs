@@ -1,0 +1,13 @@
+module Fledge
+  # What the disk of the computer that builds keeps of a file beside its
+  # bytes: whether it is executable, and where a symbolic link leads. A
+  # macOS or Linux disk keeps both, so this class takes each as it is.
+  class Disk
+    # Whether the build can write a symbolic link into the app's folder.
+    def keeps_links?: () -> bool
+
+    # +entries+, read from +folder+, with each one's mode and link as
+    # they are to ship.
+    def recorded: (String folder, Array[Entry] entries) -> Array[Entry]
+  end
+end

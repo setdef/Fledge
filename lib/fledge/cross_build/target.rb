@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../config"
+require_relative "../disk"
 require_relative "../signing"
 
 module Fledge
@@ -35,7 +37,19 @@ module Fledge
         nil
       end
 
-      # Why +config+, the app's Fledge::Config, can't be built, or +nil+.
+      # The disk the build reads the app's files from: a Windows computer's
+      # keeps neither an executable bit nor a link, which the app has.
+      def disk
+        @host.windows? ? Disk::FromGit.new : Disk.new
+      end
+
+      # Each reason +config+, the app's Fledge::Config, can't be built.
+      def config_problems(config)
+        [config_problem(config), (packages_problem if config.packages && !disk.keeps_links?)]
+      end
+
+      # Why +config+ asks for what the platform's system can't do here, or
+      # +nil+.
       def config_problem(config)
         nil
       end
@@ -49,6 +63,11 @@ module Fledge
       def remedy
         "Lock a build of each for #{platform} if it publishes one (fledge bundle lock --add-platform #{platform}), " \
           "or build the app on #{computer}."
+      end
+
+      private def packages_problem
+        "#{Config::FILE}'s packages are written from the app's folder, which keeps no symbolic link or executable file on " \
+          "Windows, so this computer can't write them for #{platform}. Take packages out, or build on macOS or Linux."
       end
     end
   end

@@ -6,6 +6,11 @@ require_relative "../signing"
 module Fledge
   class CrossBuild
     class Windows < Target # :nodoc:
+      # A Windows app holds no link, and no file it marks executable.
+      def disk
+        Disk.new
+      end
+
       # Why what +options+ asks of signing can't be done: Windows'
       # signing tools and commands run on Windows, where they sign an app
       # for either processor.

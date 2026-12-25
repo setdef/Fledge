@@ -85,7 +85,7 @@ module Fledge
     #            (Fledge::VisualCRuntime.system32).
     # [project] The Fledge::ProjectFiles that says what of the project
     #           ships, its gems' folders with it.
-    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV), project: ProjectFiles.new(app))
+    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV), project: ProjectFiles.new(app), disk: Disk.new)
       @app = app
       @project = project
       @needs = [] # : Array[String]
@@ -94,6 +94,7 @@ module Fledge
       @fetcher = fetcher
       @checkouts = checkouts
       @compiler = compiler
+      @disk = disk
       @system32 = system32
       @project_entries = [] # : Array[Entry]
       @replacing = Set.new # : Set[String]
@@ -632,7 +633,7 @@ module Fledge
       case gem
       when LockedGem then GemPackage.new(@fetcher.fetch(gem))
       when PathGem then path_package(gem)
-      else GitPackage.new(gem, @checkouts.checkout(gem))
+      else GitPackage.new(gem, @checkouts.checkout(gem), disk: @disk)
       end
     end
 
@@ -643,14 +644,14 @@ module Fledge
       return PathPackage.new(gem, left_out: left_out_of(gem), files: project_folder(gem)) if gem.inside
 
       ignored = IgnoredFiles.new(gem.folder).ask
-      PathPackage.new(gem, left_out: -> (path) { ignored.holder(path) })
+      PathPackage.new(gem, left_out: -> (path) { ignored.holder(path) }, files: GemFolder.new(gem.folder, disk: @disk))
     end
 
     # The folder of +gem+, a path gem inside the project, as the project's
     # rules (Fledge::ProjectFiles) leave it: without the folders the app
     # never has, so that nothing reads, cleans, or judges a file of one.
     private def project_folder(gem)
-      @project_folders[gem] ||= GemFolder.new(gem.folder, leave_out: -> (path) { @project.never_ships?(gem.in_project(path)) })
+      @project_folders[gem] ||= GemFolder.new(gem.folder, leave_out: -> (path) { @project.never_ships?(gem.in_project(path)) }, disk: @disk)
     end
 
     # What git ignores in the folder of +gem+, a path gem inside the

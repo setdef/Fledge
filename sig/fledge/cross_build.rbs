@@ -13,6 +13,10 @@ module Fledge
 
     def cross?: () -> bool
 
+    # The Fledge::Disk that says which files of the app are executable or
+    # links.
+    def disk: () -> Disk
+
     # Raises Fledge::Error with every reason that shows before a download
     # why +app+'s build with +options+ can't be made for the target, one
     # a line. +sign_command+ is FLEDGE_SIGN_COMMAND's value, or +nil+.
@@ -33,8 +37,6 @@ module Fledge
     def left_out: (App app) -> String?
 
     private def system: () -> system_target
-
-    private def unsupported: (App app) -> String?
 
     private def option_problems: (CLI::Build::Options options, String? sign_command) -> Array[String?]
 

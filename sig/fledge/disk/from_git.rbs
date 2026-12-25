@@ -1,0 +1,35 @@
+module Fledge
+  class Disk
+    # A Windows disk keeps no executable bit and, for most accounts, no
+    # link, so an app built there for macOS or Linux takes both from git's
+    # index: a file git records as executable is executable, one it records
+    # as a link is a link to what the file holds, and every other file,
+    # tracked or not, is neither.
+    class FromGit < Disk
+      INSTALL: String
+
+      LIST: Array[String]
+
+      EXECUTABLE: String
+
+      LINK: String
+
+      @indexes: Hash[String, Hash[String, String]]
+
+      def initialize: () -> void
+
+      # False: the build writes no link into the app's folder.
+      def keeps_links?: () -> false
+
+      # +entries+, read from +folder+, with each file's mode and link as
+      # git's index records them.
+      def recorded: (String folder, Array[Entry] entries) -> Array[Entry]
+
+      private def as_recorded: (Entry entry, String? mode) -> Entry
+
+      private def index: (String folder) -> Hash[String, String]
+
+      private def listing: (String folder) -> String
+    end
+  end
+end

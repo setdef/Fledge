@@ -65,7 +65,7 @@ module Fledge
     # Reads +gem+ (a Fledge::GitGem) from +checkout+. Raises Fledge::Error
     # when the checkout holds no gemspec of that name, or one of another
     # version than the lockfile's.
-    def initialize(gem, checkout)
+    def initialize(gem, checkout, disk: Disk.new)
       @gem = gem
       @checkout = checkout
       specs = Dir.glob(gem.glob, base: checkout).filter_map do |relative|
@@ -80,7 +80,7 @@ module Fledge
       end
       @gemspec = relative.to_s
       @folder = File.dirname(@gemspec)
-      @files = GemFolder.new(File.join(checkout, @folder))
+      @files = GemFolder.new(File.join(checkout, @folder), disk:)
     end
 
     # The folder Bundler keeps the checkout in (Fledge::GitGem#scope).

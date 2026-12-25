@@ -5,6 +5,7 @@ require "tmpdir"
 require_relative "archive"
 require_relative "cache_tag"
 require_relative "default_contents"
+require_relative "disk"
 require_relative "desktop_entry"
 require_relative "entry"
 require_relative "error"
@@ -154,7 +155,7 @@ module Fledge
     # [fledge] The Fledge an app that sets +build-tools+ gets
     #          (Fledge::Assembly::FledgeTool).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: true
+      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: true, disk: Disk.new
     )
       @app = app
       @bundler = bundler
@@ -163,6 +164,7 @@ module Fledge
       @from = from
       @timestamped = timestamped
       @installers = installers
+      @disk = disk
       @platform = platform
       @runtime = runtime
       @out = out
@@ -478,7 +480,7 @@ module Fledge
     private def runtime_folder(work)
       app_names = [@app.name, *@app.programs.map(&:name)].uniq
       from = @from
-      from ? from.unpack(app_names:, work:) : RuntimeFolder.new(@runtime, platform: @platform, app_names:, work:)
+      from ? from.unpack(app_names:, work:) : RuntimeFolder.new(@runtime, platform: @platform, app_names:, work:, links: @disk.keeps_links?)
     end
 
     # Adds Fledge to the tools folder in +contents+, for an app that sets
@@ -541,7 +543,7 @@ module Fledge
         raise Error, "#{base_name}/#{entry.path} is a symbolic link, which a .zip for Windows cannot hold. Replace it with what it points to."
       end
 
-      entry.write_into(root)
+      entry.write_into(root) unless entry.type == :symlink && !@disk.keeps_links?
       @record.note(root, [entry])
     end
 

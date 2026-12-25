@@ -157,7 +157,7 @@ module Fledge
           @fledge.check if app.config.build_tools
         end
         signing = phone ? nil : signing(options, computer, platform)
-        project = ProjectFiles.new(app, skip: [out_dir(app, options.out)]).ask
+        project = ProjectFiles.new(app, skip: [out_dir(app, options.out)], disk: @cross.disk).ask
         if from then build_from(from.adopt(app), project, from, platform, options.out, signing)
         # A phone's app runs one program: App#main.
         elsif phone then build_project(app.with(programs: [app.main]), project, phone, computer, options.out)
@@ -230,7 +230,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage, fledge: @fledge, installers: @cross.installers?), out_dir, app)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage, fledge: @fledge, installers: @cross.installers?, disk: @cross.disk), out_dir, app)
         end
       end
 
@@ -363,7 +363,7 @@ module Fledge
         fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
         checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
         AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler: @cross.compiler(compiler(runtimes, work)), system32: VisualCRuntime.system32(@env),
-          project:)
+          project:, disk: @cross.disk)
       end
 
       # Makes the build's work folder, where gems compile, in the

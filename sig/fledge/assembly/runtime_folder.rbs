@@ -9,7 +9,9 @@ module Fledge
       @top: String
       @entries: Array[Entry]?
 
-      def initialize: (String path, platform: Platform, app_names: Array[String], work: String, ?only: Array[String]) -> void
+      def initialize: (String path, platform: Platform, app_names: Array[String], work: String, ?only: Array[String], ?links: bool) -> void
+
+      private def link_names: () -> Array[String]
 
       private def members: (Array[String] only) -> Array[String]
 

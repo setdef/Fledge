@@ -23,7 +23,14 @@ module Fledge
       # Why +app+ can't be built on the host, or +nil+.
       def app_problem: (App app) -> String?
 
-      # Why +config+ can't be built, or +nil+.
+      # The disk the build reads the app's files from.
+      def disk: () -> Disk
+
+      # Each reason +config+ can't be built.
+      def config_problems: (Config config) -> Array[String?]
+
+      # Why +config+ asks for what the platform's system can't do here, or
+      # +nil+.
       def config_problem: (Config config) -> String?
 
       # Why the gem in +package+ can't be in the app, or +nil+.
@@ -31,6 +38,8 @@ module Fledge
 
       # What to do about gems that have a #package_problem.
       def remedy: () -> String
+
+      private def packages_problem: () -> String
     end
   end
 end

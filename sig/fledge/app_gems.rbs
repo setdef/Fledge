@@ -26,7 +26,9 @@ module Fledge
     @warnings: Array[String]
     @shipping: ShippedLibraries::AppFiles?
 
-    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: NativeBuild | CrossBuild::Compiler, ?system32: String, ?project: ProjectFiles) -> void
+    @disk: Disk
+
+    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: NativeBuild | CrossBuild::Compiler, ?system32: String, ?project: ProjectFiles, ?disk: Disk) -> void
 
     def app_files: (?force_ruby_platform: bool) -> Hash[String, String]
 

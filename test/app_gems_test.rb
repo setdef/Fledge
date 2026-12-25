@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/git_repos"
 require_relative "support/binaries"
 
 # What a path gem inside the project ships (Fledge::AppGems): the project
@@ -76,11 +77,11 @@ class AppGemsTest < Minitest::Test
     Fledge::PathGem.new(name: "greeter", version: "1.0", folder: File.expand_path(folder, @root), app_path: folder, glob: "{,*,*/*}.gemspec", inside: true)
   end
 
-  def gems(gem, *ignored, compiler: Nothing, bundle: Locked, skip: [])
+  def gems(gem, *ignored, compiler: Nothing, bundle: Locked, skip: [], disk: Fledge::Disk.new)
     app = Fledge::App.new(root: @root, name: "App", gemfile: nil, config: Fledge::Config.none, programs: [])
     @project = Fledge::ProjectFiles.new(app, ignored: Ignored.new(ignored), skip:)
     project = @project
-    Fledge::AppGems.new(app:, bundle: bundle.new(gem), fetcher: nil, checkouts: nil, compiler:, project:)
+    Fledge::AppGems.new(app:, bundle: bundle.new(gem), fetcher: nil, checkouts: nil, compiler:, project:, disk:)
   end
 
   # The run paths of the ELF file +content+.
@@ -121,6 +122,25 @@ class AppGemsTest < Minitest::Test
 
     assert_equal ["Leaving out of greeter 1.0 what git ignores: tmp/. If the gem needs one, list it in its gemspec's files. What its compiled files load ships already"],
       gems.notes
+  end
+
+  # On Windows, whose disk keeps no executable bit, a path gem from
+  # outside the project ships what git records of its files.
+  def test_a_gem_outside_the_project_ships_with_the_modes_git_records
+    folder = File.join(@dir, "greeter")
+    FileUtils.mkdir_p([File.join(folder, "lib"), File.join(folder, "exe")])
+    File.write(File.join(folder, "greeter.gemspec"),
+      "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = ['lib/greeter.rb', 'exe/run'] }\n")
+    File.write(File.join(folder, "lib/greeter.rb"), "")
+    File.write(File.join(folder, "exe/run"), "#!/bin/sh\n")
+    FakeRepo.git(folder, "init", "--quiet")
+    FakeRepo.git(folder, "add", ".")
+    FakeRepo.git(folder, "update-index", "--chmod=+x", "exe/run")
+    gem = Fledge::PathGem.new(name: "greeter", version: "1.0", folder:, app_path: "vendor/cache/greeter", glob: "{,*,*/*}.gemspec", inside: false)
+
+    entries = gems(gem, disk: Fledge::Disk::FromGit.new).for(LINUX, runtime: contents)
+
+    assert_equal 0o755, entries.find { |entry| entry.path.end_with?("greeter/exe/run") }.mode
   end
 
   # A compiled file the developer's Ruby made, say, which the app never

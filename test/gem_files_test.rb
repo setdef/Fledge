@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/git_repos"
 require_relative "support/gems"
 
 # What the linkage check reads of a git or path gem (#gem_files): the
@@ -39,17 +40,26 @@ class GemFilesTest < Minitest::Test
     folder
   end
 
-  def git_package(files:, require_paths: ["lib"])
-    checkout = write(File.join(@dir, "checkout"), files:, require_paths:)
+  def git_package(files:, require_paths: ["lib"], checkout: write(File.join(@dir, "checkout"), files:, require_paths:), **)
     gem = Fledge::GitGem.new(name: "alpha", version: "1.0", uri: "https://example.com/alpha.git", revision: "a" * 40,
       glob: "{,*,*/*}.gemspec", ref: nil, submodules: false)
-    Fledge::GitPackage.new(gem, checkout)
+    Fledge::GitPackage.new(gem, checkout, **)
   end
 
   def path_package(files:, require_paths: ["lib"], **)
     folder = write(File.join(@dir, "alpha"), files:, require_paths:)
     Fledge::PathPackage.new(Fledge::PathGem.new(name: "alpha", version: "1.0", folder:, app_path: "vendor/cache/alpha",
       glob: "{,*,*/*}.gemspec", inside: false), **)
+  end
+
+  def test_a_git_gems_files_ship_with_the_modes_the_disk_records
+    checkout = write(File.join(@dir, "checkout"), files: ["lib/alpha.rb"], require_paths: ["lib"])
+    FakeRepo.git(checkout, "init", "--quiet")
+    FakeRepo.git(checkout, "add", ".")
+    FakeRepo.git(checkout, "update-index", "--chmod=+x", "lib/alpha.rb")
+    package = git_package(files: ["lib/alpha.rb"], checkout:, disk: Fledge::Disk::FromGit.new)
+
+    assert_equal 0o755, package.entries("gems").find { |entry| entry.path.end_with?("lib/alpha.rb") }.mode
   end
 
   def test_a_git_gem_is_judged_by_its_listed_files_and_its_require_paths

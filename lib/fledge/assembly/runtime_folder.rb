@@ -21,11 +21,11 @@ module Fledge
       # +platform+'s app whose programs are named +app_names+: all of it,
       # or with +only+, those of the names in its top folder that it has,
       # such as its launchers and tools.
-      def initialize(path, platform:, app_names:, work:, only: [])
+      def initialize(path, platform:, app_names:, work:, only: [], links: true)
         @path = path
         @platform = platform
         @app_names = app_names
-        unpacked = Archive.unpack(path, into: File.join(work, "runtime"), only: members(only))
+        unpacked = Archive.unpack(path, into: File.join(work, "runtime"), only: members(only), except: links ? [] : link_names)
         tops = Dir.children(unpacked).sort
         raise Error, "#{path} is not a Fledge runtime: it holds both #{tops[0]}/ and #{tops[1]}" if tops.size > 1
 
@@ -34,6 +34,10 @@ module Fledge
 
       # The paths in the archive of the names +only+ in its top folder that
       # it holds.
+      private def link_names
+        Archive::Headers.read(@path).select { |entry| entry.type == :symlink }.map(&:path)
+      end
+
       private def members(only)
         return [] if only.empty?
 

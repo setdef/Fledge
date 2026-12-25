@@ -3,6 +3,7 @@
 require_relative "app"
 require_relative "cache_tag"
 require_relative "config"
+require_relative "disk"
 require_relative "entry"
 require_relative "error"
 require_relative "ignored_files"
@@ -51,10 +52,11 @@ module Fledge
     # [ignored] What git ignores there, a Fledge::IgnoredFiles.
     # [skip] Absolute paths to leave out, such as the folder this build
     #        goes to.
-    def initialize(app, ignored: IgnoredFiles.new(app.root), skip: [])
+    def initialize(app, ignored: IgnoredFiles.new(app.root), skip: [], disk: Disk.new)
       @app = app
       @ignored = ignored
       @skip = skip
+      @disk = disk
       @listed = Paths.new(app.config.ship_ignored || [])
       @note = Note.new
     end
@@ -109,7 +111,7 @@ module Fledge
       needed = Paths.new([*@app.programs.map(&:entry), *@app.bundle_files, *needs])
       found = Entry.walk(@app.root) { |path, full| skip.include?(full) || never_ships?(path) || leave_out?(path, full, needed) }
       check(found)
-      found
+      @disk.recorded(@app.root, found)
     end
 
     # What the last #entries did with the files git ignores, for the person

@@ -3,6 +3,7 @@
 require "fileutils"
 require_relative "app"
 require_relative "cache_tag"
+require_relative "disk"
 require_relative "entry"
 
 module Fledge
@@ -57,9 +58,10 @@ module Fledge
     # Notes +root+, which is walked when first asked about, without a
     # path (relative to the folder) for which +leave_out+ is true, or what
     # lies below it.
-    def initialize(root, leave_out: -> (_path) { false })
+    def initialize(root, leave_out: -> (_path) { false }, disk: Disk.new)
       @root = root
       @leave_out = leave_out
+      @disk = disk
       @read = {} # : Hash[String, String]
     end
 
@@ -243,7 +245,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def entries(paths)
-      Entry.at(root, paths) { |path| read(path) }
+      @disk.recorded(root, Entry.at(root, paths) { |path| read(path) })
     end
 
     # Makes +destination+ a copy of the folder, without git's files or a

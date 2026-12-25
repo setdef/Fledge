@@ -6,6 +6,7 @@ require "stringio"
 require_relative "../support/android"
 require_relative "../support/ios"
 require_relative "../support/phone_builds"
+require_relative "../support/xcode_project"
 require_relative "../../tasks/mobile_parity"
 
 # Phones' projects written whole, with the real mobile runtimes and tools
@@ -21,6 +22,7 @@ class MobileExtensionsProjectTest < Minitest::Test
   include AndroidRequired
   include IOSRequired
   include PhoneBuilds
+  include XcodeProjectFile
 
   # fledge ios project ships native_phone's C and C++ extension as a
   # library the build phase makes a framework of, as it does each of
@@ -39,9 +41,10 @@ class MobileExtensionsProjectTest < Minitest::Test
     gem = File.join(project, "fledge", "app", "gems", "adder", "lib", "adder")
     refute_path_exists File.join(gem, "adder.rb")
     refute_path_exists File.join(gem, "adder.bundle")
-    yml = File.read(File.join(project, "fledge-spec.yml"))
-    refute_includes yml, "FledgeExtensions"
-    assert_includes yml, 'OTHER_LDFLAGS: ["$(inherited)","-Wl,-stack_size,0x4000000"]', "the library links the C++ runtime itself"
+    pbxproj = File.read(File.join(project, "NativePhone.xcodeproj", "project.pbxproj"))
+    refute_includes pbxproj, "FledgeExtensions"
+    assert_equal ["$(inherited)", "-Wl,-stack_size,0x4000000"], xcode_settings(pbxproj, "NativePhone").fetch("Debug").fetch("OTHER_LDFLAGS"),
+      "the library links the C++ runtime itself"
     assert_ios_library(project, name, "app/gems/adder/lib/adder/adder.bundle", "_Init_adder")
     marks = Dir.glob(File.join(project, "fledge", "lib", "ruby", "gems", "*", "**", "gem.build_complete"))
     assert_empty marks, "a path gem needs no mark, as on a desktop"

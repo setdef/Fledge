@@ -29,6 +29,15 @@ class PinWatchBuildToolsRevisionTest < Minitest::Test
     assert_equal REVISION, rule.revision(body)
   end
 
+  # v1.0.0's workflow gathers rubies that earlier runs built, and checks
+  # the builder out instead of calling its rubies workflow.
+  def test_a_workflow_that_checks_the_builder_out_names_the_commit_it_checks_out
+    body = "        with:\n          repository: outfit-rb/build-tools\n          ref: #{REVISION}\n" \
+      "    uses: outfit-rb/build-tools/.github/workflows/ruby-issues.yml@#{'2' * 40}\n"
+
+    assert_equal REVISION, rule.revision(body)
+  end
+
   def test_a_workflow_that_calls_it_twice_at_one_commit_names_one
     assert_equal REVISION, rule.revision(workflow(REVISION, REVISION))
   end

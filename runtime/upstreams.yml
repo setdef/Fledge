@@ -249,7 +249,7 @@ watched:
     build_tools:
       pin: outfit-build-tools
       workflow: https://raw.githubusercontent.com/outfit-rb/builds/v{version}/.github/workflows/ci.yml
-      uses: 'outfit-rb/build-tools/\.github/workflows/rubies\.yml@(\h{40})'
+      uses: '(?:outfit-rb/build-tools/\.github/workflows/rubies\.yml@|repository: outfit-rb/build-tools\s+ref: )(\h{40})'
       archive: https://github.com/outfit-rb/build-tools/archive/{revision}.tar.gz
     names: [Outfit's rubies]
     also:

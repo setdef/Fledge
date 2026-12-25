@@ -21,14 +21,14 @@ class PinWatch
   #   source = PinWatch::SourceRevision.from(entry)
   #   source.revision(File.read("ruby-4.1.0.macos.spdx.json")) # => "30054fe83a"
   #   source.archive_url("30054fe83a") # => "https://github.com/ruby/ruby/archive/30054fe83a.tar.gz"
-  class SourceRevision < Data.define(:pin, :from, :archive, :package, :named, :bundler, :examples)
+  class SourceRevision < Data.define(:pin, :from, :archive, :package, :named, :bundler, :lockfiles)
     # The source +entry+, an entry of runtime/upstreams.yml, names; nil
     # for an upstream that names none.
     def self.from(entry)
       rule = entry["source"] or return nil
 
       new(pin: rule.fetch("pin"), from: rule.fetch("from"), archive: rule.fetch("archive"), package: Regexp.new(rule.fetch("package")),
-        named: Regexp.new(rule.fetch("named")), bundler: Bundled.from(rule.fetch("bundler")), examples: Examples.from(rule.fetch("examples")))
+        named: Regexp.new(rule.fetch("named")), bundler: Bundled.from(rule.fetch("bundler")), lockfiles: Lockfiles.from(rule.fetch("lockfiles")))
     end
 
     # The URLs of the SBOMs of the platforms of the pin +from+ names in
@@ -54,19 +54,19 @@ class PinWatch
       raise Error, "#{url} is no SBOM: #{e.message}"
     end
 
-    # The examples' lockfiles, which lock gems the release's rubies carry,
-    # bundled or default, so that each app builds with the runtimes it
-    # ships with: +package+ finds a gem's name in the name of an SBOM's
-    # package, +lockfiles+ is the glob of the lockfiles, and +gem+ the URL
+    # The lockfiles that lock gems the release's rubies carry, bundled or
+    # default, so that each app builds with the runtimes it ships with:
+    # +package+ finds a gem's name in the name of an SBOM's package, +glob+
+    # is the glob of the lockfiles, and +gem+ the URL
     # of what RubyGems.org's API answers for a release of a gem, with
     # {name} and {version}.
     #
-    #   examples = PinWatch::SourceRevision::Examples.from(entry["source"]["examples"])
-    #   examples.gem_url("fiddle", "1.1.9") # => "https://rubygems.org/api/v2/rubygems/fiddle/versions/1.1.9.json"
-    class Examples < Data.define(:package, :lockfiles, :gem)
-      # The rule +rule+, the examples of a source in runtime/upstreams.yml.
+    #   lockfiles = PinWatch::SourceRevision::Lockfiles.from(entry["source"]["lockfiles"])
+    #   lockfiles.gem_url("fiddle", "1.1.9") # => "https://rubygems.org/api/v2/rubygems/fiddle/versions/1.1.9.json"
+    class Lockfiles < Data.define(:package, :glob, :gem)
+      # The rule +rule+, the lockfiles of a source in runtime/upstreams.yml.
       def self.from(rule)
-        new(package: Regexp.new(rule.fetch("package")), lockfiles: rule.fetch("lockfiles"), gem: rule.fetch("gem"))
+        new(package: Regexp.new(rule.fetch("package")), glob: rule.fetch("glob"), gem: rule.fetch("gem"))
       end
 
       # The URL of the record of the release +version+ of the gem +name+.

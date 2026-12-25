@@ -42,14 +42,14 @@ class PinWatchSourceRevisionTest < Minitest::Test
     assert_includes assert_raises(PinWatch::Error) { source.revision("{}") }.message, "is no SBOM"
   end
 
-  def test_an_sbom_that_cant_be_read_lists_no_gems_for_the_examples
-    error = assert_raises(PinWatch::Error) { source.examples.carried({ "its.spdx.json" => "Not Found" }) }
+  def test_an_sbom_that_cant_be_read_lists_no_gems_for_the_lockfiles
+    error = assert_raises(PinWatch::Error) { source.lockfiles.carried({ "its.spdx.json" => "Not Found" }) }
 
     assert_includes error.message, "its.spdx.json is no SBOM"
   end
 
   def test_a_record_of_a_release_that_cant_be_read_is_refused
-    error = assert_raises(PinWatch::Error) { source.examples.release("Not Found", "its.json") }
+    error = assert_raises(PinWatch::Error) { source.lockfiles.release("Not Found", "its.json") }
 
     assert_includes error.message, "its.json is no record of a release"
   end

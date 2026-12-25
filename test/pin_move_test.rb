@@ -1070,7 +1070,7 @@ class PinMoveTest < Minitest::Test
   end
 
   def test_sboms_that_list_two_versions_of_a_gem_move_nothing
-    rule = PinWatch::Upstream.from("outfit", entries.fetch("outfit")).source.examples
+    rule = PinWatch::Upstream.from("outfit", entries.fetch("outfit")).source.lockfiles
     listed = [outfit_sbom(OUTFIT_NEW_REVISION, gems: { "fiddle (bundled gem)" => "1.1.9" }), outfit_sbom(OUTFIT_NEW_REVISION, gems: { "fiddle (bundled gem)" => "1.2.0" })]
 
     error = assert_raises(PinWatch::Error) { rule.carried({ "one" => listed.first, "two" => listed.last }) }

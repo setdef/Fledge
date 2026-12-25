@@ -48,15 +48,13 @@ class WorkflowPinWatchTest < Minitest::Test
 
   # mise gives a variable that names a tool's folder only once the tool
   # is installed, and the move's checks read a Mac's ruby with the LLVM
-  # that FLEDGE_LLVM names (tasks/pin_check.rb).
-  def test_the_watch_takes_the_environment_once_every_tool_is_installed
-    steps = job("watch").fetch("steps")
-    setup = steps.index { |each| each["run"] == "mise run setup" }
-    environment = steps.rindex { |each| each["uses"].to_s.start_with?("jdx/mise-action@") }
-    moves = steps.index { |each| each["run"] == ".github/scripts/pin-watch.sh" }
+  # that FLEDGE_LLVM names (tasks/pin_check.rb). The script installs every
+  # tool when it names none, and test/workflow_mise_install_test.rb puts
+  # the step that takes their environment right after it.
+  def test_the_watch_installs_every_tool_before_it_takes_their_environment
+    installs = job("watch").fetch("steps").filter_map { |each| each["run"] if each["run"].to_s.include?("mise-install.sh") }
 
-    assert_operator setup, :<, environment
-    assert_operator environment, :<, moves
+    assert_equal [".github/scripts/mise-install.sh"], installs
   end
 
   private def job(name)

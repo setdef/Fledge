@@ -1,6 +1,6 @@
 #!/bin/sh
 # Written by fledge ios project, again each time: the build phase "Copy Ruby
-# and the app" of fledge-spec.yml, which Xcode runs through /bin/sh. It
+# and the app" of the app's Xcode project, which Xcode runs through /bin/sh. It
 # copies Ruby and the app into the app's fledge/ folder, and makes the
 # frameworks iOS loads Ruby's and the gems' libraries from, since iOS loads
 # compiled code only from an app's executable and frameworks.

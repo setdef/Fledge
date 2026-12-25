@@ -1,13 +1,14 @@
 # Phone projects
 
-This part writes a phone's app as a project its platform's tools build: an Xcode project for iOS, through XcodeGen, and a Gradle project for Android. It compiles each gem's extension for the phone's targets, links the results into the project, and, for the phones' `run` commands, builds the project, installs it on a Simulator or device, and follows its log. [Phone runtimes](phone-runtimes.md) maps the runtimes it places in the project; [Ruby on a phone](../../explanation/phones.md) explains the shape to users.
+This part writes a phone's app as a project its platform's tools build: an Xcode project for iOS, and a Gradle project for Android. It compiles each gem's extension for the phone's targets, links the results into the project, and, for the phones' `run` commands, builds the project, installs it on a Simulator or device, and follows its log. [Phone runtimes](phone-runtimes.md) maps the runtimes it places in the project; [Ruby on a phone](../../explanation/phones.md) explains the shape to users.
 
 ## The pieces
 
 | Piece | Role |
 | - | - |
 | `MobileProject` | the shared steps: copy the template, place the runtime, the app, the gems, and the extensions, lay the host over it, fill the marks, place the icons, and finish |
-| `MobileProject::IOS` | places Outfit's XCFramework, Fledge's C, and the gems' libraries, and runs XcodeGen |
+| `MobileProject::IOS` | places Outfit's XCFramework, Fledge's C, and the gems' libraries, and has the Xcode project written |
+| `MobileProject::IOSXcodeProject`, `MobileProject::IOSXcodeGen` | the two writers of the Xcode project: Fledge's from `templates/ios_xcodeproj`, and XcodeGen's for a host with a `project.yml`, after the checks of that file ([The Xcode project](#the-xcode-project)) |
 | `MobileProject::Android` | places the runtime's AAR and Ruby's tree, places the gems' extensions as native libraries under `jniLibs`, and checks the result |
 | `MobileProject::Host`, `MobileProject::GemHost` | the files an app has in place of Fledge's, in a folder of the project or of a gem the app locks: whether the folder may be used, what a message calls it, and the copy over the project |
 | `IOSLibraries` | names each framework a gem's extension or library for FFI becomes, and writes the libraries of each slice with their list |
@@ -19,6 +20,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 | `Linking`, `Library`, `FfiLibrary`, `ForeignLibrary`, `LeftFiles`, `BuiltFor`, `HostGems`, `NDK`, `Sources`, `Runner` | link flags and carried shared libraries; what was built, a static library from outside a gem made dynamic among it; files builds left; what a library was built for; gems a Rakefile needs on the host; finding the NDK; unpacking a package's source; running commands with a clean environment |
 | `PhoneRun`, `PhoneRun::IOS`, `PhoneRun::Android` | build the debug app, install it, launch it, and print its log until the host logs the program's exit status |
 | `lib/fledge/templates/ios`, `templates/android` | the template projects, with `@@NAME@@` marks |
+| `lib/fledge/templates/ios_xcodeproj` | the Xcode project file and its scheme, apart from the folder that is copied whole, so that they are no path a host replaces |
 
 ## Writing a project
 
@@ -29,7 +31,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 3. Place the extensions and the libraries for FFI, each a file of its own: on Android, in `jniLibs`, listed in `fledge.links`; on iOS, in `Libraries/SLICE/`, with a list in `outfit.links`' form, for the build phase.
 4. Write `fledge.cfg` and copy the notices into `fledge`, then the app's entries, the gems, and the files the builds left, as on a desktop.
 5. Lay the host folder over the project, fill the marks in the template files, and place the icons.
-6. Finish: on iOS, check that a host's `project.yml` keeps Fledge's lists and mappings, lists no `FledgeRuby.xcframework`, and embeds Ruby, and run XcodeGen; on Android, judge every native library's needs and the packaging setting, and refuse the project with every problem at once.
+6. Finish: on iOS, write the Xcode project ([The Xcode project](#the-xcode-project)); on Android, judge every native library's needs and the packaging setting, and refuse the project with every problem at once.
 
 ## A host's files
 
@@ -61,6 +63,19 @@ The spellings weighed, each against what the schema can state, since [the schema
 - **Nodes in `host`'s braces** (`host { gem "cool_views"; path "phone/ios" }`): the schema has the same gap, in more lines.
 - **One string for both** (`host "cool_views:phone/ios"`): Fledge would have a syntax of its own to parse and to refuse, and a folder's name may hold a colon.
 - **A node of its own** (`host-gem`): two nodes would say one thing, with a rule between them that a schema can't state.
+
+## The Xcode project
+
+An iOS project's Xcode project comes from one of two writers. For an app whose host has no `project.yml`, `IOSXcodeProject` fills a project file and a scheme from templates. Little differs from one app to the next: its name, identifier, version, build number, icon, and linker's flags. The project takes in `Host/` and `FledgeRuby/` as synchronized folders, so Xcode compiles or copies whatever is in them, and a file a host adds under `Host/` needs no entry. `Info.plist`, the module map, and the list of exported names are exceptions to their folders, since Xcode would otherwise copy them into the app. Synchronized folders take Xcode 16 or later.
+
+For an app whose host has a `project.yml`, `IOSXcodeGen` checks that file and runs XcodeGen, which merges it over `fledge-spec.yml`. So the settings of `fledge-spec.yml` and of the template are two descriptions of one app, and a change to one changes the other. A test on a computer with XcodeGen fails when the two give the app's targets other settings.
+
+The options weighed, against a developer writing the project on Linux or Windows with nothing to install, the same bytes from the same input on every system (#595), and an existing host's `project.yml` still working:
+
+- **A project file and scheme filled from templates, with XcodeGen only for a host that has a `project.yml`,** chosen: it needs Ruby alone, gives the same bytes everywhere, and leaves such a host's build as it was. Fledge follows Xcode's file format.
+- **XcodeGen for every app:** it publishes a binary for macOS alone.
+- **The [xcodeproj](https://github.com/CocoaPods/Xcodeproj) gem:** it brings eight gems, one of them with a C extension; it gives other bytes each time it writes the same project, unless Fledge replaces how it makes identifiers; it writes CR LF on Windows; and Fledge would have to list, by kind, every file a host adds.
+- **A merger of a host's `project.yml` into the template:** Fledge would repeat XcodeGen's merge and its reading of the whole spec.
 
 ## Compiling extensions
 
@@ -134,7 +149,7 @@ The phones' `run` command builds the project with the developer's program as its
 - **A Windows computer's Ruby is mingw's, and its mkmf thinks it builds for Windows.** `NDK` and the shim put right what that and the computer change, each from the computer's `Platform`, given in, so that every branch runs on every system: the compiler is `clang.exe` told its target, since the NDK's script for each target needs a shell; `strip` is a copy of `llvm-strip.exe`, since not every account may make a link; the NDK's `make` is last on `PATH`, so that one already there is used (it runs a recipe without `sh` only when that is a plain program and arguments, so a folder with a space in its name, which mkmf escapes for a shell, needs one, as does Cargo's build, whose `cp` is a shell's); mkmf's programs end in `.exe`, or its checks find no compiler; CMake writes Makefiles, since its choice on Windows is Microsoft's tools, which take no NDK toolchain file; and `$mingw` is off where mkmf writes the Makefile, or every object depends on a `ruby/win32.h` that a phone lacks.
 - **The Android host must keep legacy packaging.** Without `useLegacyPackaging = true`, Android keeps native libraries in the APK, and Ruby's extensions, which load by path, can't load. `AndroidPackaging` reads the host's `build.gradle`, ignoring comments and the `dex` block, and refuses one that drops it.
 - **The template is a contract with the runtime.** The hosts call the embedding API by name (`fledge_ruby_run_app`, `FledgeRuby.startAppOnMainThread`), and the project scripts copy the runtime into the app by its folder names. A change to either side changes both.
-- **A target that embeds `FledgeRuby` embeds `OutfittedRuby.xcframework` too.** `FledgeRuby.framework` links `OutfittedRuby.framework`, so an app that embeds the first without the second stops as it starts, with iOS's loader naming `OutfittedRuby` as the missing library. `MobileProject::IOS#finish` refuses such a `project.yml`, and says what to add, as it refuses one that lists `FledgeRuby.xcframework`, as a host's copy of a template from before FledgeRuby was a target does. Keeping such a host working would mean building that XCFramework into the runtime for good.
+- **A target that embeds `FledgeRuby` embeds `OutfittedRuby.xcframework` too.** `FledgeRuby.framework` links `OutfittedRuby.framework`, so an app that embeds the first without the second stops as it starts, with iOS's loader naming `OutfittedRuby` as the missing library. `IOSXcodeGen` refuses such a `project.yml`, and says what to add, as it refuses one that lists `FledgeRuby.xcframework`, as a host's copy of a template from before FledgeRuby was a target does. Keeping such a host working would mean building that XCFramework into the runtime for good.
 - **Every phone program runs on the main thread** (ADR 105). The templates' hosts never choose a thread by `kind`.
 
 ## What this part doesn't do

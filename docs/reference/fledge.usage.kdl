@@ -181,7 +181,7 @@ cmd "bundle" effect="write" unknown_flags="value" disable_help_flag=#true help="
 
 cmd "ios" subcommand_required=#true help="Write or run the app for iPhone and iPad" {
     long_help """
-        An iOS app's project is written on a Mac with Apple silicon, with XcodeGen on PATH, and built with Xcode.
+        An iOS app's project is written on a Mac with Apple silicon and built with Xcode 16 or later. An app whose host has a project.yml needs XcodeGen on PATH to write it.
         """
 
     after_help "Run fledge ios --help for more."

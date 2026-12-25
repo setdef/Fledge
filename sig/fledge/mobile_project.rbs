@@ -17,6 +17,8 @@ module Fledge
     @gem_folders: Hash[String, String]
     @project: ProjectFiles
 
+    def self.filled: (String text, Hash[String, String] values) -> String
+
     def self.for: (MobilePlatform platform) -> (singleton(MobileProject::IOS) | singleton(MobileProject::Android))
 
     def initialize: (app: App, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?extensions: MobileExtensions?, ?host: Host?, ?bundler: String?, ?log: CLI::_Output?, ?gem_folders: Hash[String, String], ?project: ProjectFiles) -> void

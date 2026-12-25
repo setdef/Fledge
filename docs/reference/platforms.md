@@ -117,7 +117,7 @@ The runtime brings the rest: Fledge's launchers and NSIS.
 
 ### iOS
 
-A Mac with Apple silicon, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH`. For a Rust extension, Rust with the `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets.
+A Mac with Apple silicon and Xcode 16 or later, and, for an app whose host has a `project.yml`, [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH`. For a Rust extension, Rust with the `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets.
 
 ### Android
 

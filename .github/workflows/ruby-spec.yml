@@ -265,14 +265,6 @@ jobs:
           sudo xcode-select -s "/Applications/Xcode_$xcode.app"
           xcrun simctl list runtimes
 
-      # XcodeGen writes the app's Xcode project in fledge ios project, as a
-      # developer installs it; pinned by SHA-256.
-      - name: Install XcodeGen
-        run: |
-          archive=$(ruby .github/scripts/fetch_pin.rb mobile xcodegen)
-          unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
-          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
-
       # Fledge's own gems, without its development group's, which read the
       # fledge.kdl of the project ruby_spec.rb writes.
       - name: Install Fledge's gems

@@ -439,7 +439,7 @@ jobs:
   # against its SHA256SUMS, and write the projects of examples/hello and
   # test/fixtures/mobile_app, which each system's own tools then build, as a
   # developer builds them: xcodebuild for the iOS Simulator, unsigned,
-  # with XcodeGen installed as the README says; and each project's Gradle
+  # with nothing installed to write the project; and each project's Gradle
   # wrapper, with the runner's Android SDK.
   installed-mobile:
     name: Install, and build phones' projects (${{ matrix.phone }})
@@ -499,17 +499,11 @@ jobs:
           version: 2026.11.10
           install: false
 
-      - name: Select the pinned Xcode, and install XcodeGen, pinned by SHA-256
+      - name: Select the pinned Xcode
         if: matrix.phone == 'ios'
         run: |
           xcode=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "xcode")')
           sudo xcode-select -s "/Applications/Xcode_$xcode.app"
-          url=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "xcodegen", "url")')
-          sha256=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "xcodegen", "sha256")')
-          curl -fsSL --retry 5 --retry-delay 5 --retry-connrefused -o "$RUNNER_TEMP/xcodegen.zip" "$url"
-          echo "$sha256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
-          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Use Java 21
         if: matrix.phone == 'android'

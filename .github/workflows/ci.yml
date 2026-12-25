@@ -645,9 +645,9 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File .github/scripts/make-test-identity.ps1
 
-      # XcodeGen writes each app's Xcode project in fledge ios project, as a
-      # developer installs it, pinned by SHA-256. It goes in before the
-      # tests, which write iOS projects, and FLEDGE_REQUIRE_XCODEGEN makes a
+      # XcodeGen writes the Xcode project of a host with a project.yml in
+      # fledge ios project, as a developer installs it, pinned by SHA-256.
+      # It goes in before the tests, which write such projects, and FLEDGE_REQUIRE_XCODEGEN makes a
       # test that finds none fail instead of skip, so a Mac that cannot
       # install it fails its leg.
       - name: Install XcodeGen (arm64-darwin)

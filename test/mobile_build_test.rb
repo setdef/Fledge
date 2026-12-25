@@ -226,7 +226,7 @@ class MobileBuildTest < Minitest::Test
     assert_equal 0, build("android", root, host: "arm64-darwin-24").last
   end
 
-  def test_an_ios_project_is_xcodegens_with_the_slices_ruby_and_the_apps_icon
+  def test_an_ios_project_is_written_with_the_slices_ruby_and_the_apps_icon_and_needs_no_xcodegen
     root = script_app(<<~KDL, icons: [Fledge::Icon::IOS])
       name "My App"
       identifier "com.example.MyApp"
@@ -234,47 +234,69 @@ class MobileBuildTest < Minitest::Test
       icon "icons/app"
     KDL
 
-    out, err, status = build("ios", root, host: "arm64-darwin-24")
+    out, err, status = without_xcodegen { build("ios", root, host: "arm64-darwin-24") }
 
     project = File.join(@dir, "dist", "My App-ios")
-    unless xcodegen?
-      assert_equal 1, status
-      assert_match(/\Afledge ios project: fledge could not run xcodegen \(.*\)\. Install XcodeGen/, err)
-      return refute_path_exists(project)
-    end
-
     assert_equal [0, "#{absolute('dist/My App-ios')}\n", ""], [status, out, err]
-    assert_path_exists File.join(project, "My App.xcodeproj/project.pbxproj")
-    assert_equal({ "include" => ["fledge-spec.yml"] }, YAML.safe_load_file(File.join(project, "project.yml")))
-    spec = YAML.safe_load_file(File.join(project, "fledge-spec.yml"))
-    assert_equal "My App", spec.fetch("name")
-    settings = spec.dig("targets", "My App", "settings", "base")
-    assert_equal ["My App", "com.example.MyApp", "1.2.3", "1.2.3", "AppIcon"],
-      settings.values_at("PRODUCT_NAME", "PRODUCT_BUNDLE_IDENTIFIER", "MARKETING_VERSION", "CURRENT_PROJECT_VERSION",
-        "ASSETCATALOG_COMPILER_APPICON_NAME")
+    %w[Debug Release].each do |configuration|
+      settings = app_settings(project, "My App").fetch(configuration)
+      assert_equal ["My App", "com.example.MyApp", "1.2.3", "1.2.3", "AppIcon"],
+        settings.values_at("PRODUCT_NAME", "PRODUCT_BUNDLE_IDENTIFIER", "MARKETING_VERSION", "CURRENT_PROJECT_VERSION",
+          "ASSETCATALOG_COMPILER_APPICON_NAME")
+    end
     assert_equal "PNG 1024", File.read(File.join(project, "Host/Assets.xcassets/AppIcon.appiconset/AppIcon.png"))
     assert_path_exists File.join(project, "Host/PrivacyInfo.xcprivacy")
     assert_equal "# stdlib\n", File.read(File.join(project, "OutfittedRuby.xcframework/ios-arm64-simulator/lib/ruby/stdlib.rb"))
     assert_equal "puts 'hi'\n", File.read(File.join(project, "fledge/app/main.rb"))
     assert_equal "# Written by fledge ios project: what this app's program runs.\n", File.read(File.join(project, "fledge/fledge.cfg")).lines.first
     refute_path_exists File.join(project, "fledge/lib"), "the build copies each slice's Ruby, so ROOT holds none of its own"
-    assert_equal "/bin/sh \"$PROJECT_DIR/fledge-frameworks.sh\"", spec.dig("targets", "My App", "postCompileScripts", 0, "script")
     assert_includes File.read(File.join(project, "fledge-frameworks.sh")), "ditto \"$ruby/include\" \"$root/include\"\n", "mkmf finds Ruby's headers"
     assert_path_exists File.join(project, "FledgeRuby/fledge_ruby.c"), "the project compiles Fledge's C"
-    assert_equal "framework", spec.dig("targets", "FledgeRuby", "type")
+    pbxproj = File.read(File.join(project, "My App.xcodeproj/project.pbxproj"))
+    assert_includes pbxproj, 'shellScript = "/bin/sh \\"$PROJECT_DIR/fledge-frameworks.sh\\"";'
+    assert_equal %w[FledgeRuby Host], pbxproj.scan(/isa = PBXFileSystemSynchronizedRootGroup;.*?path = (\w+);/m).flatten.sort
+    refute_path_exists File.join(project, "project.yml"), "nothing reads XcodeGen's spec"
+    refute_path_exists File.join(project, "fledge-spec.yml")
+  end
+
+  def test_an_ios_projects_file_names_only_objects_it_holds
+    root = script_app("identifier \"com.example.Hello\"\n")
+
+    _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+    assert_equal 0, status, err
+    pbxproj = read("dist/Hello-ios/Hello.xcodeproj/project.pbxproj")
+    held = xcode_objects(pbxproj).keys
+    assert_empty pbxproj.scan(/\b\h{24}\b/).uniq - held
+    scheme = read("dist/Hello-ios/Hello.xcodeproj/xcshareddata/xcschemes/Hello.xcscheme")
+    assert_empty scheme.scan(/BlueprintIdentifier = "(\h{24})"/).flatten - held
+  end
+
+  # The project file quotes a name as JSON does, and the scheme as XML
+  # does.
+  def test_an_ios_apps_name_is_quoted_in_its_project_and_scheme
+    root = script_app(%(identifier "com.example.Hello"\nname "Caf\u00e9's $M & Co"\n))
+
+    _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+    assert_equal 0, status, err
+    name = "Caf\u00e9's $M & Co"
+    project = File.join(@dir, "dist", "#{name}-ios")
+    assert_equal name, app_settings(project, name).fetch("Debug").fetch("PRODUCT_NAME")
+    scheme = File.read(File.join(project, "#{name}.xcodeproj/xcshareddata/xcschemes/#{name}.xcscheme"), encoding: Encoding::UTF_8)
+    assert_includes scheme, "BuildableName = \"Caf\u00e9&apos;s $M &amp; Co.app\""
   end
 
   # CURRENT_PROJECT_VERSION is the app's CFBundleVersion, which the App
   # Store compares: the project's build, or else the version's numbers,
   # while MARKETING_VERSION, which a person sees, stays the version's.
   def test_an_ios_apps_build_number_is_its_current_project_version
-    needs_xcodegen
     root = script_app(%(identifier "com.example.MyApp"\nversion "1.2.3"\nbuild "1.2.417"\n))
 
     _, err, status = build("ios", root, host: "arm64-darwin-24")
 
     assert_equal 0, status, err
-    settings = YAML.safe_load_file(File.join(@dir, "dist", "Hello-ios", "fledge-spec.yml")).dig("targets", "Hello", "settings", "base")
+    settings = app_settings(File.join(@dir, "dist", "Hello-ios"), "Hello").fetch("Release")
     assert_equal %w[1.2.3 1.2.417], settings.values_at("MARKETING_VERSION", "CURRENT_PROJECT_VERSION")
   end
 
@@ -282,28 +304,60 @@ class MobileBuildTest < Minitest::Test
   # ruby main.rb, so every app's main thread has the 64 MB stack Ruby
   # had on a thread of its own, and the project switches nothing by kind.
   def test_every_ios_apps_main_thread_has_rubys_stack_whatever_its_kind
-    needs_xcodegen
     settings = %w[console windowed].map do |kind|
       root = script_app("identifier \"com.example.Hello\"\nkind #{kind}\n")
       _, err, status = build("ios", root, host: "arm64-darwin-24")
       assert_equal 0, status, err
-      base = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/fledge-spec.yml")).dig("targets", "Hello", "settings", "base")
+      base = app_settings(File.join(@dir, "dist/Hello-ios"), "Hello").fetch("Debug")
       FileUtils.rm_rf(File.join(@dir, "dist"))
       base.values_at("GCC_PREPROCESSOR_DEFINITIONS", "OTHER_LDFLAGS", "ENABLE_DEBUG_DYLIB")
     end
-    assert_equal [[nil, ["$(inherited)", "-Wl,-stack_size,0x4000000"], false]] * 2, settings
+    assert_equal [[nil, ["$(inherited)", "-Wl,-stack_size,0x4000000"], "NO"]] * 2, settings
   end
 
   def test_an_ios_app_without_an_icon_has_no_asset_catalog
-    needs_xcodegen
     root = script_app("identifier \"com.example.Hello\"\n")
 
     _, err, status = build("ios", root, host: "arm64-darwin-24")
 
     assert_equal 0, status, err
     refute_path_exists File.join(@dir, "dist/Hello-ios/Host/Assets.xcassets")
-    assert_equal "", YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/fledge-spec.yml")).dig("targets", "Hello", "settings", "base",
-      "ASSETCATALOG_COMPILER_APPICON_NAME")
+    assert_equal "", app_settings(File.join(@dir, "dist/Hello-ios"), "Hello").fetch("Debug").fetch("ASSETCATALOG_COMPILER_APPICON_NAME")
+  end
+
+  # XcodeGen writes the project of a host with a project.yml, from Fledge's
+  # spec; the two ways must build one app, so their settings are the same.
+  def test_an_ios_projects_settings_are_the_ones_xcodegen_writes_from_fledges_spec
+    needs_xcodegen
+    root = script_app("identifier \"com.example.Hello\"\nicon \"icons/app\"\nios {\n    host \"host/ios\"\n}\n", icons: [Fledge::Icon::IOS])
+    host_files(root, "host/ios", { "project.yml" => "include: [fledge-spec.yml]\n" })
+    written = [["host/ios", "#{root}/fledge.kdl"], [nil, nil]].map do |host, _|
+      File.write(File.join(root, "fledge.kdl"), "identifier \"com.example.Hello\"\nicon \"icons/app\"\n") unless host
+      _, err, status = build("ios", root, host: "arm64-darwin-24")
+      assert_equal 0, status, err
+      project = File.join(@dir, "dist/Hello-ios")
+      %w[Hello FledgeRuby].map { |target| app_settings_of(project, target) }.tap { FileUtils.rm_rf(File.join(@dir, "dist")) }
+    end
+
+    assert_equal(*written)
+  end
+
+  # The settings of the project's two configurations and of +target+'s,
+  # less the folder of an XCFramework that XcodeGen adds to the search for
+  # frameworks, which Xcode needs no more than the XCFramework's reference.
+  private def app_settings_of(project, target)
+    xcode_settings(File.read(File.join(project, "Hello.xcodeproj/project.pbxproj")), target)
+      .transform_values { |settings| settings.except("FRAMEWORK_SEARCH_PATHS") }
+  end
+
+  # Runs the block with no xcodegen on PATH.
+  private def without_xcodegen
+    path = ENV.fetch("PATH")
+    ENV["PATH"] = path.split(File::PATH_SEPARATOR).reject { |folder| File.executable?(File.join(folder, "xcodegen")) }
+      .join(File::PATH_SEPARATOR)
+    yield
+  ensure
+    ENV["PATH"] = path
   end
 
   def test_a_phones_gems_are_pure_ruby_set_up_by_bundler_with_force_ruby_platform
@@ -1123,10 +1177,8 @@ class MobileBuildTest < Minitest::Test
       Fledge::Command.define_singleton_method(:run, run)
     end
 
-    dependencies = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "dependencies")
-
-    assert_equal ["xcodegen"], tools
-    assert_equal [{ "target" => "FledgeRuby", "embed" => true }, { "framework" => "OutfittedRuby.xcframework", "embed" => true }], dependencies
+    assert_empty tools
+    assert_equal ["$(inherited)", "-Wl,-stack_size,0x4000000"], app_settings(project, "Hello").fetch("Debug").fetch("OTHER_LDFLAGS")
     lists = Dir.glob("*/*", base: File.join(project, "Libraries")).sort
     assert_equal %w[ios-arm64-simulator/fledge.links ios-arm64/fledge.links], lists
     assert_equal ["", ""], lists.map { |list| File.read(File.join(project, "Libraries", list)) }
@@ -1147,8 +1199,7 @@ class MobileBuildTest < Minitest::Test
       assert_equal "#{name}\t#{path}\n", File.read(File.join(project, "Libraries", slice, "fledge.links"))
     end
     assert_empty Dir.glob(File.join(project, "**", "*"), File::FNM_DOTMATCH).select { |file| File.symlink?(file) }
-    flags = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "settings", "base", "OTHER_LDFLAGS")
-    assert_equal ["$(inherited)", "-Wl,-stack_size,0x4000000"], flags
+    assert_equal ["$(inherited)", "-Wl,-stack_size,0x4000000"], app_settings(project, "Hello").fetch("Debug").fetch("OTHER_LDFLAGS")
   end
 
   # A library from outside the gems, which the app's host may call, is
@@ -1160,7 +1211,7 @@ class MobileBuildTest < Minitest::Test
 
     project = ios_project(app, {}, foreign_libraries: [library])
 
-    flags = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "settings", "base", "OTHER_LDFLAGS")
+    flags = app_settings(project, "Hello").fetch("Debug").fetch("OTHER_LDFLAGS")
     assert_equal "\"$(PROJECT_DIR)/Libraries/$(FLEDGE_SLICE)/fledgelib.SDL3\"", flags.last
     assert_equal "fledgelib.SDL3\t\n", File.read(File.join(project, "Libraries", "ios-arm64", "fledge.links"))
   end

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `fledge ios project` writes the Xcode project itself, so XcodeGen is needed only for an app whose host has a `project.yml`. A project written without one holds no `project.yml` or `fledge-spec.yml`, and builds with Xcode 16 or later ([ios](docs/reference/fledge-kdl.md#ios)).
+
 ## [0.33.0] - 2026-12-25
 
 ### Added

@@ -40,7 +40,7 @@ module Fledge
   # host's out of the app's copy of the project, before it fills the
   # marks, so they replace Fledge's own; and it says which they replaced. Fledge::MobileProject::IOS and
   # Fledge::MobileProject::Android place the runtime and the icons as each
-  # system's tools expect, and IOS has XcodeGen write the Xcode project.
+  # system's tools expect, and IOS writes the Xcode project.
   # It writes <tt>OUT/NAME-ios/</tt> or <tt>OUT/NAME-android/</tt>,
   # replacing an earlier one, refuses to let an added file replace one of
   # the runtime's, and removes what it wrote if the build fails.
@@ -93,6 +93,24 @@ module Fledge
     #++
     def self.for(platform)
       (platform.name == "ios") ? IOS : Android
+    end
+
+    # +text+ with each TOKEN replaced by its value in +values+. Raises
+    # KeyError for a token that +values+ lacks.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::MobileProject.filled("name: @@NAME@@", "NAME" => "Hello") # => "name: Hello"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.filled(text, values)
+      text.gsub(TOKEN) { values.fetch(::Regexp.last_match(1).to_s) }
     end
 
     # Creates the writer.
@@ -259,9 +277,7 @@ module Fledge
     private def fill(path)
       return unless File.file?(path) && !File.symlink?(path)
 
-      values = tokens
-      text = File.read(path)
-      File.write(path, text.gsub(TOKEN) { values.fetch(::Regexp.last_match(1).to_s) })
+      File.write(path, MobileProject.filled(File.read(path), tokens))
     end
 
     # Writes the app's icon, the file +png+, at +path+ in +project+, in

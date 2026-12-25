@@ -69,7 +69,7 @@ flowchart LR
 
 ## How a phone build flows
 
-The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with every gem's source build. Then **`MobileExtensions`** compiles each gem's extension for each phone target with the phone's toolchain, **`MobileProject`** copies Fledge's template project, places the phone runtime, the project, the gems, and the gems' extensions in it, lays the host over it, and runs XcodeGen or checks the Gradle project. **`PhoneRun`** builds that project, installs it on a Simulator or device, and follows its log. See [Phone projects](phone-projects.md).
+The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with every gem's source build. Then **`MobileExtensions`** compiles each gem's extension for each phone target with the phone's toolchain, **`MobileProject`** copies Fledge's template project, places the phone runtime, the project, the gems, and the gems' extensions in it, lays the host over it, and writes the Xcode project or checks the Gradle project. **`PhoneRun`** builds that project, installs it on a Simulator or device, and follows its log. See [Phone projects](phone-projects.md).
 
 ## Concepts
 

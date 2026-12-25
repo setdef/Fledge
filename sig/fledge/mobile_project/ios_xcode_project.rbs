@@ -1,0 +1,26 @@
+module Fledge
+  class MobileProject
+    class IOSXcodeProject
+      TEMPLATES: String
+
+      @name: String
+      @identifier: String
+      @version: String
+      @build: String
+      @app_icon: String
+      @ldflags: Array[String]
+
+      def initialize: (name: String, identifier: String, version: String, build: String, app_icon: String, ldflags: Array[String]) -> void
+
+      def write: (String project) -> void
+
+      private def project_values: () -> Hash[String, String]
+
+      private def attribute: (String value) -> String
+
+      private def quoted: (String value) -> String
+
+      private def fill: (String template, String path, Hash[String, String] values) -> void
+    end
+  end
+end

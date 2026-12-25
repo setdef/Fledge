@@ -163,7 +163,8 @@ class MobileTemplateContractTest < Minitest::Test
     end
     phone = Fledge::MobilePlatform.find(system)
     runtime = FakeRuntime.write_mobile(dir, phone)
-    writer = Fledge::MobileProject.for(phone).new(app: Fledge::App.at(root), runtime:, out: File.join(dir, "dist"))
+    app = Fledge::App.at(root)
+    writer = Fledge::MobileProject.for(phone).new(app:, runtime:, out: File.join(dir, "dist"), host: Fledge::MobileProject::Host.for(app, phone))
     run = Fledge::Command.method(:run)
     Fledge::Command.define_singleton_method(:run) { |*command, **options| (command.first == "xcodegen") ? "" : run.call(*command, **options) }
     begin

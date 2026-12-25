@@ -35,7 +35,7 @@ Each phone's project is written on a computer whose tools build it:
 
 | Phone | Write the project on | And have |
 | - | - | - |
-| iOS and iPadOS | a Mac with Apple silicon | Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH` |
+| iOS and iPadOS | a Mac with Apple silicon | Xcode 16 or later, and, when your host has a `project.yml`, [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH` |
 | Android | a Mac with Apple silicon, x86-64 Linux, or x64 Windows | the Android SDK and a Java 17 or newer to build the project; the Android NDK to compile a gem's extension |
 
 ## Write the project
@@ -62,7 +62,7 @@ $ fledge android project
 ```
 <!-- SPDX-SnippetEnd -->
 
-Each prints the project's folder. An iOS project holds `NAME.xcodeproj`, which XcodeGen writes from `project.yml`; Ruby in `OutfittedRuby.xcframework`; Fledge's C in `FledgeRuby/`, which the project compiles into the framework `FledgeRuby`; your project and its gems under `fledge/`, with your gems' compiled libraries under `Libraries/`; and the host under `Host/`, with no signing set up. iOS loads compiled code only from an app's frameworks, so when Xcode builds the app, `fledge-frameworks.sh` makes one of each of Ruby's and your gems' libraries. An Android project holds `build.gradle`, the runtime under `libs/`, your project and its gems under `fledge/`, and `MainActivity.java` and the icons under `src/main/`; its debug build is signed with the Android SDK's debug key, and its release build is unsigned.
+Each prints the project's folder. An iOS project holds `NAME.xcodeproj`; Ruby in `OutfittedRuby.xcframework`; Fledge's C in `FledgeRuby/`, which the project compiles into the framework `FledgeRuby`; your project and its gems under `fledge/`, with your gems' compiled libraries under `Libraries/`; and the host under `Host/`, with no signing set up. iOS loads compiled code only from an app's frameworks, so when Xcode builds the app, `fledge-frameworks.sh` makes one of each of Ruby's and your gems' libraries. An Android project holds `build.gradle`, the runtime under `libs/`, your project and its gems under `fledge/`, and `MainActivity.java` and the icons under `src/main/`; its debug build is signed with the Android SDK's debug key, and its release build is unsigned.
 
 From there, it's the platform's workflow:
 

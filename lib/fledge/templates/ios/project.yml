@@ -1,6 +1,5 @@
-# Written by fledge ios project: XcodeGen's description of this Xcode
-# project, which fledge ios project generated it from; change it and run
-# xcodegen again, or change the project in Xcode. XcodeGen reads
+# The project.yml a host's takes the place of: XcodeGen's description of
+# the Xcode project of an app whose host has one. XcodeGen reads
 # fledge's part from fledge-spec.yml and merges this file over it: it
 # adds a mapping's keys to fledge's mapping and a list's items after
 # fledge's list, and takes a single value in place of fledge's.

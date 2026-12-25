@@ -22,6 +22,8 @@ module Fledge
 
       private def tokens: () -> Hash[String, String]
 
+      private def settings: () -> { name: String, identifier: String, version: String, build: String, app_icon: String, ldflags: Array[String] }
+
       private def library_flags: () -> Array[String]
 
       private def main_thread_flags: () -> Array[String]

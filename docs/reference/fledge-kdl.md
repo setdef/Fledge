@@ -568,7 +568,7 @@ ios {
 ```
 <!-- SPDX-SnippetEnd -->
 
-`host` is a folder in the project whose files fledge copies over the project it writes, before XcodeGen reads it. Each file, folder, or link replaces whatever fledge has at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, whether fledge has a file, a folder, or a link there, or joins the project. A folder over a folder of fledge's adds its files to it. fledge copies a link as a link and fills its `@@NAME@@` marks only in a file, so it leaves a link and what the link leads to as they are. The folder is not part of the app's files.
+`host` is a folder in the project whose files fledge copies over the project it writes, before it writes the Xcode project. Each file, folder, or link replaces whatever fledge has at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, whether fledge has a file, a folder, or a link there, or joins the project. A folder over a folder of fledge's adds its files to it. fledge copies a link as a link and fills its `@@NAME@@` marks only in a file, so it leaves a link and what the link leads to as they are. The folder is not part of the app's files.
 
 fledge writes the app's `icon` into the folders of the project it writes, over what is there, and refuses a host that has a file, or a link to nothing, in a folder of the icon's path, such as `Host/Assets.xcassets`. Make it a folder, take it out of the host, or leave the `icon` out of `fledge.kdl`.
 
@@ -586,7 +586,9 @@ ios {
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge writes its part of XcodeGen's spec into every project as `fledge-spec.yml`: the app's target, with its identity, the runtime, the linker's flags, and the build phase that copies Ruby and your program into the app and makes the frameworks iOS loads compiled code from; and the target `FledgeRuby`, which compiles fledge's C. The build phase runs the script `fledge-frameworks.sh`. fledge's own `project.yml` only includes `fledge-spec.yml`. A host's `project.yml` includes it too, and holds only what the host adds to fledge's part, so that it keeps working when a later fledge changes that part:
+fledge writes the Xcode project itself. Xcode compiles or copies every file under `Host/`, so a file your host adds there needs nothing more. A host that needs targets, settings, or files elsewhere has a `project.yml`, and then [XcodeGen](https://github.com/yonaskolb/XcodeGen), which has to be on `PATH`, writes the Xcode project.
+
+For a host with a `project.yml`, fledge writes its part of XcodeGen's spec into the project as `fledge-spec.yml`: the app's target, with its identity, the runtime, the linker's flags, and the build phase that copies Ruby and your program into the app and makes the frameworks iOS loads compiled code from; and the target `FledgeRuby`, which compiles fledge's C. The build phase runs the script `fledge-frameworks.sh`. A host's `project.yml` includes `fledge-spec.yml`, and holds only what the host adds to fledge's part, so that it keeps working when a later fledge changes that part:
 
 <!-- SPDX-SnippetBegin -->
 <!--

@@ -1,6 +1,6 @@
-# Written by fledge ios project, again each time: fledge's part of
-# XcodeGen's description of this Xcode project, which XcodeGen reads
-# through the include in project.yml. Add what your app needs to
+# Written by fledge ios project, again each time, for a host with a
+# project.yml: fledge's part of XcodeGen's description of this Xcode
+# project, which XcodeGen reads through the include in project.yml. Add what your app needs to
 # project.yml rather than here. One app for iPhone and
 # iPad, iOS 15 and later, on arm64 devices and Apple silicon Simulators,
 # as Fledge's iOS runtime is, with the identity fledge.kdl gives.

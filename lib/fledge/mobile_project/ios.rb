@@ -7,19 +7,20 @@ require_relative "../binary"
 require_relative "../mac_bundle"
 require_relative "ios_libraries"
 require_relative "ios_xcodegen"
+require_relative "ios_xcode_project"
 
 module Fledge
   class MobileProject
     # An app's Xcode project for iPhone and iPad, as Fledge::MobileProject
     # describes it.
     #
-    # The project is XcodeGen's, as Tauri's iOS projects are: Fledge writes
-    # XcodeGen's spec of its part of the project, SPEC, from its template,
-    # with the app's name, identifier, version, and build number, and a
-    # <tt>project.yml</tt> that includes it, and XcodeGen writes
-    # <tt>NAME.xcodeproj</tt> from them, so Fledge writes no Xcode project
-    # file of its own. A host's <tt>project.yml</tt> includes SPEC too,
-    # and holds only what the host adds (IOSHostSpec). Beside it go the
+    # Fledge writes <tt>NAME.xcodeproj</tt> from its template
+    # (IOSXcodeProject), with the app's name, identifier, version, and
+    # build number. A host with a <tt>project.yml</tt> gets XcodeGen's
+    # project instead, as Tauri's iOS projects are (IOSXcodeGen): Fledge
+    # writes XcodeGen's spec of its part of the project, SPEC, which the
+    # host's <tt>project.yml</tt> includes, holding only what the host
+    # adds. Beside the project go the
     # runtime's Outfit's <tt>OutfittedRuby.xcframework</tt>,
     # whose slices each hold the Ruby they run; the runtime's
     # <tt>FledgeRuby/</tt>, the C of the embedding API, which the project
@@ -127,18 +128,22 @@ module Fledge
       # host's copy of an earlier template holds; they are filled so that
       # it is YAML #check_ruby_frameworks can read and refuse by name.
       private def tokens
-        icon = @app.identity.icon ? "AppIcon" : ""
+        values = settings.to_h { |setting, value| [setting.to_s.upcase, JSON.generate(value)] }
+        values.merge("RUBY_EMBED" => "true", "EXTENSIONS" => "")
+      end
+
+      # What the app's identity and libraries make of the settings that
+      # differ from one app to the next, in SPEC and in IOSXcodeProject.
+      private def settings
         version = MacBundle.bundle_version(@app.identity.version)
-        strings = {
-"NAME" => @app.name,
-"IDENTIFIER" => identifier,
-"VERSION" => version,
-"BUILD" => @app.identity.build || version,
-"APP_ICON" => icon,
-"LDFLAGS" => ["$(inherited)", *main_thread_flags, *library_flags],
-"RUBY_EMBED" => true,
-}.transform_values { |value| JSON.generate(value) }
-        strings.merge("EXTENSIONS" => "")
+        {
+          name: @app.name,
+          identifier:,
+          version:,
+          build: @app.identity.build || version,
+          app_icon: @app.identity.icon ? "AppIcon" : "",
+          ldflags: ["$(inherited)", *main_thread_flags, *library_flags],
+        }
       end
 
       # The linker's flags that link the libraries the app's host may call
@@ -228,9 +233,14 @@ module Fledge
         place_icon(icon.png(Icon::IOS, "ios"), "#{ASSETS}/AppIcon.appiconset/AppIcon.png", project)
       end
 
-      # Has XcodeGen write the Xcode project from <tt>project.yml</tt>.
+      # Writes the Xcode project: XcodeGen's, from a host's
+      # <tt>project.yml</tt>, or else Fledge's, which leaves no
+      # <tt>project.yml</tt> or SPEC that nothing reads.
       private def finish(project)
-        IOSXcodeGen.new(project, app_name: @app.name, spec_name: shown("project.yml")).call
+        return IOSXcodeGen.new(project, app_name: @app.name, spec_name: shown("project.yml")).call if @host&.holds?("project.yml")
+
+        FileUtils.rm([SPEC, "project.yml"].map { |file| File.join(project, file) })
+        IOSXcodeProject.new(**settings).write(project)
       end
     end
   end

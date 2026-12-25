@@ -203,7 +203,8 @@ platforms.windows-x64 = { url = "https://github.com/PowerShell/PowerShell/releas
 platforms.windows-arm64 = { url = "https://github.com/PowerShell/PowerShell/releases/download/v7.6.9/PowerShell-7.6.9-win-arm64.zip", checksum = "sha256:2157fb002178e606c2a5532c56647118d90d029742f04d4900a71e3b478c2363" }
 
 # On macOS, XcodeGen, which writes the Xcode project of fledge ios project
-# (Fledge::MobileProject::IOS) and so runs in the iOS integration tests
+# for a host with a project.yml (Fledge::MobileProject::IOSXcodeGen), as
+# sdl_phone's is, and so runs in the iOS integration tests
 # and test/mobile_build_test.rb. A developer installs it themselves, and
 # so does CI, from runtime/sources.yml's mobile pin; this is the same
 # release, by the same URL and SHA-256, which

@@ -3,6 +3,7 @@
 require "stringio"
 require_relative "gems"
 require_relative "loopback_server"
+require_relative "xcode_project"
 require_relative "xcodegen"
 
 # What a test of fledge ios project or fledge android project builds
@@ -10,6 +11,7 @@ require_relative "xcodegen"
 # locked gems a server on this computer serves, and the command itself.
 module MobileBuild
   include XcodeGenRequired
+  include XcodeProjectFile
 
   def setup
     @dir = Dir.mktmpdir
@@ -64,6 +66,12 @@ module MobileBuild
 
   def read(*path)
     File.read(File.join(@dir, *path))
+  end
+
+  # The settings of the app's target, +name+, in the iOS project that
+  # fledge ios project wrote into the folder +project+, by configuration.
+  def app_settings(project, name)
+    xcode_settings(File.read(File.join(project, "#{name}.xcodeproj", "project.pbxproj")), name)
   end
 
   # Writes +files+, by path, into the project's folder +host+.

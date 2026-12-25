@@ -1442,6 +1442,14 @@ class BuiltAppTest < Minitest::Test
   # preview's shares with its release.
   def runtime_ruby_constant = runtime_ruby_version[/\A\d+\.\d+\.\d+/]
 
+  # Whether the runtime's Ruby has YJIT, as its rbconfig.rb says: which
+  # platforms' rubies have it follows Outfit's release.
+  def runtime_has_yjit?
+    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(@platform))
+    rbconfig = Fledge::Archive.names(runtime).find { |name| name.end_with?("/rbconfig.rb") }
+    Fledge::Archive.read(runtime, rbconfig).match?(/CONFIG\["YJIT_SUPPORT"\] = "(?!no")/)
+  end
+
   def runtime_ruby_version
     Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).ruby_version
   end
@@ -1651,7 +1659,7 @@ class BuiltAppTest < Minitest::Test
       assert_equal ["", 4], [err, status.exitstatus]
       facts = { "ruby" => runtime_ruby_constant, "platform" => expected_platform, "program" => "main.rb", "folder" => "app", "arguments" => 2 }
       facts.merge!("console" => false, "app_user_model_id" => "com.setdef.fledge.HelloWindow") if @platform.windows?
-      facts["yjit"] = true unless @platform.windows?
+      facts["yjit"] = true if runtime_has_yjit?
       assert_equal facts, JSON.parse(File.read(report))
     end
   end

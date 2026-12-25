@@ -34,10 +34,10 @@
 # identity. Run from an AppImage, it reports the name of
 # the folder the AppImage's runtime ran it from (APPDIR), which says
 # whether it was mounted with FUSE (.mount_*) or extracted
-# (appimage_extracted_*). Where Ruby has YJIT (macOS and Linux), it
-# enables it, as Rails does, and reports whether YJIT wrote machine code,
-# which a macOS app signed with the hardened runtime may do only with the
-# entitlement Fledge signs it with.
+# (appimage_extracted_*). Where Ruby has YJIT, it enables it, as Rails
+# does, and reports whether YJIT wrote machine code, which a macOS app
+# signed with the hardened runtime may do only with the entitlement
+# Fledge signs it with.
 
 require "json"
 require "tmpdir"

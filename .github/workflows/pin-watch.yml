@@ -83,19 +83,23 @@ jobs:
       - name: Install the tools mise.toml pins
         run: .github/scripts/mise-install.sh ruby
 
-      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
-        name: Take the environment of the tools mise installed
-        with:
-          cache: false
-          version: 2026.11.10
-          install: false
-
       # The checkout as a contributor's, every tool mise.toml pins and the
       # bundle, which the gate before each push runs with.
       - name: Set the checkout up
         env:
           BUNDLE_FROZEN: "true"
         run: mise run setup
+
+      # Only after the setup: mise gives a variable that names a tool's
+      # folder, such as FLEDGE_LLVM, only once the tool is installed.
+      # pin_check.rb reads a Mac's and an iPhone's ruby with the LLVM
+      # that it names.
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.11.10
+          install: false
 
       # The token raises GitHub's limit for reading public releases from
       # 60 requests an hour, which runners share, to the token's own.

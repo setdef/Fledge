@@ -26,6 +26,7 @@ class IOSFrameworksScriptTest < Minitest::Test
     write_gem("fledgeext.adder.adder.bundle", GEM_PATHS)
     write_gem("fledgelib.SDL3", [""])
     File.write(File.join(@project, "fledge", "main.rb"), "puts 1\n")
+    File.write(File.join(@project, "fledge.symlinks"), "app/current\t../main.rb\nlib/away\t/nowhere\n")
   end
 
   def teardown
@@ -51,6 +52,28 @@ class IOSFrameworksScriptTest < Minitest::Test
     GEM_PATHS.each { |path| assert_links_to "fledgeext.adder.adder.bundle", path }
     assert_equal "puts 1\n", File.read(File.join(@app, "fledge", "main.rb"))
     assert_equal "a certificate\n", File.read(File.join(@app, "fledge", "libexec", "cert.pem"))
+    assert_equal %w[../main.rb /nowhere], %w[app/current lib/away].map { |path| File.readlink(File.join(@app, "fledge", path)) }
+  end
+
+  def test_the_apps_links_change_with_their_list
+    out, status = run_script
+    assert_predicate status, :success?, out
+
+    File.write(File.join(@project, "fledge.symlinks"), "app/other\tmain.rb\n")
+    out, status = run_script
+
+    assert_predicate status, :success?, out
+    assert_equal "main.rb", File.readlink(File.join(@app, "fledge", "app", "other"))
+    refute File.symlink?(File.join(@app, "fledge", "app", "current"))
+  end
+
+  def test_a_missing_list_of_the_apps_links_fails_the_build
+    File.delete(File.join(@project, "fledge.symlinks"))
+
+    out, status = run_script
+
+    refute_predicate status, :success?
+    assert_includes out, "fledge.symlinks"
   end
 
   # A framework is made again when anything it is made of changed, and

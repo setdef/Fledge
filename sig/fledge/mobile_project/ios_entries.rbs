@@ -1,0 +1,30 @@
+module Fledge
+  class MobileProject
+    class IOSEntries
+      LINKS: String
+
+      @links: Hash[String, String]
+      @names: Hash[String, String]
+
+      def initialize: () -> void
+
+      def write: (Entry entry, String root) -> void
+
+      def link?: (String path) -> bool
+
+      def linked_above: (String path) -> String?
+
+      def forget: (String path) -> void
+
+      def write_links: (String project) -> void
+
+      private def list: (Entry entry) -> void
+
+      private def refuse_link_above: (String path) -> void
+
+      private def refuse_twin: (String path) -> void
+
+      private def folded: (String path) -> String
+    end
+  end
+end

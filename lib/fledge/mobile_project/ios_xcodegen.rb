@@ -32,8 +32,9 @@ module Fledge
     #++
     class IOSXcodeGen
       # How to get XcodeGen, for the message when it is missing.
-      INSTALL = "Install XcodeGen, which writes the Xcode project: brew install xcodegen, or its release from " \
-        "https://github.com/yonaskolb/XcodeGen/releases."
+      INSTALL = "Install XcodeGen, which writes the Xcode project of a host with a project.yml: brew install xcodegen, or its " \
+        "release from https://github.com/yonaskolb/XcodeGen/releases. It publishes XcodeGen for macOS alone, so write such a " \
+        "project on a Mac."
 
       # [project] The folder of the project Fledge wrote.
       # [app_name] The app's name, which names its target.

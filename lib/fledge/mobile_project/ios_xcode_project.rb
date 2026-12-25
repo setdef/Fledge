@@ -9,7 +9,7 @@ module Fledge
     # <tt>project.yml</tt>: <tt>NAME.xcodeproj</tt>, with the scheme NAME
     # that <tt>xcodebuild -scheme</tt> and Xcode's Run take, filled from
     # the templates in <tt>templates/ios_xcodeproj</tt>, so that writing
-    # an iOS project takes no tool of its own, on any computer.
+    # an iOS project needs Ruby alone, on any computer.
     #
     # Only the app's identity and the linker's flags differ from one app
     # to the next. Xcode takes in Host/ and FledgeRuby/ as synchronized

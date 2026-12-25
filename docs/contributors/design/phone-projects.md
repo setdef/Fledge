@@ -8,6 +8,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 | - | - |
 | `MobileProject` | the shared steps: copy the template, place the runtime, the app, the gems, and the extensions, lay the host over it, fill the marks, place the icons, and finish |
 | `MobileProject::IOS` | places Outfit's XCFramework, Fledge's C, and the gems' libraries, and has the Xcode project written |
+| `MobileProject::IOSEntries` | what an iOS project's Ruby root takes: links listed and not written, and no two paths that a Mac's disk would keep one file for |
 | `MobileProject::IOSXcodeProject`, `MobileProject::IOSXcodeGen` | the two writers of the Xcode project: Fledge's from `templates/ios_xcodeproj`, and XcodeGen's for a host with a `project.yml`, after the checks of that file ([The Xcode project](#the-xcode-project)) |
 | `MobileProject::Android` | places the runtime's AAR and Ruby's tree, places the gems' extensions as native libraries under `jniLibs`, and checks the result |
 | `MobileProject::Host`, `MobileProject::GemHost` | the files an app has in place of Fledge's, in a folder of the project or of a gem the app locks: whether the folder may be used, what a message calls it, and the copy over the project |
@@ -63,6 +64,18 @@ The spellings weighed, each against what the schema can state, since [the schema
 - **Nodes in `host`'s braces** (`host { gem "cool_views"; path "phone/ios" }`): the schema has the same gap, in more lines.
 - **One string for both** (`host "cool_views:phone/ios"`): Fledge would have a syntax of its own to parse and to refuse, and a folder's name may hold a colon.
 - **A node of its own** (`host-gem`): two nodes would say one thing, with a rule between them that a schema can't state.
+
+## A project copied to a Mac
+
+An iOS project is written on any desktop and built on a Mac, so it has to survive the way it gets there: a zip, or a disk that can't keep symbolic links or executable permissions (#601). Nothing in it needs a permission, since the build phase runs through `/bin/sh`. Links are the difficulty: an app or a gem may hold them, a zip may not keep them, and Windows makes one only for some accounts. `IOSEntries` lists each in `fledge.symlinks`, and the build phase makes them again, so the app has the links it had. The options weighed, against "an app's Ruby sees what it sees today, `$LOADED_FEATURES` included":
+
+- **A list that the build phase makes links from,** chosen: the app has the same tree, on every system that writes the project.
+- **A copy of what each link leads to:** Ruby resolves a link to one path, so a program that required a file through both would load it twice, and a link out of the app would copy files the developer didn't choose.
+- **A refusal of an app with a link:** an app that builds today would stop.
+
+A Windows computer keeps no link as a Mac does: git's checkout there has a file that holds what the link leads to. So `MobilePlatform#disk` has an iOS project written on Windows take the links from git (`Disk::FromGit`), as a macOS or Linux app built there does ([Desktop apps](desktop-apps.md)).
+
+Two paths that differ only in case or in Unicode form become one on a Mac's usual disk, where Xcode builds the app, so `IOSEntries` refuses them as they are added, on every system, rather than on the one whose disk happens to lose one. Fledge writes every file it fills in binary, so that a project written on Windows holds the line endings of one written elsewhere.
 
 ## The Xcode project
 

@@ -24,8 +24,9 @@ module Fledge
         @name: String
         @build: build
         @run: run
+        @host: Gem::Platform
 
-        def initialize: (out: CLI::_Output, err: CLI::_Output, phone: MobilePlatform, ?env: Runtimes::_Env, ?name: String?, ?build: build?, ?run: run?) -> void
+        def initialize: (out: CLI::_Output, err: CLI::_Output, phone: MobilePlatform, ?env: Runtimes::_Env, ?name: String?, ?build: build?, ?run: run?, ?host: Gem::Platform) -> void
 
         def call: (Array[String] argv) -> Integer
 

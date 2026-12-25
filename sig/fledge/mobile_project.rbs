@@ -37,6 +37,10 @@ module Fledge
 
     private def add: (String project, String root, Entry entry) -> void
 
+    private def write_entry: (Entry entry, String root) -> void
+
+    private def listed?: (String path) -> bool
+
     private def fill: (String path) -> void
 
     private def place_icon: (String png, String path, String project) -> void

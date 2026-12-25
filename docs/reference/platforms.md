@@ -73,7 +73,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 
 | Phone | The app runs on | Processors | Project written on |
 | - | - | - | - |
-| `ios` | iOS and iPadOS 15.0 and later, on iPhone and iPad | the device's arm64, and the Simulator's on Apple silicon | `arm64-darwin` |
+| `ios` | iOS and iPadOS 15.0 and later, on iPhone and iPad | the device's arm64, and the Simulator's on Apple silicon | any [desktop](#desktops); built on `arm64-darwin` |
 | `android` | Android 14 (API 34) and later; the project targets API 36 | `arm64-v8a` and `x86_64` | `arm64-darwin`, `x86_64-linux`, `x64-mingw-ucrt` |
 
 ## Ruby
@@ -117,7 +117,12 @@ The runtime brings the rest: Fledge's launchers and NSIS.
 
 ### iOS
 
-A Mac with Apple silicon and Xcode 16 or later, and, for an app whose host has a `project.yml`, [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH`. For a Rust extension, Rust with the `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets.
+A Mac with Apple silicon and Xcode 16 or later builds the app. Writing its project doesn't need a tool from Apple, so [any desktop](#desktops) can do it, unless:
+
+- a gem has an extension to compile, which takes Xcode's compilers, and, for a Rust extension, Rust with the `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets; or
+- the app's host has a `project.yml`, which takes [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH`.
+
+An iOS project has no symbolic links, so copying it by a means that drops them loses nothing. Two files or folders of an app whose names differ only in case, or in the form of their Unicode, are refused, since a Mac's usual disk keeps one of them. A Windows computer keeps neither executable files nor, for most accounts, symbolic links, so for a project written there, fledge takes the links of your project, and of a git or path gem, from git, as for [another platform](#build-for-another-platform), and the files have no executable permissions. That takes [Git](https://git-scm.com) on `PATH`.
 
 ### Android
 

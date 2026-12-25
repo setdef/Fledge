@@ -1,6 +1,7 @@
 module Fledge
   class MobilePlatform < Data
     HOSTS: Hash[String, Array[String]]
+    PROJECT_HOSTS: Hash[String, Array[String]]
     TITLES: Hash[String, String]
     WHY: Hash[String, String]
     GEM_PLATFORMS: Hash[String, Array[String]]
@@ -17,6 +18,14 @@ module Fledge
     def project_command: () -> String
 
     def check_host: (Platform host) -> void
+
+    def check_build_host: (Platform host) -> void
+
+    def disk: (Platform host) -> Disk
+
+    def next_step: (Platform host, folder: String, app: String) -> String?
+
+    private def check: (Platform host, Array[String] hosts) -> void
 
     def gem_platforms: () -> Array[String]
 

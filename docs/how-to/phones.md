@@ -35,7 +35,7 @@ Each phone's project is written on a computer whose tools build it:
 
 | Phone | Write the project on | And have |
 | - | - | - |
-| iOS and iPadOS | a Mac with Apple silicon | Xcode 16 or later, and, when your host has a `project.yml`, [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH` |
+| iOS and iPadOS | macOS, Linux, or Windows | Xcode 16 or later, on a Mac with Apple silicon, to build it |
 | Android | a Mac with Apple silicon, x86-64 Linux, or x64 Windows | the Android SDK and a Java 17 or newer to build the project; the Android NDK to compile a gem's extension |
 
 ## Write the project
@@ -62,11 +62,24 @@ $ fledge android project
 ```
 <!-- SPDX-SnippetEnd -->
 
-Each prints the project's folder. An iOS project holds `NAME.xcodeproj`; Ruby in `OutfittedRuby.xcframework`; Fledge's C in `FledgeRuby/`, which the project compiles into the framework `FledgeRuby`; your project and its gems under `fledge/`, with your gems' compiled libraries under `Libraries/`; and the host under `Host/`, with no signing set up. iOS loads compiled code only from an app's frameworks, so when Xcode builds the app, `fledge-frameworks.sh` makes one of each of Ruby's and your gems' libraries. An Android project holds `build.gradle`, the runtime under `libs/`, your project and its gems under `fledge/`, and `MainActivity.java` and the icons under `src/main/`; its debug build is signed with the Android SDK's debug key, and its release build is unsigned.
+Each prints the project's folder.
+
+### Write the iOS project on Linux or Windows
+
+`fledge ios project` runs on Linux and Windows too, with nothing from Apple, for an app whose gems have no extension to compile. fledge says on standard error what to do next: copy the folder to a Mac, and open `NAME.xcodeproj` in Xcode there. A zip, or a disk that can't keep symbolic links or executable permissions, is enough to copy it: the project has neither, and the build doesn't need them. Your app's symbolic links are listed in the project, and the build on the Mac makes them again. A link that your host holds stays a link in the project, and a copy that can't keep links loses it.
+
+On Windows, install [Git](https://git-scm.com) too: Windows keeps no symbolic link as a Mac does, so fledge takes your project's links, and those of a git or path gem, from git.
+
+Two kinds of app need a Mac to write the project:
+
+- **A gem with an extension,** which only Xcode's compilers build for iOS. fledge refuses the project and names the gem.
+- **A host with a `project.yml`,** which [XcodeGen](https://github.com/yonaskolb/XcodeGen) reads. XcodeGen publishes a program for macOS alone, and has to be on `PATH`.
+
+An iOS project holds `NAME.xcodeproj`; Ruby in `OutfittedRuby.xcframework`; Fledge's C in `FledgeRuby/`, which the project compiles into the framework `FledgeRuby`; your project and its gems under `fledge/`, with your gems' compiled libraries under `Libraries/`; and the host under `Host/`, with no signing set up. iOS loads compiled code only from an app's frameworks, so when Xcode builds the app, `fledge-frameworks.sh` makes one of each of Ruby's and your gems' libraries. An Android project holds `build.gradle`, the runtime under `libs/`, your project and its gems under `fledge/`, and `MainActivity.java` and the icons under `src/main/`; its debug build is signed with the Android SDK's debug key, and its release build is unsigned.
 
 From there, it's the platform's workflow:
 
-- **iOS:** open `dist/Basket-ios/Basket.xcodeproj` in Xcode, choose your team under Signing & Capabilities, and run or archive the app. The app runs on iOS and iPadOS 15.0 and later, on iPhone and iPad.
+- **iOS:** open `dist/Basket-ios/Basket.xcodeproj` in Xcode on a Mac, choose your team under Signing & Capabilities, and run or archive the app. The app runs on iOS and iPadOS 15.0 and later, on iPhone and iPad.
 - **Android:** build with the project's Gradle wrapper, `./gradlew assembleDebug` or `./gradlew bundleRelease` in `dist/Basket-android`, or open the folder in Android Studio. The app runs on Android 14 (API 34) and later.
 
 > [!WARNING]
@@ -133,7 +146,7 @@ On a phone, what the program prints goes to the system's log. fledge reads it fr
 
 fledge compiles each gem's extension for the phone's processors (an iPhone and the Simulator; Android's `arm64-v8a` and `x86_64`). On Android each is a native library of the app, and on iOS each is a framework of the app; Ruby loads either from the path where a desktop has the extension's file. On iOS, a static library that an `extconf.rb` links from outside its gem, such as SDL3's for a game whose host calls SDL3 too, becomes a framework of its own, which the app and each extension that links the library share. It compiles what an `extconf.rb` builds (including an `extconf.rb` that runs CMake), what a Rakefile builds, and Rust extensions that build through `rb_sys`. A gem whose extension builds any other way is refused, with the gem named.
 
-- **iOS:** Xcode's compilers do it, on the Mac.
+- **iOS:** Xcode's compilers do it, on the Mac. On Linux and Windows, fledge refuses to write the project of an app with a gem that has an extension.
 - **Android:** the NDK's do, on a Mac, x86-64 Linux, or x64 Windows. fledge takes the NDK at the path in `ANDROID_NDK_ROOT` or `ANDROID_NDK_HOME`, and stops with an error when that folder has no toolchain for this computer. With neither set, it takes the newest NDK in the `ndk` folders of the SDKs at the paths in `ANDROID_HOME` and `ANDROID_SDK_ROOT`, `~/Library/Android/sdk`, `~/Android/Sdk`, and, on Windows, `%LOCALAPPDATA%\Android\Sdk`. Fledge's Android runtime is built with NDK r30.
 - **Android on Windows:** fledge runs the `make` on `PATH`, or else the NDK's, so you don't need MSYS2 unless a gem's build needs a shell: one that runs a shell command does, and so does any build in a folder with a space in its name. For those, install Git for Windows or MSYS2, and add its `usr\bin` folder to `PATH`. An `extconf.rb` that runs CMake needs CMake on `PATH`, and fledge has it write Makefiles, as it does elsewhere, unless `CMAKE_GENERATOR` names another generator. A Rust extension's build runs a shell, so it needs one of those two.
 - **Rust:** install Rust's standard library for each target with `rustup target add aarch64-apple-ios aarch64-apple-ios-sim` or `rustup target add aarch64-linux-android x86_64-linux-android`.

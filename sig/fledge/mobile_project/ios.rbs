@@ -9,6 +9,7 @@ module Fledge
       SPEC: String
 
       @libraries: IOSLibraries?
+      @entries: IOSEntries?
 
       def self.ruby_under: () -> String
 
@@ -31,6 +32,12 @@ module Fledge
       private def place_extensions: (String project) -> void
 
       private def libraries: () -> IOSLibraries
+
+      private def write_entry: (Entry entry, String root) -> void
+
+      private def listed?: (String path) -> bool
+
+      private def entries: () -> IOSEntries
 
       private def place_links: (String root) -> void
 

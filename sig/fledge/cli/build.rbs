@@ -15,6 +15,7 @@ module Fledge
       @fledge: Assembly::FledgeTool
       @bundle: Bundle?
       @cross: CrossBuild
+      @disk: Disk
 
       def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?name: String?, ?fledge: Assembly::FledgeTool) -> void
 

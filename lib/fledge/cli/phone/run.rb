@@ -6,6 +6,7 @@ require_relative "../../command"
 require_relative "../../error"
 require_relative "../../mobile_platform"
 require_relative "../../phone_run"
+require_relative "../../platform"
 require_relative "../build"
 require_relative "../command_line"
 require_relative "../settings"
@@ -86,7 +87,9 @@ module Fledge
         #       the Fledge::App, the project's folder, and the device
         #       <tt>--device</tt> names or +nil+, and returns the program's
         #       status (default: #run).
-        def initialize(out:, err:, phone:, env: ENV, name: nil, build: nil, run: nil)
+        # [host] The platform of the computer (default: this one), which
+        #        has to have the system's tools.
+        def initialize(out:, err:, phone:, env: ENV, name: nil, build: nil, run: nil, host: Gem::Platform.local)
           @out = out
           @err = err
           @phone = phone
@@ -94,6 +97,7 @@ module Fledge
           @name = name || "fledge #{phone.name} run"
           @build = build || -> (options, printed) { Build.new(out: printed, err:, env:, phone:, name: @name).perform(options) }
           @run = run || method(:run)
+          @host = host
         end
 
         # Runs the command with the arguments after +run+, and returns the
@@ -108,6 +112,7 @@ module Fledge
         # status #call does.
         def perform(options)
           app = App.at(options.path)
+          @phone.check_build_host(Platform.local(@host))
           printed = StringIO.new
           built = @build.call(Build::Options.new(out: options.out, path: options.path), printed)
           return built unless built.zero?

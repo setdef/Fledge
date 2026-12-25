@@ -38,15 +38,20 @@ wanted="$TARGET_TEMP_DIR/fledge-wanted.txt"
 linked="$TARGET_TEMP_DIR/fledge-linked.txt"
 tab="$(printf '\t')"
 
+# The app's symbolic links, which the project lists and holds none of, so
+# that it survives a copy that can't keep links: a line each, the link's path
+# under fledge/, a tab, and what it leads to.
+symlinks="$PROJECT_DIR/fledge.symlinks"
+
 # Each line of a list is a framework's name, a tab, and a path under the
 # app's fledge/ folder, or none for a library that no link leads to. The
 # library of one in Ruby's list is the file at that path in the slice, and
 # of one in the gems' the file of its name beside the list. A line may name
 # a framework an earlier one named, and OutfittedRuby's, which the app
 # embeds already, gets only its link.
-for list in "$ruby/outfit.links" "$gems/fledge.links"; do
+for list in "$ruby/outfit.links" "$gems/fledge.links" "$symlinks"; do
   if [ ! -r "$list" ]; then
-    echo "error: $list, a list of the libraries to make frameworks of, can't be read" >&2
+    echo "error: $list, a list of the libraries and links to make, can't be read" >&2
     exit 1
   fi
 done
@@ -169,8 +174,9 @@ fi
 mv "$stamps.now" "$stamps"
 
 # The links, made again only when a list or this script changed: a link for
-# each path, relative, from the tree to the framework's binary in the app.
-key="$(cat "$0" "$ruby/outfit.links" "$gems/fledge.links" | md5 -q)"
+# each path, relative, from the tree to the framework's binary in the app,
+# and the app's own links as it has them.
+key="$(cat "$0" "$ruby/outfit.links" "$gems/fledge.links" "$symlinks" | md5 -q)"
 if [ ! -d "$links" ] || [ "$key" != "$(cat "$links.key" 2>/dev/null)" ]; then
   rm -rf "${links:?}" "$links.key"
   mkdir -p "$links"
@@ -186,6 +192,12 @@ if [ ! -d "$links" ] || [ "$key" != "$(cat "$links.key" 2>/dev/null)" ]; then
     esac
     ln -s "$up/../Frameworks/$name.framework/$name" "$links/$path"
   done < "$linked"
+  while IFS="$tab" read -r path target; do
+    case $path in
+      */*) mkdir -p "$links/${path%/*}" ;;
+    esac
+    ln -s -- "$target" "$links/$path"
+  done < "$symlinks"
   printf '%s\n' "$key" > "$links.key"
 fi
 ditto "$links" "$root"

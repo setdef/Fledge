@@ -5,6 +5,7 @@ require "json"
 require_relative "../icon"
 require_relative "../binary"
 require_relative "../mac_bundle"
+require_relative "ios_entries"
 require_relative "ios_libraries"
 require_relative "ios_xcodegen"
 require_relative "ios_xcode_project"
@@ -171,6 +172,19 @@ module Fledge
         @libraries ||= IOSLibraries.new(built)
       end
 
+      private def write_entry(entry, root)
+        entries.write(entry, root)
+      end
+
+      private def listed?(path)
+        entries.link?(path)
+      end
+
+      # What goes into the Ruby root, its links listed and not written.
+      private def entries
+        @entries ||= IOSEntries.new
+      end
+
       # Takes out of +root+ the file at each path where the build phase
       # links a library (IOSLibraries#links), and leaves out every other
       # Mach-O file the app's gems hold, saying which: iOS lets an app
@@ -184,6 +198,7 @@ module Fledge
       private def place_links(root)
         libraries.links.each do |path|
           refuse_linked_folders(root, path)
+          entries.forget(path)
           FileUtils.rm_f(File.join(root, path))
         end
         found = Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.select { |path| IOS.mach_o?(File.join(root, path)) }
@@ -198,7 +213,7 @@ module Fledge
       private def refuse_linked_folders(root, path)
         folders = [] # : Array[String]
         Pathname(path).dirname.each_filename { |name| folders << [*folders.last, name].join("/") }
-        linked = folders.find { |folder| File.symlink?(File.join(root, folder)) }
+        linked = entries.linked_above(path) || folders.find { |folder| File.symlink?(File.join(root, folder)) }
         return unless linked
 
         raise Error, "#{path} is a library's path, and #{linked} on the way to it is a link: make it a folder"
@@ -237,6 +252,7 @@ module Fledge
       # <tt>project.yml</tt>, or else Fledge's, which leaves no
       # <tt>project.yml</tt> or SPEC that nothing reads.
       private def finish(project)
+        entries.write_links(project)
         return IOSXcodeGen.new(project, app_name: @app.name, spec_name: shown("project.yml")).call if @host&.holds?("project.yml")
 
         FileUtils.rm([SPEC, "project.yml"].map { |file| File.join(project, file) })

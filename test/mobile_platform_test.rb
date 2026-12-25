@@ -26,16 +26,35 @@ class MobilePlatformTest < Minitest::Test
     refute_predicate Fledge::Platform.find("arm64-darwin"), :force_ruby_platform?
   end
 
-  def test_each_phone_is_built_where_its_tools_run
+  def test_each_phones_app_is_built_where_its_tools_run
     {
       "ios" => %w[arm64-darwin],
       "android" => %w[arm64-darwin x86_64-linux x64-mingw-ucrt],
     }.each do |phone, hosts|
       Fledge::Platform.names.each do |host|
-        check = -> { Fledge::MobilePlatform.find(phone).check_host(Fledge::Platform.find(host)) }
+        check = -> { Fledge::MobilePlatform.find(phone).check_build_host(Fledge::Platform.find(host)) }
         hosts.include?(host) ? check.call : assert_raises(Fledge::Error, "#{phone} on #{host}", &check)
       end
     end
+  end
+
+  # Writing an iOS project runs no tool of Apple's.
+  def test_an_ios_project_is_written_on_every_computer_and_an_android_one_where_its_tools_run
+    Fledge::Platform.names.each do |host|
+      platform = Fledge::Platform.find(host)
+      Fledge::MobilePlatform.find("ios").check_host(platform)
+      android = -> { Fledge::MobilePlatform.find("android").check_host(platform) }
+      Fledge::MobilePlatform::HOSTS.fetch("android").include?(host) ? android.call : assert_raises(Fledge::Error, host, &android)
+    end
+  end
+
+  def test_an_ios_project_written_off_a_mac_says_what_to_do_next
+    ios, android = Fledge::MobilePlatform.names.map { |name| Fledge::MobilePlatform.find(name) }
+    step = -> (phone, host) { phone.next_step(Fledge::Platform.find(host), folder: "dist/Hello-ios", app: "Hello") }
+
+    said = "To build the app, copy dist/Hello-ios to a Mac, and open Hello.xcodeproj there in Xcode."
+    assert_equal [said, said], %w[x86_64-linux x64-mingw-ucrt].map { |host| step.call(ios, host) }
+    assert_equal [nil, nil], [step.call(ios, "arm64-darwin"), step.call(android, "x86_64-linux")]
   end
 
   def test_the_android_project_pins_the_gradle_and_plugin_the_runtime_is_built_with

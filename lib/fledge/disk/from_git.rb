@@ -9,7 +9,7 @@ require_relative "../ignored_files"
 module Fledge
   class Disk
     class FromGit < Disk # :nodoc:
-      INSTALL = "An app built for macOS or Linux on Windows takes each file's executable bit and each link from git. " \
+      INSTALL = "An app built for macOS, iOS, or Linux on Windows takes each file's executable bit and each link from git. " \
         "Install git (https://git-scm.com)."
 
       LIST = %w[ls-files -s -z --recurse-submodules].freeze

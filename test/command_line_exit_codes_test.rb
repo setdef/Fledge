@@ -49,7 +49,7 @@ class CommandLineExitCodesTest < Minitest::Test
         [1, 0] => 1,
       }.each do |(built, ran), status|
         run = Fledge::CLI::Phone::Run.new(
-          out: StringIO.new, err: StringIO.new, phone: Fledge::MobilePlatform.new(name: "ios"),
+          out: StringIO.new, err: StringIO.new, phone: Fledge::MobilePlatform.new(name: "ios"), host: Gem::Platform.new("arm64-darwin-24"),
           build: lambda { |_arguments, printed|
             printed.puts File.join(dir, "Basket-ios")
             built

@@ -211,19 +211,85 @@ class MobileBuildTest < Minitest::Test
       "com.example.my_app.a2d\n", err
   end
 
-  def test_each_phones_project_is_built_where_its_tools_run
+  def test_each_phones_project_is_written_where_fledge_says
     root = script_app("identifier \"com.example.Hello\"\n")
 
-    _, err, status = build("ios", root, host: "x86_64-linux")
+    _, err, status = build("android", root, host: "aarch64-linux")
     assert_equal [
       1,
-      "fledge ios project: An iOS app's project is built with Xcode, which runs only on macOS, and this computer is " \
-        "x86_64-linux. Build it on arm64-darwin.\n",
+      "fledge android project: An Android app is built with the Android SDK, which Google supports on macOS, Windows, " \
+        "and x86-64 Linux, and this computer is aarch64-linux. Build it on arm64-darwin, x86_64-linux, x64-mingw-ucrt.\n",
 ], [status, err]
-    _, err, = build("android", root, host: "aarch64-linux")
-    assert_equal "fledge android project: An Android app's project is built with the Android SDK, which Google supports on macOS, Windows, " \
-      "and x86-64 Linux, and this computer is aarch64-linux. Build it on arm64-darwin, x86_64-linux, x64-mingw-ucrt.\n", err
     assert_equal 0, build("android", root, host: "arm64-darwin-24").last
+  end
+
+  # A project written off a Mac is copied to one, and built there.
+  def test_an_ios_project_is_written_off_a_mac_and_says_what_to_do_next
+    root = script_app("identifier \"com.example.Hello\"\n")
+
+    %w[x86_64-linux aarch64-linux x64-mingw-ucrt].each do |host|
+      out, err, status = build("ios", root, host:)
+
+      assert_equal [
+        0,
+        "#{absolute('dist/Hello-ios')}\n",
+        "fledge ios project: To build the app, copy #{absolute('dist/Hello-ios')} to a Mac, and open Hello.xcodeproj there in Xcode.\n",
+      ], [status, out, err], host
+    end
+  end
+
+  # A project written on Windows holds the lines of one written elsewhere.
+  def test_an_ios_project_holds_no_carriage_return
+    root = script_app("identifier \"com.example.Hello\"\n")
+
+    _, err, status = build("ios", root, host: "x64-mingw-ucrt")
+
+    assert_equal 0, status, err
+    project = File.join(@dir, "dist/Hello-ios")
+    files = %w[
+      fledge/fledge.cfg
+      fledge.symlinks
+      Libraries/ios-arm64/fledge.links
+      Hello.xcodeproj/project.pbxproj
+      Hello.xcodeproj/xcshareddata/xcschemes/Hello.xcscheme
+      fledge-frameworks.sh
+      Host/main.m
+      Host/Info.plist
+]
+    assert_empty files.select { |file| File.binread(File.join(project, file)).include?("\r") }
+  end
+
+  # Windows keeps no link as a Mac does, so an iOS project written there
+  # takes the project's links from git, as git records them.
+  def test_an_ios_project_written_on_windows_lists_the_links_git_records
+    root = script_app("identifier \"com.example.Hello\"\n")
+    File.write(File.join(root, "again.rb"), "main.rb")
+    FakeRepo.git(root, "init", "--quiet")
+    FakeRepo.git(root, "add", ".")
+    blob = FakeRepo.git(root, "hash-object", "-w", "again.rb").strip
+    FakeRepo.git(root, "update-index", "--cacheinfo", "120000,#{blob},again.rb")
+
+    _, err, status = build("ios", root, host: "x64-mingw-ucrt")
+
+    assert_equal 0, status, err
+    assert_equal "app/again.rb\tmain.rb\n", File.binread(File.join(@dir, "dist/Hello-ios/fledge.symlinks"))
+    refute_path_exists File.join(@dir, "dist/Hello-ios/fledge/app/again.rb")
+  end
+
+  # The project may be copied by a means that keeps no symbolic link, so it
+  # lists the app's links, which the build phase makes again.
+  def test_an_ios_project_lists_the_apps_links_and_holds_none
+    skip "this computer may make no symbolic link" if Gem.win_platform?
+    root = script_app("identifier \"com.example.Hello\"\n")
+    File.symlink("main.rb", File.join(root, "again.rb"))
+    File.symlink("/nowhere", File.join(root, "away"))
+
+    _, err, status = build("ios", root)
+
+    assert_equal 0, status, err
+    project = File.join(@dir, "dist/Hello-ios")
+    assert_empty Dir.glob("**/*", File::FNM_DOTMATCH, base: project).select { |file| File.symlink?(File.join(project, file)) }
+    assert_equal "app/again.rb\tmain.rb\napp/away\t/nowhere\n", File.read(File.join(project, "fledge.symlinks"))
   end
 
   def test_an_ios_project_is_written_with_the_slices_ruby_and_the_apps_icon_and_needs_no_xcodegen

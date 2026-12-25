@@ -217,7 +217,7 @@ module Fledge
       place_extensions(project) if @built
       root = File.join(project, ROOT)
       FileUtils.mkdir_p(root)
-      File.write(File.join(root, Assembly::CONFIG), Assembly.launch_config(@app, writer: phone.project_command, bundler: @bundler))
+      File.binwrite(File.join(root, Assembly::CONFIG), Assembly.launch_config(@app, writer: phone.project_command, bundler: @bundler))
       FileUtils.cp_r(File.join(tree, "notices"), root)
       host = @host
       skip = [@out]
@@ -266,9 +266,20 @@ module Fledge
       taken = [File.join(root, entry.path), File.join(ruby_root(project), entry.path)].any? do |path|
         File.symlink?(path) || (File.exist?(path) && !(entry.type == :directory && File.directory?(path)))
       end
-      raise Error, "#{entry.path} is in #{@runtime} already, so the build can't add its own" if taken
+      raise Error, "#{entry.path} is in #{@runtime} already, so the build can't add its own" if taken || listed?(entry.path)
 
+      write_entry(entry, root)
+    end
+
+    # Writes +entry+ under +root+, as the system's project takes it.
+    private def write_entry(entry, root)
       entry.write_into(root)
+    end
+
+    # Whether the project lists a link at +path+ that no disk has
+    # (IOSEntries).
+    private def listed?(_path)
+      false
     end
 
     # Replaces each TOKEN in the file at +path+ with the app's value
@@ -277,7 +288,9 @@ module Fledge
     private def fill(path)
       return unless File.file?(path) && !File.symlink?(path)
 
-      File.write(path, MobileProject.filled(File.read(path), tokens))
+      # In binary, so that a project written on Windows holds the lines of
+      # one written elsewhere.
+      File.binwrite(path, MobileProject.filled(File.read(path, mode: "rb", encoding: Encoding::UTF_8), tokens))
     end
 
     # Writes the app's icon, the file +png+, at +path+ in +project+, in

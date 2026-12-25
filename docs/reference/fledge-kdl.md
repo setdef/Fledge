@@ -568,7 +568,7 @@ ios {
 ```
 <!-- SPDX-SnippetEnd -->
 
-`host` is a folder in the project whose files fledge copies over the project it writes, before it writes the Xcode project. Each file, folder, or link replaces whatever fledge has at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, whether fledge has a file, a folder, or a link there, or joins the project. A folder over a folder of fledge's adds its files to it. fledge copies a link as a link and fills its `@@NAME@@` marks only in a file, so it leaves a link and what the link leads to as they are. The folder is not part of the app's files.
+`host` is a folder in the project whose files fledge copies over the project it writes, before it writes the Xcode project. Each file, folder, or link replaces whatever fledge has at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, whether fledge has a file, a folder, or a link there, or joins the project. A folder over a folder of fledge's adds its files to it. fledge copies a link as a link, so a copy of the project that can't keep links loses it, and fills its `@@NAME@@` marks only in a file, so it leaves a link and what the link leads to as they are. The folder is not part of the app's files.
 
 fledge writes the app's `icon` into the folders of the project it writes, over what is there, and refuses a host that has a file, or a link to nothing, in a folder of the icon's path, such as `Host/Assets.xcassets`. Make it a folder, take it out of the host, or leave the `icon` out of `fledge.kdl`.
 

@@ -13,6 +13,8 @@ require "fledge/cli"
 class PhoneCommandTest < Minitest::Test
   Run = Fledge::CLI::Phone::Run
   IOS = Fledge::MobilePlatform.new(name: "ios")
+  # The computer the tests of the iOS commands stand on, on every system.
+  MAC = Gem::Platform.new("arm64-darwin-24")
   ANDROID = Fledge::MobilePlatform.new(name: "android")
 
   def setup
@@ -130,7 +132,7 @@ class PhoneCommandTest < Minitest::Test
       calls << [:run, platform.name, app.name, app.identity.identifier, project, device]
       status
     end
-    result = Run.new(out: StringIO.new, err:, phone:, build:, run:).call(argv)
+    result = Run.new(out: StringIO.new, err:, phone:, build:, run:, host: MAC).call(argv)
     [result, err.string, calls]
   end
 
@@ -184,10 +186,23 @@ class PhoneCommandTest < Minitest::Test
   def test_a_failure_to_run_says_so_naming_the_command
     err = StringIO.new
     run = -> (*) { raise Fledge::Error, "No Simulator is booted." }
-    status = Run.new(out: StringIO.new, err:, phone: IOS, build: -> (_, printed) { printed.puts(@dir) || 0 }, run:).call([@program])
+    status = Run.new(out: StringIO.new, err:, phone: IOS, build: -> (_, printed) { printed.puts(@dir) || 0 }, run:, host: MAC).call([@program])
 
     assert_equal 1, status
     assert_equal "fledge ios run: No Simulator is booted.\n", err.string
+  end
+
+  def test_an_ios_run_on_a_computer_without_xcode_says_so_before_anything_is_built
+    err = StringIO.new
+    build = -> (*) { flunk "nothing is built" }
+
+    status = Run.new(out: StringIO.new, err:, phone: IOS, build:, host: Gem::Platform.new("x86_64-linux")).call([@program])
+
+    assert_equal [
+      1,
+      "fledge ios run: An iOS app is built with Xcode, which runs only on macOS, and this computer is x86_64-linux. " \
+        "Build it on arm64-darwin.\n",
+], [status, err.string]
   end
 
   def test_a_missing_program_says_so_before_anything_is_built

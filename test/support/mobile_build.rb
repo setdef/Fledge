@@ -2,6 +2,7 @@
 
 require "stringio"
 require_relative "gems"
+require_relative "git_repos"
 require_relative "loopback_server"
 require_relative "xcode_project"
 require_relative "xcodegen"

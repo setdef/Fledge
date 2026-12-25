@@ -131,7 +131,7 @@ module Fledge
             folder = File.join(project, FOLDER, slice)
             FileUtils.mkdir_p(folder)
             FileUtils.cp(library.path, File.join(folder, name))
-            File.write(File.join(folder, LINKS), lines(name, library), mode: "a")
+            File.write(File.join(folder, LINKS), lines(name, library), mode: "ab")
           end
         end
       end

@@ -157,7 +157,8 @@ module Fledge
           @fledge.check if app.config.build_tools
         end
         signing = phone ? nil : signing(options, computer, platform)
-        project = ProjectFiles.new(app, skip: [out_dir(app, options.out)], disk: @cross.disk).ask
+        @disk = phone ? phone.disk(computer) : @cross.disk
+        project = ProjectFiles.new(app, skip: [out_dir(app, options.out)], disk: @disk).ask
         if from then build_from(from.adopt(app), project, from, platform, options.out, signing)
         # A phone's app runs one program: App#main.
         elsif phone then build_project(app.with(programs: [app.main]), project, phone, computer, options.out)
@@ -306,7 +307,10 @@ module Fledge
             writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents, names),
               host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
           end
-          @out.puts File.join(out_dir, File.basename(written))
+          folder = File.join(out_dir, File.basename(written))
+          @out.puts folder
+          step = phone.next_step(host, folder:, app: app.name)
+          @err.puts "#{@name}: #{step}" if step
         end
       end
 
@@ -363,7 +367,7 @@ module Fledge
         fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
         checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
         AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler: @cross.compiler(compiler(runtimes, work)), system32: VisualCRuntime.system32(@env),
-          project:, disk: @cross.disk)
+          project:, disk: @disk)
       end
 
       # Makes the build's work folder, where gems compile, in the

@@ -83,14 +83,20 @@ failures() {
   ' "$1"
 }
 
+# Runs "$@" without the step's tokens, which no check needs, with the
+# tools mise.toml pins now: a move of the Ruby there, or of a gem that
+# Gemfile.lock locks, leaves the environment this job began with behind.
+as_moved() {
+  env -u GH_TOKEN -u GITHUB_TOKEN mise x -- "$@"
+}
+
 # Passes the commit just made, $1, through the gate a person's push
 # passes (CONTRIBUTING.md): bin/check of that commit, then bundle exec
-# rake, which may change no file, both without the step's tokens, which
-# no check needs. Or else says why not, takes the commit back, and
-# returns 1.
+# rake, which may change no file. Or else says why not, takes the commit
+# back, and returns 1.
 gate() {
-  if env -u GH_TOKEN -u GITHUB_TOKEN ruby bin/check HEAD~1 >tmp/pin-gate.txt 2>&1 &&
-    env -u GH_TOKEN -u GITHUB_TOKEN bundle exec rake >>tmp/pin-gate.txt 2>&1 &&
+  if as_moved ruby bin/check HEAD~1 >tmp/pin-gate.txt 2>&1 &&
+    as_moved bundle exec rake >>tmp/pin-gate.txt 2>&1 &&
     changed=$(git status --porcelain) && echo "$changed" >>tmp/pin-gate.txt && [ -z "$changed" ]; then
     say "$1 passed bin/check and bundle exec rake."
     return 0
@@ -120,7 +126,8 @@ refuse() {
 move() {
   rm -f tmp/pin-move-message.txt
   if ruby tasks/pin_move.rb tmp/pin-watch.json "$1" --message tmp/pin-move-message.txt >tmp/pin-move.txt 2>&1 &&
-    bundle exec rake licensing >>tmp/pin-move.txt 2>&1 &&
+    env -u GH_TOKEN -u GITHUB_TOKEN BUNDLE_FROZEN=true mise run setup >>tmp/pin-move.txt 2>&1 &&
+    as_moved bundle exec rake licensing >>tmp/pin-move.txt 2>&1 &&
     ruby tasks/pin_check.rb tmp/pin-watch.json "$1" >>tmp/pin-move.txt 2>&1; then
     shown tmp/pin-move.txt
     git add --all

@@ -66,6 +66,15 @@ class PinWatchScriptTest < Minitest::Test
     exit 0
   SH
 
+  # mise as the script calls it: mise run setup installs what the checkout
+  # pins, and mise x -- runs a command with it, each written down.
+  FAKE_MISE = <<~SH
+    #!/bin/sh
+    echo "$@" >>"DIR/mise.log"
+    [ "$1 $2" = "x --" ] && { shift 2; exec "$@"; }
+    exit 0
+  SH
+
   FAKE_GH = <<~SH
     #!/bin/sh
     echo "$@" >>"DIR/gh.log"
@@ -97,6 +106,7 @@ class PinWatchScriptTest < Minitest::Test
     FileUtils.mkdir_p(File.join(@dir, "bin"))
     File.write(File.join(@dir, "bin", "gh"), FAKE_GH.gsub("DIR", @dir), perm: 0o755)
     File.write(File.join(@dir, "bin", "bundle"), FAKE_BUNDLE.gsub("DIR", @dir), perm: 0o755)
+    File.write(File.join(@dir, "bin", "mise"), FAKE_MISE.gsub("DIR", @dir), perm: 0o755)
   end
 
   def teardown
@@ -175,6 +185,19 @@ class PinWatchScriptTest < Minitest::Test
     assert_includes out, "bin/check failed on zlib"
     assert_equal ["HEAD~1 no token"], File.readlines(File.join(@dir, "check.log"), chomp: true).uniq
     assert_includes File.read(File.join(@dir, "bundle.log")), "exec rake\n"
+  end
+
+  # A move of outfit changes the Ruby mise.toml pins and the gems
+  # Gemfile.lock locks, so what runs after it installs them first and runs
+  # with them.
+  def test_a_move_is_set_up_again_and_checked_with_what_it_then_pins
+    report("outfit" => "newer")
+
+    out, status = watch
+
+    assert_predicate status, :success?, out
+    assert_equal ["run setup", "x -- bundle exec rake licensing", "x -- ruby bin/check HEAD~1", "x -- bundle exec rake"],
+      File.readlines(File.join(@dir, "mise.log"), chomp: true)
   end
 
   # Minitest prints each failure before the lines that follow it, which

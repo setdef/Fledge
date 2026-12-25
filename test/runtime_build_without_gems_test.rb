@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "../lib/fledge/native_build"
+require_relative "../tasks/reader_gems"
 require "open3"
 require "rbconfig"
 
@@ -19,6 +20,7 @@ class RuntimeBuildWithoutGemsTest < Minitest::Test
     require "./tasks/runtime_builder"
     format, path = ARGV
     readers = LicenseAudit.readers
+    require "elftools" if format == "elf"
     read = Fledge::Binary.read([path], readers:).fetch(path)
     RuntimeBuilder::GlibcRuntime.needing_glibc(File.dirname(path), readers:) if format == "elf"
     kind = { "elf" => :glibc, "macho" => :darwin, "pe" => :windows }.fetch(format)
@@ -41,10 +43,22 @@ class RuntimeBuildWithoutGemsTest < Minitest::Test
       # finds what this Ruby has installed unless its home is empty.
       environment = ENV.keys.grep(Fledge::NativeBuild::SCRUBBED).to_h { |name| [name, nil] }
       environment.update("GEM_HOME" => dir, "GEM_PATH" => dir)
+      environment.update("XDG_CACHE_HOME" => cache_of_reader_gems(dir))
       out, err, status = Open3.capture3(environment, RbConfig.ruby, "--disable-gems", "-e", BUILD, format.to_s, path, chdir: root)
 
       assert_equal [true, format.to_s], [status.success?, out], err
     end
+  end
+
+  # A cache of downloads that holds the bundle's copy of each gem a build
+  # reads compiled files with, so that the child fetches nothing.
+  def cache_of_reader_gems(dir)
+    ReaderGems.locked.each do |gem|
+      kept = File.join(dir, "fledge", "downloads", gem.sha256)
+      FileUtils.mkdir_p(kept)
+      FileUtils.cp(Gem.loaded_specs.fetch(gem.name).cache_file, kept)
+    end
+    dir
   end
 
   def test_an_elf_file_is_read_with_no_gems

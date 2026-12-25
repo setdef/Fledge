@@ -183,6 +183,7 @@ class RuntimeBuilder
       return archive_path
     end
 
+    ReaderGems::LoadPath.new(downloads: DownloadCache.new(@downloads)).add
     FileUtils.rm_rf(build_dir)
     FileUtils.rm_f([key_path, *assets.values.map { |name| File.join(@work, name) }])
     FileUtils.mkdir_p(stage)
@@ -225,7 +226,15 @@ class RuntimeBuilder
 
   # What this runtime is built from (Key).
   def key
-    Key.new(root: ROOT, describing:, toolchain:)
+    keyed(toolchain)
+  end
+
+  # The gems a build reads compiled files with decide what the audit finds
+  # each file needs, which the SBOM in the runtime records, so a runtime
+  # is keyed on the version and SHA-256 of each. The rest of Gemfile.lock
+  # changes no byte of a runtime.
+  private def keyed(toolchain)
+    Key.new(root: ROOT, describing:, toolchain:, values: { "reader gems" => ReaderGems.locked.map(&:to_h) })
   end
 
   # What a key names the build by: the runtime, and the platform of the
@@ -257,7 +266,7 @@ class RuntimeBuilder
   # runtime/sources.yml pins and the key's pins cover, so the check
   # doesn't run a compiler, and compares every input but the toolchain.
   def reuse_in_image?
-    key = Key.new(root: ROOT, describing:, toolchain: {})
+    key = keyed({})
     reason = rebuild_reason(key, among: key.parts.keys - ["toolchain"])
     say(reason)
     reason.nil?

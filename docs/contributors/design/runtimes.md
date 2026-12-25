@@ -45,6 +45,17 @@ A `RuntimeBuilder` made with `opt_in: true` builds a Linux, macOS, or Windows pl
 
 CI builds the opt-in runtime of every platform right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since `sources.yml` pins the inputs of both, and the plan decides once whether to build or reuse them; a release publishes both kits (`RuntimeBuilder.released`). `RuntimeComparison` (`tasks/runtime_comparison.rb`) reads the two archives of a platform in the run's `tmp/runtime`, built there or taken from the run that built them, and says whether they hold the same files outside `notices/`: by path, bytes, link target, and executable bit, with one difference that means nothing allowed, the order of `AvailableLibraries` in an XCFramework's `Info.plist`, which Xcode writes in no fixed order. The leg runs the parity check on the opt-in runtime only when they differ ([Parity](parity.md)).
 
+## The gems a build reads compiled files with
+
+A runtime is built where Ruby has no gems, and its license audit reads compiled files with `elftools`, which needs `bindata`. `ReaderGems` fetches the `.gem` file of each at the version and SHA-256 that `Gemfile.lock` gives, into the cache of the runtime's other downloads, unpacks it in a temporary folder, and puts it first on the load path. A Ruby that Bundler set up has them already. Nothing of them reaches a runtime or its license record.
+
+They change no code in a runtime, but what they read of each file goes into its SBOM, so the [key](#where-each-platforms-ruby-comes-from) of a runtime covers their versions and SHA-256s, and so does the digest by which CI reuses a runtime (`StepInputs`). The rest of `Gemfile.lock` is in neither.
+
+Options that lost:
+
+- **A second reader, kept for a runtime's build and the license audit.** Two readers could judge one file differently, and each would be code to maintain.
+- **`gem install` in the build's scripts.** It checks no SHA-256 that this repository lists.
+
 ## The kit and the join
 
 `Fledge::RuntimeJoin` makes a runtime of Outfit's archive and a kit, and is the one place that knows how: Outfit's files go into the runtime's folder, or into `ruby/` in a Windows runtime; its `notices/` moves to `notices/outfit/`, which [the license audit](license-audit.md#outfits-ruby) names; and a file of the kit's replaces Outfit's at the same path. The kit is an archive of what Fledge adds to the ruby or changes in it, with `fledge-kit.json` at its top, which gives the URL and SHA-256 of the archive of Outfit's it was built on. The join refuses any other. It takes each mode and link from the two archives' headers, as [an app's archive](desktop-apps.md#archives) does, since a disk may keep neither, and less leave for anyone but a file's owner to write it: Outfit's Windows ruby says 0666 and 0777 in its headers. It renames the runtime into place only once it is whole.

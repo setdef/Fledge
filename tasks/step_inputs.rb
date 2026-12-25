@@ -4,6 +4,7 @@ require "digest"
 require "json"
 require "open3"
 require "yaml"
+require_relative "reader_gems"
 require_relative "runtime_builder/key"
 
 # The files each of ci.yml's checks reads, listed by hand, and a digest of
@@ -82,6 +83,7 @@ class StepInputs
     test/fixtures/hello/**/*
     runtime/licenses.yml
     tasks/license_audit.rb
+    tasks/reader_gems.rb
     tasks/license_audit/**/*
     lib/fledge/license_policy.rb
     .github/scripts/plant_gpl.rb
@@ -185,6 +187,10 @@ class StepInputs
     "msix-install" => "msix-install-",
   }.freeze
 
+  # The kinds whose checks build or audit a runtime, and so read compiled
+  # files with the gems that Gemfile.lock locks for it (ReaderGems).
+  READING = %w[runtime audit android-project].freeze
+
   # The files git tracks that a check's globs match but that are no input:
   # the record CI's runs write of what each runtime holds.
   LEFT_OUT = %w[runtime/audited.yml].freeze
@@ -225,10 +231,20 @@ class StepInputs
     YAML.safe_load(out, aliases: true).dig("jobs", "check", "steps").to_a.map { |step| JSON.generate(step) }.select { |step| step.include?(needle) }
   end
 
+  # What +check+ takes of Gemfile.lock, as git's index holds it: a line
+  # for each gem that reading compiled files takes, when the check reads
+  # them, since the rest of the file changes nothing it makes.
+  def locks(check)
+    return [] unless READING.include?(self.class.kind(check))
+
+    out, status = Open3.capture2("git", "-C", @root, "show", ":Gemfile.lock", err: File::NULL)
+    status.success? ? ReaderGems.locked(out).map { |gem| gem.to_h.values.join(" ") } : []
+  end
+
   # The digest of +check+'s files, its steps, and its name, which carries
   # its platform, in 24 hexadecimal digits: short enough for an artifact's
   # name.
   def digest(check)
-    Digest::SHA256.hexdigest([check, *listing(check), *steps(check)].join("\n"))[0, 24]
+    Digest::SHA256.hexdigest([check, *listing(check), *steps(check), *locks(check)].join("\n"))[0, 24]
   end
 end

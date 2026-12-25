@@ -74,6 +74,7 @@ class RuntimeProof
   AUDIT_CODE = %w[
     tasks/license_audit.rb
     tasks/license_audit/**/*
+    tasks/reader_gems.rb
   ].freeze
   AUDIT = ["runtime/licenses.yml", *AUDIT_CODE].freeze
 

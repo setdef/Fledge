@@ -12,6 +12,7 @@ require "yaml"
 require "zlib"
 require_relative "../lib/fledge/license_policy"
 require_relative "../lib/fledge/platform"
+require_relative "reader_gems"
 
 # Accounts for everything in a runtime tree and checks it against
 # Outfit's licensing rulings (Fledge::LicensePolicy) and the map of what
@@ -77,8 +78,10 @@ class LicenseAudit
 
   # The tools the audit reads compiled files with
   # (Fledge::Binary::Readers): LLVM's, in the folder FLEDGE_LLVM names,
-  # or else this computer's own.
+  # or else this computer's own, with the gems that reading takes
+  # (ReaderGems) on the load path.
   def self.readers
+    ReaderGems::LoadPath.new.add
     llvm = ENV.fetch("FLEDGE_LLVM", "")
     return Fledge::Binary::Readers.llvm(llvm) unless llvm.empty?
 

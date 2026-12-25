@@ -31,6 +31,7 @@ class RuntimeBuilder
         tasks/license_audit/**/*.rb
         tasks/download_cache.rb
         tasks/decompressor.rb
+        tasks/reader_gems.rb
         tasks/gradle_build.rb
         tasks/gradle_dependencies.rb
       ],

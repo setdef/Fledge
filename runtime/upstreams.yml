@@ -228,6 +228,7 @@ watched:
     pins: [outfit, outfit-ruby-source, outfit-build-tools]
     github: outfit-rb/builds
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
+    hold: From Ruby 4.1.0, String#crypt raises in the default rubies of v0.5.4 for glibc Linux and works in the opt-in ones (outfit-rb/build-tools#149). v1.0.0 mends it.
     files: '\Aruby-(?<ruby>\d+\.\d+\.\d+[^.]*)\.(?<role>.+)\z'
     keep: [notices, sbom]
     source:

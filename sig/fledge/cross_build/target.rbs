@@ -3,7 +3,7 @@ module Fledge
     # The Target of one of the systems, which answers what its signing
     # takes (#signing_problems, #environment_problem) beside what every
     # system's does.
-    type system_target = Linux | Windows
+    type system_target = Linux | Mac | Windows
 
     # What a build on another computer can't do for an app of a platform's
     # system, and what to do then.
@@ -17,6 +17,9 @@ module Fledge
 
       # What a refusal calls a computer of the platform.
       def computer: () -> String
+
+      # Why +app+ can't be built on the platform +on+, or +nil+.
+      def app_problem: (App app, on: Platform) -> String?
 
       # Why +config+ can't be built, or +nil+.
       def config_problem: (Config config) -> String?

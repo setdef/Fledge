@@ -87,12 +87,92 @@ class CrossBuildTest < Minitest::Test
     root = pure_project
     remove_runtimes
 
-    out, err, status = cross(root, "arm64-darwin")
+    out, err, status = cross(root, "x86_64-linux", host: "x64-mingw-ucrt")
 
     assert_equal [1, ""], [status, out]
-    assert_equal "fledge build: fledge build can't build for arm64-darwin on x86_64-linux yet. It builds for x64-mingw-ucrt and " \
-      "aarch64-mingw-ucrt, and the four Linux platforms, on macOS and Linux, and every platform on a computer of that platform.\n", err
+    assert_equal "fledge build: fledge build can't build for x86_64-linux on x64-mingw-ucrt yet. It builds for x64-mingw-ucrt, " \
+      "aarch64-mingw-ucrt, the four Linux platforms, and console apps for arm64-darwin, on macOS and Linux, and every platform on a " \
+      "computer of that platform.\n", err
     assert_empty @server.requests
+  end
+
+  def test_a_console_app_of_ruby_alone_is_built_for_a_mac_on_linux
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n")
+
+    out, err, status = cross(root, "arm64-darwin")
+
+    assert_equal [0, "#{absolute('dist/MyApp-arm64-darwin.tar.gz')}\n"], [status, out], err
+    assert_path_exists File.join(@dir, "dist/MyApp-arm64-darwin/MyApp")
+    assert_includes File.read(File.join(@dir, "dist/MyApp-arm64-darwin/fledge.cfg")), "for arm64-darwin:"
+    refute_includes err, "installer"
+  end
+
+  # A windowed Mac app is a bundle, which Apple's tools write and sign.
+  def test_a_windowed_mac_app_is_refused_on_linux_before_anything_is_downloaded
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n")
+    remove_runtimes
+
+    _, err, status = cross(root, "arm64-darwin")
+
+    assert_equal 1, status
+    assert_equal "fledge build: fledge build can't build a windowed app for arm64-darwin on x86_64-linux yet, since it makes " \
+      "a Mac app's bundle with Apple's tools. Build it on an arm64-darwin computer.\n", err
+    assert_empty @server.requests
+  end
+
+  def test_what_only_a_mac_can_do_is_refused_for_a_mac_app_built_on_linux
+    root = pure_project
+    remove_runtimes
+    unsigned = "--sign signs a Mac app with Apple's codesign, which fledge build runs only on a Mac. Build without it, or build on a Mac."
+    {
+      [%w[--sign me], {}, ""] => unsigned,
+      [%w[--sign -], {}, ""] => unsigned,
+      [%w[--sign-command sign.cmd], {}, ""] => "--sign-command signs a Windows app with a command, and a Mac app is signed with --sign, " \
+        "on a Mac. Build without it, or build on a Mac.",
+      [[], { "FLEDGE_SIGN_COMMAND" => "sign.cmd %1" }, ""] => "FLEDGE_SIGN_COMMAND is set, and it signs only Windows apps, so the " \
+        "Mac app would go unsigned. Unset it to build an unsigned app, or build on a Mac.",
+      [%w[--sign me --notarize me], {}, ""] => "--notarize has Apple notarize a macOS app; build it on a Mac, or build this one without --notarize",
+      [[], {}, "accept-additional-license-obligations { libraries \"libSDL3.0.dylib\" }\n"] => "fledge.kdl's " \
+        "accept-additional-license-obligations { libraries } copies macOS libraries from the computer that builds, and only a Mac " \
+        "has them. Take libraries out, or build on a Mac.",
+    }.each do |(argv, env, kdl), message|
+      File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n#{kdl}")
+
+      _, err, status = cross(root, "arm64-darwin", *argv, env:)
+
+      assert_equal 1, status, argv.inspect
+      assert_includes err.lines, "fledge build: #{message}\n", argv.inspect
+    end
+    assert_empty @server.requests
+  end
+
+  # Fledge reads a Mac's compiled files with a Mac's own tool.
+  def test_a_gem_with_compiled_files_for_a_mac_is_named_on_linux
+    built = FakeGem.build(@gems, "built", "1.0.0", platform: "arm64-darwin", files: { "lib/built.bundle" => Binaries.macho(needed: []) })
+    root = project(dependencies: { "built" => ">= 0" }, locked: [built])
+    File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n")
+
+    _, err, status = cross(root, "arm64-darwin")
+
+    assert_equal 1, status
+    assert_includes err, "  built 1.0.0 (arm64-darwin) holds compiled files for macOS, which fledge build can't check yet on " \
+      "another system.\n"
+    assert_includes err, "Build the app on an arm64-darwin computer.\n"
+    refute_includes err, "add-platform"
+  end
+
+  def test_a_gem_with_an_extension_is_named_for_a_mac_on_linux
+    source = FakeGem.build(@gems, "built", "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise 'compiled'\n" })
+    root = project(dependencies: { "built" => ">= 0" }, locked: [source])
+    File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n")
+
+    _, err, status = cross(root, "arm64-darwin")
+
+    assert_equal 1, status
+    assert_includes err, "  built 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
+    assert_includes err, "Build the app on an arm64-darwin computer.\n"
   end
 
   # Everything that can be refused without a download is refused at once,

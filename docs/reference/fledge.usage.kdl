@@ -15,7 +15,7 @@ about "Ship a Ruby app to people who don't use Ruby"
 long_about """
     fledge builds your Ruby program, with its project, its gems, and a Ruby, into an app that runs on a computer with no Ruby.
 
-    fledge build builds for the computer it runs on, and on macOS and Linux it can build a Windows or Linux app when no gem has to be compiled (fledge build --target). A phone's app is an Xcode or Gradle project that fledge writes, which you build, sign, and ship with that tool.
+    fledge build builds for the computer it runs on, and on macOS and Linux it can build an app for another platform when no gem has to be compiled (fledge build --target). A phone's app is an Xcode or Gradle project that fledge writes, which you build, sign, and ship with that tool.
     """
 after_help "Run fledge --help for more."
 after_long_help """
@@ -110,7 +110,7 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
 
     flag "--target <platform>" help="Build for another platform than this computer's" {
         long_help """
-            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. macOS and Linux also build for all but the first, when no gem needs compiling, and write no installer.
+            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. macOS and Linux build the others, without installers, if no gem needs compiling; a Mac app must be a console app.
             """
     }
 

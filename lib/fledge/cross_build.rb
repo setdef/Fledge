@@ -49,7 +49,7 @@ module Fledge
     def check(app, options, sign_command:)
       return unless cross?
 
-      problems = [unsupported, *option_problems(options, sign_command), *config_problems(app.config)].compact
+      problems = [unsupported(app), *option_problems(options, sign_command), *config_problems(app.config)].compact
       begin
         yield
       rescue Error => e
@@ -86,11 +86,12 @@ module Fledge
       Target.for(target)
     end
 
-    private def unsupported
-      return unless computer.windows? || target.os == "darwin"
+    private def unsupported(app)
+      return system.app_problem(app, on: computer) unless computer.windows?
 
-      "fledge build can't build for #{target} on #{computer} yet. It builds for x64-mingw-ucrt and aarch64-mingw-ucrt, " \
-        "and the four Linux platforms, on macOS and Linux, and every platform on a computer of that platform."
+      "fledge build can't build for #{target} on #{computer} yet. It builds for x64-mingw-ucrt, aarch64-mingw-ucrt, " \
+        "the four Linux platforms, and console apps for arm64-darwin, on macOS and Linux, and every platform on a computer " \
+        "of that platform."
     end
 
     private def option_problems(options, sign_command)

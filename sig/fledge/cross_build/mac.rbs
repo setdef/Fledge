@@ -1,0 +1,20 @@
+module Fledge
+  class CrossBuild
+    # A Mac app's part of a build on another computer.
+    class Mac < Target
+      WITHOUT: String
+
+      def app_problem: (App app, on: Platform) -> String?
+
+      def signing_problems: (CLI::Build::Options options) -> Array[String?]
+
+      def environment_problem: () -> String
+
+      def config_problem: (Config config) -> String?
+
+      def package_problem: (package package) -> String?
+
+      def remedy: () -> String
+    end
+  end
+end

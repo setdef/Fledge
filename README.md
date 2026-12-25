@@ -73,11 +73,11 @@ Hello, Ada!
 
 ## Compatibility
 
-`fledge build` builds for the computer it runs on. On macOS and Linux, [`fledge build --target`](docs/reference/platforms.md#build-for-windows-or-linux-on-macos-or-linux) also builds a Windows or Linux app when none of its gems has to be compiled. Every other app is built on a computer of its platform, or a CI runner of it. A phone's project is written on a desktop and built with Xcode or Gradle.
+`fledge build` builds for the computer it runs on. On macOS and Linux, [`fledge build --target`](docs/reference/platforms.md#build-for-another-platform-on-macos-or-linux) also builds a Windows or Linux app, or on Linux a Mac console app, when none of its gems has to be compiled. Every other app is built on a computer of its platform, or a CI runner of it. A phone's project is written on a desktop and built with Xcode or Gradle.
 
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |
-| macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon | a `.tar.gz`, and a `.dmg` for a windowed app |
+| macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon, or Linux for a console app of Ruby alone | a `.tar.gz`, and a `.dmg` for a windowed app |
 | Linux, glibc | glibc 2.28 and later on x86-64; 2.39 and later on ARM64, or 2.28 and later on its opt-in runtime | Linux on the same processor, or macOS or other Linux when no gem has to be compiled | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
 | Linux, musl | Linux with musl, such as Alpine, on x86-64 or ARM64 | Linux with musl on the same processor, or macOS or other Linux when no gem has to be compiled | a `.tar.gz`, and an AppImage for a windowed app when the project opts in |
 | Windows | Windows 11 and later, on x64 or ARM64 | Windows on the same processor, or macOS or Linux when no gem has to be compiled | a `.zip`, and a setup program or an MSIX package for a windowed app |

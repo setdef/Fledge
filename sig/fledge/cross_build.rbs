@@ -34,7 +34,7 @@ module Fledge
 
     private def system: () -> system_target
 
-    private def unsupported: () -> String?
+    private def unsupported: (App app) -> String?
 
     private def option_problems: (CLI::Build::Options options, String? sign_command) -> Array[String?]
 

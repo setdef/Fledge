@@ -12,7 +12,11 @@ module Fledge
 
       # The Target of +platform+'s system.
       def self.for(platform)
-        (platform.windows? ? Windows : Linux).new(platform)
+        case platform.os
+        when "windows" then Windows.new(platform)
+        when "darwin" then Mac.new(platform)
+        else Linux.new(platform)
+        end
       end
 
       def initialize(platform)
@@ -22,6 +26,12 @@ module Fledge
       # What a refusal calls a computer of the platform.
       def computer
         "an #{platform} computer"
+      end
+
+      # Why +app+, a Fledge::App, can't be built on the platform +on+, or
+      # +nil+.
+      def app_problem(app, on:)
+        nil
       end
 
       # Why +config+, the app's Fledge::Config, can't be built, or +nil+.
@@ -44,4 +54,5 @@ module Fledge
 end
 
 require_relative "linux"
+require_relative "mac"
 require_relative "windows"

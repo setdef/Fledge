@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.33.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. On macOS and Linux, it can also [build a Windows or Linux app](#build-for-windows-or-linux-on-macos-or-linux) when none of its gems has to be compiled. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
+Fledge 0.33.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. On macOS and Linux, it can also [build an app for another platform](#build-for-another-platform-on-macos-or-linux) when none of its gems has to be compiled. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -32,9 +32,9 @@ The platform's name is the one RubyGems and Bundler use, and it ends every file 
 
 Fledge does not support Windows 10, whose support from Microsoft ended on October 14, 2025.
 
-## Build for Windows or Linux on macOS or Linux
+## Build for another platform on macOS or Linux
 
-Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, or one of the four Linux platforms of [the desktops](#desktops). For Windows on x64:
+Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, one of the four Linux platforms of [the desktops](#desktops), or, for an app whose programs are all console programs, `arm64-darwin`. For Windows on x64:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -54,6 +54,7 @@ The build can't write an installer here (a setup program, an MSIX package, a `.d
 A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. The build stops, before it compiles anything, when a gem has an extension to compile. It also stops for each of these:
 
 - `--from`, `--sign`, `--sign-command`, and `--notarize`;
+- for a Mac app, a windowed program, a gem that holds compiled files for macOS, and macOS `libraries` in `accept-additional-license-obligations`;
 - `FLEDGE_SIGN_COMMAND`: unset it to build an unsigned app;
 - [`build-tools`](fledge-kdl.md#build-tools);
 - [`visual-c-runtime`](fledge-kdl.md#accept-additional-license-obligations) in `accept-additional-license-obligations`, which copies Microsoft's DLLs from the computer that builds. `windows { visual-c-runtime central }` works.
@@ -61,6 +62,7 @@ A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the 
 The app holds the same files, by path, bytes, and mode, as one built on its own platform, but for these:
 
 - Your `Gemfile` and gemspecs are evaluated on the computer that builds. A condition such as `Gem.win_platform?` in one of them answers for that computer. Use Bundler's `platforms:` for a gem only one system needs, which `fledge build` judges by the app's platform.
+- A Mac app built on Linux can't be signed with your identity or notarized there.
 - Your project's files ship as your checkout has them, line endings included.
 - A Mac's disk usually can't keep two files whose names differ only by case, which a Linux app can hold.
 

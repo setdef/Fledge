@@ -19,9 +19,12 @@
 # moved under the watch, it starts over on trunk's new tip, since the
 # gate passed the moves on the commit they were made on.
 #
-# Last, it keeps one issue for each pin the moves hold back, titled "Pin
-# held back: NAME VERSION", with the red run's failed log, and closes the
-# issue of each hold that is gone.
+# Last, it keeps two kinds of issue, so that a person sees the same day
+# what only a job's log would say: one for each pin the moves hold back,
+# titled "Pin held back: NAME VERSION", with the red run's failed log, and
+# one for each move it refused, titled "Pin not moved: NAME VERSION", with
+# why. It closes the issue of each hold that is gone, and of each move it
+# no longer refuses.
 #
 # It exits 1, after doing all it can, when a person is needed: an
 # upstream could not be read, a pin held for a person is overdue, a
@@ -39,6 +42,7 @@ summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 server=${GITHUB_SERVER_URL:-https://github.com}
 bot=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
 title="Pin held back:"
+refused="Pin not moved:"
 status=0
 
 mkdir -p tmp
@@ -104,6 +108,13 @@ gate() {
   return 1
 }
 
+# Keeps why the move of the pin $1 was refused, the file $2, for its
+# issue.
+refuse() {
+  printf '%s\t%s\n' "$1" "$(jq -r --arg n "$1" '.[] | select(.name == $n) | .newer' tmp/pin-watch.json)" >>tmp/pin-refused.tsv
+  cp "$2" "tmp/pin-refused/$1.txt"
+}
+
 # Moves the pin $1, checks the move, and commits it; or else says why
 # not, puts the checkout back, and returns 1.
 move() {
@@ -114,12 +125,14 @@ move() {
     shown tmp/pin-move.txt
     git add --all
     git "${bot[@]}" commit --quiet --file tmp/pin-move-message.txt
-    gate "The move of $1"
-    return
+    gate "The move of $1" && return 0
+    refuse "$1" tmp/pin-gate-end.txt
+    return 1
   fi
   shown tmp/pin-move.txt
   echo "::error::$1 was not moved; tmp/pin-move.txt above says why"
   git reset --quiet --hard
+  refuse "$1" tmp/pin-move.txt
   return 1
 }
 
@@ -144,12 +157,16 @@ EOF
       return 0
     fi
   fi
-  rm -f tmp/pin-watch.json
+  rm -f tmp/pin-watch.json tmp/pin-refused.tsv
+  rm -rf tmp/pin-refused
   local watched=0 name
   ruby tasks/pin_watch.rb tmp/pin-watch.json >tmp/pin-watch.txt || watched=$?
   shown tmp/pin-watch.txt
   [ "$watched" -eq 0 ] || [ "$watched" -eq 3 ] || status=1
   [ -f tmp/pin-watch.json ] || return 0
+  # The file says the moves were tried, even when it stays empty.
+  mkdir -p tmp/pin-refused
+  : >tmp/pin-refused.tsv
   for name in $(jq -r '.[] | select(.status == "newer") | .name' tmp/pin-watch.json); do
     move "$name" || status=1
   done
@@ -187,10 +204,29 @@ if [ "$handed" != true ]; then
   exit 1
 fi
 
+# The issues titled with $1, open and closed.
+issues() {
+  gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$1\"" --json number,title,state
+}
+
+# Closes each open issue of $1, titled with $2, whose pin and version no
+# line of the file $3 names, saying the comment $4, in which PIN and
+# VERSION stand for the issue's own.
+close_gone() {
+  local number heading named comment
+  jq -r '.[] | select(.state == "OPEN") | [.number, .title] | @tsv' "$1" | while IFS=$'\t' read -r number heading; do
+    [[ "$heading" == "$2 "* ]] || continue
+    named=${heading#"$2 "}
+    awk -F '\t' -v named="$named" '$1 " " $2 == named { found = 1 } END { exit !found }' "$3" && continue
+    comment=${4//PIN/${named% *}}
+    gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "${comment//VERSION/${named##* }}"
+  done
+}
+
 # One issue for each hold the moves leave, opened once; and every open
 # one whose hold is gone, closed.
 ruby tasks/pin_hold.rb list >tmp/pin-holds.txt
-gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$title\"" --json number,title,state >tmp/pin-issues.json
+issues "$title" >tmp/pin-issues.json
 while IFS=$'\t' read -r name version source; do
   heading="$title $name $version"
   jq -e --arg t "$heading" 'any(.[]; .title == $t)' tmp/pin-issues.json >/dev/null && continue
@@ -212,10 +248,29 @@ while IFS=$'\t' read -r name version source; do
   } >tmp/pin-issue.md
   gh issue create --repo "$GITHUB_REPOSITORY" --title "$heading" --body-file tmp/pin-issue.md
 done <tmp/pin-holds.txt
-jq -r '.[] | select(.state == "OPEN") | [.number, .title] | @tsv' tmp/pin-issues.json | while IFS=$'\t' read -r number heading; do
-  [[ "$heading" == "$title "* ]] || continue
-  held=${heading#"$title "}
-  awk -F '\t' -v held="$held" '$1 " " $2 == held { found = 1 } END { exit !found }' tmp/pin-holds.txt && continue
-  gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "The pin watch no longer holds back ${held% *} from ${held##* }: the moves it hands on for trunk take the hold out of \`runtime/upstreams.yml\`."
-done
+close_gone tmp/pin-issues.json "$title" tmp/pin-holds.txt "The pin watch no longer holds back PIN from VERSION: the moves it hands on for trunk take the hold out of \`runtime/upstreams.yml\`."
+
+# One issue for each move this run refused, opened unless one is open; and
+# every open one whose move it did not refuse, closed, when it tried the
+# moves at all.
+if [ -f tmp/pin-refused.tsv ]; then
+  issues "$refused" >tmp/pin-issues.json
+  while IFS=$'\t' read -r name version; do
+    heading="$refused $name $version"
+    jq -e --arg t "$heading" 'any(.[]; .title == $t and .state == "OPEN")' tmp/pin-issues.json >/dev/null && continue
+    {
+      echo "The pin watch found $name $version and did not move the pin to it."
+      echo
+      [ -z "${GITHUB_RUN_ID:-}" ] || echo "The run: $server/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      echo
+      echo "Why, or the end of it:"
+      echo
+      echo '~~~~'
+      tail -n 150 "tmp/pin-refused/$name.txt" | cut -c 1-300
+      echo '~~~~'
+    } >tmp/pin-issue.md
+    gh issue create --repo "$GITHUB_REPOSITORY" --title "$heading" --body-file tmp/pin-issue.md
+  done <tmp/pin-refused.tsv
+  close_gone tmp/pin-issues.json "$refused" tmp/pin-refused.tsv "A run of the pin watch no longer refuses the move of PIN to VERSION."
+fi
 exit "$status"

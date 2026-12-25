@@ -70,6 +70,7 @@ class PinWatchScriptTest < Minitest::Test
     #!/bin/sh
     echo "$@" >>"DIR/gh.log"
     case "$*" in
+    *"issue create"*) for body; do :; done; cat "$body" >>"DIR/gh.log" ;;
     *"issue list"*) cat "DIR/issues.json" 2>/dev/null || echo "[]" ;;
     *"run view"*) echo "the failed step's log" ;;
     esac
@@ -316,8 +317,45 @@ class PinWatchScriptTest < Minitest::Test
     assert_match(/^issue close 8 /, gh)
   end
 
+  # A refused move fails the job, whose log nobody may read for days, so
+  # it gets an issue that says why, once while it is open, and the issue
+  # of a move no longer refused is closed.
+  def test_a_refused_move_gets_one_issue_saying_why_and_an_issue_of_a_move_no_longer_refused_is_closed
+    report("libffi" => "newer", "zlib" => "newer", "openssl" => "newer")
+    FileUtils.touch(File.join(@dir, "fail.gate.zlib"))
+    FileUtils.touch(File.join(@dir, "fail.check.openssl"))
+    File.write(File.join(@dir, "issues.json"), JSON.generate([
+      { "number" => 9, "title" => "Pin not moved: openssl 2", "state" => "OPEN" },
+      { "number" => 10, "title" => "Pin not moved: zlib 2", "state" => "CLOSED" },
+      { "number" => 11, "title" => "Pin not moved: libffi 2", "state" => "OPEN" },
+    ]))
+
+    out, status = watch("GITHUB_RUN_ID" => "42")
+    gh = File.read(File.join(@dir, "gh.log"))
+
+    assert_equal 1, status.exitstatus, out
+    assert_equal 1, gh.scan("issue create").size, gh
+    assert_includes gh, "--title Pin not moved: zlib 2"
+    assert_includes gh, "bin/check failed on zlib"
+    assert_includes gh, "https://github.com/setdef/Fledge/actions/runs/42"
+    assert_equal ["11"], gh.scan(/^issue close (\d+) /).flatten
+  end
+
+  # A run that tried no move says nothing of the moves refused before it.
+  def test_a_run_that_tries_no_move_closes_no_issue_of_a_refused_one
+    report("libffi" => "newer")
+    File.write(File.join(@dir, "holds.tsv"), "zlib\t1.3.3\tabc123\n")
+    FileUtils.touch(File.join(@dir, "fail.gate.nothing"))
+    File.write(File.join(@dir, "issues.json"), JSON.generate([{ "number" => 11, "title" => "Pin not moved: libffi 2", "state" => "OPEN" }]))
+
+    out, status = watch
+
+    assert_equal 1, status.exitstatus, out
+    refute_includes File.read(File.join(@dir, "gh.log")), "issue close 11"
+  end
+
   private def report(statuses)
-    File.write(File.join(@dir, "report.json"), JSON.generate(statuses.map { |name, status| { "name" => name, "status" => status } }))
+    File.write(File.join(@dir, "report.json"), JSON.generate(statuses.map { |name, status| { "name" => name, "status" => status, "newer" => "2" } }))
   end
 
   # The script as the daily run starts it. A run of the workflow that

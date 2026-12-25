@@ -26,7 +26,9 @@
 # for longer than PinWatch::HELD_DAYS, a pin's line has ended, a pin
 # could not be moved or failed its checks, a commit failed the gate,
 # trunk moved under every try, or the moves conflict with what trunk
-# took while the watch ran. The other pins move all the same.
+# took while the watch ran. The other pins move all the same. Each move
+# it refuses gets an issue too, since GitHub tells no person of a run that
+# outfit-watch.yml started.
 
 name: Pin watch
 
@@ -61,7 +63,7 @@ jobs:
     permissions:
       # The checkout, which the push job's token alone may push to.
       contents: read
-      # One issue for each pin held back.
+      # One issue for each pin held back, and each move refused.
       issues: write
       # Reading the failed log of the run that a revert names.
       actions: read

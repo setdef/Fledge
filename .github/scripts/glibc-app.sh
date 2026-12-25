@@ -30,5 +30,6 @@ export MISE_TRUSTED_CONFIG_PATHS=/fledge MISE_AUTO_INSTALL=false
 environment=$(mise env -s bash)
 eval "$environment"
 bundle install --quiet
+bundle exec ruby tasks/app_downloads.rb
 FLEDGE_RUNTIME_DIR=/runtimes FLEDGE_RUNTIME_DIR_UNCHECKED=1 FLEDGE_REQUIRE_RUNTIME=1 FLEDGE_APP_OUT=/fledge-app \
   bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose

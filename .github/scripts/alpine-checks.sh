@@ -37,6 +37,8 @@ app_out=${FLEDGE_APP_OUT:-}
 unset FLEDGE_APP_OUT
 git config --global --add safe.directory /fledge
 bundle install
+# The crates the app's build takes, which its test fetches none of.
+bundle exec ruby tasks/app_downloads.rb
 export FLEDGE_RUNTIME_DIR=/runtimes FLEDGE_RUNTIME_DIR_UNCHECKED=1
 
 # mise trusts this checkout's mise.toml, and leaves Ruby to the image:

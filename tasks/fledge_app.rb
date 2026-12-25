@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "../lib/fledge"
+require_relative "app_downloads"
 require_relative "extension_notices"
 require_relative "gem_notices"
 
@@ -24,7 +25,9 @@ require_relative "gem_notices"
 #
 # builds the app into the folder OUT and prints the paths fledge build
 # prints, on the runtime fledge build finds (FLEDGE_RUNTIME_DIR, or the
-# release of the checkout's version).
+# release of the checkout's version). It runs after bundle install: it
+# fetches the crates of the Rust gems, and takes the rest of what the gems
+# are made of from what Bundler installed (tasks/app_downloads.rb).
 module FledgeApp
   # The project's fledge.kdl: the program is the gemspec's one
   # executable, and the app takes the command's name.
@@ -70,11 +73,14 @@ module FledgeApp
   # Stages the project of the checkout at +root+ in the folder +work+,
   # with the notices, builds it into the folder +out+ with this checkout's fledge, given
   # +env+, and returns fledge build's status, writing its paths to +out_io+
-  # and the rest to +err+.
+  # and the rest to +err+. git and cargo ask no server meanwhile
+  # (AppDownloads#offline).
   def self.build(root:, work:, out:, env: ENV, out_io: $stdout, err: $stderr)
-    project = stage(root:, to: File.join(work, "fledge"))
-    write_notices(project)
-    Fledge::CLI::Build.new(out: out_io, err:, env:).call(["--out", out, project])
+    AppDownloads.of_the_bundle.offline(File.join(work, "repositories")) do
+      project = stage(root:, to: File.join(work, "fledge"))
+      write_notices(project)
+      Fledge::CLI::Build.new(out: out_io, err:, env:).call(["--out", out, project])
+    end
   end
 end
 
@@ -82,6 +88,7 @@ if $PROGRAM_NAME == __FILE__
   out = ARGV.first
   abort "usage: ruby tasks/fledge_app.rb OUT" unless out
   require "tmpdir"
+  AppDownloads.of_the_bundle.fetch
   Dir.mktmpdir("fledge-app") do |work|
     exit FledgeApp.build(root: File.expand_path("..", __dir__), work:, out: File.expand_path(out))
   end

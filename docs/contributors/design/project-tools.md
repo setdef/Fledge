@@ -161,6 +161,21 @@ Rejected: comparing with the last run that started, which loses what a red run n
 
 Each leg builds Fledge as a Fledge app on each of its platforms' default runtimes (`tasks/fledge_app.rb`), and has that app build `hello` with no Ruby in reach (`test/integration/fledge_app_test.rb`), when the plan's `fledge-app` output says so: on every leg in a run whose commit Cutter releases from, and on a leg that does something else in any other releasing run, so that a fault shows before a release, on runners the run starts for its checks anyway. Cutter releases a commit whose files state the release's version: the commit that writes it, and, when that commit's run fails, the next commit whose run passes, whatever its subject. The plan reads the version from `lib/fledge/version.rb`, so that every leg builds the app in such a run. Each app's archive becomes the artifact `fledge-app-PLATFORM`, which the release-files job gathers in a run Cutter releases from, when the plan's `release` output says so. A version commit's run checks nothing its parent's run didn't, and takes every runtime from that run, but it still builds the app, on every leg's own kind of runner, since the app holds `lib/fledge/version.rb` and `Gemfile.lock`, which that commit writes: each release takes one runner of each kind for that.
 
+A test of this app says something of Fledge only if no server's answer can change its result ([issue 614](https://github.com/setdef/Fledge/issues/614): GitHub refused one clone of Ferro, and every test that builds the app failed). A job gets each thing the build would download in a step that names it, where Bundler and cargo try a failed request again, and the build then takes all of it from the computer (`tasks/app_downloads.rb`):
+
+- **Gem files:** `bundle install` leaves each in RubyGems' cache, where `fledge build` looks before it asks a server. The test gives the build a proxy that nothing listens on, so a gem that isn't there fails it.
+- **Git gems:** `bundle install` has cloned each repository. The build's git reads a copy of the locked revisions from that clone wherever it would ask the repository's URL (`url.<base>.insteadOf`), and may use no transport but a local file.
+- **Crates:** an installed bundle from CI's cache has compiled nothing on the runner, and `cargo metadata`, which the notices come from, reads the crates of every system, more than a compile downloads. So every leg and container that builds the app runs `cargo fetch` first, and the build's cargo is offline.
+
+The copy of the revisions is a repository of its own because Bundler's clone is shallow and keeps each locked revision under a ref that a clone leaves behind.
+
+Options that lost:
+
+- **A clone into Fledge's cache in a step of its own.** It downloads again what `bundle install` has, and it needs code that tries again.
+- **`fledge build` taking a git gem from Bundler's cache,** as it takes a `.gem` file from RubyGems'. It would change what every developer's build reads, for the sake of Fledge's tests.
+- **Copying Bundler's clone to where Fledge keeps its own.** It ties the tooling to the names of Fledge's cache, and a clone of a shallow clone lacks the revisions.
+- **cargo left online, since it tries again.** A test's result would still depend on crates.io while it runs.
+
 On glibc Linux the leg builds and tests the app in the manylinux image of the platform's default runtime (`.github/scripts/linux-runtime.sh PLATFORM app`, which runs `.github/scripts/glibc-app.sh` there), and on musl Linux in Alpine. A gem compiled where the app is built needs that computer's glibc: built on the runner, `ubuntu-24.04`, the x86_64 app needed glibc 2.34, where its runtime and the install guide say 2.28 ([issue 547](https://github.com/setdef/Fledge/issues/547)). The test compares the glibc in the app's `fledge.cfg` with the runtime's floor, so a leg that builds the app anywhere newer fails.
 
 The image has a C compiler and binutils, and none of the other tools that build the app. The script installs `mise.toml`'s pins of Outfit's ruby, Rust, and libclang in the container, with the mise that `.config/ci-pins.yml` pins for musl Linux, a static program that runs on any glibc. So the app is compiled with the same Rust and libclang as on every other leg. Each app build downloads them again.

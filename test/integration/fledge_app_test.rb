@@ -15,8 +15,16 @@ require "stringio"
 # It needs the runtime, as test/integration/native_build_test.rb finds it,
 # and a compiler for the gems of Fledge's Gemfile.lock that compile. Without a
 # runtime it skips, unless FLEDGE_REQUIRE_RUNTIME is set, as CI sets it.
+#
+# It asks no server (issue 614), so it needs bundle install, and the crates
+# of the Rust gems: run bundle exec ruby tasks/app_downloads.rb first.
 class FledgeAppBuildTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
+
+  # A proxy nothing listens on, so that a command that asks a server fails
+  # though the server answers.
+  REFUSED = "http://127.0.0.1:9"
+  OFFLINE = { "http_proxy" => REFUSED, "https_proxy" => REFUSED, "no_proxy" => "" }.freeze
 
   def setup
     @platform = Fledge::Platform.local
@@ -248,7 +256,7 @@ class FledgeAppBuildTest < Minitest::Test
   # the system's: on Windows, its PATH leads to Windows alone, whose
   # System32 has tar.
   private def bare
-    temporary = ENV.slice("TMPDIR", "TEMP", "TMP")
+    temporary = ENV.slice("TMPDIR", "TEMP", "TMP").merge(OFFLINE)
     return temporary.merge("PATH" => "/usr/bin:/bin:/usr/sbin:/sbin") unless @platform.windows?
 
     root = ENV.fetch("SystemRoot")
@@ -261,7 +269,8 @@ class FledgeAppBuildTest < Minitest::Test
   private def built
     SharedBuilds.current.fetch("fledge_app #{@platform}") do |work|
       err = StringIO.new
-      env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(work, "cache"))
+      env = ENV.to_h.merge(OFFLINE, "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1",
+        "XDG_CACHE_HOME" => File.join(work, "cache"))
       out = ENV.fetch("FLEDGE_APP_OUT") { File.join(work, "dist") }
       status = FledgeApp.build(root: ROOT, work:, out:, env:, out_io: StringIO.new, err:)
 

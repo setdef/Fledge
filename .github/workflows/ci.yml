@@ -415,6 +415,16 @@ jobs:
         if: steps.plan.outputs.works == 'true'
         run: bundle install
 
+      # The crates of the Rust gems, which the tests' builds of Fledge as an
+      # app then take from this computer, so that no test asks crates.io
+      # for them (tasks/app_downloads.rb, issue 614). An installed bundle
+      # from the cache has compiled nothing here, and cargo metadata reads
+      # other systems' crates too. cargo tries a failed request again.
+      - name: Fetch the crates of Fledge's app (${{ matrix.platform }})
+        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs.fledge-app == 'true'
+        timeout-minutes: 10
+        run: bundle exec ruby tasks/app_downloads.rb
+
       # jdx/ruby, llvm-mingw, ruby/spec,
       # and the phones' pins: the newest set this leg saved, which a build
       # takes a file from only when its SHA-256 is the pin's, downloading

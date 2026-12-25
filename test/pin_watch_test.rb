@@ -86,12 +86,17 @@ class PinWatchTest < Minitest::Test
     end
   end
 
-  # Rust's stable channel names its newest release, which the watch
-  # compares with the Rust that mise.toml installs.
-  def test_rust_is_watched_by_its_stable_channel
-    rust = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "rust" }
+  RUST_CHANNEL = "https://static.rust-lang.org/dist/channel-rust-stable.toml"
 
-    assert_equal [["rust"], "1.100.1"], [rust&.pins, rust&.newer || rust&.current]
+  # Rust's stable channel names its newest release, which the watch
+  # compares with the Rust that mise.toml installs. The channel served here
+  # is ahead of any pin, so that no move of the pin changes what to expect.
+  def test_rust_is_watched_by_its_stable_channel
+    channel = "[pkg.rustc]\nversion = \"999.0.0 (0123456789 2099-01-01)\"\n"
+    rust = PinWatch.load(ROOT).run(Answers.new(RUST_CHANNEL => channel)).find { |finding| finding.name == "rust" }
+    pinned = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).fetch("rust").fetch("version")
+
+    assert_equal [["rust"], pinned, "999.0.0"], [rust&.pins, rust&.current, rust&.newer]
   end
 
   # Xcode is chosen by version on GitHub's macos-26 runners, so the
@@ -100,7 +105,7 @@ class PinWatchTest < Minitest::Test
   # runtime, which CI's iOS checks boot a device of. The image's toolset
   # has Xcode 26.6 download none.
   def test_xcode_is_watched_by_the_versions_the_runner_image_installs_an_ios_runtime_for
-    xcode = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "xcode" }
+    xcode = finding({ "mobile" => { "xcode" => "26.5" } }, "xcode")
 
     assert_equal [["mobile.xcode"], :withheld, "26.5", nil], [xcode&.pins, xcode&.status, xcode&.current, xcode&.newer]
     assert_equal ["26.6"], xcode.withheld.keys

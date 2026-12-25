@@ -21,49 +21,99 @@ platform=iPhoneOS
 if [ "$PLATFORM_NAME" = iphonesimulator ]; then platform=iPhoneSimulator; fi
 root="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/fledge"
 frameworks="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+# An unchanged build starts a handful of processes here, not some for each
+# of a hundred libraries: on a busy Mac those take longer than the rest of
+# the build. So one awk reads the lists, one md5 reads every file, and the
+# links are made once, in a tree that each build copies.
+
 # The names of the frameworks this phase made, for the next build to remove
-# those of a library the project no longer has, and for each a stamp of
-# what it was made of and what was made (stamp).
+# those of a library the project no longer has.
 made="$TARGET_TEMP_DIR/fledge-frameworks.txt"
-stamps="$TARGET_TEMP_DIR/fledge-frameworks"
-install_name_tool="$(xcrun --find install_name_tool)"
+# What each framework was last made of, and what was made.
+stamps="$TARGET_TEMP_DIR/fledge-stamps.txt"
+# The links of the lists, as a tree to copy over the app's fledge/ folder.
+links="$TARGET_TEMP_DIR/fledge-links"
+# Each framework and its library, and each link.
+wanted="$TARGET_TEMP_DIR/fledge-wanted.txt"
+linked="$TARGET_TEMP_DIR/fledge-linked.txt"
+tab="$(printf '\t')"
+
+# Each line of a list is a framework's name, a tab, and a path under the
+# app's fledge/ folder, or none for a library that no link leads to. The
+# library of one in Ruby's list is the file at that path in the slice, and
+# of one in the gems' the file of its name beside the list. A line may name
+# a framework an earlier one named, and OutfittedRuby's, which the app
+# embeds already, gets only its link.
+for list in "$ruby/outfit.links" "$gems/fledge.links"; do
+  if [ ! -r "$list" ]; then
+    echo "error: $list, a list of the libraries to make frameworks of, can't be read" >&2
+    exit 1
+  fi
+done
 
 # Everything a framework is made of, but its name, its library, and its
 # privacy manifest: this script, the slice, the identity Info.plist gives,
 # Xcode's build, whose tools make it, and how it is signed.
-common="$(md5 -q "$0")
-$FLEDGE_SLICE $platform
-$PRODUCT_BUNDLE_IDENTIFIER $MARKETING_VERSION
-${XCODE_PRODUCT_BUILD_VERSION:-}
-${CODE_SIGNING_ALLOWED:-NO} ${EXPANDED_CODE_SIGN_IDENTITY:-}
-${OTHER_CODE_SIGN_FLAGS:-}"
+common="$(printf '%s\n' "$(md5 -q "$0")" "$FLEDGE_SLICE $platform" "$PRODUCT_BUNDLE_IDENTIFIER $MARKETING_VERSION" \
+  "${XCODE_PRODUCT_BUILD_VERSION:-}" "${CODE_SIGNING_ALLOWED:-NO} ${EXPANDED_CODE_SIGN_IDENTITY:-}" "${OTHER_CODE_SIGN_FLAGS:-}" | md5 -q)"
 
-mkdir -p "$frameworks" "$stamps"
+mkdir -p "$frameworks" "$TARGET_TEMP_DIR"
+: > "$wanted"
+: > "$linked"
+awk -F "$tab" -v ruby="$ruby" -v gems="$gems" -v wanted="$wanted" -v linked="$linked" '
+  $1 != "OutfittedRuby" && !($1 in named) {
+    named[$1] = 1
+    print $1 "\t" (FILENAME == ARGV[1] ? ruby "/" $2 : gems "/" $1) > wanted
+  }
+  $2 != "" { print $1 "\t" $2 > linked }
+' "$ruby/outfit.links" "$gems/fledge.links"
+
+# The frameworks an earlier build made that no list names now go, and the
+# list of those made names every one this build may leave, before any is
+# made, so that a build that fails partway loses track of none.
+listed=" $(cut -f 1 "$wanted" | tr '\n' ' ')"
+if [ -f "$made" ]; then
+  while IFS= read -r name; do
+    case $listed in
+      *" $name "*) ;;
+      *) rm -rf "${frameworks:?}/$name.framework" ;;
+    esac
+  done < "$made"
+fi
+cut -f 1 "$wanted" > "$made"
+
 rm -rf "$root"
 ditto "$ruby/lib" "$root/lib"
 ditto "$ruby/libexec" "$root/libexec"
 ditto "$ruby/include" "$root/include"
 ditto "$PROJECT_DIR/fledge" "$root"
 
-# stamp NAME LIBRARY: what NAME.framework is made of, when LIBRARY is its
-# library, and what stands there made: a framework is kept only while both
-# are as they were when it was made, so that a changed input, or a binary
-# something else wrote, has it made again.
-stamp() {
-  folder="$frameworks/$1.framework"
-  printf '%s\n' "$common"
-  md5 -q "$2"
-  if [ -f "$ruby/privacy/$1.xcprivacy" ]; then md5 -q "$ruby/privacy/$1.xcprivacy"; fi
-  if [ -f "$folder/$1" ] && [ -f "$folder/Info.plist" ]; then md5 -q "$folder/$1" "$folder/Info.plist"; fi
+# records: a line for each framework of everything it is made of and what
+# was made: a framework is kept only while its line is as it was when the
+# phase made it, so that a changed input, or a binary something else wrote,
+# has it made again. A file that isn't there is a "-".
+records() {
+  while IFS="$tab" read -r name library; do
+    for file in "$library" "$ruby/privacy/$name.xcprivacy" "$frameworks/$name.framework/$name" "$frameworks/$name.framework/Info.plist"; do
+      if [ -f "$file" ]; then printf '%s\0' "$file"; fi
+    done
+  done < "$wanted" > "$stamps.files"
+  xargs -0 md5 -r < "$stamps.files" | awk -v common="$common" -v ruby="$ruby" -v frameworks="$frameworks" '
+    function digest(file) { return (file in digests) ? digests[file] : "-" }
+    FNR == NR { digests[substr($0, index($0, " ") + 1)] = $1; next }
+    {
+      name = substr($0, 1, index($0, "\t") - 1)
+      folder = frameworks "/" name ".framework"
+      print name "\t" common " " digest(substr($0, index($0, "\t") + 1)) " " digest(ruby "/privacy/" name ".xcprivacy") " " \
+        digest(folder "/" name) " " digest(folder "/Info.plist")
+    }
+  ' - "$wanted"
 }
 
-# framework NAME LIBRARY: NAME.framework of a copy of the dynamic library
-# LIBRARY, signed, made unless the last build's is still of it.
+# framework NAME LIBRARY: makes NAME.framework of a copy of the dynamic
+# library LIBRARY, and signs it.
 framework() {
   folder="$frameworks/$1.framework"
-  now="$(stamp "$1" "$2")"
-  if [ -f "$stamps/$1" ] && [ "$now" = "$(cat "$stamps/$1")" ]; then return; fi
-  rm -f "$stamps/$1"
   rm -rf "$folder"
   mkdir -p "$folder"
   cp "$2" "$folder/$1"
@@ -100,61 +150,43 @@ PLIST
     # shellcheck disable=SC2086
     codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none ${OTHER_CODE_SIGN_FLAGS:-} "$folder"
   fi
-  stamp "$1" "$2" > "$stamps/$1"
 }
 
-# link NAME PATH: a link at PATH, under the app's fledge/ folder, to the
-# binary of NAME.framework.
-link() {
-  up=.
-  case $2 in
-    */*) up="$(dirname "$2" | sed 's:[^/][^/]*:..:g')" ;;
-  esac
-  mkdir -p "$(dirname "$root/$2")"
-  rm -f "$root/$2"
-  ln -s "$up/../Frameworks/$1.framework/$1" "$root/$2"
-}
-
-# make_frameworks LIST FOLDER: the framework and the link each line of LIST
-# names, the name of a framework, a tab, and a path under the app's fledge/
-# folder, or none for a library that no link leads to. The library is
-# FOLDER's file of that name, or with no FOLDER the file at the path, which
-# the link replaces. A line may name a framework
-# an earlier one made, and OutfittedRuby's, which the app embeds already,
-# gets only its link.
-names=" "
-make_frameworks() {
-  while IFS="$(printf '\t')" read -r name path || [ -n "$name" ]; do
-    case $names in
-      *" $name "*) ;;
-      *)
-        if [ "$name" != OutfittedRuby ]; then
-          if [ -n "$2" ]; then framework "$name" "$2/$name"; else framework "$name" "$root/$path"; fi
-        fi
-        names="$names$name "
-        ;;
-    esac
-    if [ -n "$path" ]; then link "$name" "$path"; fi
-  done < "$1"
-}
-
-# The frameworks an earlier build made that no list names now go, and the
-# list of those made names every one this build may leave, before any is
-# made, so that a build that fails partway loses track of none.
-tab="$(printf '\t')"
-listed=" $(cut -d "$tab" -f 1 "$ruby/outfit.links" "$gems/fledge.links" | sort -u | tr '\n' ' ')"
-if [ -f "$made" ]; then
-  while IFS= read -r name; do
-    case $listed in
-      *" $name "*) ;;
-      *) rm -rf "${frameworks:?}/$name.framework" "${stamps:?}/$name" ;;
-    esac
-  done < "$made"
+records > "$stamps.now"
+if [ -f "$stamps" ]; then last="$stamps"; else last=/dev/null; fi
+awk -F "$tab" '
+  FILENAME == ARGV[1] { last[$0] = 1; next }
+  FILENAME == ARGV[2] { if (!($0 in last)) changed[$1] = 1; next }
+  $1 in changed
+' "$last" "$stamps.now" "$wanted" > "$stamps.make"
+if [ -s "$stamps.make" ]; then
+  install_name_tool="$(xcrun --find install_name_tool)"
+  while IFS="$tab" read -r name library; do
+    framework "$name" "$library"
+  done < "$stamps.make"
+  records > "$stamps.now"
 fi
-for name in $listed; do
-  if [ "$name" != OutfittedRuby ]; then printf '%s\n' "$name"; fi
-done > "$made"
+mv "$stamps.now" "$stamps"
 
-make_frameworks "$ruby/outfit.links" ""
-make_frameworks "$gems/fledge.links" "$gems"
+# The links, made again only when a list or this script changed: a link for
+# each path, relative, from the tree to the framework's binary in the app.
+key="$(cat "$0" "$ruby/outfit.links" "$gems/fledge.links" | md5 -q)"
+if [ ! -d "$links" ] || [ "$key" != "$(cat "$links.key" 2>/dev/null)" ]; then
+  rm -rf "${links:?}" "$links.key"
+  mkdir -p "$links"
+  while IFS="$tab" read -r name path; do
+    up=.
+    folders=$path
+    while case $folders in */*) true ;; *) false ;; esac; do
+      up=$up/..
+      folders=${folders#*/}
+    done
+    case $path in
+      */*) mkdir -p "$links/${path%/*}" ;;
+    esac
+    ln -s "$up/../Frameworks/$name.framework/$name" "$links/$path"
+  done < "$linked"
+  printf '%s\n' "$key" > "$links.key"
+fi
+ditto "$links" "$root"
 # SPDX-SnippetEnd

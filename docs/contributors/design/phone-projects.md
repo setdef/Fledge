@@ -109,6 +109,8 @@ Both build the same extensions for every target, and `MobileExtensions` refuses 
 
 Making a hundred frameworks takes far longer than the rest of an unchanged build, most of it in `install_name_tool` and `codesign`, so the phase makes a framework again only when its stamp differs: the digests of its library, of its privacy manifest, and of the script, the slice, the identifier and version its `Info.plist` gives, Xcode's build, how it is signed, and the digests of the binary and `Info.plist` that were made. A phase that skipped work by the files' times would keep a framework whose signature, identifier, or script had changed. Xcode's own dependency analysis, with the frameworks as the phase's outputs, would need every name in the project, which the lists decide while Xcode builds. So the project holds Outfit's XCFramework as released, and Fledge writes no link in it and nothing that needs an executable bit.
 
+An unchanged build's time is then the processes the phase starts, and a shell starts one for each `dirname`, `md5`, or `ln`: with a hundred libraries they took longer than everything else Xcode did, several times over on a busy Mac. So one `awk` reads the lists, one `md5` reads every library and framework, the stamps are compared in one `awk`, and the links are made once, as a tree in the target's temporary folder that each build copies over `fledge/` with `ditto`, and made again when a list or the script changes.
+
 The options weighed:
 
 - **A script file in the project, run with `/bin/sh`,** chosen: a test runs it with real Apple tools and no Xcode project (`test/integration/ios_frameworks_script_test.rb`), shellcheck reads it, and a project written without XcodeGen names it in one line.

@@ -59,6 +59,19 @@ class IOSFrameworksScriptTest < Minitest::Test
     assert_empty remade { nil }
   end
 
+  # An unchanged build's time is mostly the processes the phase starts, so
+  # it starts none for each framework or link: none that makes, signs, or
+  # links anything, and md5 a fixed number of times.
+  def test_an_unchanged_build_starts_no_process_for_each_framework_or_link
+    out, status = run_script
+    assert_predicate status, :success?, out
+
+    started = started_by { run_script }
+
+    assert_equal %w[md5], started.uniq - %w[awk cat cut ditto mkdir rm tr mv xargs]
+    assert_operator started.count("md5"), :<=, 4
+  end
+
   def test_a_library_whose_bytes_changed_has_its_framework_alone_made_again
     changed = remade { dylib(File.join(@project, "Libraries", SLICE, "fledgelib.SDL3"), "int changed(void) { return 2; }") }
 
@@ -191,6 +204,24 @@ class IOSFrameworksScriptTest < Minitest::Test
     refute_predicate status, :success?, out
   end
 
+  # The names of the programs the block's build started by name, of those
+  # that make, sign, link, or digest a file, noted by stand-ins first on
+  # its PATH.
+  private def started_by
+    stand_ins = File.join(@dir, "stand-ins")
+    log = File.join(@dir, "started")
+    FileUtils.mkdir_p(stand_ins)
+    %w[awk basename cat chmod codesign cp cut dirname ditto ln md5 mkdir mv rm sed tr xargs xcrun].each do |name|
+      real = ["/bin", "/usr/bin", "/sbin"].map { |folder| File.join(folder, name) }.find { |path| File.executable?(path) }
+      File.write(File.join(stand_ins, name), "#!/bin/sh\necho #{name} >> '#{log}'\nexec #{real} \"$@\"\n", perm: 0o755)
+    end
+    @path = "#{stand_ins}:#{ENV.fetch('PATH')}"
+    out, status = yield
+    @path = nil
+    assert_predicate status, :success?, out
+    File.readlines(log, chomp: true)
+  end
+
   private def framework(name)
     File.join(@app, "Frameworks", "#{name}.framework")
   end
@@ -234,6 +265,7 @@ class IOSFrameworksScriptTest < Minitest::Test
       "MARKETING_VERSION" => "1.2.3",
       "CODE_SIGNING_ALLOWED" => "YES",
     }.merge(env)
+    environment["PATH"] = @path if @path
     Open3.capture2e(environment, "/bin/sh", script)
   end
 

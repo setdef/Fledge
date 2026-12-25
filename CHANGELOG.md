@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `fledge build --target arm64-darwin` builds a Mac console app on Linux and on Windows, when every program is a console program and each gem is Ruby alone or has a build locked for that platform that holds nothing compiled for macOS. Nothing there signs it with your identity or notarizes it ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
+- `fledge build --target` builds on Windows too: for the other Windows processor, where `--sign` and `--sign-command` sign the app, for Linux, and for a Mac console app. A macOS or Linux app built on Windows takes which of your files are executable or symbolic links from git, and Windows writes no packages for one.
+
 ### Changed
 
 - `fledge ios project` writes the Xcode project itself, so XcodeGen is needed only for an app whose host has a `project.yml`. A project written without one holds no `project.yml` or `fledge-spec.yml`, and builds with Xcode 16 or later ([ios](docs/reference/fledge-kdl.md#ios)).
@@ -20,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `fledge build --target PLATFORM` builds a Windows, Linux, or Mac console app on another system, when each of its gems is Ruby alone or has a build locked for that platform and, for a Mac, holds nothing compiled for macOS. It writes the app's folder, its archive, and its packages, and no installer. A Windows computer signs a Windows app for either processor if you ask, takes a macOS or Linux app's executable files and links from git, and writes no packages for it ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
+- `fledge build --target PLATFORM` builds a Windows or Linux app on macOS or Linux, when each of its gems is Ruby alone or has a build locked for that platform. It writes the app's folder, its archive, and its packages, and no installer ([Build for Windows or Linux on macOS or Linux](docs/reference/platforms.md#build-for-windows-or-linux-on-macos-or-linux)).
 
 ### Changed
 

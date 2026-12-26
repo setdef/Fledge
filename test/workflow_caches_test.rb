@@ -201,9 +201,11 @@ class WorkflowCachesTest < Minitest::Test
   end
 
   # Whether the installed-gems +step+ of +job+ is a Windows bundle's: its
-  # job runs only on Windows, or its condition takes only a Windows leg.
+  # job runs only on Windows, or its condition takes only a Windows leg, or a
+  # called workflow's Windows runner.
   private def windows?(job, step)
-    runners(job).all? { |label| label.start_with?("windows-") } || step["if"].to_s.include?("matrix.system == 'Windows'")
+    labels = runners(job)
+    (labels.any? && labels.all? { |label| label.start_with?("windows-") }) || step["if"].to_s.match?(/(?:matrix|inputs)\.system == 'Windows'/)
   end
 
   # The labels a job runs on, its matrix's included.

@@ -131,7 +131,7 @@ class StaleCachesTest < Minitest::Test
       when "runner.arch" then "X64"
       when "matrix.leg" then leg
       when "matrix.platform" then "x86_64-linux"
-      when "matrix.musl" then "x86_64-linux-musl"
+      when "matrix.musl", "inputs.musl" then "x86_64-linux-musl"
       when "steps.alpine-bundle.outputs.digest" then DIGEST
       when "steps.paths.outputs.image" then "ubuntu24-20261129.29.1"
       when "steps.paths.outputs.ruby" then "4.1.0-#{NEW_REVISION}-x86_64-linux"

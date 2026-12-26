@@ -384,10 +384,10 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
-  # Every run of unit.yml on trunk shares one group, its reruns too, so a
+  # Every run of a system's unit tests shares one group, its reruns too, so a
   # rerun would replace the run of a newer push that waits.
   def test_a_unit_run_is_held_back_by_any_run_that_waits
-    path = ".github/workflows/unit.yml"
+    path = ".github/workflows/unit-macos.yml"
     with_case("44513751573-1", run: { "path" => path }, waiting: [pending.merge("path" => path)]) do |_server, runs|
       assert_equal :leave, runs.call(44_513_751_573, 1).action
     end
@@ -445,7 +445,10 @@ class RunnerlessRunsTest < Minitest::Test
     groups = {
       "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || (github.ref == 'refs/heads/trunk' && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
       "fast.yml" => trunk_group,
-      "unit.yml" => "${{ github.workflow }}-${{ github.ref }}",
+      "unit-macos.yml" => "${{ github.workflow }}-${{ github.ref }}",
+      "unit-linux-arm64.yml" => "${{ github.workflow }}-${{ github.ref }}",
+      "unit-windows-arm64.yml" => "${{ github.workflow }}-${{ github.ref }}",
+      "unit-alpine.yml" => "${{ github.workflow }}-${{ github.ref }}",
       "ruby-spec.yml" => nil,
     }
     groups.each do |file, group|

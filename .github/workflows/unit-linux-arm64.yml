@@ -1,0 +1,26 @@
+# The unit tests on aarch64 Linux, and in Alpine on that processor, soon after each push to trunk
+# (unit.yml says how, and why each system has a workflow).
+
+name: Unit (ARM64 Linux)
+
+on:
+  push:
+    branches: [trunk]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  unit:
+    uses: ./.github/workflows/unit.yml
+    with:
+      os: ubuntu-24.04-arm
+      system: Linux
+      platform: aarch64-linux
+      mise: ruby usage rust
+      musl: aarch64-linux-musl

@@ -104,7 +104,7 @@ It runs where a gem is compiled (`NativeBuild` and `MobileExtensions`), so every
 
 Options that lost:
 
-- **Compilers' flags** (`-ffile-prefix-map`, `--remap-path-prefix`, and the linker's `-oso_prefix`). Each covers one tool, the flags in a gem's `extconf.rb` can replace them, and `RUSTFLAGS` makes Cargo ignore the flags in a gem's `.cargo/config.toml`.
+- **Compilers' flags** (`-ffile-prefix-map`, `--remap-path-prefix`, and the linker's `-oso_prefix`). Each covers one tool, the flags in a gem's `extconf.rb` can replace them, and `RUSTFLAGS` makes Cargo ignore the flags in a gem's `.cargo/config.toml`. A build for another platform gives Clang the first all the same, in its driver, where no gem replaces it: the linker sorts a file's texts by their hashes, so the build folder's name, which differs each time, would change their order.
 - **`strip -S`.** It takes out the linker's list of object files, and neither `__FILE__` nor Rust's paths.
 - **Refusing a file that holds such a path.** Nearly every gem with a Rust extension would be refused, and its author could do nothing about it.
 

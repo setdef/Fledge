@@ -93,6 +93,13 @@ class NativeBuildWindowsToolsTest < Minitest::Test
     assert_includes arguments.each_cons(3), ["a.o", "-o", "a.so"]
   end
 
+  # The build's folder has another name each time.
+  def test_a_compiled_file_records_the_same_folder_whatever_the_builds_is
+    _, arguments = compiled_with("cc", "-c", "a.c")
+
+    assert_includes arguments, "-ffile-prefix-map=#{File.join(@dir, 'work')}=/build"
+  end
+
   # mini_portile2 names the library it built in LIBRARY_PATH, and a runtime
   # for ARM64 has the C++ library as a DLL, which its app contains.
   def test_a_link_searches_what_the_build_made_and_then_the_apps_dlls

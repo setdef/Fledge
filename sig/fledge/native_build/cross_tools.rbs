@@ -5,6 +5,7 @@ module Fledge
     class CrossTools
       COMPILERS: Hash[String, Array[String]]
       LINKING: Array[String]
+      PLACE: String
       TRIPLES: Hash[String, String]
       HOSTS: Hash[String, String]
       RUST: Hash[String, String]
@@ -25,6 +26,8 @@ module Fledge
       private def triple: () -> String
 
       private def folder: () -> String
+
+      private def same_paths: () -> Array[String]
 
       private def variables: (String path, cmake: String, bindgen: String) -> Hash[String, String]
 

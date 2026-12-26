@@ -28,6 +28,9 @@ module Fledge
       # The tools that have the name after the triple alone.
       LINKING = %w[ld as].freeze
 
+      # What a compiled file has in place of the folder it was compiled in.
+      PLACE = "/build"
+
       # What GCC calls each platform that gems are compiled for, which Clang
       # knows too.
       TRIPLES = {
@@ -78,6 +81,14 @@ module Fledge
       # The folder that the tools are written into, which it makes.
       private def folder
         File.join(@work, "tools").tap { |path| FileUtils.mkdir_p(path) }
+      end
+
+      # The options that have Clang record PLACE where a path starts with the
+      # build's folder, whose name differs each time. HiddenFolders writes over
+      # such a path in the compiled file, but the linker sorts the texts of one
+      # by their hashes before that.
+      private def same_paths
+        [@work, File.realpath(@work)].uniq.map { |path| "-ffile-prefix-map=#{path}=#{PLACE}" }
       end
 
       # The variables a build runs with, given its +path+ (PATH), CMake's

@@ -42,7 +42,7 @@ module Fledge
         return WindowsPrograms.new(folder, llvm_mingw:, triple:).write(dlls:) if @computer.windows?
 
         scripts = ToolScripts.new(folder, triple:)
-        COMPILERS.each { |name, names| scripts.compiler(names, program(name), libraries: dlls, unwanted: UNWANTED) }
+        COMPILERS.each { |name, names| scripts.compiler(names, program(name) + same_paths, libraries: dlls, unwanted: UNWANTED) }
         TOOLS.each { |name| scripts.tool([name, "llvm-#{name}"], program(name)) }
         LINKING.each { |name| scripts.linking_tool(name, program(name)) }
         cmake = which("cmake", path)

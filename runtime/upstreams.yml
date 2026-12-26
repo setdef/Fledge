@@ -568,6 +568,7 @@ watched:
 # Components that are not watched on their own, each with the reason.
 unwatched:
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
+  chosen-ruby: The release of Outfit's rubies on which CI builds apps as a project that chooses another release than its Fledge's does (tasks/chosen_ruby.rb), so it stays behind the outfit pin. A person moves it with the line of Ruby.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; a person moves it with the ruby pin.
   debian-for-gems.x86_64-linux: Debian 10's packages, whose old glibc and libstdc++ are why they are pinned. archive.debian.org keeps the release as its last update left it, so it has no newer one.
   debian-for-gems.aarch64-linux: The same packages for ARM64, with Debian 11's libgcc, which archive.debian.org keeps as it does Debian 10.

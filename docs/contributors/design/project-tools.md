@@ -318,6 +318,18 @@ Options that lost:
 - **A job of its own to load on Windows.** It takes a second Windows runner for a check of a minute.
 - **A C gem and a C++ gem from RubyGems.org,** such as sqlite3. A third party's release or server could turn the run red.
 
+### Apps on another release's ruby
+
+`Runtimes` can join its kits with another release of Outfit's rubies than the one they were tested with ([Runtimes](runtimes.md#what-the-join-fits-to-a-ruby)). So that a change that breaks this turns `trunk` red, `test/integration/chosen_ruby_test.rb` runs apps on such a release, among each platform's integration tests: whatever changes the join or its callers changes what those tests read, so the plan needs no check of its own.
+
+The release is `chosen-ruby` in `.config/ci-pins.yml`, which the pin watch leaves alone. If it moved with `outfit`, the kits would be joined with the rubies they were built on, and the test would show nothing. It is a preview, whose standard library is in another folder and whose version is another, so that what the join changes does change. A person moves it when Fledge moves to another line of Ruby: a kit's programs run the rubies of one line alone, so the test fails until then.
+
+Options that lost:
+
+- **The release before the one that `outfit` pins,** moved by the watch. Two builds of one Ruby have one folder name, so the test would pass with a join that moves nothing.
+- **Every release of Outfit's.** Each is 26 to 48 MB for a platform, and nearly all differ in nothing the join reads.
+- **A made-up archive.** The unit tests have one. It can't show that a real libruby starts.
+
 ### Traps
 
 - **Green means the whole run.** A run red only in its last job, such as Cutter's release, isn't compared with, though its checks passed, so the next run does that run's apps again.

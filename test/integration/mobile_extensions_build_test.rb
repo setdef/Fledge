@@ -482,6 +482,31 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }, platforms)
   end
 
+  # A Rakefile may build its library with Cargo, which compiles a crate's
+  # procedural macros for this Mac in the same folder. The library is the
+  # gem's, and the macros are nobody's.
+  def test_a_library_a_rakefiles_cargo_builds_is_found_for_each_ios_slice_without_its_macros
+    runtimes = real_runtimes("ios")
+    slices = %w[ios-arm64 ios-arm64-simulator].to_h { |slice| [slice, Fledge::MobileExtensions::Rust.triple(slice)] }
+    why = slices.values.filter_map { |triple| Fledge::MobileExtensions::Rust.lacking(triple, env: ENV.to_h) }.first
+    missing("ios", "the gem #{why}") if why
+    gem = rake_gem("thing", "task(:default) { sh 'cargo build --offline --release' }\n", files: {
+      "Cargo.toml" => "[package]\nname = \"thing\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n[lib]\ncrate-type = [\"cdylib\"]\n\n" \
+        "[dependencies]\nmacros = { path = \"macros\" }\n",
+      "src/lib.rs" => "macros::nothing!();\n\n#[no_mangle]\npub extern \"C\" fn thing() -> i32 { 1 }\n",
+      "macros/Cargo.toml" => "[package]\nname = \"macros\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n[lib]\nproc-macro = true\n",
+      "macros/src/lib.rs" => "#[proc_macro]\npub fn nothing(_: proc_macro::TokenStream) -> proc_macro::TokenStream { Default::default() }\n",
+    })
+
+    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
+
+    built.targets.each do |slice, target|
+      files = target.ffi_libraries.map(&:file)
+      assert_includes files, "ext/target/#{slices.fetch(slice)}/release/libthing.dylib"
+      assert_empty files.grep_v(%r{\Aext/target/#{slices.fetch(slice)}/})
+    end
+  end
+
   # ffi-compiler links with -bundle on every Apple system, through the
   # compiler in CC, and a Rakefile may link through rbconfig.rb's: on iOS
   # each comes out a dynamic library, the only binary a framework holds,

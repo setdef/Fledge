@@ -33,6 +33,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `MachoEdit` | changes a Mach-O file with ruby-macho and signs it ad hoc |
 | `LinuxFloor` | the oldest Linux a runtime's apps run on: its glibc, the libstdc++ every Linux with that glibc has, and a distribution to build on |
 | `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS, glibc, and libstdc++ a compiled file needs; extensions that built nothing; which built files ship |
+| `NativeBuild::CargoHost` | what Cargo built for the computer that compiles, which doesn't ship ([What Cargo builds to run](#what-cargo-builds-to-run)) |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
 | `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
@@ -109,6 +110,25 @@ Options that lost:
 - **The deny list, and in each extension folder only what Ruby may load.** It also catches generated headers and more of an autotools tree, but drops a file generated in `ext/NAME` that Ruby reads by its path.
 
 Fledge can't tell which file a gem's Ruby reads, and an app that has everything it needs matters more than a stray header, such as an `extconf.h`, which still ships.
+
+### What Cargo builds to run
+
+A crate's procedural macros are shared libraries that rustc loads, and its build scripts are programs. Cargo compiles both for the computer that compiles the gem, which it calls the host, runs them there, and leaves them beside the gem's library. `Linkage` takes such a library for one of the gem's: without `CargoHost`, Fledge would refuse a gem for musl over a macro that needs glibc, ship a macro in a format that the app's system can't load, and refuse a gem for a phone whose Rakefile runs Cargo. `CargoHost` finds what is the host's, and `BuiltFiles` and `RakeBuild` leave it out.
+
+Two rules find it, because Cargo has a folder for the host only when it is told of a target:
+
+- **For another platform, and for a phone,** Cargo builds for the target in `target/TRIPLE/release` and for the host in `target/release`. What is in the host's working folders, such as `deps` and `build`, stays out. What is beside those folders ships, unless it is a macro, since a Rakefile may copy the gem's library to where a desktop's Cargo leaves it.
+- **For the computer's own platform,** Cargo builds both in `target/release`. A macro is told by the symbol that rustc looks up in it, and a build script by its name. The other crates that only a macro uses can't be told from the gem's. They are static libraries (`.rlib`), which an app gets only from a path gem inside the project, or from a gem whose require path has Cargo's folder in it.
+
+`BuiltFiles.shipping` has the same rules, so a kept gem that has a macro or a build script in it loses them as Fledge reads its file, and they need no new `Record::FORMAT`.
+
+The options that lost:
+
+- **Cargo's target folder outside the gem** (`RB_SYS_CARGO_TARGET_DIR` or `CARGO_TARGET_DIR`). The first reaches only `rb_sys`'s Makefile. The second moves the gem's library too, which a gem's Ruby may open in `target`, or its Rakefile copy from there.
+- **Cargo's working folders outside the gem** (`CARGO_BUILD_BUILD_DIR`). Cargo still leaves a macro that is a member of the gem's workspace in `target/release`, and a library that a build script makes for the gem's to load goes out of the gem with the rest (seen with Cargo 1.91.1).
+- **Deleting `target/release` after the build.** For the computer's own platform, it has the gem's library.
+- **A program in rustc's place** (`RUSTC_WRAPPER`) that notes what it compiles for the host. Nothing would tell it what a build script writes, a gem or a developer can set another wrapper, and on Windows it has to be compiled.
+- **`Linkage` passing over a library that can't load on the platform.** The app would have the macro, and a gem whose own library can't load would no longer be refused.
 
 ### The folders of the computer that compiles
 

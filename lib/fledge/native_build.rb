@@ -285,8 +285,9 @@ module Fledge
     private def compiled_gem(gem, package, args, result)
       gem_dir = result.fetch("gem_dir").to_s
       extension_dir = result.fetch("extension_dir").to_s
-      built = @hidden.hide_in(BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside))
-      extensions = @hidden.hide_in(BuiltFiles.shipping(files_in(extension_dir)))
+      cross = @platform != @computer
+      built = @hidden.hide_in(BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside, cross:))
+      extensions = @hidden.hide_in(BuiltFiles.shipping(files_in(extension_dir), cross:))
       if @computer.windows?
         built = BuiltFiles.executable(built)
         extensions = BuiltFiles.executable(extensions)

@@ -2,6 +2,7 @@
 
 require_relative "../binary"
 require_relative "../gem_folder"
+require_relative "cargo_host"
 
 module Fledge
   class NativeBuild
@@ -18,7 +19,8 @@ module Fledge
     # file its build left: the library ffi-compiler leaves for ffi_lib in
     # <tt>ext/ARCH-OS</tt>, or data an extconf.rb generates. Every such
     # file ships at its path, but those the build wrote for its own use
-    # (OWN_USE); the linkage and floors checks read those in the gem's
+    # (OWN_USE) and those Cargo built to run while the gem compiled
+    # (CargoHost); the linkage and floors checks read those in the gem's
     # require paths and the shared libraries, which Ruby, ffi, and fiddle
     # open.
     module BuiltFiles # :nodoc:
@@ -50,10 +52,12 @@ module Fledge
       # such as Lota's <tt>ext/lota/build</tt>, only what Ruby may load
       # (::loaded) is the gem's, and the rest is never read, unless
       # +whole+: the build tree of a path gem inside the project, which
-      # ships all a build wrote there.
-      def self.of(package, gem_dir, whole: false)
+      # ships all a build wrote there. +cross+ says that the build was for
+      # another platform than the computer's.
+      def self.of(package, gem_dir, whole: false, cross: false)
         copy = GemFolder.new(gem_dir)
-        wrote = copy.paths.reject { |path| path.match?(OWN_USE) || package.holds?(path, copy) }
+        host = CargoHost.in(copy, cross:)
+        wrote = copy.paths.reject { |path| path.match?(OWN_USE) || package.holds?(path, copy) || host.built?(path) }
         trees, rest = wrote.partition { |path| !whole && copy.build_tree?(path) }
         outside = copy.entries(rest).reject { |entry| entry.type == :directory }
         folders = package.spec.require_paths
@@ -62,9 +66,13 @@ module Fledge
         outside + (loaded(outside + inside, folders) & inside)
       end
 
-      # +entries+ without the files a build writes for its own use (OWN_USE).
-      def self.shipping(entries)
-        entries.reject { |entry| entry.path.match?(OWN_USE) }
+      # +entries+ without the files a build writes for its own use (OWN_USE),
+      # and without what Cargo built for the computer that built them, one of
+      # another platform when +cross+ is true.
+      def self.shipping(entries, cross: false)
+        files = entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry] }
+        host = CargoHost.new(files.keys, cross:) { |path| files.fetch(path).content.to_s }
+        entries.reject { |entry| entry.path.match?(OWN_USE) || host.built?(entry.path) }
       end
 
       # +entries+ with each program and shared library of Linux's executable, as

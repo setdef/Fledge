@@ -48,11 +48,11 @@ class MobileRakeBuildTest < Minitest::Test
     File.write(File.join(@root, path), system)
   end
 
-  def build
+  def build(run: -> (*, **) {})
     gem = Fledge::PathGem.new(name: "held", version: "1.0.0", folder: @root, app_path: "vendor/cache/held", glob: "*.gemspec", inside: true)
     spec = Gem::Specification.new("held", "1.0.0")
     rake = Fledge::MobileExtensions::RakeBuild.new(ruby: "ruby", work: File.join(@dir, "work"), environment: {},
-      run: -> (*, **) {}, load_path: [], built_for: BuiltFor.new)
+      run:, load_path: [], built_for: BuiltFor.new)
     rake.call(target, gem, spec, @root, "ext/Rakefile", [])
   end
 
@@ -67,6 +67,18 @@ class MobileRakeBuildTest < Minitest::Test
 
     assert_equal [["held", "ext/x86_64-linux/libheld.so", File.realpath(File.join(@root, "ext/x86_64-linux/libheld.so"))]],
       libraries.map { |library| [library.gem, library.file, library.path] }
+  end
+
+  # Cargo builds a crate's procedural macros for this computer, in the folder
+  # where it builds the gem's library for the phone.
+  def test_a_library_that_cargo_built_for_this_computer_is_passed_over
+    run = lambda do |*, **|
+      hold("target/.rustc_info.json", "{}")
+      hold("target/release/deps/libmacros-4c282b3ae3a4d9f8.so", "Linux x86_64")
+      hold("target/x86_64-linux-android/release/libheld.so", "Android x86_64")
+    end
+
+    assert_equal ["target/x86_64-linux-android/release/libheld.so"], build(run:).map(&:file)
   end
 
   # The package's library for the phone's other ABI is the other

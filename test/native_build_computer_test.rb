@@ -26,7 +26,15 @@ class NativeBuildComputerTest < Minitest::Test
         FileUtils.mkdir_p(File.join(folder, "bin"))
         File.binwrite(File.join(folder, "bin", "shell"), Binaries.elf)
       end
+      cargo(File.join(folders.first, "target"))
       [{ "gem_dir" => folders.first, "extension_dir" => folders.last, "sought" => [] }]
+    end
+
+    # A library that a build script made for a crate, in Cargo's folder.
+    def cargo(target)
+      FileUtils.mkdir_p(File.join(target, "release", "deps"))
+      File.write(File.join(target, ".rustc_info.json"), "{}")
+      File.binwrite(File.join(target, "release", "deps", "libhelper.so"), Binaries.elf)
     end
   end
 
@@ -43,19 +51,33 @@ class NativeBuildComputerTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  # The modes of the programs that a build on +computer+ leaves.
-  def modes(computer)
+  # The entries that ship of what a build for x86_64-linux on +computer+ leaves.
+  def shipped(computer)
     gem = Locked.new("shelled")
     package = Fledge::GemPackage.new(FakeGem.build(@dir, gem.name, "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "" }).path)
     build = Fledge::NativeBuild.new(platform: Fledge::Platform.find("x86_64-linux"), computer: Fledge::Platform.find(computer),
       runtimes: Runtimes.new, work: @dir, log: StringIO.new, ruby: Compiles.new(File.join(@dir, computer)))
     compiled = build.call({ gem => package }, build_args: {}).fetch(gem)
-    [*compiled.built, *compiled.extensions].select { |entry| entry.path == "bin/shell" }.map(&:mode)
+    [*compiled.built, *compiled.extensions]
+  end
+
+  # The modes of the programs that a build on +computer+ leaves.
+  def modes(computer)
+    shipped(computer).select { |entry| entry.path == "bin/shell" }.map(&:mode)
   end
 
   # A Windows disk doesn't record that a file is executable.
   def test_a_program_for_linux_that_a_windows_computer_built_is_executable
     assert_equal [0o755, 0o755], modes("x64-mingw-ucrt")
     assert_equal [0o644, 0o644], modes("aarch64-linux")
+  end
+
+  # Built for the app's platform, one folder of Cargo's has what it built for
+  # the app too.
+  def test_what_cargo_built_for_a_computer_of_another_platform_stays_out
+    library = "target/release/deps/libhelper.so"
+
+    refute_includes shipped("aarch64-linux").map(&:path), library
+    assert_includes shipped("x86_64-linux").map(&:path), library
   end
 end

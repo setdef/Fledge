@@ -3,7 +3,9 @@
 require "digest"
 require "fileutils"
 require "json"
+require_relative "../gem_folder"
 require_relative "../mobile_platform"
+require_relative "../native_build/built_files"
 require_relative "ffi_library"
 
 module Fledge
@@ -36,7 +38,8 @@ module Fledge
     # Any other shared library the build writes or changes in the gem,
     # such as one ffi-compiler links for Ruby's ffi to open, is an
     # FfiLibrary, once BuiltFor finds it built for the target; one built
-    # for anything else is refused by name. The libraries are compared by
+    # for anything else is refused by name, but one that Cargo built for this
+    # computer (NativeBuild::CargoHost), which is nothing of the gem's. The libraries are compared by
     # their bytes before and after the build, since a package may hold a
     # library at the very path the build writes, as llhttp-ffi 0.5.1's
     # holds one its author built on a Mac. A library the package holds
@@ -203,8 +206,11 @@ module Fledge
         built = lines.map { |line| JSON.parse(line) } # : Array[Hash[String, String]]
         made = built.map { |entry| File.join(entry.fetch("dir"), entry.fetch("library")) }
         refuse(gem, extension, target, shared_libraries(dest).keys)
+        host = NativeBuild::CargoHost.in(GemFolder.new(root), cross: true)
         libraries = shared_libraries(root).except(*made).filter_map do |path, digest|
-          ffi_library(gem, extension, target, path.delete_prefix("#{File.realpath(root)}/"), path, held: before[path] == digest)
+          file = path.delete_prefix("#{File.realpath(root)}/")
+          held = before[path] == digest
+          ffi_library(gem, extension, target, file, path, held:) if held || !host.built?(file)
         end
         places = spec.require_paths.reject { |path| File.absolute_path?(path) }.map { |path| File.join(root, path) }
           .select { |path| File.directory?(path) }.map { |path| File.realpath(path) }

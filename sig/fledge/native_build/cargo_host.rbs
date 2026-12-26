@@ -1,0 +1,34 @@
+module Fledge
+  class NativeBuild
+    class CargoHost
+      NOTES: String
+
+      TAG: String
+
+      WORK: Regexp
+
+      SCRIPT: Regexp
+
+      MACRO: Regexp
+
+      @paths: Set[String]
+      @cross: bool
+      @read: ^(String path) -> String
+      @targets: Array[String]?
+
+      def self.in: (GemFolder folder, cross: bool) -> CargoHost
+
+      def initialize: (Array[String] paths, cross: bool) { (String path) -> String } -> void
+
+      def built?: (String path) -> bool
+
+      private def in_its_place?: (String path) -> bool
+
+      private def macro?: (String path) -> bool
+
+      private def targets: () -> Array[String]
+
+      private def mark?: (String path) -> bool
+    end
+  end
+end

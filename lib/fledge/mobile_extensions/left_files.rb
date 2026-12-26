@@ -20,7 +20,8 @@ module Fledge
     # (#apart), since a file one target's build wrote is not that file
     # for another. A file a build writes for its own use, such as a
     # Makefile, is in neither, as on a desktop
-    # (NativeBuild::BuiltFiles::OWN_USE). Nor does it carry compiled code,
+    # (NativeBuild::BuiltFiles::OWN_USE), and neither is what Cargo built
+    # for this computer (NativeBuild::CargoHost). Nor does it carry compiled code,
     # which a phone runs only from the app's executable, its frameworks, or its native
     # libraries, where Fledge puts what Ruby loads of it, or the files
     # Fledge's own build writes beside an extension.
@@ -50,13 +51,13 @@ module Fledge
       # +root+, the folder it built in, with paths relative to it
       # (Fledge::NativeBuild::BuiltFiles.of), less what never ships.
       def self.of(package, root)
-        shipping(NativeBuild::BuiltFiles.of(package, root))
+        shipping(NativeBuild::BuiltFiles.of(package, root, cross: true))
       end
 
       # +entries+ less what a build writes for its own use, compiled code,
       # and FLEDGES.
       def self.shipping(entries)
-        NativeBuild::BuiltFiles.shipping(entries).reject do |entry|
+        NativeBuild::BuiltFiles.shipping(entries, cross: true).reject do |entry|
           FLEDGES.include?(File.basename(entry.path)) || COMPILED.include?(Binary.format_of(entry.content))
         end
       end

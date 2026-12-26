@@ -51,13 +51,16 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** GMP (`lib/libgmp.10.dylib`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Outfit's release publishes the source of what its ruby holds.
@@ -74,13 +77,16 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** libfuse (linked into AppImage's runtime), libxcrypt (`lib/libcrypt.so.2`), and GMP (`lib/libgmp.so.10`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-x86_64-linux-optin-lgpl-sources.tar.gz`. Outfit's release publishes the source of what its ruby holds.
@@ -97,13 +103,16 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** libfuse (linked into AppImage's runtime), libxcrypt (`lib/libcrypt.so.2`), GMP (`lib/libgmp.so.10`), and glibc's start code (`launcher` and `bin/ruby`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Fledge's release publishes what is in `notices/sources/` and `notices/outfit/sources/glibc/` as `fledge-runtime-VERSION-aarch64-linux-optin-lgpl-sources.tar.gz`. Outfit's release publishes the source of what its ruby holds.
@@ -120,13 +129,16 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** libfuse (linked into AppImage's runtime) and GMP (`lib/libgmp.so.10`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-x86_64-linux-musl-optin-lgpl-sources.tar.gz`. Outfit's release publishes the source of what its ruby holds.
@@ -143,13 +155,16 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** libfuse (linked into AppImage's runtime) and GMP (`lib/libgmp.so.10`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-musl-optin-lgpl-sources.tar.gz`. Outfit's release publishes the source of what its ruby holds.
@@ -172,14 +187,17 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
 - `(Ruby OR BSD-2-Clause) AND (GPL-1.0-or-later OR Artistic-1.0-Perl)`: win32ole
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** NSIS's LZMA stub (the app's setup program) and GMP (`ruby/bin/libgmp-10.dll`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-x64-mingw-ucrt-optin-lgpl-sources.tar.gz`. Outfit's release publishes the source of what its ruby holds. For NSIS's compiler, see [the installers](#on-every-platform).
@@ -202,14 +220,17 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
 - `(Ruby OR BSD-2-Clause) AND (GPL-1.0-or-later OR Artistic-1.0-Perl)`: win32ole
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** NSIS's LZMA stub (the app's setup program) and GMP (`ruby/bin/libgmp-10.dll`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-mingw-ucrt-optin-lgpl-sources.tar.gz`. Outfit's release publishes the source of what its ruby holds. For NSIS's compiler, see [the installers](#on-every-platform).
@@ -225,13 +246,16 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** GMP (`Frameworks/OutfittedRubyGMP.framework/OutfittedRubyGMP`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Outfit's release publishes the source of what its ruby holds.
@@ -248,13 +272,16 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
+- `(BSD-2-Clause OR Ruby) AND MIT`: rbs
+- `(Ruby OR BSD-2-Clause) AND Zlib`: nkf
+- `(Ruby OR BSD-2-Clause) AND dtoa AND BSD-2-Clause`: bigdecimal
 - `BSD-2-Clause`: rexml, rss
-- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `BSD-2-Clause OR Ruby`: power_assert
 - `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **Only on the opt-in runtime:** GMP (`lib/arm64-v8a/libgmp.so` and `lib/x86_64/libgmp.so`). [The table of these components](#components-that-only-an-opt-in-runtime-contains) gives each one's license and the folder of the app that holds its source. Outfit's release publishes the source of what its ruby holds.
@@ -267,10 +294,10 @@ A project whose `fledge.kdl` chooses [`opt-in-components`](fledge-kdl.md#opt-in-
 |---|---|---|---|---|
 | macOS on Apple Silicon (arm64-darwin) | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/libgmp.10.dylib` | `notices/outfit/sources/gmp/` |
 | Linux on x86-64 (x86_64-linux) | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
-| Linux on x86-64 (x86_64-linux) | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
+| Linux on x86-64 (x86_64-linux) | libxcrypt | `LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
 | Linux on x86-64 (x86_64-linux) | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/libgmp.so.10` | `notices/outfit/sources/gmp/` |
 | Linux on ARM64 (aarch64-linux) | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
-| Linux on ARM64 (aarch64-linux) | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
+| Linux on ARM64 (aarch64-linux) | libxcrypt | `LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
 | Linux on ARM64 (aarch64-linux) | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/libgmp.so.10` | `notices/outfit/sources/gmp/` |
 | Linux on ARM64 (aarch64-linux) | glibc's start code | `LGPL-2.1-or-later` | `launcher` and `bin/ruby` | `notices/outfit/sources/glibc/` |
 | Linux on x86-64 with musl (x86_64-linux-musl) | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
@@ -296,7 +323,7 @@ Of what Fledge puts in an app, whatever is not under a license that Outfit rules
 
 ### `opt-in-components`
 
-**What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. On macOS on Apple Silicon (arm64-darwin): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on x86-64 (x86_64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 (aarch64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), GMP (LGPL-3.0-or-later OR GPL-2.0-or-later), and glibc's start code (LGPL-2.1-or-later). On Linux on x86-64 with musl (x86_64-linux-musl): libfuse (LGPL-2.1-only) and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 with musl (aarch64-linux-musl): libfuse (LGPL-2.1-only) and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Windows on x64 (x64-mingw-ucrt): NSIS's LZMA stub (Zlib AND CPL-1.0), GMP (LGPL-3.0-or-later OR GPL-2.0-or-later), and NSIS's compiler (Zlib AND bzip2-1.0.6 AND CPL-1.0). On Windows on ARM64 (aarch64-mingw-ucrt): NSIS's LZMA stub (Zlib AND CPL-1.0), GMP (LGPL-3.0-or-later OR GPL-2.0-or-later), and NSIS's compiler (Zlib AND bzip2-1.0.6 AND CPL-1.0). On iOS and iPadOS (arm64-ios, arm64-ios-simulator): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Android (aarch64-linux-android, x86_64-linux-android): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later).
+**What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. On macOS on Apple Silicon (arm64-darwin): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on x86-64 (x86_64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain), and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 (aarch64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-public-domain), GMP (LGPL-3.0-or-later OR GPL-2.0-or-later), and glibc's start code (LGPL-2.1-or-later). On Linux on x86-64 with musl (x86_64-linux-musl): libfuse (LGPL-2.1-only) and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 with musl (aarch64-linux-musl): libfuse (LGPL-2.1-only) and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Windows on x64 (x64-mingw-ucrt): NSIS's LZMA stub (Zlib AND CPL-1.0), GMP (LGPL-3.0-or-later OR GPL-2.0-or-later), and NSIS's compiler (Zlib AND bzip2-1.0.6 AND CPL-1.0). On Windows on ARM64 (aarch64-mingw-ucrt): NSIS's LZMA stub (Zlib AND CPL-1.0), GMP (LGPL-3.0-or-later OR GPL-2.0-or-later), and NSIS's compiler (Zlib AND bzip2-1.0.6 AND CPL-1.0). On iOS and iPadOS (arm64-ios, arm64-ios-simulator): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Android (aarch64-linux-android, x86_64-linux-android): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later).
 
 **Who answers for it:** you, for each component. Fledge puts each one's license text and source in the app's `notices/` folder.
 

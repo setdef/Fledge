@@ -50,6 +50,27 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }, platforms)
   end
 
+  # A build that runs a configure script asks the compiler for its target,
+  # as mini_portile2 does, and passes that name to the script, which refuses
+  # clang's triple for the Simulator. So the compiler answers with the host
+  # in the phone Ruby's RbConfig, and still compiles for each slice.
+  def test_an_ios_slices_compiler_gives_the_target_that_the_phones_ruby_has_for_its_host
+    runtimes = real_runtimes("ios")
+    gem = extconf_gem("named", <<~'RUBY', { "named.c" => "#include <ruby.h>\nvoid Init_named(void) {}\n" })
+      require "mkmf"
+      target = `#{RbConfig::CONFIG["CC"]} -v 2>&1`[/^Target: (.+)$/, 1]
+      abort "the compiler's target is #{target}" unless target == RbConfig::CONFIG["host"]
+      create_makefile("named/named")
+    RUBY
+
+    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
+
+    platforms = built.targets.transform_values do |target|
+      Open3.capture2("xcrun", "vtool", "-show-build", target.libraries.fetch(0).path).first.scan(/(?:platform|minos) (\S+)/).flatten
+    end
+    assert_equal({ "ios-arm64" => %w[IOS 15.0], "ios-arm64-simulator" => %w[IOSSIMULATOR 15.0] }, platforms)
+  end
+
   # A phone runtime's rbconfig.rb records the folders of the computer that
   # built it: libffi's headers and library in CPPFLAGS and LDFLAGS, and
   # each library's folder as a --with-NAME-dir option, which mkmf would

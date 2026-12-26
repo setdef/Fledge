@@ -407,6 +407,14 @@ class MobileExtensionsTest < Minitest::Test
     assert_includes error.message, "arm64-apple-macos11"
   end
 
+  # clang gives its target as it was told it, so a slice's is a Mac's, which
+  # configure scripts know, and an option says which system it compiles for.
+  def test_an_ios_slice_is_aimed_at_under_the_name_of_a_macs_target
+    flags = %w[arm64-apple-ios15.0 arm64-apple-ios16.4-simulator].map { |triple| Fledge::MobileExtensions::IOSTriple.parse(triple).clang_flags }
+
+    assert_equal [%w[-target arm64-apple-darwin -miphoneos-version-min=15.0], %w[-target arm64-apple-darwin -mios-simulator-version-min=16.4]], flags
+  end
+
   # For an Android ABI, the NDK's own toolchain file, given the ABI and
   # the API level the runtime was built for, as Gradle gives it.
   def test_an_android_toolchain_file_takes_the_ndks_with_the_abi_and_api_level

@@ -15,6 +15,9 @@ module Fledge
 
       # The parts of +triple+. Raises Fledge::Error for one that is not iOS's.
       def self.parse: (String triple) -> IOSTriple
+
+      # The words that aim clang at the slice, under the name a Mac's target has.
+      def clang_flags: () -> Array[String]
     end
   end
 end

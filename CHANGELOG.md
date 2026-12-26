@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An app's notices list the copyright lines in the source of Ruby, of its bundled gems, and of the libraries compiled into the ruby, such as OpenSSL, libffi, and Rust's standard library, each under its license, where an app built with 0.34.0 lacks some of them. The notices and the SBOM give each component the licenses that its source files give, such as `dtoa` for bigdecimal and `Zlib` for nkf, and on Windows they list the runtime code of the compiler that built the ruby. Apps get this from [Outfit](https://github.com/outfit-rb/builds)'s rubies 1.0.1, from 1.0.0: build again an app that you hand to others.
+- A gem that builds a C library with `mini_portile2` gets a compiler for the iOS Simulator whose target the library's `configure` script accepts, `arm64-apple-darwin`, as a Mac's compiler has. The script refused `arm64-apple-ios15.0-simulator`, so the gem's build stopped.
 
 ## [0.34.0] - 2026-12-26
 

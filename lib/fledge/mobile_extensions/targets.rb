@@ -6,6 +6,7 @@ require_relative "../entry"
 require_relative "../error"
 require_relative "../xcode"
 require_relative "cmake"
+require_relative "ios_triple"
 require_relative "rust"
 
 module Fledge
@@ -115,9 +116,9 @@ module Fledge
       end
 
       # The slice's tools: Xcode's clang for the slice's SDK, aimed at the
-      # triple the runtime was built for (which its rbconfig.rb records),
-      # the slice's headers and Ruby to link against (#ios_ruby), and a
-      # CMake toolchain file for the same.
+      # triple the runtime was built for, which its rbconfig.rb records
+      # (IOSTriple#clang_flags), the slice's headers and Ruby to link
+      # against (#ios_ruby), and a CMake toolchain file for the same.
       private def ios_target(slice, root)
         sdk = slice.end_with?("-simulator") ? "iphonesimulator" : "iphoneos"
         arch_dir = rbconfig_dir(root)
@@ -125,9 +126,10 @@ module Fledge
         sysroot = xcrun(sdk, "--show-sdk-path")
         cc = xcrun(sdk, "--find", "clang")
         cxx = xcrun(sdk, "--find", "clang++")
+        aim = [*IOSTriple.parse(triple).clang_flags, "-isysroot", sysroot].join(" ")
         environment = {
-          "FLEDGE_CC" => "#{cc} -target #{triple} -isysroot #{sysroot}",
-          "FLEDGE_CXX" => "#{cxx} -target #{triple} -isysroot #{sysroot}",
+          "FLEDGE_CC" => "#{cc} #{aim}",
+          "FLEDGE_CXX" => "#{cxx} #{aim}",
           **ios_ruby(root),
           "FLEDGE_DLDFLAGS" => IOS_DLDFLAGS,
           "CMAKE_TOOLCHAIN_FILE" => toolchain_file(slice, CMake.ios(triple:, sysroot:, cc:, cxx:)),

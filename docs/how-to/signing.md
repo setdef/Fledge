@@ -41,9 +41,9 @@ fledge signs every file of code in the app with the hardened runtime, a secure t
 
 ## macOS: give the app entitlements
 
-An entitlement is a permission that macOS reads from an app's signature, such as one to use the microphone. To give your app one:
+An entitlement is a key in an app's signature by which macOS allows the app something, or holds it to something, such as the App Sandbox. To give your app one:
 
-1. Write a property list in your project, with a key for each entitlement. For an app that records sound, `app.entitlements` is:
+1. Write a property list in your project, with a key for each entitlement. For an app that runs in the App Sandbox and connects to servers, `app.entitlements` is:
 
    <!-- SPDX-SnippetBegin -->
    <!--
@@ -55,7 +55,9 @@ An entitlement is a permission that macOS reads from an app's signature, such as
    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
    <plist version="1.0">
    <dict>
-       <key>com.apple.security.device.audio-input</key>
+       <key>com.apple.security.app-sandbox</key>
+       <true/>
+       <key>com.apple.security.network.client</key>
        <true/>
    </dict>
    </plist>

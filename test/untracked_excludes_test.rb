@@ -7,7 +7,17 @@ require "open3"
 # The environment in which git ignores the files the check before a push
 # leaves out (tasks/untracked_excludes.rb), with git itself as its reader.
 class UntrackedExcludesTest < Minitest::Test
-  LEFT_OUT = ["dist/", "a*[1].txt", "new.rb"].freeze
+  # Which of +names+ git ignores in a repository of its own, in the
+  # environment that leaves out +paths+.
+  def ignored(paths, names)
+    Dir.mktmpdir do |root|
+      git(root, "init", "-q")
+      UntrackedExcludes.environment(root, paths) do |environment|
+        out, _status = Open3.capture2(environment, "git", "check-ignore", "-z", "--stdin", chdir: root, stdin_data: names.join("\0"))
+        out.split("\0")
+      end
+    end
+  end
 
   # What git lists as untracked in a repository that holds +files+, run in
   # the environment that leaves out +paths+, with +config+ set in it.
@@ -32,11 +42,22 @@ class UntrackedExcludesTest < Minitest::Test
   end
 
   # A character that a pattern of gitignore reads as more than itself
-  # stands for itself.
+  # stands for itself. git is asked about the names, not shown files of
+  # them, since Windows allows no file "a*".
   def test_git_ignores_each_file_and_folder_named_and_no_other
-    files = ["dist/1.txt", "a*[1].txt", "ab1.txt", "new.rb", "lib/new.rb"]
+    left_out = ["dist/", "a*", "b?", "c[1]", "f ", "new.rb"]
+    others = ["ab", "bx", "c1", "f", "lib/new.rb"]
+    named = ["dist/1.txt", "a*", "b?", "c[1]", "f ", "new.rb"]
 
-    assert_equal %w[ab1.txt lib/new.rb], untracked(files, LEFT_OUT)
+    assert_equal named, ignored(left_out, named + others)
+  end
+
+  # git on Windows reads a backslash in a name it is asked about as a
+  # folder's separator, so the line itself is read.
+  def test_a_backslash_in_a_name_is_written_as_itself
+    UntrackedExcludes.environment(Dir.pwd, ["d\\e"], env: {}) do |environment|
+      assert_includes File.readlines(environment.fetch("GIT_CONFIG_VALUE_0"), chomp: true), "/d\\\\e"
+    end
   end
 
   def test_what_the_persons_own_excludes_file_ignores_stays_ignored

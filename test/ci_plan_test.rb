@@ -116,7 +116,7 @@ class CIPlanTest < Minitest::Test
   # An app ci.yml starts to build, or stops building, changes the list.
   def test_the_apps_planned_are_those_the_steps_of_ci_yml_build
     workflow = File.read(File.expand_path("../.github/workflows/ci.yml", __dir__))
-    desktop = YAML.safe_load(workflow, aliases: true).dig("jobs", "check", "strategy", "matrix", "include").flat_map { |leg| leg.fetch("apps").split }
+    desktop = YAML.safe_load(workflow, aliases: true).dig("jobs", "check", "strategy", "matrix", "include").flat_map { |leg| leg["apps"].to_s.split }
     named = workflow.scan(/contains\(steps\.(?:plan|phone)\.outputs\.apps, '([^']+)'\)/).flatten
 
     assert_includes named, "test/fixtures/real_gems"
@@ -176,7 +176,7 @@ class CIPlanTest < Minitest::Test
     write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- **Breaking:** Gone.\n"))
     commit("breaking")
 
-    assert plan(passed: { "passed-ios-tests-d-ios-tests" => "7" }, leg: "macos").checks.dig("ios-tests", :run)
+    assert plan(passed: { "passed-ios-tests-d-ios-tests" => "7" }, leg: "ios").checks.dig("ios-tests", :run)
   end
 
   def test_a_legs_license_checks_run_when_one_of_its_runtimes_is_built
@@ -206,7 +206,7 @@ class CIPlanTest < Minitest::Test
   def test_a_proven_run_calls_for_nothing_and_takes_every_runtime_from_the_run_that_proves_it
     passed = { "passed-runtime-ios-d-runtime-ios" => "9" }
 
-    %w[macos linux-x64].each do |leg|
+    %w[macos ios linux-x64].each do |leg|
       outputs = plan(passed:, leg:).outputs(proven: "42")
 
       assert_equal false, outputs.fetch("works")
@@ -226,7 +226,7 @@ class CIPlanTest < Minitest::Test
   def test_a_leg_whose_every_check_is_reused_is_idle_but_the_gates
     answers = CIPlan.every_leg(**context(passed: every_check_passed))
 
-    assert_equal(%w[linux-arm64 macos windows-x64 windows-arm64], CIPlan.idle(answers))
+    assert_equal(%w[linux-arm64 macos ios windows-x64 windows-arm64], CIPlan.idle(answers))
     assert answers.dig("linux-x64", "works")
   end
 
@@ -242,7 +242,7 @@ class CIPlanTest < Minitest::Test
     passed = every_check_passed
     passed.delete("passed-runtime-x64-mingw-ucrt-d-runtime-x64-mingw-ucrt")
 
-    assert_equal(%w[linux-arm64 macos windows-arm64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
+    assert_equal(%w[linux-arm64 macos ios windows-arm64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
   end
 
   # A leg of each architecture installs windowed_app's .deb, or its MSIX
@@ -253,7 +253,7 @@ class CIPlanTest < Minitest::Test
     passed.delete("passed-deb-install-aarch64-linux-d-deb-install-aarch64-linux")
     passed.delete("passed-msix-install-aarch64-mingw-ucrt-d-msix-install-aarch64-mingw-ucrt")
 
-    assert_equal(%w[macos windows-x64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
+    assert_equal(%w[macos ios windows-x64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
   end
 
   def test_every_leg_works_when_an_app_changed_or_ruby_moved
@@ -268,14 +268,14 @@ class CIPlanTest < Minitest::Test
   end
 
   # The macOS leg records that a Mac accepts what each system's rcodesign
-  # seals, so while it has yet to, every other leg seals an app for it.
-  def test_every_leg_seals_an_app_while_the_macs_check_of_them_is_due
+  # seals, so while it has yet to, every other desktop leg seals an app for it.
+  def test_every_desktop_leg_seals_an_app_while_the_macs_check_of_them_is_due
     assert(CIPlan.every_leg(**context(passed: every_check_passed)).values.none? { |outputs| outputs.fetch("seal") })
     passed = every_check_passed
     passed.delete("passed-seal-d-seal")
     answers = CIPlan.every_leg(**context(passed:))
 
-    assert(answers.values.all? { |outputs| outputs.fetch("seal") && outputs.fetch("works") })
+    assert_equal %w[ios], answers.reject { |_, outputs| outputs.fetch("seal") && outputs.fetch("works") }.keys
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("seal") })
   end
 
@@ -289,7 +289,7 @@ class CIPlanTest < Minitest::Test
     answers = CIPlan.every_leg(**context(passed:))
 
     assert_equal(%w[linux-x64 linux-arm64 macos windows-x64], answers.select { |_, outputs| outputs.fetch("setup-program") }.keys)
-    assert_equal %w[windows-arm64], CIPlan.idle(answers)
+    assert_equal %w[ios windows-arm64], CIPlan.idle(answers)
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("setup-program") })
   end
 
@@ -305,7 +305,7 @@ class CIPlanTest < Minitest::Test
     assert_equal({ "linux-x64" => "aarch64-mingw-ucrt" }, answers.transform_values { |outputs| outputs.fetch("cross-gems") }.reject { |_, targets| targets.empty? })
     assert answers.dig("windows-arm64", "cross-gems-aarch64-mingw-ucrt")
     refute answers.dig("windows-x64", "cross-gems-x64-mingw-ucrt")
-    assert_equal %w[linux-arm64 macos windows-x64], CIPlan.idle(answers)
+    assert_equal %w[linux-arm64 macos ios windows-x64], CIPlan.idle(answers)
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.all? { |outputs| outputs.fetch("cross-gems").empty? })
   end
 
@@ -329,14 +329,14 @@ class CIPlanTest < Minitest::Test
   end
 
   # A version commit's run proves nothing its parent's didn't, but the
-  # Fledge app holds the version the commit writes, so every leg builds
+  # Fledge app holds the version the commit writes, so every desktop leg builds
   # it on its own kind of runner, and runs no gate and no check.
   def test_a_version_commits_run_builds_the_fledge_app_on_every_leg_and_nothing_else
     commit("chore: write v0.2.0 into the version files", allow_empty: true)
     answers = CIPlan.every_leg(proven: "42", **context)
 
-    assert_empty CIPlan.idle(answers)
-    answers.each do |leg, outputs|
+    assert_equal %w[ios], CIPlan.idle(answers)
+    answers.except("ios").each do |leg, outputs|
       assert_equal [true, true, false], outputs.values_at("fledge-app", "works", "gate"), leg
       CIPlan::LEGS.fetch(leg).each { |check| assert_equal false, outputs.fetch(check), check }
     end
@@ -351,12 +351,12 @@ class CIPlanTest < Minitest::Test
     answers = CIPlan.every_leg(**context(passed:))
 
     assert_equal %w[linux-x64 macos], answers.select { |_, outputs| outputs.fetch("fledge-app") }.keys
-    assert_equal %w[linux-arm64 windows-x64 windows-arm64], CIPlan.idle(answers)
+    assert_equal %w[linux-arm64 ios windows-x64 windows-arm64], CIPlan.idle(answers)
   end
 
   # Cutter releases the first commit whose run passes after the commit that
   # writes the version, whatever its subject, so that run publishes an app
-  # for every platform, and every leg builds one, on a runner of its own.
+  # for every platform, and every desktop leg builds one, on a runner of its own.
   def test_a_run_whose_files_state_the_releases_version_builds_the_fledge_app_on_every_leg
     released = "HEAD~3"
     add_entry("Another.")
@@ -368,8 +368,9 @@ class CIPlanTest < Minitest::Test
 
     refute plan(released:).release?
     assert plan(released:).publishes?
-    assert(answers.values.all? { |outputs| outputs.fetch("release") && outputs.fetch("fledge-app") && outputs.fetch("works") })
-    assert_empty CIPlan.idle(answers)
+    assert(answers.values.all? { |outputs| outputs.fetch("release") })
+    assert_equal %w[ios], answers.reject { |_, outputs| outputs.fetch("fledge-app") && outputs.fetch("works") }.keys
+    assert_equal %w[ios], CIPlan.idle(answers)
   end
 
   # Until the commit that writes the version, a run Cutter would release
@@ -430,8 +431,8 @@ class CIPlanTest < Minitest::Test
 
     assert plan(released:).breaking?
     assert_equal %w[examples/hello], plan(released:).apps
-    assert plan(leg: "macos", released:).checks.dig("ios-tests", :run)
-    refute plan(leg: "macos", released:, passed: every_check_passed).checks.dig("ios-tests", :run)
+    assert plan(leg: "ios", released:).checks.dig("ios-tests", :run)
+    refute plan(leg: "ios", released:, passed: every_check_passed).checks.dig("ios-tests", :run)
   end
 
   def test_the_summary_says_what_the_run_was_compared_with_and_what_it_plans

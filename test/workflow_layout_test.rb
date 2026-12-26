@@ -3,10 +3,10 @@
 require_relative "test_helper"
 require "yaml"
 
-# ci.yml holds at most one job on each kind of runner, so that a run never
-# holds more than one of setdef's five macOS runners (issue 307): before
+# ci.yml holds few jobs on each kind of runner, since setdef's repositories
+# share 20 jobs, five of them on macOS (issue 307): before
 # them, on Linux, the plan; the checks are one matrix with a leg on each
-# of five kinds, and fail-fast on, so that the first failing step fails
+# of five kinds, and one for iOS on a second Mac, and fail-fast on, so that the first failing step fails
 # its leg and the run, and GitHub cancels the other legs; after them, on
 # Linux, the licensing page's check, Cutter's version workflow, the
 # release's files, and the release.
@@ -16,6 +16,13 @@ class WorkflowLayoutTest < Minitest::Test
 
   def jobs = CI.fetch("jobs")
   def legs = jobs.dig("check", "strategy", "matrix", "include")
+
+  # Trunk's runs hold at most 11 jobs at once beside fast.yml's, three of
+  # them on macOS (issue 656), and unit.yml's hold four, one of them a Mac.
+  def test_a_run_holds_at_most_seven_runners_two_of_them_macs
+    assert_operator legs.size, :<=, 7
+    assert_equal 2, legs.count { |leg| leg.fetch("os").start_with?("macos-") }
+  end
 
   # Every leg takes the Ruby mise.toml pins from mise, as every other tool:
   # Outfit's prebuilt ruby on every system, whose pin the pin watch moves.

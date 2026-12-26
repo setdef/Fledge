@@ -189,7 +189,7 @@ A job of `fast.yml` does one check, so it needs no list before it fails: a step 
 
 Options that lost:
 
-- **A job after the checks, for a red run alone.** It would hold a runner, and say nothing until the slowest leg ended.
+- **A job after the checks, for a red run alone.** It would hold a runner, and say nothing until every leg had ended.
 - **A step in each leg that a failure starts.** Each leg would fetch the history and ask GitHub for the runs again.
 - **Bisecting, to name the one commit.** It takes a run for each half, while a list narrowed by files is often a few commits long.
 - **The commits since the last green run, the same for every check.** After hours without a green run, that is every commit of those hours, for a check that passed 20 minutes ago as well.

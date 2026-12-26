@@ -355,6 +355,20 @@ class NsisTest < Minitest::Test
     assert_equal ["a $b-setup.exe"], signed
   end
 
+  # On Windows makensis signs both files, and says the exit status itself.
+  def test_a_command_that_makensis_ran_is_named_by_the_file_it_failed_on
+    signing = Fledge::SignCommand.new("sign.cmd %1", windows: true)
+    { "UninstFinalize" => "the uninstaller of My App-x64-mingw-ucrt-setup.exe", "Finalize" => "My App-x64-mingw-ucrt-setup.exe" }.each do |command, file|
+      tools = File.join(@dist, command)
+      StandInProgram.write(File.join(tools, "nsis/Bin/makensis.exe"), "abort '#{command} command returned 3, aborting'")
+      nsis = Fledge::Nsis.new(identity:, folder: @folder, platform: Fledge::Platform.new("x64-mingw-ucrt"), to: "#{@folder}-setup.exe", signing:)
+
+      error = assert_raises(Fledge::Error) { nsis.write(tools) }
+
+      assert_equal "the signing command failed on #{file} (exit 3)", error.message.lines(chomp: true).first
+    end
+  end
+
   # On macOS and Linux makensis says what wait(2) gave, and a line of sh's
   # that quotes the command, which may hold a secret, is left out.
   def test_a_command_that_sh_runs_fails_with_its_exit_status_and_without_itself

@@ -92,6 +92,11 @@ module Fledge
       ["\"#{Nsis.host_path(WindowsSigning.signtool(@env))}\"", *arguments, "\"%1\""].join(" ")
     end
 
+    # What signs a setup program and its uninstaller, which takes no file.
+    def finalizer(_work) # :nodoc:
+      Nsis::Finalizer.new(self)
+    end
+
     # Signs the one file at +path+, such as an MSIX package
     # (Fledge::Msix), which signtool signs with the hash its block map
     # was made with, SHA-256, as Microsoft's "Sign an app package using

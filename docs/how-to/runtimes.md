@@ -89,6 +89,20 @@ Such a build also needs the runtime's files for the computer it runs on, whose R
 
 A build that compiles nothing for another platform never looks for it.
 
+## makensis, for a Windows app
+
+To write the setup program of a windowed Windows app [built on macOS or Linux](../reference/platforms.md#a-windows-app-built-on-macos-or-linux), fledge runs a build of NSIS's compiler, `makensis`, that Fledge's release publishes. It takes the file from the same places as a kit, and checks it against `SHA256SUMS` as it does a kit. The file's name has Fledge's version and the computer that builds:
+
+| Computer that builds | File |
+| - | - |
+| Mac with Apple silicon | `fledge-makensis-VERSION-arm64-darwin.tar.gz` |
+| Linux on x86-64, with glibc or musl | `fledge-makensis-VERSION-x86_64-linux-musl.tar.gz` |
+| Linux on ARM64, with glibc or musl | `fledge-makensis-VERSION-aarch64-linux-musl.tar.gz` |
+
+Put it in the folder that `FLEDGE_RUNTIME_DIR` gives, or on the mirror, beside the Windows kit and the archive of Outfit's that the kit takes. To fill the cache of an offline computer, build a windowed Windows app once on an online computer with the same system and processor, and copy the cache.
+
+A build on Windows never looks for it, and neither does one whose app gets no setup program.
+
 ## A runtime you built yourself
 
 A kit built from Fledge's source has a SHA-256 no release lists. `bundle exec rake runtime` writes it to `tmp/runtime`, with the archive of Outfit's it takes. Point `FLEDGE_RUNTIME_DIR` there, and tell fledge to use the kit unchecked:
@@ -103,6 +117,8 @@ $ export FLEDGE_RUNTIME_DIR=~/src/fledge/tmp/runtime
 $ export FLEDGE_RUNTIME_DIR_UNCHECKED=1
 ```
 <!-- SPDX-SnippetEnd -->
+
+On a Mac, that task also writes [makensis](#makensis-for-a-windows-app) for the Mac there. On Linux, the build of a musl runtime writes the one for that processor.
 
 fledge says on standard error, each time, that it used a kit unchecked. It still checks Outfit's archive against the kit. A Fledge whose version has no release downloads no kit, and builds only from a folder.
 

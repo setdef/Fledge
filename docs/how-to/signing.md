@@ -137,7 +137,7 @@ $ fledge build --target x64-mingw-ucrt --sign-command './sign.sh %1'
 ```
 <!-- SPDX-SnippetEnd -->
 
-Single quotes keep your shell from reading the command before fledge does. A build on macOS or Linux signs the app's files and writes its archive; it leaves out the setup program and the MSIX package.
+Single quotes keep your shell from reading the command before fledge does. A build on macOS or Linux signs the app's files, and the setup program with the uninstaller in it. It leaves out the MSIX package. Your command gets the uninstaller as a temporary file whose name has no `.exe`, so have your signing tool judge a file by its contents.
 
 Keep a password out of the command, since your computer's other users can see the arguments of a program that runs. Have your signing tool read it from a file.
 
@@ -160,7 +160,7 @@ fledge build
 
 ## What gets signed, and in what order
 
-On Windows, fledge signs each `.exe`, `.dll`, and `.so` in the app first. Then each installer is signed as fledge writes it: the setup program's compiler signs its uninstaller, then the setup program, and fledge signs the MSIX package. So the files inside each installer are signed before the installer seals them.
+In a Windows app, on every system, fledge signs each `.exe`, `.dll`, and `.so` first. Then each installer is signed as fledge writes it: the setup program's uninstaller, then the setup program, and, on Windows, the MSIX package. So the files inside each installer are signed before the installer seals them.
 
 On macOS, fledge signs the code inside the bundle, then any console programs the bundle holds beside the app, then the bundle, then the disk image.
 

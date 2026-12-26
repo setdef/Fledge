@@ -51,7 +51,13 @@ $ fledge build --target x64-mingw-ucrt
 
 The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
 
-The build writes a `.deb` for a Linux app, when `fledge.kdl` asks for one. It can't write a setup program, an MSIX package, an AppImage, or a disk image here, and says which of them it left out. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
+The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. It can't write an MSIX package, an AppImage, or a disk image here, and says which of them it left out. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
+
+<a id="a-windows-app-built-on-macos-or-linux"></a>
+
+On macOS and Linux, NSIS's compiler, `makensis`, writes the setup program. Fledge publishes a build of it with each release, and the first build of a windowed Windows app downloads it, less than 2 MB, as fledge downloads a runtime: it says what it downloads and from where, checks its SHA-256, and keeps it in the cache. You install nothing. A computer that can't reach GitHub takes it from [the folder or mirror that holds its runtimes](../how-to/runtimes.md#makensis-for-a-windows-app). A build that can't get it stops before it writes the app. To build an app with no setup program, write [`installers`](fledge-kdl.md#installers) without `nsis`.
+
+Unless a command of yours signed the setup program, the build says that it isn't signed. Windows then says that it protected the PC of a person who downloads it, and runs the setup program only after they choose **More info** and **Run anyway**. To sign it, give the build [`--sign-command`](../how-to/signing.md#windows-apps-sign-with-your-own-command).
 
 <a id="a-mac-app-built-on-linux-or-windows"></a>
 
@@ -87,7 +93,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 | Installer or signature | The computer that builds | What it takes there |
 | - | - | - |
 | `.deb` | any | nothing to install; `dpkg-shlibdeps`, from dpkg-dev, for the packages of `system-libraries` |
-| setup program (`nsis`) | Windows | nothing to install |
+| setup program (`nsis`) | any | nothing to install |
 | `.msix` | Windows | the Windows SDK's `makeappx` |
 | AppImage | Linux | `mksquashfs`, from squashfs-tools |
 | `.dmg` | a Mac | nothing to install, since macOS has `hdiutil` |
@@ -144,7 +150,7 @@ Xcode's command line tools (`xcode-select --install`): `codesign` signs, `hdiuti
 - MSYS2's toolchain, for a gem compiled from source, as RubyInstaller's installer with the devkit or its `ridk install` sets it up.
 - Microsoft's [Visual C++ Redistributable for x64](https://aka.ms/vc14/vc_redist.x64.exe), on ARM64 Windows too, for a [windowed Mac app](#a-mac-app-built-on-linux-or-windows), since rcodesign, which seals it, needs the redistributable's `VCRUNTIME140.dll`, and Fledge ships none of Microsoft's files. A build that can't run rcodesign stops before it writes the app.
 
-The runtime brings the rest: Fledge's launchers and NSIS.
+The runtime brings the rest: Fledge's launchers and NSIS, which writes a setup program for either Windows processor.
 
 ### iOS
 

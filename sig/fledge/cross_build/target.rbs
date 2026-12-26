@@ -20,8 +20,9 @@ module Fledge
       # What a refusal calls a computer of the platform.
       def computer: () -> String
 
-      # What the developer is told of +app+'s signature, or +nil+.
-      def signature: (App app) -> String?
+      # What the developer is told of the signature of +app+ and its
+      # +installers+, or +nil+.
+      def signature: (App app, Array[String] installers) -> String?
 
       # The disk the build reads the app's files from.
       def disk: () -> Disk

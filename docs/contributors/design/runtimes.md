@@ -64,7 +64,7 @@ A runtime's build writes the runtime through the join, so the archive CI tests i
 
 ## makensis for macOS and Linux
 
-A build of a Windows app on macOS or Linux writes the app's setup program with `makensis`, which NSIS releases for Windows alone ([Desktop apps](desktop-apps.md)). `RuntimeBuilder::Makensis` builds it from the source of the release that `sources.yml` pins, with SCons, NSIS's build tool, also pinned, and NSIS's default options. Another choice of options, such as longer strings, writes setup programs that the release's stubs misread.
+A build of a Windows app on macOS or Linux writes the app's setup program with `makensis`, which NSIS releases for Windows alone ([Desktop apps](desktop-apps.md#a-setup-program-written-on-macos-or-linux)). `RuntimeBuilder::Makensis` builds it from the source of the release that `sources.yml` pins, with SCons, NSIS's build tool, also pinned, and NSIS's default options. Another choice of options, such as longer strings, writes setup programs that the release's stubs misread.
 
 A release publishes three, `fledge-makensis-VERSION-PLATFORM.tar.gz`, each with its notices: `arm64-darwin`, and `x86_64-linux-musl` and `aarch64-linux-musl`, which link everything statically and run on glibc's Linux too. `Runtimes#companion` finds one as it finds a kit, from the folder, the cache, the mirror, or the release, checked against `SHA256SUMS`.
 

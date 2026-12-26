@@ -20,7 +20,7 @@ Signing seals files, so it comes after everything that changes them, and before 
 
 1. **The app folder.** Assembly signs once every file is in place: every Mach-O file that isn't an object file on macOS; every PE `.exe`, `.dll`, and `.so` on Windows. Files are signed in batches, in a stable order.
 2. **The Mac bundle.** `MacBundle#finish` signs the bundle's resources, then the console programs it holds, then the bundle itself with the app's identifier. With no identity, it signs the bundle ad hoc.
-3. **The installers.** The disk image is signed after `hdiutil` writes it. NSIS signs the uninstaller and then the setup program as it writes them, through `!uninstfinalize` and `!finalize` lines that run the signer's command line. An MSIX package is signed after `makeappx` packs it.
+3. **The installers.** The disk image is signed after `hdiutil` writes it. The uninstaller is signed and then the setup program, the first by a command that makensis runs as it writes them ([A file's name and the shell](#a-files-name-and-the-shell)). An MSIX package is signed after `makeappx` packs it.
 4. **Notarizing,** after the installers and before the archive: the disk image, or else the bundle, or else the folder, zipped with `ditto`. Stapling changes the bundle and the image, so the archive packs the stapled ones.
 
 Because every app's specifics are in `fledge.cfg`, the launcher compiles nothing of one app in (ADR 001): what signing seals is the runtime's launcher, renamed, with, on Windows, the version resources and icon `fledge build` wrote.
@@ -35,7 +35,10 @@ Options that lost:
 - **Signing a copy under a plain name.** The command would get another path than the file's, and a signing tool that shows or logs a name would show the wrong one.
 - **Escaping `%` for cmd.exe** by closing the quotes around `^%`. A batch file that passes the argument to another expands it again.
 
-`command_line`, which makensis runs, is cmd.exe's alone. makensis puts the path into the command itself, so a setup program written on macOS or Linux would need another way to keep a name from sh.
+A setup program's uninstaller is packed into it as makensis writes it, so only makensis can have it signed, and makensis writes the file's path into the command it runs. `Nsis::Finalizer` keeps each shell from what it would misread:
+
+- **cmd.exe** gets the developer's command from makensis for both files, through `!uninstfinalize` and `!finalize`.
+- **sh** (`Nsis::Finalizer::Sh`) gets from makensis only the uninstaller, a file that makensis names itself, under `/tmp`. `SignCommand` signs the setup program once makensis has written it, since that path has the app's name and the developer's folders in it. The command is in a file in the build's work folder, which sh finds by the variable `FLEDGE_SIGN_SCRIPT`, so makensis, which replaces `${NAME}` in what it reads, never sees it.
 
 ## Sealing a Mac bundle ad hoc
 

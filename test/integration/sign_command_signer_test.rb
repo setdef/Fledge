@@ -2,6 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../support/binaries"
+require_relative "../support/stand_in_program"
 require_relative "../support/stand_in_signer"
 
 # Fledge::SignCommand running a signing command on an app's files, with
@@ -68,6 +69,68 @@ class SignCommandSignerTest < Minitest::Test
 
       assert_equal HOSTILE.sort, Dir.children(dir).sort
       HOSTILE.each { |name| assert_operator File.size(File.join(dir, name)), :>, pe.bytesize, name.inspect }
+    end
+  end
+
+  # The setup program's path holds its app's name and the folder it is built
+  # in, which a shell that read them as its own words would run or change.
+  # A stand-in for makensis runs the command that signs the uninstaller, as
+  # makensis does.
+  def test_a_setup_program_and_its_uninstaller_are_signed_whatever_its_path_holds
+    skip "cmd.exe runs the command on Windows, where makensis gives it both paths" if Gem.win_platform?
+
+    StandInSigner.with do |signer, signed|
+      setup_program("a $(touch ran) \"b\" `touch ran`", "'#{signer}' %1") do |makensis, nsis, to|
+        assert_equal to, nsis.write(@tools, makensis:)
+
+        assert_equal ["uninstaller", to], signed.call.each_with_index.map { |path, index| index.zero? ? File.basename(path) : path }
+        assert File.binread(to).end_with?(StandInSigner::MARKER)
+        refute_path_exists "ran"
+      end
+    end
+  end
+
+  def test_a_setup_program_whose_signing_fails_says_on_which_file
+    skip "cmd.exe runs the command on Windows, where makensis says what it returned" if Gem.win_platform?
+
+    { "uninstaller" => "the signing command failed on the uninstaller of App-setup.exe (exit 3)", "App-setup.exe" => "the signing command failed on " }.each do |file, said|
+      StandInSigner.with(fail_on: file) do |signer, _|
+        setup_program("folder", "'#{signer}' %1 --password=s3cret") do |makensis, nsis, _|
+          error = assert_raises(Fledge::Error) { nsis.write(@tools, makensis:) }
+
+          assert error.message.start_with?(said), error.message
+          refute_includes error.message, "s3cret"
+        end
+      end
+    end
+  end
+
+  MAKENSIS = <<~'RUBY'
+    script = File.read(ARGV.last, encoding: "bom|utf-8")
+    uninstaller = File.join(File.dirname(ARGV.last), "uninstaller")
+    File.write(uninstaller, "MZ")
+    system(script[/^!uninstfinalize '(.+)' = 0$/, 1].gsub("%1", uninstaller))
+    returned = $?.to_i
+    abort "UninstFinalize command returned #{returned}, aborting" unless returned.zero?
+    File.binwrite(script[/^OutFile "(.+)"$/, 1].gsub('$\"', '"'), "MZ")
+  RUBY
+
+  # Yields a stand-in makensis, the Fledge::Nsis of an app built in the
+  # folder named +name+ and signed with +command+, and the path of its setup
+  # program. @tools is then a runtime's tools folder.
+  private def setup_program(name, command)
+    Dir.mktmpdir do |dir|
+      dir = File.realpath(dir)
+      @tools = File.join(dir, "tools")
+      Fledge::Entry.file("nsis/Bin/makensis.exe", "").write_into(@tools)
+      folder = File.join(dir, name, "App")
+      Fledge::Entry.file("App.exe", "MZ").write_into(folder)
+      identity = Fledge::Identity.new(name: "App", kind: "windowed", identifier: "com.example.App", version: "1.0", publisher: nil, copyright: nil,
+        icon: nil, description: nil, long_description: nil, homepage: nil, file_associations: [])
+      nsis = Fledge::Nsis.new(identity:, folder:, platform: Fledge::Platform.find("x64-mingw-ucrt"), to: "#{folder}-setup.exe",
+        signing: Fledge::SignCommand.new(command))
+      makensis = StandInProgram.write(File.join(dir, "makensis"), MAKENSIS)
+      Dir.chdir(dir) { yield makensis, nsis, "#{folder}-setup.exe" }
     end
   end
 

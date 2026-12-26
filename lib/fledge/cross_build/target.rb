@@ -33,8 +33,8 @@ module Fledge
       end
 
       # What the developer is told of the signature a build here gives
-      # +app+, or +nil+ for an app that needs none to open.
-      def signature(app)
+      # +app+ and its +installers+, or +nil+ when they need none to open.
+      def signature(app, installers)
         nil
       end
 

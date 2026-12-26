@@ -17,6 +17,8 @@ module Fledge
 
     def command_line: () -> String
 
+    def finalizer: (String _work) -> Nsis::Finalizer
+
     def self.files: (String folder) -> Array[String]
 
     def self.signtool: (Runtimes::_Env env) -> String

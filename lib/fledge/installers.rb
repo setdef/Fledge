@@ -137,8 +137,8 @@ module Fledge
     # Writes each installer of +formats+, by default every installer +app+
     # gets on +platform+ (Installers.formats), from its built folder
     # +folder+, and returns their paths.
-    def self.write_all(app, platform, folder:, tools:, formats: self.formats(app, platform), signing: nil, glibc: nil, timestamped:, known: nil, log: nil, cross: false)
-      formats.map { |format| write(format, app:, folder:, platform:, tools:, signing:, glibc:, timestamped:, known:, log:, cross:) }
+    def self.write_all(app, platform, folder:, tools:, formats: self.formats(app, platform), signing: nil, glibc: nil, timestamped:, known: nil, log: nil, cross: false, makensis: nil)
+      formats.map { |format| write(format, app:, folder:, platform:, tools:, makensis:, signing:, glibc:, timestamped:, known:, log:, cross:) }
     end
 
     # Writes +app+'s +format+ installer from its built folder +folder+,
@@ -146,6 +146,8 @@ module Fledge
     #
     # [platform] The Fledge::Platform the app is built for.
     # [tools] The runtime's tools folder, or +nil+ when it has none.
+    # [makensis] The makensis that writes a setup program in place of the
+    #            runtime's, which runs on Windows alone, or +nil+.
     # [signing] The signer that signs the installer (Fledge::Signing.for),
     #           or +nil+.
     # [glibc] The glibc the app needs (Assembly#glibc), which a
@@ -167,7 +169,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.write(format, app:, folder:, platform:, tools:, signing: nil, glibc: nil, timestamped:, known: nil, log: nil, cross: false)
+    def self.write(format, app:, folder:, platform:, tools:, makensis: nil, signing: nil, glibc: nil, timestamped:, known: nil, log: nil, cross: false)
       to = file_name(format, folder)
       identity = app.identity
       case format
@@ -175,7 +177,7 @@ module Fledge
       when "appimage" then AppImage.write(identity:, folder:, tools:, to:, timestamped:)
       when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s, known:, log:, cross:)
       when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing)).write
-      else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools)
+      else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools, makensis:)
       end
     end
 

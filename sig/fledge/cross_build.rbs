@@ -37,12 +37,16 @@ module Fledge
     # Which of the installers +app+ gets for the target the build writes.
     def installers: (App app) -> Array[String]
 
+    # The path of the makensis that writes the app's setup program on a
+    # computer that isn't Windows', or +nil+.
+    def makensis: (App app, runtimes: Runtimes, work: String) -> String?
+
     # The line that names the installers +app+ would have and this build
     # leaves out, or +nil+ when it leaves out none.
     def left_out: (App app) -> String?
 
     # What the developer is told of +app+'s signature, or +nil+.
-    def signature: (App app) -> String?
+    def signature: (App app, signed: bool) -> String?
 
     private def system: () -> system_target
 

@@ -12,6 +12,14 @@ module Fledge
         Disk.new
       end
 
+      UNSIGNED = "The setup program isn't signed. On a computer that downloads it, Windows says that it protected the PC, " \
+        "and runs the setup program only after its person chooses More info, then Run anyway."
+
+      # What the person who downloads the app's setup program sees.
+      def signature(_app, installers)
+        UNSIGNED if installers.include?("nsis")
+      end
+
       # Why what +options+ asks of signing can't be done: signtool runs on
       # Windows, where it signs an app for either processor, and a command
       # of the developer's runs on any computer.

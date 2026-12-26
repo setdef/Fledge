@@ -2,7 +2,6 @@
 
 require_relative "test_helper"
 require_relative "support/stand_in_makensis"
-require_relative "../lib/fledge/makensis"
 
 # Fledge::Makensis: the makensis that a Mac or a Linux computer takes from
 # Fledge's release.

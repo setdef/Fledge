@@ -11,9 +11,9 @@ module Fledge
 
     def self.file_name: (String format, String base) -> String
 
-    def self.write_all: (App app, Platform platform, folder: String, tools: String?, ?formats: Array[String], ?signing: Signing::signer?, ?glibc: String?, timestamped: bool, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool) -> Array[String]
+    def self.write_all: (App app, Platform platform, folder: String, tools: String?, ?formats: Array[String], ?makensis: String?, ?signing: Signing::signer?, ?glibc: String?, timestamped: bool, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool) -> Array[String]
 
-    def self.write: (String format, app: App, folder: String, platform: Platform, tools: String?, ?signing: Signing::signer?, ?glibc: String?, timestamped: bool, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool) -> String
+    def self.write: (String format, app: App, folder: String, platform: Platform, tools: String?, ?makensis: String?, ?signing: Signing::signer?, ?glibc: String?, timestamped: bool, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool) -> String
 
     private def self.nsis: (App app, identity: Identity, folder: String, platform: Platform, to: String, signing: Signing::signer?) -> Nsis
 

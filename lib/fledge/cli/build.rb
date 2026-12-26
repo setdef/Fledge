@@ -215,8 +215,8 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.appimage, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk,
-            seal: @cross.seal(app, runtimes:, work:)), out_dir, app)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.appimage, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
+            seal: @cross.seal(app, runtimes:, work:)), out_dir, app, signed: !signing.nil?)
         end
       end
 
@@ -226,7 +226,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.appimage, fledge: @fledge), out_dir, app)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.appimage, fledge: @fledge), out_dir, app, signed: !signing.nil?)
       end
 
       # Says what the project's accept-additional-license-obligations
@@ -253,9 +253,9 @@ module Fledge
       # Writes +assembly+'s archive and installers, each with its checksum
       # file, and prints each one's path in the folder +out_dir+, which is
       # absolute, since the person may use it from another folder than the build ran in.
-      private def written(assembly, out_dir, app)
+      private def written(assembly, out_dir, app, signed:)
         paths = [assembly.call, *assembly.beside_archive]
-        [@cross.signature(app), @cross.left_out(app)].compact.each { |line| @err.puts "#{@name}: #{line}" }
+        [@cross.signature(app, signed:), @cross.left_out(app)].compact.each { |line| @err.puts "#{@name}: #{line}" }
         paths.each do |path|
           Checksum.write(path)
           @out.puts File.join(out_dir, File.basename(path))

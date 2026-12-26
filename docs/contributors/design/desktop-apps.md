@@ -21,6 +21,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Msix` | one installer each, written with that system's tool |
 | `Deb`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
+| `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
 | `Assembly::Record` | the mode and link the build knows of each file it puts in the app |
 | `Archive::Headers` | the names, types, modes, and link targets a `.tar.gz` lists |
@@ -75,7 +76,7 @@ Options that lost:
 `Installers.formats` picks, from `fledge.kdl`'s list or the default, those whose system is the platform's (a `.deb` also needs a glibc platform with a Debian architecture). Each installer takes the finished app folder and writes one file beside it, named `BASE` plus its suffix:
 
 - **`Dmg`** stages the bundle and a link to `/Applications`, and runs `hdiutil create`, retrying while the volume is busy.
-- **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
+- **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, or on macOS and Linux with [Fledge's build of it](#a-setup-program-written-on-macos-or-linux), with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
 - **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
 - **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
 - **`Msix`** writes the package manifest and a mapping of the folder, and packs with the Windows SDK's `makeappx`. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
@@ -96,6 +97,18 @@ Options that lost:
 - **[fpm](https://github.com/jordansissel/fpm),** which writes a `.deb` by running `tar` and `ar`, so its bytes are the computer's, and reads modes from the disk.
 - **xz or zstd,** which make a smaller package than gzip: Ruby's standard library writes neither.
 - **Writing a `.deb` through `dpkg-deb` on Linux and Fledge's writer elsewhere,** two writers whose packages differ.
+
+### A setup program written on macOS or Linux
+
+Every computer writes a setup program (`CrossBuild::ANYWHERE`). A setup program is NSIS's stub, which runs on Windows, with the script and the files that makensis compiled and packed. The stubs, plug-ins, headers, and Modern UI come from NSIS's release for Windows, in the Windows runtime, on every computer. Only `makensis` has to run where the app is built, and NSIS releases it for Windows alone. `Makensis` fetches the one that Fledge builds for the computer ([Runtimes](runtimes.md#makensis-for-macos-and-linux)) before the build writes the app, and hands `Nsis` its path.
+
+With the same files at the same times, every makensis writes the same bytes, so what installs from Windows' build installs from the others. One order differs: a file name with a character past U+FFFF, such as an emoji, sorts before U+FF21 on Windows and after it elsewhere, so an app with both gets other bytes, and installs the same files.
+
+Traps:
+
+- **makensis crashes in the C locale** on a file name outside ASCII, so `Nsis` runs it with `LC_CTYPE=C.UTF-8` and no `LC_ALL`.
+- **A path that makensis opens is quoted otherwise than a string it compiles.** It reads `$$` as one dollar sign in a string, and as two in a path (`Quoting#host_file`).
+- **A setup program holds each file's time,** the sidebar's and the plug-ins' among them, so `Nsis` keeps the times of the runtime's files and gives the sidebar a fixed one.
 
 ### A library the app ships, in a `.deb`
 

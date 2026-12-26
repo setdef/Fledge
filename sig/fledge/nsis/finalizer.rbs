@@ -1,0 +1,44 @@
+module Fledge
+  class Nsis
+    class Finalizer
+      @signing: (WindowsSigning | SignCommand)?
+
+      def initialize: ((WindowsSigning | SignCommand)? signing) -> void
+
+      def uninstaller: () -> String?
+
+      def setup: () -> String?
+
+      def environment: () -> Hash[String, String]
+
+      def finish: (String path) -> void
+
+      def exit_status: (Integer returned) -> Integer
+
+      def said: (String output) -> String
+
+      class Sh < Finalizer
+        VARIABLE: String
+
+        @command: SignCommand
+        @script: String
+        @path: String
+        @shell: String
+
+        def initialize: (SignCommand signing, String work, shell: String) -> void
+
+        def uninstaller: () -> String
+
+        def setup: () -> nil
+
+        def environment: () -> Hash[String, String]
+
+        def finish: (String path) -> void
+
+        def exit_status: (Integer returned) -> Integer
+
+        def said: (String output) -> String
+      end
+    end
+  end
+end

@@ -37,7 +37,7 @@ module Fledge
       # +redistributable+ first, if the computer lacks one of them. The
       # setup program is compressed as +compressor+ says, in the words of
       # NSIS's SetCompressor, such as <tt>/SOLID bzip2</tt>.
-      def initialize(identity:, folder:, to:, files:, folders:, size:, compressor:, signing: nil, visual_c_runtime: [], redistributable: "")
+      def initialize(identity:, folder:, to:, files:, folders:, size:, compressor:, finalizer: Finalizer.new(nil), visual_c_runtime: [], redistributable: "")
         @identity = identity
         @folder = folder
         @to = to
@@ -45,7 +45,7 @@ module Fledge
         @folders = folders
         @size = size
         @compressor = compressor
-        @signing = signing
+        @finalizer = finalizer
         @visual_c_runtime = visual_c_runtime
         @redistributable = redistributable
       end
@@ -124,13 +124,12 @@ module Fledge
       # does not hold, since NSIS has no escape for a quote of the same
       # kind inside a string.
       private def finalize
-        signing = @signing
-        return [] unless signing
+        { "!uninstfinalize" => @finalizer.uninstaller, "!finalize" => @finalizer.setup }.compact.map do |directive, command|
+          quote = QUOTES.find { |mark| !command.include?(mark) }
+          raise Error, "the signing command holds ', \", and ` all, so makensis cannot quote it; put it in a .cmd file and give that" unless quote
 
-        quote = QUOTES.find { |mark| !signing.include?(mark) }
-        raise Error, "the signing command holds ', \", and ` all, so makensis cannot quote it; put it in a .cmd file and give that" unless quote
-
-        ["!uninstfinalize #{quote}#{signing}#{quote} = 0", "!finalize #{quote}#{signing}#{quote} = 0"]
+          "#{directive} #{quote}#{command}#{quote} = 0"
+        end
       end
 
       private def program

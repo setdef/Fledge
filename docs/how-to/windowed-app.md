@@ -118,7 +118,7 @@ Each start unpacks the whole app again. For people whose computers lack FUSE 3, 
 
 ## Choose the installers
 
-A windowed app gets `dmg` and `nsis` unless `fledge.kdl` says otherwise, and `appimage` too when its project chooses [`opt-in-components`](../reference/fledge-kdl.md#opt-in-components) in `accept-additional-license-obligations`. Each build makes only those for its system, so one list serves every platform:
+A windowed app gets `dmg` and `nsis` unless `fledge.kdl` says otherwise, and `appimage` too when its project chooses [`opt-in-components`](../reference/fledge-kdl.md#opt-in-components) in `accept-additional-license-obligations`. Each build makes only those for the app's system, so one list serves every platform. A Windows app gets its setup program on a Mac or Linux too, with [`--target`](../reference/platforms.md#build-for-another-platform). One list:
 
 <!-- SPDX-SnippetBegin -->
 <!--

@@ -67,6 +67,12 @@ module Fledge
         "write %1 as a word of its own, or quoted by itself"
     end
 
+    # The command as the shell gets it for the file at +path+, which sh takes
+    # as a parameter in its place.
+    def script(path) # :nodoc:
+      expand(@shell.quoted(path))
+    end
+
     # The arguments that sign the file at +path+. Raises Fledge::Error
     # when the shell would not pass the path as it is.
     #
@@ -117,15 +123,16 @@ module Fledge
       output.dup.force_encoding(Encoding::UTF_8).scrub.lines.reject { |line| parts.any? { |part| line.include?(part) } }.join.strip
     end
 
+    # What signs a setup program and its uninstaller, with its files in the
+    # folder +work+.
+    def finalizer(work) # :nodoc:
+      @shell.is_a?(Sh) ? Nsis::Finalizer::Sh.new(self, work, shell: Sh::SHELL) : Nsis::Finalizer.new(self)
+    end
+
     # The command makensis runs to sign the uninstaller and the installer
     # it writes, with "%1", which makensis fills in, for the file.
     def command_line
       expand('"%1"')
-    end
-
-    # The command as the shell gets it for the file at +path+.
-    private def script(path)
-      expand(@shell.quoted(path))
     end
 
     # The command with +quoted+ in place of each %1, or after it.

@@ -5,7 +5,7 @@ module Fledge
       WITHOUT: String
       AD_HOC: String
 
-      def signature: (App app) -> String
+      def signature: (App app, Array[String] _installers) -> String
 
       def signing_problems: (CLI::Build::Options options) -> Array[String?]
 

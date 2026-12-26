@@ -2,7 +2,11 @@ module Fledge
   class CrossBuild
     # A Windows app's part of a build on another computer.
     class Windows < Target
+      UNSIGNED: String
+
       def disk: () -> Disk
+
+      def signature: (App _app, Array[String] installers) -> String?
 
       def signing_problems: (CLI::Build::Options options) -> Array[String?]
 

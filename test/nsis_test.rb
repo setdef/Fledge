@@ -327,6 +327,43 @@ class NsisTest < Minitest::Test
     assert_match(/holds ', ", and ` all/, assert_raises(Fledge::Error) { every.script(icon: nil) }.message)
   end
 
+  # makensis writes the path of what it signs into the command, so sh would
+  # read a quote or a dollar sign in the setup program's. It signs the
+  # uninstaller alone, a temporary file of its own, and reads nothing of the
+  # developer's command.
+  def test_a_command_that_sh_runs_has_makensis_sign_the_uninstaller_alone
+    signing = Fledge::SignCommand.new("./sign.sh --key 'a' \"b\" `c` ${NSISDIR}", windows: false)
+    finalizer = signing.finalizer(@dist)
+
+    text = setup_program.script(icon: nil, finalizer:)
+
+    assert_includes text, "\n!uninstfinalize '/bin/sh \"$FLEDGE_SIGN_SCRIPT\" \"%1\"' = 0\n"
+    refute_includes text, "\n!finalize"
+    refute_includes text, "sign.sh"
+    path = finalizer.environment.fetch("FLEDGE_SIGN_SCRIPT")
+    assert_equal ["./sign.sh --key 'a' \"b\" `c` ${NSISDIR} \"$1\"", @dist], [File.read(path), File.dirname(path)]
+  end
+
+  def test_a_command_that_sh_runs_signs_the_setup_program_once_makensis_wrote_it
+    signed = []
+    signer = Object.new
+    signer.define_singleton_method(:script) { |_| "sign \"$1\"" }
+    signer.define_singleton_method(:sign) { |path| signed << path }
+
+    Fledge::Nsis::Finalizer::Sh.new(signer, @dist, shell: "/bin/sh").finish("a $b-setup.exe")
+
+    assert_equal ["a $b-setup.exe"], signed
+  end
+
+  # On macOS and Linux makensis says what wait(2) gave, and a line of sh's
+  # that quotes the command, which may hold a secret, is left out.
+  def test_a_command_that_sh_runs_fails_with_its_exit_status_and_without_itself
+    finalizer = Fledge::SignCommand.new("sign --password s3cret %1", windows: false).finalizer(@dist)
+
+    assert_equal 3, finalizer.exit_status(768)
+    assert_equal "refused", finalizer.said("sh: line 1: `sign --password s3cret \"$1\"'\nrefused\n")
+  end
+
   def test_names_are_escaped_as_nsis_strings
     text = script(identity: identity(name: "Say \"$1\""))
 

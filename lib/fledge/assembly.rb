@@ -159,10 +159,12 @@ module Fledge
     # [cross] Whether the computer that builds is of another platform than
     #         the app's, so that a tool of the app's system that fails here
     #         doesn't fail the build (Fledge::Deb.write).
+    # [makensis] The path of the makensis that writes a setup program on a
+    #            computer that isn't Windows' (CrossBuild#makensis), or +nil+.
     # [seal] What signs a Mac bundle ad hoc when +signing+ is +nil+
     #        (Fledge::MacBundle#finish).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, disk: Disk.new,
+      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, makensis: nil, disk: Disk.new,
       seal: MacBundle::Codesign
     )
       @app = app
@@ -173,6 +175,7 @@ module Fledge
       @timestamped = timestamped
       @installers = installers
       @cross = cross
+      @makensis = makensis
       @disk = disk
       @seal = seal
       @platform = platform
@@ -481,7 +484,7 @@ module Fledge
     # with the runtime's +tools+ and in the folder +work+, and returns
     # their paths.
     private def write_beside_archive(tools, work)
-      installers = Installers.write_all(@app, @platform, formats: @installers, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, known: @record.to_h, log: @log, cross: @cross)
+      installers = Installers.write_all(@app, @platform, formats: @installers, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, known: @record.to_h, log: @log, cross: @cross, makensis: @makensis)
       [*installers, *packages.write(folder, work:, glibc:)]
     end
 

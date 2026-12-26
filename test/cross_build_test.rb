@@ -6,6 +6,7 @@ require_relative "support/deb_reading"
 require_relative "support/fledge_folder"
 require_relative "support/gem_app_build"
 require_relative "support/git_repos"
+require_relative "support/stand_in_makensis"
 require_relative "support/stand_in_signer"
 
 # fledge build --target, through real streams: an app for another platform
@@ -90,17 +91,98 @@ class CrossBuildTest < Minitest::Test
     end
   end
 
-  def test_the_installers_left_out_are_named_once_just_before_the_paths
-    root = pure_project
-    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n")
+  WINDOWED = "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n"
+
+  def windowed_project(kdl = "")
+    pure_project.tap { |root| File.write(File.join(root, "fledge.kdl"), "#{WINDOWED}#{kdl}") }
+  end
+
+  # Gives the runtimes' folder a Windows runtime with NSIS in it, and the
+  # makensis of each of +computers+.
+  def give_nsis(*computers)
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each { |name| FakeRuntime.write(@runtimes, Fledge::Platform.find(name), extra: StandInMakensis.nsis) }
+    computers.each { |name| StandInMakensis.write(@runtimes, Fledge::Platform.find(name)) }
+  end
+
+  UNCHECKED = { "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }.freeze
+
+  # Every computer that isn't Windows' takes the makensis that Fledge
+  # publishes for it, and glibc's Linux the one that musl's takes.
+  def test_a_windows_app_gets_its_setup_program_on_every_other_system
+    root = windowed_project
+    give_nsis("arm64-darwin", "x86_64-linux", "aarch64-linux")
+
+    %w[arm64-darwin-25 x86_64-linux x86_64-linux-musl aarch64-linux aarch64-linux-musl].product(%w[x64-mingw-ucrt aarch64-mingw-ucrt]).each do |computer, target|
+      out, err, status = cross(root, target, host: computer, env: UNCHECKED)
+
+      base = absolute("dist/MyApp-#{target}")
+      assert_equal [0, "#{base}.zip\n#{base}-setup.exe\n"], [status, out], "#{computer}: #{err}"
+      setup = File.read("#{base}-setup.exe", encoding: "UTF-8")
+      assert_match(/\AMZ makensis(\.rb)?\nNSISDIR=\S*nsis\nLC_ALL=\nLC_CTYPE=C\.UTF-8\n/, setup)
+      assert_includes setup, "Name \"MyApp\"\n"
+      assert_path_exists "#{base}-setup.exe.sha256"
+      refute(Dir.glob("**/*", base:).any? { |path| path.include?("makensis") })
+    end
+  end
+
+  # The runtime's own makensis runs on Windows on either processor.
+  def test_a_windows_computer_writes_the_setup_program_for_the_other_processor_with_the_runtimes_nsis
+    root = windowed_project
+    give_nsis
+
+    out, err, status = cross(root, "aarch64-mingw-ucrt", host: WINDOWS, env: UNCHECKED)
+
+    assert_equal 0, status, err
+    assert_equal %w[MyApp-aarch64-mingw-ucrt.zip MyApp-aarch64-mingw-ucrt-setup.exe], out.lines(chomp: true).map { |path| File.basename(path) }
+  end
+
+  def test_an_unsigned_setup_program_is_said_to_be_with_what_windows_shows
+    root = windowed_project
+    give_nsis("x86_64-linux")
+
+    _, err, status = cross(root, env: UNCHECKED)
+
+    assert_equal 0, status, err
+    assert_equal "fledge build: The setup program isn't signed. On a computer that downloads it, Windows says that it protected the PC, " \
+      "and runs the setup program only after its person chooses More info, then Run anyway.\n", err.lines.last
+    build = Fledge::CrossBuild.new(computer: Fledge::Platform.find(WINDOWS), target: Fledge::Platform.find("aarch64-mingw-ucrt"))
+    assert_nil build.signature(Fledge::App.at(File.join(root, "exe/my_app")), signed: true)
+  end
+
+  def test_a_build_that_has_no_makensis_says_what_is_missing_and_writes_nothing
+    root = windowed_project
 
     _, err, status = cross(root)
 
+    assert_equal 1, status
+    name = "fledge-makensis-#{Fledge::VERSION}-x86_64-linux-musl.tar.gz"
+    assert_includes err, "FLEDGE_RUNTIME_DIR is #{@runtimes}, which has no #{name}: copy it there from Fledge's v#{Fledge::VERSION} release"
+    assert_includes err, "write installers in fledge.kdl without nsis"
+    assert_empty Dir.glob("dist/*", base: @dir).grep_v("dist/CACHEDIR.TAG")
+  end
+
+  # Only a build that writes a setup program needs makensis.
+  def test_a_windows_app_that_gets_no_setup_program_needs_no_makensis
+    ["installers msix\nwindows { msix publisher=\"CN=Example\" }\n", "installers dmg\n"].each do |kdl|
+      _, err, status = cross(windowed_project(kdl))
+
+      assert_equal 0, status, err
+      refute_includes err, "makensis"
+      refute_includes err, "setup program"
+    end
+  end
+
+  def test_the_installers_left_out_are_named_once_just_before_the_paths
+    root = windowed_project("installers nsis msix\nwindows { msix publisher=\"CN=Example\" }\n")
+    give_nsis("x86_64-linux")
+
+    _, err, status = cross(root, env: UNCHECKED)
+
     assert_equal 0, status, err
-    note = "fledge build: Left out the nsis installer, which fledge build writes for #{WINDOWS} only on an #{WINDOWS} computer.\n"
+    note = "fledge build: Left out the msix installer, which fledge build writes for #{WINDOWS} only on an #{WINDOWS} computer.\n"
     assert_equal note, err.lines.last
     assert_equal 1, err.scan("Left out the").size
-    assert_empty Dir.glob("dist/*setup*", base: @dir)
+    assert_empty Dir.glob("dist/*.msix", base: @dir)
   end
 
   def test_an_app_that_would_have_no_installer_says_nothing_of_one
@@ -218,7 +300,7 @@ class CrossBuildTest < Minitest::Test
     root = pure_project
     File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n")
 
-    said = target.signature(Fledge::App.at(File.join(root, "exe/my_app")))
+    said = target.signature(Fledge::App.at(File.join(root, "exe/my_app")), signed: false)
 
     assert_includes said, "Open Anyway in System Settings, under Privacy & Security"
   end
@@ -516,16 +598,6 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
 
     assert_equal ["deb"], target.installers(app)
     assert_equal "Left out the appimage installer, which fledge build writes for x86_64-linux only on an x86_64-linux computer.", target.left_out(app)
-  end
-
-  def test_several_installers_left_out_are_named_together
-    root = pure_project
-    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"nsis\" \"msix\"\nwindows { msix publisher=\"CN=Example\" }\n")
-    target = Fledge::CrossBuild.new(computer: Fledge::Platform.find("x86_64-linux"), target: Fledge::Platform.find(WINDOWS))
-
-    said = target.left_out(Fledge::App.at(File.join(root, "exe/my_app")))
-
-    assert_equal "Left out the nsis and msix installers, which fledge build writes for #{WINDOWS} only on an #{WINDOWS} computer.", said
   end
 
   def test_a_signature_asked_for_a_linux_app_is_refused_not_left_out

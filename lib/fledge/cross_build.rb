@@ -4,6 +4,7 @@ require_relative "config"
 require_relative "error"
 require_relative "installers"
 require_relative "mac_bundle"
+require_relative "makensis"
 require_relative "rcodesign"
 require_relative "vendored_gems"
 
@@ -34,7 +35,7 @@ module Fledge
   class CrossBuild < Data.define(:computer, :target)
     # The installers fledge build writes on every computer, whatever
     # system they are for.
-    ANYWHERE = %w[deb].freeze
+    ANYWHERE = %w[deb nsis].freeze
 
     ##
     # :attr_reader: computer
@@ -96,20 +97,28 @@ module Fledge
       cross? ? formats & ANYWHERE : formats
     end
 
+    # The path of the makensis that writes +app+'s setup program, for a build
+    # that writes one on a computer that isn't Windows', fetched through
+    # +runtimes+ into +work+, or +nil+ for any other. Raises Fledge::Error
+    # when that can't be had.
+    def makensis(app, runtimes:, work:)
+      Makensis.fetch(computer, runtimes:, work:) if installers(app).include?("nsis") && !computer.windows?
+    end
+
     # The line that names the installers +app+ would have and this build
     # leaves out, or +nil+ when it leaves out none.
     def left_out(app)
       formats = Installers.formats(app, target) - installers(app)
       return if formats.empty?
 
-      noun = (formats.size == 1) ? "installer" : "installers"
-      "Left out the #{formats.join(' and ')} #{noun}, which fledge build writes for #{target} only on #{system.computer}."
+      "Left out the #{formats.join(' and ')} installer, which fledge build writes for #{target} only on #{system.computer}."
     end
 
     # What the developer is told of the signature of +app+ when this build
-    # gave it another than its own system would, or +nil+.
-    def signature(app)
-      system.signature(app) if cross?
+    # gave it another than its own system would, or none, or +nil+. +signed+
+    # is whether the developer's identity or command signed it.
+    def signature(app, signed:)
+      system.signature(app, installers(app)) if cross? && !signed
     end
 
     private def system

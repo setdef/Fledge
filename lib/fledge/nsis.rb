@@ -5,6 +5,7 @@ require "open3"
 require "tmpdir"
 require_relative "entry"
 require_relative "error"
+require_relative "nsis/finalizer"
 require_relative "nsis/script"
 
 module Fledge
@@ -73,6 +74,10 @@ module Fledge
     # makensis's path in the runtime's NSIS: the release's own Windows
     # program, in its Bin folder, beside the zlib1.dll it loads.
     MAKENSIS = File.join("Bin", "makensis.exe")
+
+    # The environment in which makensis reads a file's name as UTF-8 on
+    # macOS and Linux: in the C locale it crashes on a name outside ASCII.
+    UTF_8 = { "LC_ALL" => nil, "LC_CTYPE" => "C.UTF-8" }.freeze
 
     # How a build on a default runtime compresses its setup program: NSIS's
     # bzip2 module, solid. Of the zlib and bzip2 modules, solid or not, it
@@ -206,7 +211,8 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def script(icon:, license: nil, sidebar: nil)
+    # [finalizer] The Finalizer that has it signed.
+    def script(icon:, license: nil, sidebar: nil, finalizer: Finalizer.new(@signing))
       files = [] # : Array[String]
       folders = [] # : Array[String]
       size = 0
@@ -221,7 +227,7 @@ module Fledge
           size += File.size(full)
         end
       end
-      Script.new(identity: @identity, folder: @folder, to: @to, files:, folders:, size:, compressor: @compressor, signing: @signing&.command_line,
+      Script.new(identity: @identity, folder: @folder, to: @to, files:, folders:, size:, compressor: @compressor, finalizer:,
         visual_c_runtime:, redistributable: @redistributable).text(icon:, license:, sidebar:)
     end
 
@@ -241,7 +247,9 @@ module Fledge
     # Compiles the installer with the NSIS in +tools+, the runtime's
     # tools folder: NSIS's own release, its makensis and the stubs,
     # plug-ins, headers, and Modern UI it compiles from, in
-    # <tt>tools/nsis</tt>. Returns the installer's path. Raises
+    # <tt>tools/nsis</tt>. That makensis runs on Windows, so elsewhere
+    # +makensis+ is the path of one that runs there (Fledge::Makensis), and
+    # reads the rest. Returns the installer's path. Raises
     # Fledge::Error when the runtime has no NSIS, or makensis cannot run or
     # refuses the script.
     #
@@ -256,7 +264,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def write(tools)
+    def write(tools, makensis: nil)
       nsis = tools && File.join(tools, "nsis")
       raise Error, "the runtime has no tools/nsis, which Windows runtimes carry from Fledge 0.0.1.pre.8 on" unless nsis && File.file?(File.join(nsis, MAKENSIS))
 
@@ -270,8 +278,10 @@ module Fledge
         sidebar = File.join(work, "sidebar.bmp")
         File.binwrite(sidebar, Nsis.sidebar_bitmap)
         File.utime(DRAWN, DRAWN, sidebar)
-        File.binwrite(script_path, "\uFEFF#{script(icon: @identity.icon&.file('ico'), license:, sidebar:)}")
-        compile(script_path, copy)
+        finalizer = @signing&.finalizer(work) || Finalizer.new(nil)
+        File.binwrite(script_path, "\uFEFF#{script(icon: @identity.icon&.file('ico'), license:, sidebar:, finalizer:)}")
+        compile(script_path, copy, makensis, finalizer)
+        finalizer.finish(@to)
       ensure
         # On Windows on ARM, the x86 emulator's cache service (XtaCache)
         # keeps makensis.exe open for a while after it exits, so the copy
@@ -303,13 +313,15 @@ module Fledge
       separator ? full.tr("/", separator) : full
     end
 
-    private def compile(script_path, nsis)
-      command = [File.join(nsis, MAKENSIS), "-V2", "-NOCD", "-NOCONFIG", "-INPUTCHARSET", "UTF8", Nsis.host_path(script_path)]
-      output, status = Open3.capture2e({ "NSISDIR" => Nsis.host_path(nsis) }, *command)
+    # Runs +makensis+, or the one of the release in +nsis+ for +nil+, on the
+    # script.
+    private def compile(script_path, nsis, makensis, finalizer)
+      command = [makensis || File.join(nsis, MAKENSIS), "-V2", "-NOCD", "-NOCONFIG", "-INPUTCHARSET", "UTF8", Nsis.host_path(script_path)]
+      output, status = Open3.capture2e({ "NSISDIR" => Nsis.host_path(nsis), **(makensis ? UTF_8 : {}), **finalizer.environment }, *command)
       return if status.success? && File.file?(@to)
 
       FileUtils.rm_f(@to)
-      raise Error, "#{signing_failure(output)}makensis could not write #{File.basename(@to)}:\n#{output.strip}"
+      raise Error, "#{signing_failure(output, finalizer)}makensis could not write #{File.basename(@to)}:\n#{finalizer.said(output).strip}"
     rescue SystemCallError => e
       raise Error, "makensis could not run (#{e.message})"
     end
@@ -319,12 +331,12 @@ module Fledge
     # for the uninstaller and "Finalize command returned" for the setup
     # program (NSIS's run_postbuild_cmds, Source/build.cpp), or "" when
     # signing did not fail.
-    private def signing_failure(output)
+    private def signing_failure(output, finalizer)
       found = output.match(/\b(Uninst)?Finalize command returned (-?\d+)/)
       return "" unless found
 
       file = found[1] ? "the uninstaller of #{File.basename(@to)}" : File.basename(@to)
-      "the signing command failed on #{file} (exit #{found[2]})\n"
+      "the signing command failed on #{file} (exit #{finalizer.exit_status(found[2].to_i)})\n"
     end
   end
 end

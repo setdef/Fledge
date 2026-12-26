@@ -89,9 +89,12 @@ module Fledge
       # The options that have Clang record PLACE where a path starts with the
       # build's folder, whose name differs each time. HiddenFolders writes over
       # such a path in the compiled file, but the linker sorts the texts of one
-      # by their hashes before that.
+      # by their hashes before that. On Windows, a build may give a compiler
+      # the folder with either separator.
       private def same_paths
-        [@work, File.realpath(@work)].uniq.map { |path| "-ffile-prefix-map=#{path}=#{PLACE}" }
+        paths = [@work, File.realpath(@work)]
+        paths += paths.map { |path| path.tr("/", "\\") } if @computer.windows?
+        paths.uniq.map { |path| "-ffile-prefix-map=#{path}=#{PLACE}" }
       end
 
       # What writes the tools into #folder. The block says what each is, and
@@ -153,7 +156,7 @@ module Fledge
         path = File.join(@work, "toolchain.cmake")
         File.write(path, <<~CMAKE)
           #{system.map { |name, value| "set(#{name} #{value})" }.join("\n")}
-          #{compilers.map { |language, name| "set(CMAKE_#{language}_COMPILER \"#{File.join(folder, name)}\")" }.join("\n")}
+          #{compilers.map { |language, name| "set(CMAKE_#{language}_COMPILER \"#{File.join(folder, @computer.executable(name))}\")" }.join("\n")}
           set(CMAKE_FIND_ROOT_PATH #{[*roots, @work].map { |root| "\"#{root}\"" }.join(' ')})
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)

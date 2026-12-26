@@ -41,8 +41,7 @@ module Fledge
       # llvm-mingw's static libraries.
       private def write_tools(dlls, path)
         write do |tools|
-          paths = @computer.windows? ? [] : same_paths # : Array[String]
-          COMPILERS.each { |name, names| tools.compiler(names, program(name) + paths, libraries: dlls, unwanted: UNWANTED) }
+          COMPILERS.each { |name, names| tools.compiler(names, program(name) + same_paths, libraries: dlls, unwanted: UNWANTED) }
           TOOLS.each { |name| tools.tool([name, "llvm-#{name}"], program(name)) }
           LINKING.each { |name| tools.linking_tool(name, program(name)) }
         end

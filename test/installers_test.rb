@@ -75,8 +75,7 @@ class InstallersTest < Minitest::Test
     end
   end
 
-  # A .deb needs dpkg-deb, which not every Linux computer has, so it is
-  # asked for; and it is for glibc Linux, so a list that asks for it
+  # A .deb is asked for; and it is for glibc Linux, so a list that asks for it
   # builds none on musl, as it builds no setup program on a Mac.
   def test_a_deb_is_asked_for_and_is_for_glibc_linux
     Dir.mktmpdir do |dir|

@@ -475,7 +475,7 @@ module Fledge
     # with the runtime's +tools+ and in the folder +work+, and returns
     # their paths.
     private def write_beside_archive(tools, work)
-      installers = @installers ? Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped) : [] # : Array[String]
+      installers = @installers ? Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, known: @record.to_h, log: @log) : [] # : Array[String]
       [*installers, *packages.write(folder, work:, glibc:)]
     end
 

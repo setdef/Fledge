@@ -1,5 +1,9 @@
 module Fledge
   module Command
+    # The Fledge::Error of a tool that this computer does not have.
+    class Missing < Error
+    end
+
     def self.run: (*String command, install: String, ?env: Hash[String, String?], ?chdir: String?, ?input: String?) -> String
 
     def self.read: (*String command, install: String, ?chdir: String, ?input: String?) -> String

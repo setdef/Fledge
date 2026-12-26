@@ -13,6 +13,9 @@ module Fledge
       # What to do when this computer has no dpkg-shlibdeps.
       SHLIBDEPS = "Install dpkg-dev, which has it, such as with sudo apt install dpkg-dev (build-essential brings it)."
 
+      # glibc's own libraries, which the package's dependency on glibc covers.
+      GLIBC = /\A(?:lib(?:c|m|dl|pthread|rt|resolv|util|anl|nsl)\.so\.\d+|ld-linux.*)\z/
+
       # +listed+ are the sonames fledge.kdl lists, and +cpu+ the app's
       # processor, in the app's folder +folder+, installed as +package+.
       def initialize(folder:, package:, cpu:, listed:)
@@ -39,6 +42,13 @@ module Fledge
         files = needing.keys.map { |path| "-e#{inside.call(path)}" }
         output = Command.read("dpkg-shlibdeps", "-O", "-xlibc6", *folders, *files, chdir: work, install: SHLIBDEPS)
         output[/^shlibs:Depends=(.*)$/, 1].to_s.split(",").map(&:strip).reject(&:empty?)
+      end
+
+      # The libraries whose packages #packages works out: those the files of
+      # #needing need, but glibc's and those the app ships.
+      def unresolved
+        shipped = binaries.values.filter_map(&:soname) + binaries.keys.map { |path| File.basename(path) }
+        (needing.values.flat_map(&:needed).uniq - shipped).grep_v(GLIBC).sort
       end
 
       # The compiled files for the app's processor that need a listed

@@ -43,7 +43,6 @@ class DebDependenciesTest < Minitest::Test
   # runtime's. With nothing listed, glibc's stays the only one, whatever
   # the gems' files need.
   def test_a_library_listed_as_the_distributions_is_a_dependency_on_its_package
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       extension = zlib_extension(dir)
       depends = field(build(File.join(dir, "listed").tap { |d| FileUtils.mkdir_p(d) }, platform: HOST, extension:, system_libraries: ["libz.so.1"]), "Depends")
@@ -63,7 +62,6 @@ class DebDependenciesTest < Minitest::Test
   # outside the package, here the folder the extension was linked in, as
   # mkmf's RUNPATH leads to the folder where a build unpacked the runtime.
   def test_a_library_the_app_ships_adds_no_dependency
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       zlib_extension(dir) # needs cc and dpkg-shlibdeps, as the other tests here do
       library = File.join(dir, "libshipped.so.1.0")
@@ -86,7 +84,6 @@ class DebDependenciesTest < Minitest::Test
   # on the glibc the file needs, so apt refuses an older system. The
   # floor is the opt-in runtime's, which is older than that everywhere.
   def test_a_file_compiled_against_a_newer_glibc_raises_the_packages_glibc
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       zlib_extension(dir) # needs cc, as the other tests here do
       path = File.join(dir, "random.so")
@@ -106,7 +103,6 @@ class DebDependenciesTest < Minitest::Test
   # processor's package of the library, is not asked about it: the
   # dependencies are those of the app's own processor's files.
   def test_a_file_for_another_processor_adds_no_dependency
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       extension = zlib_extension(dir)
       other = (HOST == ARM) ? Binaries.elf(needed: %w[libz.so.1 libstdc++.so.6 ld-linux-x86-64.so.2]) : Binaries.elf(cpu: "aarch64", needed: %w[libz.so.1 libc.so.6])
@@ -122,7 +118,6 @@ class DebDependenciesTest < Minitest::Test
   # Linux computer's objdump may read no Mach-O file, so the .deb reads
   # only its ELF files.
   def test_a_file_for_another_system_adds_no_dependency
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       extension = zlib_extension(dir)
       others = { "libwrapper.arm64.dylib" => Binaries.macho, "wrapper.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) }

@@ -1,0 +1,7 @@
+module Fledge
+  module Deb
+    module Ar
+      def self.write: (String path, Hash[String, String] files) -> void
+    end
+  end
+end

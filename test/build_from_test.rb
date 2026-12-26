@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/deb_reading"
 require_relative "support/build_from"
 require_relative "support/fledge_folder"
 require_relative "support/binaries"
@@ -12,6 +13,8 @@ require "open3"
 # test/integration/build_from_tools_test.rb covers what the tools of a
 # Mac or Windows add.
 class BuildFromTest < Minitest::Test
+  include DebReading
+
   OPTING_IN = Fledge::Config::AdditionalLicenseObligations.new(opt_in_components: true, libraries: nil, visual_c_runtime: nil)
 
   include BuildFromHelpers
@@ -155,9 +158,8 @@ class BuildFromTest < Minitest::Test
   # the app's files once and records the newest glibc any of them needs.
   # --from runs where there may be no binutils, so it reads that record,
   # not the files: the new app's .deb depends on the same glibc, built
-  # with a PATH that has dpkg-deb and no objdump.
+  # with a PATH that has no objdump.
   def test_the_glibc_the_gems_need_comes_along_into_the_deb_with_no_objdump_at_hand
-    dpkg_deb = tool("dpkg-deb")
     player
     File.binwrite(File.join(@dir, "player", "vendor", "greeter", "lib", "greeter.so"),
       Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]))
@@ -168,7 +170,8 @@ class BuildFromTest < Minitest::Test
     game("kind windowed\ninstallers deb\nidentifier \"com.example.Game\"\n")
     bin = File.join(@dir, "bin")
     FileUtils.mkdir_p(bin)
-    [dpkg_deb, tool("tar"), tool("gzip")].each { |path| File.symlink(path, File.join(bin, File.basename(path))) }
+    # GNU tar runs gzip to unpack a runtime.
+    [tool("tar"), tool("gzip")].each { |path| File.symlink(path, File.join(bin, File.basename(path))) }
     assert(ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { |folder| File.executable?(File.join(folder, "objdump")) }, "the premise: objdump is at hand")
     path = ENV.fetch("PATH")
 
@@ -180,18 +183,15 @@ class BuildFromTest < Minitest::Test
     end
 
     assert_equal [0, ""], [status, err]
-    out, = Open3.capture2e(dpkg_deb, "--field", File.join(@dir, "dist", "Game-x86_64-linux.deb"), "Depends")
-    assert_equal "libc6 (>= 2.34)\n", out
+    assert_equal "libc6 (>= 2.34)", field(File.join(@dir, "dist", "Game-x86_64-linux.deb"), "Depends")
   end
 
-  # The path of +name+ on PATH, which the test skips without, unless CI
-  # asks for dpkg-deb (FLEDGE_REQUIRE_DPKG_DEB).
+  # The path of +name+ on PATH, which the test skips without.
   private def tool(name)
     found = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { |folder| File.join(folder, name) }.find { |path| File.executable?(path) }
     return found if found
 
-    message = "no #{name} on PATH"
-    (name == "dpkg-deb" && ENV["FLEDGE_REQUIRE_DPKG_DEB"]) ? flunk(message) : skip(message)
+    skip "no #{name} on PATH"
   end
 
   # The new app's gems are the old one's, and so are the DLLs of

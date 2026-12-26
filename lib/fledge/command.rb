@@ -34,6 +34,10 @@ module Fledge
   # SPDX-SnippetEnd
   #++
   module Command
+    # The Fledge::Error of a tool that this computer does not have.
+    class Missing < Error
+    end
+
     # Runs +command+ with +env+ added to the environment, in the folder
     # +chdir+ when one is given, with the file +input+ on its standard
     # input when one is given, and returns its standard output and error
@@ -90,7 +94,8 @@ module Fledge
     # +error+, the SystemCallError Ruby raised, as the reason, and +install+,
     # which says how to get the tool, when it is given.
     def self.missing(command, error, install: nil)
-      Error.new(["fledge could not run #{File.basename(command.first.to_s)} (#{error.message}).", install].compact.join(" "))
+      kind = error.is_a?(Errno::ENOENT) ? Missing : Error
+      kind.new(["fledge could not run #{File.basename(command.first.to_s)} (#{error.message}).", install].compact.join(" "))
     end
 
     # +output+, a tool's, as text: a tool writes in the encoding of its

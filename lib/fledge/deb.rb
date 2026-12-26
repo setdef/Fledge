@@ -1,30 +1,32 @@
 # frozen_string_literal: true
 
-require "fileutils"
 require "rubygems"
 require "tmpdir"
-require_relative "binary"
+require "zlib"
+require_relative "archive/members"
 require_relative "command"
 require_relative "desktop_entry"
 require_relative "error"
 require_relative "platform"
+require_relative "deb/ar"
 require_relative "deb/system_libraries"
+require_relative "deb/tar"
+require_relative "deb/tree"
 
 module Fledge
   # A Linux app as a package Debian and Ubuntu install with +apt+ and
   # remove with +apt remove+: a <tt>.deb</tt>.
   #
-  # Briefcase makes one by writing the package's <tt>DEBIAN/control</tt>
-  # and running <tt>dpkg-deb --build --root-owner-group</tt>, and so does
-  # this module; Tauri's bundler writes the archive itself, which
-  # Fledge does not. It lays the built app's folder out as
-  # +dpkg-deb+ packs it: the folder in <tt>/usr/lib/PACKAGE</tt> (Debian
-  # Policy 9.1.1 lets a package keep a mixture of files in a
-  # subdirectory of +/usr/lib+), its desktop entry, with the program's
-  # installed path as its +Exec+, in <tt>/usr/share/applications</tt>,
-  # and its icons in <tt>/usr/share/icons</tt>, where desktops look; and
-  # a +control+ file from what <tt>fledge.kdl</tt> says. Removing the
-  # package removes exactly those files.
+  # Fledge writes the package itself, as deb(5) describes it, with no tool
+  # of Debian's, as Tauri's bundler does, so that a computer of any system
+  # writes it, and the same app makes the same bytes on each. It holds the
+  # built app's folder in <tt>/usr/lib/PACKAGE</tt> (Debian Policy 9.1.1
+  # lets a package keep a mixture of files in a subdirectory of +/usr/lib+),
+  # its desktop entry, with the program's installed path as its +Exec+, in
+  # <tt>/usr/share/applications</tt>, and its icons in
+  # <tt>/usr/share/icons</tt>, where desktops look; and a +control+ file
+  # from what <tt>fledge.kdl</tt> says. Removing the package removes exactly
+  # those files.
   #
   # Use it through Fledge::Installers.
   #
@@ -44,9 +46,6 @@ module Fledge
     # Debian's name for each platform's processor.
     ARCHITECTURES = { "x86_64-linux" => "amd64", "aarch64-linux" => "arm64" }.freeze
 
-    # What to do when this computer has no dpkg-deb.
-    INSTALL = "Install dpkg, which has it, such as with sudo apt install dpkg (Debian and Ubuntu have it already) or sudo dnf install dpkg."
-
     # Writes the <tt>.deb</tt> of the app whose Fledge::Identity is
     # +identity+ and whose built folder is +folder+, for +platform+, to
     # +to+, and returns +to+. +glibc+ is the glibc the app needs
@@ -63,9 +62,12 @@ module Fledge
     # the app's own Ruby opens, which it depends on as written, once each.
     # +license+ is the app's license
     # text, and +changelog+ the path of its changelog, or +nil+ for none
-    # (#documents). Raises Fledge::Error when
-    # this computer has no dpkg-deb, or no dpkg-shlibdeps when it needs
-    # one, or either fails.
+    # (#documents). +known+ is what the build knows of each file's mode and
+    # each link (Fledge::Archive.pack), or +nil+ to ask the disk, which on
+    # Windows keeps neither. When a gem needs a listed library and this
+    # computer has no dpkg-shlibdeps, the package lacks the library's
+    # package in +Depends+, and +log+ is told which libraries, and what to
+    # write. Raises Fledge::Error when dpkg-shlibdeps fails.
     #
     # === Example
     #
@@ -78,20 +80,47 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.write(identity:, folder:, platform:, to:, glibc:, system_libraries: [], system_typelibs: [], deb_depends: [], license: nil, changelog: nil)
+    def self.write(identity:, folder:, platform:, to:, glibc:, system_libraries: [], system_typelibs: [], deb_depends: [], license: nil, changelog: nil, known: nil,
+      log: nil
+    )
       package = package_name(identity)
       Dir.mktmpdir("fledge-deb") do |work|
-        root = File.join(work, "root")
-        lay_out(root, folder, identity, package)
-        documents(root, package, license:, changelog:)
-        control = File.join(root, "DEBIAN")
-        FileUtils.mkdir_p(control, mode: 0o755)
-        libraries = SystemLibraries.new(folder:, package:, cpu: platform.cpu, listed: system_libraries).packages(File.join(work, "libraries"))
-        depends = ["libc6 (>= #{glibc})", *libraries, *typelib_packages(system_typelibs), *deb_depends].uniq
-        File.write(File.join(control, "control"), control_file(identity, package, ARCHITECTURES.fetch(platform.name), installed_size(root), depends))
-        Command.run("dpkg-deb", "--build", "--root-owner-group", root, to, install: INSTALL)
+        data = Tree.new(work)
+        lay_out(data, folder, known, identity, package)
+        documents(data, package, license:, changelog:)
+        libraries = SystemLibraries.new(folder:, package:, cpu: platform.cpu, listed: system_libraries)
+        found = packages_of(libraries, File.join(work, "libraries"), log)
+        depends = ["libc6 (>= #{glibc})", *found, *typelib_packages(system_typelibs), *deb_depends].uniq
+        control = Tree.new(work)
+        control.file("control", control_file(identity, package, ARCHITECTURES.fetch(platform.name), data.kibibytes, depends))
+        write_archive(to, work, control:, data:)
       end
       to
+    end
+
+    # The packages +libraries+ (SystemLibraries) come from, or none, having
+    # told +log+ which libraries they are, when this computer has no
+    # dpkg-shlibdeps to say.
+    private_class_method def self.packages_of(libraries, work, log)
+      libraries.packages(work)
+    rescue Command::Missing
+      log&.puts "fledge build: warning: the .deb's Depends lacks the packages of #{libraries.unresolved.join(', ')}, since this computer " \
+        "has no dpkg-shlibdeps to work them out. Name each one's package in deb-depends, in fledge.kdl's linux node, such as " \
+        "linux { deb-depends \"libgtk-3-0\" }, or build on Debian or Ubuntu with dpkg-dev installed."
+      [] # : Array[String]
+    end
+
+    # Writes the ar archive of deb(5): the format's version, then the tars
+    # of the control file and of what the package installs.
+    private_class_method def self.write_archive(to, work, control:, data:)
+      version = File.join(work, "debian-binary")
+      File.binwrite(version, "2.0\n")
+      tars = { "control.tar.gz" => control, "data.tar.gz" => data }.to_h do |name, tree|
+        path = File.join(work, name)
+        Tar.new(path).write(tree.members)
+        [name, path]
+      end
+      Ar.write(to, { "debian-binary" => version, **tars })
     end
 
     # The package's name: the app's identifier in lower case, which Debian
@@ -138,44 +167,43 @@ module Fledge
       Gem::Version.new(spelled).to_s.sub(/\.(?=[A-Za-z])/, "~")
     end
 
-    # The tree +dpkg-deb+ packs, without its +control+ file.
-    private_class_method def self.lay_out(root, folder, identity, package)
-      app = File.join(root, "usr", "lib", package)
-      FileUtils.mkdir_p(File.dirname(app), mode: 0o755)
-      FileUtils.cp_r(folder, app, preserve: true)
-      FileUtils.rm_f(File.join(app, "#{identity.identifier}.desktop"))
+    # Puts the app's folder +folder+ into +tree+: its files in
+    # <tt>/usr/lib/PACKAGE</tt>, but its desktop entry, which runs the
+    # installed program from <tt>/usr/share/applications</tt>, and its
+    # +share+ folder, which goes into <tt>/usr/share</tt>.
+    private_class_method def self.lay_out(tree, folder, known, identity, package)
+      top = File.basename(folder).dup.force_encoding(Encoding::UTF_8)
+      desktop = "#{identity.identifier}.desktop"
+      Archive::Members.new(folder, known:).to_a.each do |member|
+        path = (member.name == top) ? "" : member.name.delete_prefix("#{top}/")
+        next if path == desktop || path == "share"
 
-      applications = File.join(root, "usr", "share", "applications")
-      FileUtils.mkdir_p(applications, mode: 0o755)
+        tree.put(path.start_with?("share/") ? "usr/#{path}" : File.join("usr/lib", package, path).delete_suffix("/"), member)
+      end
       entry = DesktopEntry.new(identity).text(program: File.join("/usr/lib", package, identity.name))
-      File.write(File.join(applications, "#{identity.identifier}.desktop"), entry)
-
-      share = File.join(app, "share")
-      Dir.children(share).each { |child| FileUtils.mv(File.join(share, child), File.join(root, "usr", "share", child)) } if File.directory?(share)
-      FileUtils.rmdir(share) if File.directory?(share)
+      tree.file("usr/share/applications/#{desktop}", entry)
     end
 
-    # Writes <tt>/usr/share/doc/PACKAGE</tt>: +license+, the app's license
-    # text, as +copyright+, uncompressed, as Debian Policy 12.5 asks of
-    # that file, and the file at +changelog+ as <tt>changelog.gz</tt>, the
-    # name 12.7 gives the changelog of a package with no separate
-    # upstream, compressed with <tt>gzip -9</tt> as 12.7 asks and
-    # <tt>-n</tt>, which leaves out gzip's name and time, so the same
-    # changelog makes the same bytes. Nothing when both are +nil+.
-    private_class_method def self.documents(root, package, license:, changelog:)
-      return unless license || changelog
+    # Puts <tt>/usr/share/doc/PACKAGE</tt> into +tree+: +license+, the app's
+    # license text, as +copyright+, uncompressed, as Debian Policy 12.5 asks
+    # of that file, and the file at +changelog+ as <tt>changelog.gz</tt>, the
+    # name 12.7 gives the changelog of a package with no separate upstream.
+    # Nothing when both are +nil+.
+    private_class_method def self.documents(tree, package, license:, changelog:)
+      doc = "usr/share/doc/#{package}"
+      tree.file("#{doc}/copyright", license) if license
+      tree.file("#{doc}/changelog.gz", gzip(File.binread(changelog))) if changelog
+    end
 
-      doc = File.join(root, "usr", "share", "doc", package)
-      FileUtils.mkdir_p(doc, mode: 0o755)
-      if license
-        File.binwrite(File.join(doc, "copyright"), license)
-        File.chmod(0o644, File.join(doc, "copyright"))
-      end
-      return unless changelog
-
-      FileUtils.cp(changelog, File.join(doc, "changelog"))
-      File.chmod(0o644, File.join(doc, "changelog"))
-      Command.run("gzip", "-n", "-9", File.join(doc, "changelog"), install: "Install gzip, which every Linux distribution has.")
+    # +bytes+ compressed as <tt>gzip -9 -n</tt> compresses them, which 12.7
+    # asks for: the best compression, and in the header neither a name nor a
+    # time, on Unix (RFC 1952), so that the same changelog makes the same
+    # bytes.
+    private_class_method def self.gzip(bytes)
+      compressed = Zlib.gzip(bytes, level: Zlib::BEST_COMPRESSION)
+      compressed[4, 4] = "\0\0\0\0".b
+      compressed.setbyte(9, 3)
+      compressed
     end
 
     # The +control+ file: Debian Policy 5.3's mandatory fields and
@@ -252,16 +280,6 @@ module Fledge
     # +text+ on one line, as a control field holds it.
     private_class_method def self.line(text)
       text.gsub(/\s+/, " ").strip
-    end
-
-    # The size of the installed files in KiB, rounded up, as Policy 5.6.20
-    # asks, so apt can check the disk has room.
-    private_class_method def self.installed_size(root)
-      bytes = Dir.glob("usr/**/*", File::FNM_DOTMATCH, base: root).sum do |path|
-        stat = File.lstat(File.join(root, path))
-        stat.file? ? stat.size : 0
-      end
-      (bytes / 1024.0).ceil
     end
   end
 end

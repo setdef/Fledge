@@ -1,0 +1,15 @@
+module Fledge
+  module Deb
+    class Tar < Archive::TarGzWriter
+      def write: (Array[Archive::Members::Member] members) -> void
+
+      private def start: (Zlib::GzipWriter gzip) -> void
+
+      private def owner: () -> String
+
+      private def extend_header: (Zlib::GzipWriter io, Archive::Members::Member member, String name, [String, String]? split) -> void
+
+      private def long: (Zlib::GzipWriter io, String flag, String value, Archive::Members::Member member) -> void
+    end
+  end
+end

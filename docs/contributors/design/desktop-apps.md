@@ -19,7 +19,8 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Npm`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
-| `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Deb`, `Msix` | one installer each, written with that system's tool |
+| `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Msix` | one installer each, written with that system's tool |
+| `Deb`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
 | `Assembly::Record` | the mode and link the build knows of each file it puts in the app |
 | `Archive::Headers` | the names, types, modes, and link targets a `.tar.gz` lists |
@@ -76,18 +77,37 @@ Options that lost:
 - **`Dmg`** stages the bundle and a link to `/Applications`, and runs `hdiutil create`, retrying while the volume is busy.
 - **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
 - **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
-- **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, writes its documents and control file, and builds with `dpkg-deb`. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
+- **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
 - **`Msix`** writes the package manifest and a mapping of the folder, and packs with the Windows SDK's `makeappx`. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
+
+### Writing a `.deb`
+
+Fledge writes a `.deb` as [deb(5)](https://manpages.debian.org/trixie/dpkg-dev/deb.5.en.html) describes it, on every system, Linux included, so that an app's package has the same bytes wherever it is built. `Deb::Tree` takes each file's mode and each link from what the build knows ([Archives](#archives)), since a Windows disk keeps neither, and `Deb::Tar` writes the two tars.
+
+Traps:
+
+- **dpkg refuses pax headers,** which Fledge's `.tar.gz` archives have for a long name or one outside ASCII: "unsupported PAX tar header type 'x'" (dpkg 1.23.7). `Deb::Tar` writes GNU's long-name records. `dpkg-deb --contents` lists a package with pax headers without a complaint, so only installing one shows that dpkg takes it.
+- **Every entry has one time,** so an installed file's time doesn't say which version it is from. A cache that keys on a file's time and size alone would keep an old entry across an upgrade.
+- **The bytes rest on zlib.** Another zlib can compress the same input to other bytes, so the promise holds for the Fledge app, whose Ruby carries its zlib.
+
+Options that lost:
+
+- **`dpkg-deb`,** which a Mac and a Windows computer don't have, and whose compression and order differ by version and distribution.
+- **[fpm](https://github.com/jordansissel/fpm),** which writes a `.deb` by running `tar` and `ar`, so its bytes are the computer's, and reads modes from the disk.
+- **xz or zstd,** which make a smaller package than gzip: Ruby's standard library writes neither.
+- **Writing a `.deb` through `dpkg-deb` on Linux and Fledge's writer elsewhere,** two writers whose packages differ.
 
 ### A library the app ships, in a `.deb`
 
 An app can ship a shared library that a gem's compiled file needs: a runtime on Outfit's ruby ships `lib/libruby.so.4.1`, and an extension that mkmf builds lists it among the libraries it needs. No Debian package provides that library, so `dpkg-shlibdeps` can't find a `shlibs` or `symbols` file for it, and stops with "no dependency information found" (dpkg 1.22.6's `dpkg-shlibdeps`, read on Ubuntu 24.04). It lets that pass only when it found the library inside the package being built, and it searches a file's RUNPATH first: mkmf's RUNPATH lists the folder where `fledge build` unpacked the runtime, which holds a copy of libruby outside the package.
 
-`Deb.dependencies` writes a `debian/shlibs.local` in the folder where it runs `dpkg-shlibdeps`, with a line for each library in the app that has a SONAME, other than those `fledge.kdl` lists, giving it an empty list of dependencies. `dpkg-shlibdeps` reads that file before any other source, wherever it found the library, so a shipped library adds nothing to `Depends`, which lists packages only for the libraries listed in `fledge.kdl`. The file stays in the work folder and never ships in the package.
+`Deb::SystemLibraries` writes a `debian/shlibs.local` in the folder where it runs `dpkg-shlibdeps`, with a line for each library in the app that has a SONAME, other than those `fledge.kdl` lists, giving it an empty list of dependencies. `dpkg-shlibdeps` reads that file before any other source, wherever it found the library, so a shipped library adds nothing to `Depends`, which lists packages only for the libraries listed in `fledge.kdl`. The file stays in the work folder and never ships in the package.
+
+Without `dpkg-shlibdeps`, the package's `Depends` lacks those libraries' packages, and the build names the libraries, which the developer lists by package in `deb-depends`. Reading Debian's indexes for them lost: an answer is for one release and one processor, and the oldest version that will do is only in each library's own package.
 
 Options that lost:
 
-- **Relying on the `-l` folders alone.** `Deb.dependencies` passes `-l` with the folder of every compiled file, so `dpkg-shlibdeps` finds a shipped library in the package, but only when no RUNPATH it searches first leads to a copy elsewhere. mkmf's does, and so can a precompiled gem's file whose RUNPATH lists a folder of the build computer that holds a library of the same name.
+- **Relying on the `-l` folders alone.** `Deb::SystemLibraries` passes `-l` with the folder of every compiled file, so `dpkg-shlibdeps` finds a shipped library in the package, but only when no RUNPATH it searches first leads to a copy elsewhere. mkmf's does, and so can a precompiled gem's file whose RUNPATH lists a folder of the build computer that holds a library of the same name.
 - **`--ignore-missing-info`.** It would also pass a library of the distribution whose package has neither file, and leave that package out of `Depends` without a word. `dpkg-shlibdeps`'s manual discourages it.
 - **`-e` for every compiled file.** It doesn't change where `dpkg-shlibdeps` finds the library, so the build would stop the same way, and `Depends` would gain the package of every library of the distribution that any of the app's files needs, where it lists only those in `fledge.kdl`.
 - **A `DEBIAN/shlibs` file that lists the app's package for each shipped library, and `-x` to keep the package from depending on itself.** dpkg installs that file with the package, and `dpkg-shlibdeps` reads an installed package's file when it builds any later package on that computer, so the app would offer its private copy of libruby to them as a library to depend on.

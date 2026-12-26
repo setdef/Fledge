@@ -2,6 +2,7 @@ module Fledge
   module Deb
     class SystemLibraries
       SHLIBDEPS: String
+      GLIBC: Regexp
 
       @folder: String
       @package: String
@@ -13,6 +14,8 @@ module Fledge
       def initialize: (folder: String, package: String, cpu: String, listed: Array[String]) -> void
 
       def packages: (String work) -> Array[String]
+
+      def unresolved: () -> Array[String]
 
       private def needing: () -> Hash[String, Binary]
 

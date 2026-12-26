@@ -4,8 +4,9 @@ require_relative "test_helper"
 require_relative "support/deb"
 require_relative "support/binaries"
 
-# Fledge::Deb, which has dpkg-deb build a .deb of the built app's folder,
-# read back with dpkg-deb itself (test/support/deb.rb).
+# Fledge::Deb, which writes a .deb of the built app's folder on every
+# system, read back as deb(5) describes it (test/support/deb.rb).
+# test/integration/deb_dpkg_test.rb has dpkg install one, and
 # test/integration/deb_dependencies_test.rb covers what a gem's compiled
 # extension makes it depend on.
 class DebTest < Minitest::Test
@@ -14,7 +15,6 @@ class DebTest < Minitest::Test
   # Policy 5.6: a package name is lower case letters, digits, plus, minus,
   # and full stops; the identifier's letters are lower-cased.
   def test_the_control_file_comes_from_what_fledge_yml_says
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       deb = build(dir)
 
@@ -37,7 +37,6 @@ class DebTest < Minitest::Test
   # reads no file for it, so a .deb made with no objdump at hand says
   # the same.
   def test_glibc_is_the_one_the_build_read_from_the_apps_files
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       deb = build(dir, glibc: "2.41", files: { "plain.so" => Binaries.elf(needed: %w[libc.so.6]) })
 
@@ -51,7 +50,6 @@ class DebTest < Minitest::Test
   # it is or provides: Gdk-4.0's is gir1.2-gtk-4.0, which provides
   # gir1.2-gdk-4.0.
   def test_a_typelib_listed_as_the_distributions_is_a_dependency_on_its_package
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       deb = build(dir, system_typelibs: %w[Gtk-4.0 Gdk-4.0 GdkPixbuf-2.0])
 
@@ -71,7 +69,6 @@ class DebTest < Minitest::Test
   # only the app's Ruby opens, which no compiled file names. One the
   # build found already, or listed twice, is named once.
   def test_a_listed_dependency_is_written_into_depends_after_the_others
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       deb = build(dir, system_typelibs: %w[Gtk-4.0], deb_depends: ["libgtk-4-1 (>= 4.6)", "libadwaita-1-0 | libadwaita-1-0t64", "gir1.2-gtk-4.0", "libgtk-4-1 (>= 4.6)"])
 
@@ -82,7 +79,6 @@ class DebTest < Minitest::Test
   # Policy 5.6.13 and 5.6.23: the description is the synopsis, the long
   # description its extended lines, and the homepage a field of its own.
   def test_the_description_and_homepage_are_the_packages
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       about = { description: "Says hello", long_description: "A window.\n\nIt says\thello.\n", homepage: "https://example.com/my-app" }
       deb = build(dir, identity: identity(**about))
@@ -96,27 +92,22 @@ class DebTest < Minitest::Test
   # package's copyright file, and the changelog as changelog.gz, by
   # gzip -9 -n, with no name or time in it; neither without the keys.
   def test_the_license_and_changelog_are_the_packages_documents
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       changelog = File.join(dir, "CHANGES.txt")
       File.write(changelog, "My App 1.2.3\n\n  * Says hello.\n")
-      deb = Fledge::Deb.write(identity:, folder: folder(dir, identity), platform: X86, to: File.join(dir, "My App.deb"), glibc: "2.28",
+      app, known = folder(dir, identity)
+      deb = Fledge::Deb.write(identity:, folder: app, known:, platform: X86, to: File.join(dir, "My App.deb"), glibc: "2.28",
         license: "Copyright © 2026 Me\n", changelog:)
-      listed = contents(deb)
-      assert_match %r{^-rw-r--r-- root/root .* \./usr/share/doc/com\.example\.myapp/copyright$}, listed
-      assert_match %r{^-rw-r--r-- root/root .* \./usr/share/doc/com\.example\.myapp/changelog\.gz$}, listed
-      refute_match %r{doc/com\.example\.myapp/changelog$}, listed
-
-      out = File.join(dir, "out")
-      _, status = Open3.capture2e("dpkg-deb", "-x", deb, out)
-      assert_predicate status, :success?
-      doc = File.join(out, "usr/share/doc/com.example.myapp")
-      assert_equal "Copyright © 2026 Me\n", File.read(File.join(doc, "copyright"))
-      gz = File.binread(File.join(doc, "changelog.gz"))
+      doc = "./usr/share/doc/com.example.myapp"
+      copyright = installed(deb, "#{doc}/copyright")
+      assert_equal [0o644, "root/root", "Copyright © 2026 Me\n".b], [copyright.mode, copyright.owner, copyright.content]
+      assert_equal [0o644, "root/root"], [installed(deb, "#{doc}/changelog.gz").mode, installed(deb, "#{doc}/changelog.gz").owner]
+      refute_includes names(deb), "#{doc}/changelog"
+      gz = installed(deb, "#{doc}/changelog.gz").content
       assert_equal [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 2], gz.bytes.first(9), "gzip -n -9: no name, no time, the best compression"
-      assert_equal File.read(changelog), Zlib.gunzip(gz)
+      assert_equal File.binread(changelog), Zlib.gunzip(gz)
     end
-    Dir.mktmpdir { |dir| refute_match %r{usr/share/doc}, contents(build(dir)) }
+    Dir.mktmpdir { |dir| assert_empty names(build(dir)).grep(%r{usr/share/doc}) }
   end
 
   def test_an_extended_description_is_written_as_policy_asks
@@ -125,7 +116,6 @@ class DebTest < Minitest::Test
   end
 
   def test_an_arm_platform_is_arm64_and_a_pre_release_sorts_before_its_release
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       deb = build(dir, identity: identity(version: "1.2.3.pre.4"), platform: ARM)
 
@@ -150,7 +140,6 @@ class DebTest < Minitest::Test
   end
 
   def test_with_no_publisher_the_maintainer_is_the_apps_name
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       assert_equal "My App", field(build(dir, identity: identity(publisher: nil)), "Maintainer")
     end
@@ -159,59 +148,109 @@ class DebTest < Minitest::Test
   # The app goes under /usr/lib/PACKAGE (policy 9.1.1 allows a mixture of
   # files there); its desktop entry and icons go where desktops look.
   def test_the_app_the_desktop_entry_and_the_icons_are_installed_where_a_desktop_finds_them
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       FakeRuntime.icons(dir)
-      listed = contents(build(dir, identity: identity(icon: Fledge::Icon.new(base: File.join(dir, "icon"), name: "icon"))))
+      deb = build(dir, identity: identity(icon: Fledge::Icon.new(base: File.join(dir, "icon"), name: "icon")))
 
-      assert_match %r{^-rwxr-xr-x root/root .* \./usr/lib/com\.example\.myapp/My App$}, listed
-      assert_match %r{ \./usr/lib/com\.example\.myapp/ruby/ruby -> bin/ruby$}, listed
-      assert_match %r{ \./usr/lib/com\.example\.myapp/notices/NOTICES\.txt$}, listed
-      assert_match %r{ \./usr/share/applications/com\.example\.MyApp\.desktop$}, listed
-      assert_match %r{ \./usr/share/icons/hicolor/256x256/apps/com\.example\.MyApp\.png$}, listed
-      refute_match %r{ \./usr/lib/com\.example\.myapp/(com\.example\.MyApp\.desktop|share)}, listed
-      assert_empty listed.lines.grep_v(%r{ root/root }), "every entry belongs to root"
+      app = "./usr/lib/com.example.myapp"
+      assert_equal ["0", 0o755], [installed(deb, "#{app}/My App").type, installed(deb, "#{app}/My App").mode]
+      assert_equal ["2", "bin/ruby"], [installed(deb, "#{app}/ruby/ruby").type, installed(deb, "#{app}/ruby/ruby").link]
+      [
+        "#{app}/notices/NOTICES.txt",
+        "./usr/share/applications/com.example.MyApp.desktop",
+        "./usr/share/icons/hicolor/256x256/apps/com.example.MyApp.png",
+      ].each { |name| assert_includes names(deb), name }
+      assert_empty names(deb).grep(%r{\A#{Regexp.escape(app)}/(com\.example\.MyApp\.desktop|share)})
+      assert_equal ["root/root"], entries(deb).map(&:owner).uniq
+      assert_equal %w[debian-binary control.tar.gz data.tar.gz], ar(deb).keys
+      assert_equal "2.0\n", ar(deb).fetch("debian-binary")
     end
   end
 
-  # A file type the app defines goes where shared-mime-info's trigger
-  # finds it, so that dpkg compiles it into the database at install.
-  def test_a_file_type_the_app_defines_is_installed_where_shared_mime_info_finds_it
-    need_dpkg_deb
-    game = Fledge::Config::FileAssociation.new(name: "Game", role: "viewer", extensions: ["game"], mime_types: ["application/x-game"],
-      content_types: [], folders: false, defines_type: true)
+  # dpkg takes each folder before what it holds, with GNU's records for a
+  # name or a link's target that a ustar header can't hold, and no pax
+  # header, which it refuses (dpkg 1.23.7).
+  def test_long_and_non_ascii_names_are_written_as_dpkg_reads_them
+    name = "#{'d' * 120}/é#{'f' * 120}"
+    target = "t" * 150
     Dir.mktmpdir do |dir|
-      listed = contents(build(dir, identity: identity(file_associations: [game])))
+      shipped = [Fledge::Entry.file(name, "x"), Fledge::Entry.symlink("long", target)]
+      deb = build(dir, shipped:)
 
-      assert_match %r{^-rw-r--r-- root/root .* \./usr/share/mime/packages/com\.example\.MyApp\.xml$}, listed
-      refute_match %r{ \./usr/lib/com\.example\.myapp/share}, listed
+      assert_equal "x", installed(deb, "./usr/lib/com.example.myapp/#{name}").content
+      assert_equal target, installed(deb, "./usr/lib/com.example.myapp/long").link
+      assert_empty entries(deb).map(&:type) - %w[0 2 5]
+      listed = names(deb)
+      assert_equal "./", listed.first
+      listed.drop(1).each_with_index do |each, at|
+        assert_includes listed.take(at + 1), "#{File.dirname(each.delete_suffix('/'))}/", "#{each} comes after its folder"
+      end
+    end
+  end
+
+  # One writer makes the package on every system, so that the same app's
+  # package has the same bytes wherever and whenever it is built.
+  def test_the_same_app_makes_the_same_bytes_whenever_and_under_whatever_umask_it_is_built
+    Dir.mktmpdir do |dir|
+      first, second = %w[first second].map { |each| File.join(dir, each).tap { |path| FileUtils.mkdir_p(path) } }
+      one = build(first)
+      mask = File.umask(0o002)
+      begin
+        app, known = folder(second, identity)
+        Dir.glob("**/*", base: app).each { |path| File.utime(Time.at(0), Time.at(0), File.join(app, path)) }
+        two = Fledge::Deb.write(identity:, folder: app, known:, platform: X86, to: File.join(second, "two.deb"), glibc: "2.28")
+      ensure
+        File.umask(mask)
+      end
+
+      assert_equal File.binread(one), File.binread(two)
     end
   end
 
   def test_the_desktop_entry_runs_the_program_by_its_installed_path
-    need_dpkg_deb
     Dir.mktmpdir do |dir|
       FakeRuntime.icons(dir)
       deb = build(dir, identity: identity(icon: Fledge::Icon.new(base: File.join(dir, "icon"), name: "icon")))
-      out, status = Open3.capture2e("dpkg-deb", "--fsys-tarfile", deb)
-      assert_predicate status, :success?, out
-      entry, = Open3.capture2("tar", "-xO", "./usr/share/applications/com.example.MyApp.desktop", stdin_data: out)
+      entry = installed(deb, "./usr/share/applications/com.example.MyApp.desktop").content
 
       assert_includes entry, "Exec=\"/usr/lib/com.example.myapp/My App\"\n"
       assert_includes entry, "Icon=com.example.MyApp\n"
     end
   end
 
-  def test_a_computer_without_dpkg_deb_is_told_what_to_install
+  # A computer of any system writes the package, and one with no
+  # dpkg-shlibdeps says which libraries it couldn't find the packages of.
+  def test_a_computer_without_dpkg_shlibdeps_says_which_packages_depends_lacks
     Dir.mktmpdir do |dir|
-      path = ENV.fetch("PATH")
-      ENV["PATH"] = dir
-      error = assert_raises(Fledge::Error) { build(dir) }
+      needs = Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2 libxml2.so.2 libown.so])
+      shipped = [Fledge::Entry.file("lib/libown.so", Binaries.elf(needed: %w[libc.so.6]))]
+      log = StringIO.new
+      deb = with_path(dir) do
+        build(dir, files: { "wrapper.so" => needs }, shipped:, system_libraries: ["libxml2.so.2"], deb_depends: ["libxml2"], log:)
+      end
 
-      assert_includes error.message, "fledge could not run dpkg-deb"
-      assert_includes error.message, "sudo apt install dpkg"
-    ensure
-      ENV["PATH"] = path
+      assert_equal "libc6 (>= 2.28), libxml2", field(deb, "Depends")
+      assert_equal "fledge build: warning: the .deb's Depends lacks the packages of libcrypt.so.2, libxml2.so.2, since this computer has no " \
+        "dpkg-shlibdeps to work them out. Name each one's package in deb-depends, in fledge.kdl's linux node, such as " \
+        "linux { deb-depends \"libgtk-3-0\" }, or build on Debian or Ubuntu with dpkg-dev installed.\n", log.string
     end
+  end
+
+  # With no gem that needs a listed library, there is nothing to work out.
+  def test_a_listed_library_that_no_file_of_the_apps_processor_needs_asks_nothing
+    Dir.mktmpdir do |dir|
+      log = StringIO.new
+      deb = with_path(dir) { build(dir, files: { "wrapper.so" => Binaries.elf(cpu: "aarch64", needed: %w[libz.so.1 libc.so.6]) }, system_libraries: ["libz.so.1"], log:) }
+
+      assert_equal ["libc6 (>= 2.28)", ""], [field(deb, "Depends"), log.string]
+    end
+  end
+
+  private def with_path(path)
+    before = ENV.fetch("PATH")
+    ENV["PATH"] = path
+    yield
+  ensure
+    ENV["PATH"] = before
   end
 end

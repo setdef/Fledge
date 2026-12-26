@@ -1,0 +1,22 @@
+module Fledge
+  module Deb
+    class Tree
+      @members: Hash[String, Archive::Members::Member]
+      @generated: String
+
+      def initialize: (String work) -> void
+
+      def put: (String path, Archive::Members::Member member) -> void
+
+      def file: (String path, String content, ?mode: Integer) -> void
+
+      def members: () -> Array[Archive::Members::Member]
+
+      def kibibytes: () -> Integer
+
+      private def above: (String path) -> void
+
+      private def name: (String path) -> String
+    end
+  end
+end

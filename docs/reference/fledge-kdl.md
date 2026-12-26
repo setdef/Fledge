@@ -266,7 +266,7 @@ installers dmg nsis appimage deb
 | `dmg` | macOS | `NAME-PLATFORM.dmg` | a disk image of the app's bundle beside a link to Applications |
 | `nsis` | Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
 | `appimage` | Linux, in a project that [opts in](#opt-in-components) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
-| `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons |
+| `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated October 26, 1985 |
 | `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer |
 
 - **Default:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
@@ -414,7 +414,7 @@ linux {
 | `deb-depends` | the packages a `.deb` depends on for what the app's Ruby code opens, such as a library it opens with Fiddle or FFI, which appears in no compiled file, each a Debian Policy relationship, such as `"libadwaita-1-0 (>= 1.4)"` or `"libfoo1t64 \| libfoo1"` |
 | `deb-changelog` | the app's changelog, a file in the project, which fledge puts in a `.deb` compressed, for `dpkg` to install as `/usr/share/doc/PACKAGE/changelog.gz` |
 
-- **`system-libraries`:** fledge accepts a gem whose compiled file needs a listed library, and refuses a listed library that no gem's compiled file needs from the system. A `.deb` depends on the packages that provide them, as `dpkg-shlibdeps` finds them on the building computer. The app checks for each one when it starts, before Ruby does, and names the one a computer lacks.
+- **`system-libraries`:** fledge accepts a gem whose compiled file needs a listed library, and refuses a listed library that no gem's compiled file needs from the system. A `.deb` depends on the packages that provide them, as `dpkg-shlibdeps` finds them on the building computer. On a computer with no `dpkg-shlibdeps`, fledge writes the `.deb` without them and names the libraries on standard error: list each one's package in `deb-depends`. The app checks for each one when it starts, before Ruby does, and names the one a computer lacks.
 - **`system-typelibs`:** the app checks for each one when it starts, and names the one a computer lacks. A `.deb` depends on its package, `gir1.2-gtk-4.0` for `Gtk-4.0`.
 - **`deb-depends`:** the `.deb`'s `Depends` lists these after what the build found. fledge uses them for the `.deb` alone, not for the AppImage or the archive. Name a package, not a library's soname: fledge refuses `libgtk-4.so.1` there and suggests the package.
 

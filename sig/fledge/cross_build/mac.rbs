@@ -11,10 +11,6 @@ module Fledge
       def environment_problem: () -> String
 
       def config_problem: (Config config) -> String?
-
-      def package_problem: (package package) -> String?
-
-      def remedy: () -> String
     end
   end
 end

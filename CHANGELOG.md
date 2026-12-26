@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `fledge build --target arm64-darwin` builds a Mac console app on Linux and on Windows, when every program is a console program and each gem is Ruby alone or has a build locked for that platform that holds nothing compiled for macOS. Nothing there signs it with your identity or notarizes it ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
+- `fledge build --target arm64-darwin` builds a Mac console app on Linux and on Windows, when every program is a console program and each gem is Ruby alone or has a build locked for that platform. Nothing there signs it with your identity or notarizes it ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
 - `fledge build --target` builds on Windows too: for the other Windows processor, where `--sign` and `--sign-command` sign the app, for Linux, and for a Mac console app. A macOS or Linux app built on Windows takes which of your files are executable or symbolic links from git, and Windows writes no packages for one.
 - `fledge ios project` runs on Linux and Windows, for an app whose gems have no extension to compile and whose host has no `project.yml`, and says to copy the folder to a Mac and open its `.xcodeproj` there ([Write the iOS project on Linux or Windows](docs/how-to/phones.md#write-the-ios-project-on-linux-or-windows)).
 - `fledge ios project` refuses an app with two files or folders whose names differ only in case, or in the form of their Unicode, since a Mac's usual disk keeps one of them.

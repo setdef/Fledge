@@ -215,19 +215,21 @@ class CrossBuildTest < Minitest::Test
     assert_empty @server.requests
   end
 
-  # Fledge changes a Mac's compiled files with a Mac's own tools.
-  def test_a_gem_with_compiled_files_for_a_mac_is_named_on_linux
-    built = FakeGem.build(@gems, "built", "1.0.0", platform: "arm64-darwin", files: { "lib/built.bundle" => Binaries.macho(needed: []) })
+  # A gem's build for a Mac ships from any computer, its compiled files
+  # judged and changed as on a Mac.
+  def test_a_gems_build_for_a_mac_ships_from_another_computer_with_its_run_paths_cleaned
+    compiled = Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], rpaths: %w[@loader_path/a /opt/b])
+    built = FakeGem.build(@gems, "built", "1.0.0", platform: "arm64-darwin", files: { "lib/built.bundle" => compiled })
     root = project(dependencies: { "built" => ">= 0" }, locked: [built])
     File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n")
 
-    _, err, status = cross(root, "arm64-darwin")
+    %w[x86_64-linux x64-mingw-ucrt].each do |computer|
+      out, err, status = cross(root, "arm64-darwin", host: computer)
 
-    assert_equal 1, status
-    assert_includes err, "  built 1.0.0 (arm64-darwin) holds compiled files for macOS, which fledge build can't ship from " \
-      "another system yet.\n"
-    assert_includes err, "Build the app on an arm64-darwin computer.\n"
-    refute_includes err, "add-platform"
+      assert_equal [0, "#{absolute('dist/MyApp-arm64-darwin.tar.gz')}\n"], [status, out], "#{computer}: #{err}"
+      shipped, = Dir.glob("dist/MyApp-arm64-darwin/**/built-1.0.0-arm64-darwin/lib/built.bundle", base: @dir)
+      assert_equal ["@loader_path/a"], Fledge::Binary.read([File.join(@dir, shipped)]).values.first.rpaths
+    end
   end
 
   def test_a_gem_with_an_extension_is_named_for_a_mac_on_linux
@@ -239,7 +241,8 @@ class CrossBuildTest < Minitest::Test
 
     assert_equal 1, status
     assert_includes err, "  built 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
-    assert_includes err, "Build the app on an arm64-darwin computer.\n"
+    assert_includes err, "Lock a build of each for arm64-darwin if it publishes one (fledge bundle lock --add-platform arm64-darwin), " \
+      "or build the app on an arm64-darwin computer.\n"
   end
 
   # Everything that can be refused without a download is refused at once,

@@ -55,7 +55,7 @@ A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the 
 
 - `--from` and `--notarize`;
 - `--sign` and `--sign-command`, unless a Windows computer builds a Windows app;
-- for a Mac app, a windowed program, a gem that holds compiled files for macOS, and macOS `libraries` in `accept-additional-license-obligations`;
+- for a Mac app, a windowed program, and macOS `libraries` in `accept-additional-license-obligations`;
 - `FLEDGE_SIGN_COMMAND`, unless a Windows computer builds a Windows app: unset it to build an unsigned app;
 - [`packages`](fledge-kdl.md#packages), when a Windows computer builds a macOS or Linux app;
 - [`build-tools`](fledge-kdl.md#build-tools);

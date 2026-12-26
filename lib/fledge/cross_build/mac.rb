@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
-require_relative "../binary"
 require_relative "../config"
 require_relative "../signing"
 
 module Fledge
   class CrossBuild
-    # A Mac app is built elsewhere only where copying files makes it: a
-    # console app, with nothing of a Mac's to compile, read, change, or
-    # sign.
+    # A Mac app is built elsewhere only where no tool of Apple's takes part:
+    # a console app, with nothing to compile and no identity to sign with.
     class Mac < Target # :nodoc:
       # A windowed Mac app is a bundle, which Apple's tools write and sign.
       def app_problem(app)
@@ -41,20 +39,6 @@ module Fledge
 
         "#{Config::FILE}'s #{Config::AdditionalLicenseObligations.block('libraries')} copies macOS libraries from the computer " \
           "that builds, and only a Mac has them. Take libraries out, or build on a Mac."
-      end
-
-      # A Mac's compiled files are read and changed with a Mac's tools.
-      def package_problem(package)
-        return super if package.extensions?
-
-        compiled = package.gem_files.each_value.any? { |content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }
-        "holds compiled files for macOS, which fledge build can't ship from another system yet." if compiled
-      end
-
-      # A Mac gem's build holds what a Mac has to read, so locking one
-      # doesn't help.
-      def remedy
-        "Build the app on #{computer}."
       end
     end
   end

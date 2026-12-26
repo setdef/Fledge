@@ -20,6 +20,7 @@ require_relative "mobile_extensions/runner"
 require_relative "mobile_extensions/sources"
 require_relative "mobile_extensions/spaceless_names"
 require_relative "mobile_extensions/targets"
+require_relative "native_build/shell_scripts"
 require_relative "xcode"
 
 module Fledge
@@ -119,6 +120,9 @@ module Fledge
     # +egrep_cpp+ would start a program this computer lacks, and find
     # nothing.
     #
+    # A Windows computer starts no shell script by its path, so it starts
+    # one with sh (NativeBuild::ShellScripts).
+    #
     # On a computer whose programs' names end in .exe, the phone's
     # +EXEEXT+ is that computer's (+FLEDGE_EXEEXT+), since mkmf's checks
     # link programs and Windows runs no other.
@@ -141,7 +145,7 @@ module Fledge
     # (<tt>unable to find library -lffi</tt>); everywhere else they name
     # nothing. A folder in the runtime itself is kept, and so are the
     # developer's own options for a gem, which reach mkmf as arguments.
-    TOOLS = <<~'RUBY'
+    TOOLS = NativeBuild::ShellScripts::SOURCE + <<~'RUBY'
       require "rbconfig"
       require "shellwords"
       Object.send(:remove_const, :CROSS_COMPILING) if defined?(CROSS_COMPILING)

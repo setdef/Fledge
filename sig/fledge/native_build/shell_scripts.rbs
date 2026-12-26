@@ -1,0 +1,9 @@
+module Fledge
+  class NativeBuild
+    # What a Ruby of a build for another platform loads so that, on a Windows
+    # computer, it starts a shell script by its path.
+    module ShellScripts
+      SOURCE: String
+    end
+  end
+end

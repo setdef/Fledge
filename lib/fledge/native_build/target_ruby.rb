@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "shell_scripts"
+
 module Fledge
   class NativeBuild
     # What the runtime's Ruby of this computer loads as it starts, and each
@@ -15,7 +17,7 @@ module Fledge
     # Ruby's own cross build, where it would otherwise start the target's
     # program here.
     module TargetRuby # :nodoc:
-      SOURCE = <<~'RUBY'
+      SOURCE = ShellScripts::SOURCE + <<~'RUBY'
         unless defined?(FLEDGE_COMPUTER)
           require "rbconfig"
           FLEDGE_COMPUTER = { config: RbConfig::CONFIG, ruby: RbConfig.ruby }.freeze

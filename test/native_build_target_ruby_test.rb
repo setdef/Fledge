@@ -33,9 +33,9 @@ class NativeBuildTargetRubyTest < Minitest::Test
   end
 
   # What +source+ prints as JSON, run by a Ruby that a build starts.
-  def answer(source)
+  def answer(source, options: "")
     scrubbed = ENV.keys.grep(Fledge::NativeBuild::SCRUBBED).to_h { |name| [name, nil] }
-    env = scrubbed.merge("RUBYLIB" => @dir, "RUBYOPT" => "--disable-gems -rfledge_target_ruby", "FLEDGE_RBCONFIG" => File.join(@dir, "target.rb"),
+    env = scrubbed.merge("RUBYLIB" => @dir, "RUBYOPT" => "--disable-gems #{options}-rfledge_target_ruby", "FLEDGE_RBCONFIG" => File.join(@dir, "target.rb"),
       "FLEDGE_SOUGHT" => File.join(@dir, "sought"), "LD" => "target-ld", "AS" => "target-as", "FLEDGE_TRIPLE" => "target-triple")
     out, err, status = Open3.capture3(env, RbConfig.ruby, "-rjson", "-e", source)
     assert_predicate status, :success?, err
@@ -71,6 +71,18 @@ class NativeBuildTargetRubyTest < Minitest::Test
   # The build of a build: a Ruby started by one that loaded it.
   def test_a_ruby_it_starts_answers_for_the_target_too
     assert_equal "x64-mingw-ucrt", answer("system(RbConfig.ruby, '-rjson', '-e', 'puts JSON.generate(RbConfig::CONFIG[%q(arch)])')")
+  end
+
+  # sqlite3's mini_portile2 puts sh before configure only for a RUBY_PLATFORM
+  # of Windows, and Windows starts no script by its path.
+  def test_a_windows_computer_starts_a_script_by_its_path
+    windows = File.join(@dir, "windows.rb")
+    File.write(windows, "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = 'x64-mingw-ucrt'\n")
+    File.binwrite(File.join(@dir, "configure"), "#!/bin/sh\nexit 3\n")
+
+    status = answer("Process.wait(spawn(#{File.join(@dir, 'configure').dump}))\nputs JSON.generate($?.exitstatus)", options: "-r#{windows} ")
+
+    assert_equal 3, status
   end
 
   # rugged's extconf.rb starts CMake with new_pgroup when Gem.win_platform?

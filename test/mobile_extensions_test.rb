@@ -46,10 +46,15 @@ class MobileExtensionsTest < Minitest::Test
     assert_includes makefile, "-Wl,-z,now"
   end
 
-  # Runs +extconf+ in @dir with +shim+ on this computer's Ruby.
-  def shimmed(shim, extconf, env = {})
+  def write_shim(shim)
     path = File.join(@dir, "shim.rb")
     File.write(path, shim)
+    path
+  end
+
+  # Runs +extconf+ in @dir with +shim+ on this computer's Ruby.
+  def shimmed(shim, extconf, env = {})
+    path = write_shim(shim)
     File.write(File.join(@dir, "extconf.rb"), extconf)
     base = { "RUBYOPT" => nil, "RUBYLIB" => nil, "FLEDGE_REPORT" => File.join(@dir, "report.json"), "FLEDGE_LIBRUBYARG" => "-lruby" }
     output, status = Open3.capture2e(base.merge(env), RbConfig.ruby, "--disable-gems", "-r", path, "extconf.rb", chdir: @dir)
@@ -66,6 +71,19 @@ class MobileExtensionsTest < Minitest::Test
     shimmed(Fledge::MobileExtensions::SHIM, "$mingw = 0\ncreate_header\ncreate_makefile(\"probe\")\n")
 
     refute_includes File.read(File.join(@dir, "Makefile")), "win32.h"
+  end
+
+  # A library's configure starts by its path, which Windows can't do.
+  def test_a_windows_computer_starts_a_script_by_its_path
+    File.write(File.join(@dir, "windows.rb"), "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = 'x64-mingw-ucrt'\n")
+    File.binwrite(File.join(@dir, "configure"), "#!/bin/sh\necho ran > said\n")
+    File.write(File.join(@dir, "extconf.rb"), "system('./configure') or abort('configure did not start')\n")
+
+    output, status = Open3.capture2e({ "RUBYOPT" => nil, "RUBYLIB" => nil }, RbConfig.ruby, "--disable-gems", "-r", File.join(@dir, "windows.rb"),
+      "-r", write_shim(Fledge::MobileExtensions::TOOLS), "extconf.rb", chdir: @dir)
+
+    assert status.success?, output
+    assert_equal "ran\n", File.read(File.join(@dir, "said"))
   end
 
   # mkmf's checks link a program, which Windows runs only when its name

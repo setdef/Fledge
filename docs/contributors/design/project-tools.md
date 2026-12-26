@@ -326,7 +326,7 @@ Options that lost:
 
 ### Apps on another release's ruby
 
-A project can have its apps built on another release of Outfit's rubies than the one that Fledge's kits were tested with ([Runtimes](runtimes.md#the-release-that-a-project-chose)). So that a change that breaks this turns `trunk` red, `test/integration/chosen_rubies_test.rb` runs apps on two such releases, among each platform's integration tests: whatever changes the join or its callers changes what those tests read, so the plan needs no check of its own.
+A project can have its apps built on another release of Outfit's rubies than the one that Fledge's kits were tested with ([Runtimes](runtimes.md#the-release-that-a-project-chose)). So that a change that breaks this turns `trunk` red, `test/integration/chosen_rubies_test.rb` builds a project on two such releases with `fledge build`, and `test/integration/phone_chosen_ruby_test.rb` with `fledge ios run` and `fledge android run`. The project has a gem to compile, and on a desktop a console and a windowed program. The tests are among each platform's integration tests: whatever changes the join or its callers changes what those tests read, so the plan needs no check of its own. Each phone takes its default runtime on one release and its opt-in runtime on the other, since a phone's build and run takes a minute and its two rubies differ in GMP alone.
 
 The releases are `chosen-rubies` in `.config/ci-pins.yml`. One lays its files out as the tested release does, so that what differs is the build alone. The other is a preview, whose standard library is in another folder, so that the join has files to move. The pin watch leaves both alone: a pin that moved with `outfit` would join the kits with the rubies they were built on, and show nothing.
 

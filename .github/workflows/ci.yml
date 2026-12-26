@@ -1260,6 +1260,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/runtimes/phone"
           cp "$RUNNER_TEMP"/runtimes/ios/* "$RUNNER_TEMP"/runtimes/arm64-darwin/* "$RUNNER_TEMP/runtimes/phone/"
 
+      # As on the desktops' legs, for test/integration/phone_chosen_ruby_test.rb,
+      # whose gem compiles on the Mac's ruby of the same release.
+      - name: Gather the rubies of other releases of Outfit's (ios)
+        if: matrix.leg == 'ios' && steps.plan.outputs.ios-tests == 'true'
+        timeout-minutes: 5
+        run: ruby tasks/chosen_rubies.rb "$RUNNER_TEMP/runtimes/phone"
+
       # The iOS integration tests: test/integration's files that include
       # IOSRequired, each building apps with Xcode and running them on a
       # Simulator of their own, so one at a time. FLEDGE_REQUIRE_IOS fails
@@ -1675,6 +1682,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
+      # As on the iOS leg: the emulator's tests compile on x86_64 Linux's.
+      - if: steps.android.outputs.ready == 'true' && steps.plan.outputs.android-tests == 'true'
+        name: Gather the rubies of other releases of Outfit's (android)
+        timeout-minutes: 5
+        run: ruby tasks/chosen_rubies.rb "$RUNNER_TEMP/runtimes/phone"
+
       # Every Gradle wrapper in a project fledge build writes must be the
       # one Gradle released (runtime/sources.yml pins its SHA-256 too).
       - if: steps.android.outputs.ready == 'true'
@@ -1738,7 +1751,7 @@ jobs:
             if [ "$RUBY_SPEC_DUE" = true ]; then .github/scripts/named-check.sh "ruby/spec on Android" bundle exec ruby tasks/ruby_spec.rb android; fi
             if [ -n "$APPS" ]; then .github/scripts/named-check.sh "The Android apps" bundle exec ruby tasks/mobile_parity.rb android; fi
             if [ "$OPT_IN_DUE" = true ]; then if [ -z "$APPS" ]; then unset APPS; fi; .github/scripts/named-check.sh "The Android apps on the opt-in runtime" bundle exec ruby tasks/mobile_parity.rb android optin; fi
-            if [ "$TESTS_DUE" = true ]; then .github/scripts/named-check.sh "The Android integration tests on a device" bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb; fi
+            if [ "$TESTS_DUE" = true ]; then .github/scripts/named-check.sh "The Android integration tests on a device" bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb,test/integration/phone_chosen_ruby_test.rb; fi
 
       - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)
         if: steps.android.outputs.ready == 'true'

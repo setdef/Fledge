@@ -66,7 +66,7 @@ class CppExtensionTest < Minitest::Test
     compiled = Dir.glob(File.join(built, "app", "gems", "census", "lib", "census", "census.{so,bundle}"))
     assert_equal 1, compiled.size, compiled.inspect
 
-    needed = Fledge::Binary.read(compiled, readers: Fledge::Binary::Readers.local(@platform.os)).fetch(compiled.first).needed
+    needed = Fledge::Binary.read(compiled).fetch(compiled.first).needed
 
     runtime = CXX_RUNTIMES[@platform.libraries]
     return assert_includes(needed, runtime) if runtime

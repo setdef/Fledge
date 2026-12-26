@@ -68,7 +68,6 @@ class GitGemBuildTest < Minitest::Test
   # checkout too, and is not judged, as Fledge's own
   # test/fixtures/binaries were once judged; a file under lib/ is.
   def test_a_git_gems_compiled_test_fixture_ships_and_is_not_judged
-    TestReaders.need(self, :elf)
     fixture = Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])
     files = { "lib/alpha.rb" => "# alpha\n", "test/fixtures/broken.so" => fixture }
     repo, revision = FakeRepo.write(@dir, "Monorepo", gems: { "alpha" => files })

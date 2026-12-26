@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "open3"
 require "zip"
 require_relative "../../lib/fledge/binary"
 require_relative "../../lib/fledge/platform"
@@ -12,17 +11,12 @@ class PinCheck
   # count (glibc, macOS), +minimum+ the oldest one apps support, and
   # +constant+ where Fledge says so. +evidence+ is the kind of file in a
   # ruby that says what it needs, and +reading+ takes the folder of an
-  # unpacked ruby and Fledge::Binary::Readers, and gives what each such
-  # file needs, by its path. +besides+ is what else a person changes with
+  # unpacked ruby, and gives what each such file needs, by its path. +besides+ is what else a person changes with
   # the minimum.
   #
   #   oldest = PinCheck::OldestSystem.for("android", "default")
-  #   oldest.problem(folder, readers:)   # => nil when the ruby runs on it
+  #   oldest.problem(folder, "android's default runtime") # => nil when the ruby runs on it
   class OldestSystem < Data.define(:system, :minimum, :constant, :evidence, :reading, :besides)
-    # A Mach-O file's LC_BUILD_VERSION for an iPhone or the Simulator, as
-    # objdump prints it, with the oldest iOS the file runs on.
-    IOS_BUILD = /^ *cmd LC_BUILD_VERSION\n *cmdsize \d+\n *platform ios(?:simulator)?\n(?: *sdk \S+\n)? *minos (\S+)$/
-
     # An Android library's manifest, and the oldest API level in it, which
     # Gradle holds an app's minSdk to; and the level Android gives a
     # manifest with none.
@@ -45,13 +39,13 @@ class PinCheck
 
     private_class_method def self.linux(floor)
       floor && new(system: "glibc", minimum: floor.glibc, constant: "Fledge::Platform::LINUX_FLOORS", evidence: "ELF file",
-        reading: -> (folder, readers) { RuntimeBuilder::GlibcRuntime.needing_glibc(folder, readers:) },
+        reading: -> (folder) { RuntimeBuilder::GlibcRuntime.needing_glibc(folder) },
         besides: ", with its image in runtime/sources.yml's manylinux pin")
     end
 
     private_class_method def self.macos
       new(system: "macOS", minimum: Fledge::Platform::MACOS_MINIMUM, constant: "Fledge::Platform::MACOS_MINIMUM", evidence: "Mach-O file",
-        reading: -> (folder, readers) { Fledge::Binary.read(files(folder), readers:).transform_values(&:macos_minimum) }, besides: "")
+        reading: -> (folder) { Fledge::Binary.read(files(folder)).transform_values(&:macos_minimum) }, besides: "")
     end
 
     private_class_method def self.ios
@@ -61,19 +55,15 @@ class PinCheck
 
     private_class_method def self.android
       new(system: "Android API", minimum: RuntimeBuilder::Mobile::ANDROID_API.to_s, constant: "RuntimeBuilder::Mobile::ANDROID_API",
-        evidence: "AAR", reading: -> (folder, _readers) { needing_api(folder) }, besides: ", with every other place that gives it")
+        evidence: "AAR", reading: -> (folder) { needing_api(folder) }, besides: ", with every other place that gives it")
     end
 
-    # The iOS that each Mach-O file in +folder+ needs. Fledge::Binary reads
+    # The iOS that each Mach-O file in +folder+ needs. Fledge::Binary gives
     # only the macOS a file needs, since no app that fledge build makes is
     # for a phone.
-    private_class_method def self.needing_ios(folder, readers)
+    private_class_method def self.needing_ios(folder)
       machos = files(folder).select { |path| Fledge::Binary.format_of(File.binread(path, 8).to_s) == :macho }
-      return {} if machos.empty?
-
-      command = readers.commands.fetch(:macho) { raise "no tool on this computer reads Mach-O files, so nothing shows which iOS a ruby needs" }
-      output, = Open3.capture2(command, *Fledge::Binary::Objdump.arguments, *machos)
-      Fledge::Binary::Objdump.sections(output, machos).transform_values { |section| section[IOS_BUILD, 1] }
+      machos.to_h { |path| [path, Fledge::Binary::Macho.ios_minimum(File.binread(path), path)] }
     end
 
     # The API level that each AAR in +folder+ needs.
@@ -88,8 +78,8 @@ class PinCheck
     # Why the ruby unpacked in +folder+ can't be in +runtime+; nil when it
     # can. A tool that reads none of its files, as one that refuses another
     # processor's would, proves nothing.
-    def problem(folder, runtime, readers:)
-      needed = reading.call(folder, readers).compact.transform_keys { |path| path.delete_prefix("#{folder}/") }
+    def problem(folder, runtime)
+      needed = reading.call(folder).compact.transform_keys { |path| path.delete_prefix("#{folder}/") }
       return "has no #{evidence} that could be read, so nothing shows which #{system} it needs" if needed.empty?
 
       late = needed.select { |_, version| Gem::Version.new(version) > Gem::Version.new(minimum) }

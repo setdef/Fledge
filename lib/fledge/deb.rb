@@ -233,7 +233,7 @@ module Fledge
     # so it asks nothing of the system.
     private_class_method def self.compiled(root, cpu)
       files = Dir.glob("usr/lib/**/*", base: root).map { |path| File.join(root, path) }.select { |path| elf?(path) }
-      Binary.read(files, readers: Binary::Readers.local("linux")).select { |_, binary| binary.for?(cpu) }
+      Binary.read(files).select { |_, binary| binary.for?(cpu) }
     end
 
     # The packages that provide +libraries+, as dpkg-shlibdeps finds

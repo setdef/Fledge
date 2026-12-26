@@ -16,7 +16,6 @@ class ShippedLibrariesRunPathsTest < Minitest::Test
   NAME = "libpunct.1.dylib"
 
   def setup
-    TestReaders.need(self, :macho)
     skip "clang, install_name_tool, and codesign come with a Mac's Xcode command line tools" unless %w[clang install_name_tool codesign].all? { |tool| tool_here?(tool) }
     @root = Dir.mktmpdir
     @work = Dir.mktmpdir
@@ -40,10 +39,6 @@ class ShippedLibrariesRunPathsTest < Minitest::Test
     File.binread(output)
   end
 
-  def readers
-    TestReaders.all
-  end
-
   # A gem's bundle that needs libpunct by @rpath, with +rpaths+.
   def gem_file(*rpaths)
     clang("gem.bundle", "-bundle", *rpaths.map { |rpath| "-Wl,-rpath,#{rpath}" }, File.join(@work, "punct.dylib"))
@@ -59,31 +54,31 @@ class ShippedLibrariesRunPathsTest < Minitest::Test
   end
 
   def run_paths(content)
-    Fledge::Binary.parse({ "file" => content }, readers:).fetch("file").rpaths
+    Fledge::Binary.parse({ "file" => content }).fetch("file").rpaths
   end
 
   def test_the_search_follows_the_run_paths_the_gem_came_with_and_the_app_ships_the_file_without_them
     install_library
     came = gem_file(PREFIX, "@executable_path/../lib")
-    cleaner = Fledge::RunPaths.new(readers:, os: "darwin")
+    cleaner = Fledge::RunPaths.new(os: "darwin")
     shipped = cleaner.clean("lib/xml/xml.bundle" => came)
     assert_empty run_paths(shipped.fetch("lib/xml/xml.bundle")), "the premise: nothing of the gem's run paths ships"
 
     plan = Fledge::ShippedLibraries.new([NAME], files: shipped, originals: { "lib/xml/xml.bundle" => came }, run_paths: cleaner,
-      platform: Fledge::Platform.find("arm64-darwin"), readers:, root: @root)
+      platform: Fledge::Platform.find("arm64-darwin"), root: @root)
 
     assert_empty plan.problems
     assert_equal({ NAME => File.join(PREFIX, NAME) }, plan.sources)
     files = plan.files
-    assert_equal ["@loader_path/../shipped/#{NAME}"], Fledge::Binary.parse({ "file" => files.fetch("lib/xml/xml.bundle") }, readers:).fetch("file").needed.grep(/punct/)
+    assert_equal ["@loader_path/../shipped/#{NAME}"], Fledge::Binary.parse({ "file" => files.fetch("lib/xml/xml.bundle") }).fetch("file").needed.grep(/punct/)
     assert_empty run_paths(files.fetch("lib/xml/xml.bundle"))
     assert_equal ["@loader_path/sibling"], run_paths(files.fetch("lib/shipped/#{NAME}")), "the copy keeps only the run path relative to it"
   end
 
   def test_a_library_only_a_removed_run_path_reaches_is_not_found_when_the_gem_came_without_it
     install_library
-    plan = Fledge::ShippedLibraries.new([NAME], files: { "lib/xml/xml.bundle" => gem_file }, run_paths: Fledge::RunPaths.new(readers:, os: "darwin"),
-      platform: Fledge::Platform.find("arm64-darwin"), readers:, root: @root)
+    plan = Fledge::ShippedLibraries.new([NAME], files: { "lib/xml/xml.bundle" => gem_file }, run_paths: Fledge::RunPaths.new(os: "darwin"),
+      platform: Fledge::Platform.find("arm64-darwin"), root: @root)
 
     assert_equal 1, plan.problems.size
     assert_includes plan.problems.first, "none of the run paths dyld would search for it on this computer (it has none)"

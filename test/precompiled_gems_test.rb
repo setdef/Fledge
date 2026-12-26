@@ -16,7 +16,6 @@ class PrecompiledGemsTest < Minitest::Test
   RUBY_DLL = "x64-ucrt-ruby400.dll"
 
   def setup
-    TestReaders.need(self, :elf, :macho, :pe)
     @dir = Dir.mktmpdir
   end
 
@@ -31,7 +30,7 @@ class PrecompiledGemsTest < Minitest::Test
   end
 
   def problems(gem, os:, provided: [], cpu: nil)
-    Fledge::Linkage.new(os:, cpu:, provided:, readers: TestReaders.all).problems("precompiled 1.0.0", gem)
+    Fledge::Linkage.new(os:, cpu:, provided:).problems("precompiled 1.0.0", gem)
   end
 
   # A gem's build for each system carries what its extension links that
@@ -47,7 +46,7 @@ class PrecompiledGemsTest < Minitest::Test
     }
 
     builds.each { |os, gem| assert_empty problems(gem, os:, provided: (os == "windows") ? [RUBY_DLL] : []), os }
-    binaries = builds.transform_values { |gem| Fledge::Binary.parse(gem, readers: TestReaders.all).values }
+    binaries = builds.transform_values { |gem| Fledge::Binary.parse(gem).values }
     assert_equal "2.34", binaries.fetch("linux").first.glibc_minimum
     assert_equal "14.0", binaries.fetch("darwin").first.macos_minimum
   end

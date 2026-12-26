@@ -439,10 +439,9 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: downloads-${{ matrix.leg }}-files-
 
-      # LLVM's llvm-objdump and llvm-readobj, which read every platform's
-      # compiled files on one Linux runner (Fledge::Binary::Readers.llvm):
-      # the llvm-mingw runtime/sources.yml pins, as the Windows runtime
-      # builds with.
+      # LLVM's llvm-readobj and llvm-objdump, which the tests of a Windows
+      # program's protections run: the llvm-mingw runtime/sources.yml pins,
+      # as the Windows runtime builds with.
       - name: Unpack LLVM's tools for reading compiled files (x86_64-linux)
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'
         run: |
@@ -453,9 +452,7 @@ jobs:
 
       # The gate: RuboCop, Steep, RDoc coverage, REUSE, actionlint,
       # clang-format, and the tests, which read the same files on every
-      # system, so one run answers for all; every test of a compiled file
-      # runs, with this runner's GNU objdump for ELF and LLVM's for the
-      # rest (test/test_helper.rb). It starts with lint:fix, which corrects
+      # system, so one run answers for all. It starts with lint:fix, which corrects
       # RuboCop offenses and adds missing license headers, so an offense
       # would pass as a fix nobody committed: a changed or new file fails.
       - name: Run the gate, the lints and unit tests (x86_64-linux)
@@ -463,7 +460,6 @@ jobs:
         timeout-minutes: 15
         env:
           A: --verbose
-          FLEDGE_REQUIRE_READERS: "1"
         run: |
           bundle exec rake
           changes=$(git status --porcelain)
@@ -1523,15 +1519,6 @@ jobs:
           pattern: fledge-app-*
           merge-multiple: true
           path: ${{ runner.temp }}/apps
-
-      # LLVM's llvm-objdump and llvm-readobj, which read every platform's
-      # compiled files on one Linux runner (Fledge::Binary::Readers.llvm).
-      - name: Unpack LLVM's tools for reading compiled files
-        run: |
-          archive=$(ruby .github/scripts/fetch_pin.rb llvm-mingw hosts x86_64-linux)
-          mkdir -p "$RUNNER_TEMP/llvm-mingw"
-          tar -xJf "$archive" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
-          echo "FLEDGE_LLVM=$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_ENV"
 
       # The licensing record and page, from the runtimes the release
       # publishes, which trunk's copy may lag behind: the release

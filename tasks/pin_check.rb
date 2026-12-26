@@ -58,21 +58,11 @@ class PinCheck
     text
   end
 
-  # The tools that read a ruby's Mach-O and PE files on the watch's Linux
-  # runner: LLVM's, in the folder FLEDGE_LLVM names, which mise.toml sets.
-  # Fledge reads ELF itself.
-  def self.readers
-    local = Fledge::Binary::Readers.local("linux")
-    llvm = ENV.fetch("FLEDGE_LLVM", "")
-    llvm.empty? ? local : local.merge(Fledge::Binary::Readers.llvm(llvm))
-  end
-
-  def initialize(before:, after:, entry:, cache:, readers: PinCheck.readers)
+  def initialize(before:, after:, entry:, cache:)
     @before = before
     @after = after
     @entry = entry
     @cache = cache
-    @readers = readers
   end
 
   # What is wrong with the move to +to+, as sentences; none when it
@@ -138,7 +128,7 @@ class PinCheck
     rubies.filter_map do |platform, kind, url, sha256|
       oldest = OldestSystem.for(platform, kind) or next
       problem = Dir.mktmpdir("pin-system") do |folder|
-        oldest.problem(Fledge::Archive.unpack(@cache.fetch(url, sha256), into: folder), "#{platform}'s #{kind} runtime", readers: @readers)
+        oldest.problem(Fledge::Archive.unpack(@cache.fetch(url, sha256), into: folder), "#{platform}'s #{kind} runtime")
       end
       "#{url} #{problem}" if problem
     end

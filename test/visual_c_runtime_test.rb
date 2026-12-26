@@ -9,7 +9,6 @@ require_relative "support/binaries"
 # holds stand-ins the fixtures build, never Microsoft's own files.
 class VisualCRuntimeTest < Minitest::Test
   def setup
-    TestReaders.need(self, :pe)
     @system32 = Dir.mktmpdir("fledge-system32")
     @msvcp = Binaries.pe(needed: %w[VCRUNTIME140.dll VCRUNTIME140_1.dll KERNEL32.dll api-ms-win-crt-runtime-l1-1-0.dll])
     @vcruntime = Binaries.pe(needed: %w[KERNEL32.dll])
@@ -22,7 +21,7 @@ class VisualCRuntimeTest < Minitest::Test
   end
 
   def runtime(names)
-    Fledge::VisualCRuntime.new(names, folder: @system32, readers: TestReaders.all)
+    Fledge::VisualCRuntime.new(names, folder: @system32)
   end
 
   # A gem's DLL that needs only msvcp140.dll still needs what msvcp140.dll

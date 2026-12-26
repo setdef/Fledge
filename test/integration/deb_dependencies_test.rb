@@ -93,7 +93,7 @@ class DebDependenciesTest < Minitest::Test
       source = "#include <stdlib.h>\nunsigned int random_number(void) { return arc4random(); }\n"
       out, status = Open3.capture2e("cc", "-shared", "-fPIC", "-x", "c", "-", "-o", path, stdin_data: source)
       skip "this computer's glibc has no arc4random, which glibc 2.36 added:\n#{out}" unless status.success?
-      needs = Fledge::Binary.read([path], readers: Fledge::Binary::Readers.local("linux")).fetch(path).glibc_minimum.to_s
+      needs = Fledge::Binary.read([path]).fetch(path).glibc_minimum.to_s
       assert_operator Gem::Version.new(needs), :>=, Gem::Version.new("2.36"), "the premise: the file needs a glibc newer than the floor"
 
       assert_equal "libc6 (>= #{needs})", field(build(dir, platform: HOST, extension: path, opt_in: true), "Depends")

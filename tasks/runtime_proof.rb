@@ -311,7 +311,6 @@ class RuntimeProof
     llvm = RuntimeBuilder::Windows.new(builder: runtime_builder, build_dir: @work).unpack_toolchain
     readers = {
       "FLEDGE_LLVM" => File.join(llvm, "bin"),
-      "FLEDGE_REQUIRE_READERS" => "1",
       "TEST" => "test/integration/licensing_page_test.rb",
     }
     step("the licensing page's test", readers, "bundle", "exec", "rake", "test:integration", bundled: true)

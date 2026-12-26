@@ -158,7 +158,6 @@ class BuildFromTest < Minitest::Test
   # with a PATH that has dpkg-deb and no objdump.
   def test_the_glibc_the_gems_need_comes_along_into_the_deb_with_no_objdump_at_hand
     dpkg_deb = tool("dpkg-deb")
-    TestReaders.need(self, :elf)
     player
     File.binwrite(File.join(@dir, "player", "vendor", "greeter", "lib", "greeter.so"),
       Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]))

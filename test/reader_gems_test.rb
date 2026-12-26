@@ -49,7 +49,7 @@ class ReaderGemsTest < Minitest::Test
   def test_a_gem_of_another_version_is_passed_over_for_the_locked_one
     loaded = { "elftools" => Gem::Specification.new("elftools", "1.0.0") }
 
-    assert_equal 2, load_into([], loaded:).size
+    assert_equal ReaderGems::NAMES.size, load_into([], loaded:).size
   end
 
   def test_the_repositorys_lockfile_locks_each_with_a_sha_256

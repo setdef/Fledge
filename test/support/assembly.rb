@@ -69,8 +69,7 @@ module AssemblyHelpers
   # The PE Subsystem of the Windows program at +path+: 2 for a GUI
   # program, 3 for a console one, as the runtime's llvm-readobj reads it.
   def subsystem(path)
-    TestReaders.need(self, :pe)
-    Fledge::Binary.read([path], readers: TestReaders.all).fetch(path).subsystem
+    Fledge::Binary.read([path]).fetch(path).subsystem
   end
 
   # The version information Windows reads from the program at +path+, as

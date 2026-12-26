@@ -191,7 +191,7 @@ class RuntimeBuilder
     recipe.verify_hardening(stage)
     RubyDescription.write(stage)
     source_bundle.copy_into(stage)
-    license(stage, readers: recipe.readers)
+    license(stage)
     path = archive
     publish(stage)
     keep_outfit
@@ -371,13 +371,12 @@ class RuntimeBuilder
   # Audits the runtime folder +stage+ against runtime/licenses.yml and
   # writes what it found into +stage+/notices: NOTICES.txt, which names
   # every component and its license and holds every license text, and
-  # sbom.spdx.json, reading compiled files with +readers+
-  # (Fledge::Binary::Readers). Raises LicenseAudit::Failure when the runtime breaks
+  # sbom.spdx.json. Raises LicenseAudit::Failure when the runtime breaks
   # the policy or a component's license text is nowhere, so that no such
   # runtime is ever archived. Returns the audit's Report.
-  def license(stage, readers: LicenseAudit.readers)
+  def license(stage)
     commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, opt_in: @opt_in, sources: @sources_file)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, opt_in: @opt_in, sources: @sources_file)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, commit:, map: audit.map)
     problems = LicenseAudit.problems(report, notices)
@@ -566,6 +565,7 @@ end
 
 require_relative "runtime_builder/key"
 require_relative "runtime_builder/ruby_description"
+require_relative "runtime_builder/readers"
 require_relative "runtime_builder/hardening"
 require_relative "runtime_builder/recipe"
 require_relative "runtime_builder/unix"

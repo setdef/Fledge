@@ -1,13 +1,12 @@
 module Fledge
   class VisualCRuntime
     @folder: String
-    @readers: Binary::Readers
     @found: Hash[String, String]
     @missing: Array[String]
 
     def self.system32: (Runtimes::_Env env) -> String
 
-    def initialize: (Array[String] names, folder: String, readers: Binary::Readers) -> void
+    def initialize: (Array[String] names, folder: String) -> void
 
     def problems: () -> Array[String]
 

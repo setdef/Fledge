@@ -5,7 +5,6 @@ module Fledge
     UNIVERSAL_PARTS: Range[Integer]
     LOADED_BY: Hash[String, Symbol]
     ASSEMBLY: Regexp
-    IN_RUBY: Array[Symbol]
 
     attr_reader format: Symbol
     attr_reader needed: Array[String]
@@ -23,9 +22,9 @@ module Fledge
 
     def self.format_of: (String bytes) -> Symbol?
 
-    def self.read: (Array[String] paths, readers: Readers) -> Hash[String, Binary]
+    def self.read: (Array[String] paths) -> Hash[String, Binary]
 
-    def self.parse: (Hash[String, String] files, readers: Readers) -> Hash[String, Binary]
+    def self.parse: (Hash[String, String] files) -> Hash[String, Binary]
 
     def glibc_minimum: () -> String?
 
@@ -36,10 +35,6 @@ module Fledge
     private def self.universal?: (String bytes) -> bool
 
 
-    private def self.read_as: (Symbol format, Array[String] paths, Readers readers) -> Hash[String, Binary]
-
-    private def self.in_ruby: (String name, String bytes) -> Binary?
-
-    private def self.written: (Hash[String, String] files, Readers readers) -> Hash[String, Binary]
+    private def self.of: (Symbol format, String name, String bytes) -> Binary?
   end
 end

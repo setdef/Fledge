@@ -10,8 +10,7 @@ require "open3"
 # the rest with files LLVM's linker made.
 class LinkageMachOTest < Minitest::Test
   def problems(os, files, provided: [], removed: {})
-    TestReaders.need(self, Fledge::Binary::LOADED_BY.fetch(os))
-    Fledge::Linkage.new(os:, provided:, readers: TestReaders.all).problems("linked 1.0.0", files, removed:)
+    Fledge::Linkage.new(os:, provided:).problems("linked 1.0.0", files, removed:)
   end
 
   # dyld finds an @rpath library only through the run paths of the file
@@ -123,9 +122,7 @@ class LinkageMachOTest < Minitest::Test
   end
 
   # A universal file holds code for several processors, and dyld loads
-  # its slice for the app's, so it is judged; Xcode's objdump, as otool,
-  # prints only the slice for the Mac's own processor, which is the
-  # app's. A file with only Intel code is never loaded by the runtime's
+  # its slice for the app's, so it is judged by that slice. A file with only Intel code is never loaded by the runtime's
   # arm64 Ruby, since Rosetta translates a whole process, not one
   # library loaded into a native one, so it is not judged.
   def test_a_universal_file_with_the_apps_processor_is_judged_and_an_intel_one_is_not
@@ -134,11 +131,11 @@ class LinkageMachOTest < Minitest::Test
       build.bundle("lib/ext.bundle", links: ["vendor/libfoo.dylib"], rpaths: [], archs: %w[x86_64 arm64])
       build.bundle("lib/intel.bundle", links: ["vendor/libfoo.dylib"], rpaths: [], archs: %w[x86_64])
     end
-    universal = Fledge::Binary.parse(files, readers: TestReaders.all).fetch("lib/ext.bundle")
+    universal = Fledge::Binary.parse(files).fetch("lib/ext.bundle")
     unshipped = files.except("vendor/libfoo.dylib")
-    judged = -> (cpu) { Fledge::Linkage.new(os: "darwin", cpu:, readers: TestReaders.all).problems("linked 1.0.0", unshipped) }
+    judged = -> (cpu) { Fledge::Linkage.new(os: "darwin", cpu:).problems("linked 1.0.0", unshipped) }
 
-    assert_equal [%w[aarch64], %w[/usr/lib/libSystem.B.dylib @rpath/libfoo.dylib]], [universal.architectures, universal.needed.sort]
+    assert_equal [%w[aarch64 x86_64], %w[/usr/lib/libSystem.B.dylib @rpath/libfoo.dylib]], [universal.architectures.sort, universal.needed.sort]
     assert_equal %w[lib/ext.bundle lib/intel.bundle], judged.call(nil).map { |problem| problem[%r{lib/\w+\.bundle}] }
     assert_equal %w[lib/ext.bundle], judged.call("aarch64").map { |problem| problem[%r{lib/\w+\.bundle}] }
   end

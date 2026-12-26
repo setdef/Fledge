@@ -43,7 +43,7 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   run_paths = Fledge::RunPaths.new(readers: Fledge::Binary::Readers.local("linux"), os: "linux")
+  #   run_paths = Fledge::RunPaths.new(os: "linux")
   #   run_paths.clean({ "lib/xml.so" => File.binread("xml.so") }) # RUNPATH "/usr/local/lib:$ORIGIN/../ports" becomes "$ORIGIN/../ports"
   #--
   # SPDX-SnippetEnd
@@ -65,10 +65,7 @@ module Fledge
     LOADER_RELATIVE = %r{\A@loader_path(?:/|\z)}
 
     # Creates the cleaner for an app for +os+ (Fledge::Platform#os).
-    # +readers+ are the tools that read a Mach-O file's run paths
-    # (Fledge::Binary::Readers).
-    def initialize(readers:, os:)
-      @readers = readers
+    def initialize(os:)
       @format = Binary::LOADED_BY.fetch(os)
       @done = {} # : Hash[String, [String, Array[String]]]
       @rpaths = {} # : Hash[String, Array[String]]
@@ -119,7 +116,7 @@ module Fledge
     end
 
     # Reads the run paths of every Mach-O file of +files+ not yet seen,
-    # in one run of the tool, when the app's system loads Mach-O files.
+    # when the app's system loads Mach-O files.
     private def read_rpaths(files)
       return unless @format == :macho
 
@@ -128,11 +125,8 @@ module Fledge
         .reject { |digest, _| @rpaths.key?(digest) }
       return if fresh.empty?
 
-      parsed = Binary.parse(fresh.values.to_h, readers: @readers)
-      fresh.each do |digest, (path, _)|
-        binary = parsed[path] or raise Error, "#{path} is a Mach-O file that Fledge could not read to take other computers' folders out of its run paths."
-        @rpaths[digest] = binary.rpaths
-      end
+      parsed = Binary.parse(fresh.values.to_h)
+      fresh.each { |digest, (path, _)| @rpaths[digest] = parsed.fetch(path).rpaths }
     end
 
     # +content+, a Mach-O file, with each run path that is not
@@ -154,11 +148,8 @@ module Fledge
     private def universal(path, content)
       name = File.basename(path)
       parts = UniversalFile.split(content, name:)
-      read = Binary.parse(parts, readers: @readers)
-      gone = parts.to_h do |arch, _|
-        binary = read[arch] or raise Error, "#{path} is a Mach-O file that Fledge could not read to take other computers' folders out of its run paths."
-        [arch, binary.rpaths.grep_v(LOADER_RELATIVE)]
-      end
+      read = Binary.parse(parts)
+      gone = parts.to_h { |arch, _| [arch, read.fetch(arch).rpaths.grep_v(LOADER_RELATIVE)] }
       return [content, []] if gone.values.all?(&:empty?)
 
       [join(path, parts, gone), gone.values.flatten.uniq]

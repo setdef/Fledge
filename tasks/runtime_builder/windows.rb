@@ -67,10 +67,10 @@ class RuntimeBuilder
       ]
     end
 
-    # LLVM's own tools, which read the Windows runtime's every file for
-    # the license audit (Fledge::Binary::Readers.llvm): llvm-mingw's.
+    # llvm-mingw's tools, which read the protections of the programs it
+    # compiled.
     def readers
-      Fledge::Binary::Readers.llvm(File.join(@toolchain, "bin"))
+      Readers.llvm(File.join(@toolchain, "bin"))
     end
 
     # llvm-readobj, which the test of Fledge's PE reader compares it with:
@@ -196,7 +196,7 @@ class RuntimeBuilder
     end
 
     private def check(program, subsystem, allowed)
-      binary = Fledge::Binary.read([program], readers:)[program] or raise "#{program} is not a Windows program"
+      binary = Fledge::Binary.read([program])[program] or raise "#{program} is not a Windows program"
       raise "#{program} has PE subsystem #{binary.subsystem}, not #{subsystem}" unless binary.subsystem == subsystem
 
       imports = binary.needed

@@ -146,7 +146,6 @@ class GemAppBuildTest < Minitest::Test
   # Fledge refuses a gem only when it would not run where the app goes,
   # and names every such gem at once.
   def test_every_gem_that_would_not_run_is_named_with_what_to_do
-    TestReaders.need(self, :elf)
     old = FakeGem.build(@gems, "old", "1.0.0", platform: "x86_64-linux-gnu", required_ruby_version: "< 3.5")
     unloadable = FakeGem.build(@gems, "unloadable", "1.0.0", platform: "x86_64-linux-gnu",
       files: { "lib/unloadable.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) })
@@ -171,11 +170,9 @@ class GemAppBuildTest < Minitest::Test
   # Homebrew's SDL, is refused with the setting that carries it; with the
   # library listed, the build looks for it where dyld would, and refuses
   # one it does not find there, or one listed that nothing needs, both in
-  # the same list as every other problem. Fledge's objdump reads Mach-O
-  # only on a Mac; test/integration/shipped_libraries_test.rb builds an
+  # the same list as every other problem. test/integration/shipped_libraries_test.rb builds an
   # app that carries one.
   def test_a_mac_apps_gem_that_links_a_library_from_this_computer_is_refused_until_the_project_lists_it
-    skip "fledge build reads Mach-O files with Xcode's objdump, which only a Mac has" unless TestReaders.os == "darwin"
     library = "@rpath/libffi.dylib"
     sdlish = FakeGem.build(@gems, "sdlish", "1.0.0", platform: "arm64-darwin",
       files: { "lib/sdlish.bundle" => Binaries.macho(needed: ["/usr/lib/libSystem.B.dylib", library]) })
@@ -209,8 +206,7 @@ class GemAppBuildTest < Minitest::Test
   # the run paths relative to it, and refuses a gem whose library only a
   # run path that went could reach, saying so.
   def test_a_mac_apps_gem_ships_only_run_paths_relative_to_its_files_and_is_refused_when_a_removed_one_was_its_way_to_a_library
-    skip "fledge build reads Mach-O files with Xcode's objdump, and the test links them with Xcode's clang, which only a Mac has" unless TestReaders.os == "darwin"
-    TestReaders.need(self, :macho)
+    skip "links its Mach-O files with Xcode's clang, which only a Mac has" unless RUBY_PLATFORM.include?("darwin")
     dylib = clang("libfoo.dylib", "-dynamiclib", "-install_name", "@rpath/libfoo.dylib")
     plain = clang("plain.bundle", "-bundle", "-Wl,-rpath,/opt/homebrew/lib", "-Wl,-rpath,@executable_path/../lib", "-Wl,-rpath,@loader_path/../ports")
     linked = clang("linked.bundle", "-bundle", "-Wl,-rpath,@executable_path/../vendor", File.join(@dir, "libfoo.dylib"))
@@ -223,7 +219,7 @@ class GemAppBuildTest < Minitest::Test
     assert_equal 0, status, err
     assert_includes out, "dist/MyApp-arm64-darwin"
     built = Dir.glob(File.join(@dir, "dist/**/#{gem_dir}/lib/plain.bundle")).first or flunk "no plain.bundle in the app"
-    assert_equal ["@loader_path/../ports"], Fledge::Binary.parse({ "plain" => File.binread(built) }, readers: TestReaders.all).fetch("plain").rpaths
+    assert_equal ["@loader_path/../ports"], Fledge::Binary.parse({ "plain" => File.binread(built) }).fetch("plain").rpaths
 
     linked_gem = FakeGem.build(@gems, "linky", "1.0.1", platform: "arm64-darwin", files: { "lib/linked.bundle" => linked, "vendor/libfoo.dylib" => dylib })
     root = project(dependencies: { "linky" => ">= 0" }, locked: [linked_gem], platforms: %w[arm64-darwin])
@@ -249,7 +245,6 @@ class GemAppBuildTest < Minitest::Test
   # judges its own processor's file, and ships the other unjudged, as
   # bundle exec has it.
   def test_a_library_for_another_processor_ships_unjudged
-    TestReaders.need(self, :elf)
     foreign = Binaries.elf(needed: %w[libc.so.6 libGLX.so.0], cpu: "aarch64")
     rayish = FakeGem.build(@gems, "rayish", "1.0.0",
       files: { "lib/libray.x86_64.so" => Binaries.elf(needed: %w[libc.so.6]), "lib/libray.aarch64.so" => foreign })
@@ -269,7 +264,6 @@ class GemAppBuildTest < Minitest::Test
   # it; a library listed that no gem needs from the system fails the
   # build, as a gem that needs one unlisted does.
   def test_a_library_listed_as_the_distributions_lets_a_gem_ship_on_linux
-    TestReaders.need(self, :elf)
     wrapper = FakeGem.build(@gems, "wrapper", "1.0.0", platform: "x86_64-linux-gnu",
       files: { "lib/wrapper.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) })
     root = project(dependencies: { "wrapper" => ">= 0" }, locked: [wrapper])
@@ -294,7 +288,6 @@ class GemAppBuildTest < Minitest::Test
   # built under tmp/. The app then carries what the file loads, as a
   # library no folder holds is refused.
   def test_a_library_in_a_path_gems_folder_provides_what_its_compiled_file_loads
-    TestReaders.need(self, :elf)
     folder = File.join(@dir, "elsewhere")
     FileUtils.mkdir_p(File.join(folder, "lib"))
     write_gemspec(folder, files: ["lib/loads.so"])
@@ -319,7 +312,6 @@ class GemAppBuildTest < Minitest::Test
   # library its compiled file loads, such as a dependency's build leaves
   # beside the one it installed where the file's run path leads.
   def test_a_path_gem_ships_its_folder_but_a_build_tree_and_the_copies_of_what_it_loads
-    TestReaders.need(self, :elf)
     folder = File.join(@dir, "elsewhere")
     {
       "lib/elsewhere.rb" => "module Elsewhere; end\n",
@@ -386,7 +378,6 @@ class GemAppBuildTest < Minitest::Test
   # with GNU libiconv's code compiled into it, as nokogiri's precompiled
   # macOS and Windows builds have, that no one has reviewed.
   def test_a_gem_ships_whatever_its_license_and_whatever_its_compiled_files_hold
-    TestReaders.need(self, :elf)
     gems = [
       FakeGem.build(@gems, "copyleft", "1.0.0", licenses: ["GPL-3.0-only"]),
       FakeGem.build(@gems, "tokraish", "1.0.0", platform: "x86_64-linux-gnu", licenses: ["AGPL-3.0-or-later"],
@@ -415,7 +406,6 @@ class GemAppBuildTest < Minitest::Test
   # with, as one Fledge compiled does, so the build warns for it too, and
   # says that it was not Fledge's compile and what to do instead.
   def test_a_precompiled_gem_that_needs_a_newer_glibc_than_the_runtimes_is_a_warning
-    TestReaders.need(self, :elf)
     ferro = FakeGem.build(@gems, "ferro-url", "0.1.1", platform: "x86_64-linux-gnu",
       files: { "lib/ferro/url/ferro_url.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.34]) })
     old = FakeGem.build(@gems, "old-url", "1.0.0", platform: "x86_64-linux-gnu",
@@ -440,7 +430,6 @@ class GemAppBuildTest < Minitest::Test
   # it first on every computer the app goes to. A folder relative to the
   # file stays, and a file with nothing to take out ships byte for byte.
   def test_a_precompiled_gems_files_ship_without_the_run_paths_of_the_computer_that_built_them
-    TestReaders.need(self, :elf)
     built = Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib:${ORIGIN}/../lib")
     untouched = Binaries.elf(needed: %w[libc.so.6], runpath: "$ORIGIN/../lib")
     precompiled = FakeGem.build(@gems, "builder", "1.0.0", platform: "x86_64-linux-gnu",
@@ -454,7 +443,7 @@ class GemAppBuildTest < Minitest::Test
     assert_equal %w[lib/builder/a.so lib/builder/b.so lib/builder/c.so], shipped
     gem_dir = File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/gems/builder-1.0.0-x86_64-linux-gnu")
     files = shipped.to_h { |path| [path, File.binread(File.join(gem_dir, path))] }
-    runpaths = Fledge::Binary.parse(files, readers: TestReaders.all).transform_values(&:rpaths)
+    runpaths = Fledge::Binary.parse(files).transform_values(&:rpaths)
     assert_equal({ "lib/builder/a.so" => ["${ORIGIN}/../lib"], "lib/builder/b.so" => ["$ORIGIN/../lib"], "lib/builder/c.so" => ["$ORIGIN"] }, runpaths)
     assert_equal untouched, files.fetch("lib/builder/b.so")
   end

@@ -28,13 +28,13 @@ module Fledge
     module Floors # :nodoc:
       # The problems of +gem+'s compiled +entries+ on +platform+, one per
       # file for its processor that needs a newer macOS than the
-      # platform's oldest, as +readers+ (Fledge::Binary::Readers) read
+      # platform's oldest, as Fledge::Binary reads
       # them.
-      def self.problems(gem, entries, platform, readers: Binary::Readers.local(platform.os))
+      def self.problems(gem, entries, platform)
         floor = platform.macos_minimum
         return [] unless floor
 
-        needing(:macho, entries, platform, readers, &:macos_minimum).filter_map do |path, found|
+        needing(:macho, entries, platform, &:macos_minimum).filter_map do |path, found|
           next unless newer?(found, floor)
 
           "#{gem}'s #{path} needs macOS #{found}, and apps for #{platform} run on macOS #{floor} and later. Compile it with " \
@@ -54,11 +54,11 @@ module Fledge
       # at the first path. For +precompiled+ files, which a gem's authors
       # compiled and Fledge did not, the warning says so and what lowers
       # the need: a build of the gem against an older glibc or libstdc++.
-      def self.warnings(gem, entries, platform, floor:, precompiled: false, readers: Binary::Readers.local(platform.os))
+      def self.warnings(gem, entries, platform, floor:, precompiled: false)
         return [] unless floor
 
         entries = entries.uniq { |entry| (entry.type == :file) ? entry.content.to_s : entry.path }
-        glibc_warnings(gem, entries, platform, floor, precompiled, readers) + libstdcxx_warnings(gem, entries, platform, floor, precompiled, readers)
+        glibc_warnings(gem, entries, platform, floor, precompiled) + libstdcxx_warnings(gem, entries, platform, floor, precompiled)
       end
 
       # The glibc an app for +platform+ needs whose own files, beside its
@@ -69,16 +69,16 @@ module Fledge
       # files to that. +nil+ for a platform without glibc. Only +entries+
       # that are ELF files are read, so for an app with none this reads
       # nothing and needs no tool.
-      def self.glibc(entries, platform, floor:, readers: Binary::Readers.local(platform.os))
+      def self.glibc(entries, platform, floor:)
         return nil unless floor
 
-        needed = needing(:elf, entries, platform, readers, &:glibc_minimum).map(&:last)
+        needed = needing(:elf, entries, platform, &:glibc_minimum).map(&:last)
         [floor, *needed].max_by { |version| Gem::Version.new(version) }
       end
 
-      private_class_method def self.glibc_warnings(gem, entries, platform, floor, precompiled, readers)
+      private_class_method def self.glibc_warnings(gem, entries, platform, floor, precompiled)
         advice = precompiled ? precompiled_advice(floor) : compiled_advice(floor)
-        needing(:elf, entries, platform, readers, &:glibc_minimum).filter_map do |path, found|
+        needing(:elf, entries, platform, &:glibc_minimum).filter_map do |path, found|
           next unless newer?(found, floor.glibc)
 
           "#{gem}'s #{path} needs glibc #{found}, so the app for #{platform} runs only on Linux with glibc #{found} or newer, " \
@@ -90,10 +90,10 @@ module Fledge
       # are newer than +floor+'s, naming each family
       # that is. Unlike glibc, no tool or app records what the app then
       # needs, so the warning says only what may fail.
-      private_class_method def self.libstdcxx_warnings(gem, entries, platform, floor, precompiled, readers)
+      private_class_method def self.libstdcxx_warnings(gem, entries, platform, floor, precompiled)
         allowed = floor.libstdcxx
         newer = allowed.map do |family, version|
-          needing(:elf, entries, platform, readers) { |binary| binary.symbol_versions[family] }.select { |_, found| newer?(found, version) }
+          needing(:elf, entries, platform) { |binary| binary.symbol_versions[family] }.select { |_, found| newer?(found, version) }
             .to_h { |path, found| [path, "#{family}_#{found}"] }
         end
         paths = newer.flat_map(&:keys).uniq
@@ -129,12 +129,12 @@ module Fledge
       # Each of +entries+ of +format+ for the platform's processor, by
       # path, with the version of the system it needs that the block
       # reads from its Binary, when it names one.
-      private_class_method def self.needing(format, entries, platform, readers)
+      private_class_method def self.needing(format, entries, platform)
         files = entries.filter_map do |entry|
           content = entry.content.to_s
           [entry.path, content] if entry.type == :file && Binary.format_of(content.byteslice(0, 8).to_s) == format
         end
-        Binary.parse(files.to_h, readers:).filter_map do |path, binary|
+        Binary.parse(files.to_h).filter_map do |path, binary|
           found = yield(binary) if binary.for?(platform.cpu)
           [path, found] if found
         end

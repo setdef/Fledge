@@ -326,11 +326,10 @@ version = "23.1.6"
 os = ["windows/x64"]
 platforms.windows-x64 = { url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang%2Bllvm-23.1.6-x86_64-pc-windows-msvc.tar.zst", checksum = "sha256:7623f582089983c1cb51030cf1996514b19464e5669099571b399e8543770155", strip_components = 1 }
 
-# On macOS and Linux, LLVM's llvm-objdump and llvm-readobj, which read
-# the PE files of Windows runtimes and the other formats that the
-# computer's tools can't (Fledge::Binary::Readers.llvm), so that the
-# licensing page's integration tests run in bin/check as they run in CI,
-# where FLEDGE_LLVM is the bin folder of the same llvm-mingw. The release
+# On macOS and Linux, LLVM's tools, which make the compiled files of the
+# tests (test/fixtures/binaries/build.rb) and show a Windows program's
+# protections (test/runtime_build_without_gems_test.rb), as in CI, where
+# FLEDGE_LLVM is the bin folder of the same llvm-mingw. The release
 # of llvm-mingw in runtime/sources.yml, by the SHA-256 GitHub records
 # for each asset (a test compares them, and the pin watch moves both
 # together). The macOS archive is universal, so it serves both kinds of
@@ -350,10 +349,9 @@ platforms.macos-arm64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases
 platforms.macos-x64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-macos-universal.tar.xz", checksum = "sha256:b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c", bin_path = "include", strip_components = 1 }
 
 [env]
-# The bin folder of llvm-mingw, where it is installed, for the tests that
-# read compiled files (test/test_helper.rb, TestReaders). A FLEDGE_LLVM
-# that a person or CI has set wins. Elsewhere the variable is empty,
-# which the tests read as unset.
+# The bin folder of llvm-mingw, where it is installed. A FLEDGE_LLVM that
+# a person or CI has set wins. Elsewhere the variable is empty, which its
+# readers take as unset.
 FLEDGE_LLVM = { value = '{% if get_env(name="FLEDGE_LLVM", default="") != "" %}{{ get_env(name="FLEDGE_LLVM") }}{% elif tools["http:llvm-mingw"] is defined %}{{ tools["http:llvm-mingw"].path }}/bin{% endif %}', tools = true }
 # Where the libclang wheel is installed, or on Windows LLVM (x64) or the
 # MSYS2 of ARM64, bindgen loads its libclang: LIBCLANG_PATH, which

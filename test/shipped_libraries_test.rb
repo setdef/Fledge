@@ -16,7 +16,6 @@ class ShippedLibrariesTest < Minitest::Test
   LIBXML2 = "/opt/homebrew/opt/libxml2/lib/libxml2.2.dylib"
 
   def setup
-    TestReaders.need(self, :macho)
     @root = Dir.mktmpdir
   end
 
@@ -44,7 +43,7 @@ class ShippedLibrariesTest < Minitest::Test
   end
 
   def shipped(names, files)
-    Fledge::ShippedLibraries.new(names, files:, platform: Fledge::Platform.find("arm64-darwin"), readers: TestReaders.all, root: @root)
+    Fledge::ShippedLibraries.new(names, files:, platform: Fledge::Platform.find("arm64-darwin"), root: @root)
   end
 
   def test_a_listed_library_is_copied_and_each_file_that_needs_it_is_pointed_at_the_copy

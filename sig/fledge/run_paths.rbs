@@ -6,13 +6,12 @@ module Fledge
 
     LOADER_RELATIVE: Regexp
 
-    @readers: Binary::Readers
     @rpaths: Hash[String, Array[String]]
 
     @format: Symbol
     @done: Hash[String, [String, Array[String]]]
 
-    def initialize: (readers: Binary::Readers, os: String) -> void
+    def initialize: (os: String) -> void
 
     def relative: (Array[Entry] entries) -> Array[Entry]
 

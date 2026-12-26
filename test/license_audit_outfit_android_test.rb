@@ -40,7 +40,6 @@ class LicenseAuditOutfitAndroidTest < Minitest::Test
   NAMESPACE = "https://github.com/outfit-rb/builds/spdx/ruby-android-test"
 
   def setup
-    TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit-outfit-android")
     outfit_aar
     OUTFIT.reject { |path, _| path.include?("!") }.each { |path, bytes| write(path, bytes) }

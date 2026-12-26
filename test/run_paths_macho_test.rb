@@ -11,7 +11,6 @@ require "open3"
 # as a gem's build does, so the test needs a Mac's Xcode tools.
 class RunPathsMachOTest < Minitest::Test
   def setup
-    TestReaders.need(self, :macho)
     skip "clang, install_name_tool, and codesign come with a Mac's Xcode command line tools" unless %w[clang install_name_tool codesign].all? { |tool| tool_here?(tool) }
     @dir = Dir.mktmpdir
   end
@@ -37,11 +36,11 @@ class RunPathsMachOTest < Minitest::Test
   end
 
   def cleaner
-    Fledge::RunPaths.new(readers: TestReaders.all, os: "darwin")
+    Fledge::RunPaths.new(os: "darwin")
   end
 
   def run_paths(content)
-    Fledge::Binary.parse({ "file" => content }, readers: TestReaders.all).fetch("file").rpaths
+    Fledge::Binary.parse({ "file" => content }).fetch("file").rpaths
   end
 
   def test_only_run_paths_relative_to_the_file_stay_and_they_stay_in_order
@@ -66,8 +65,8 @@ class RunPathsMachOTest < Minitest::Test
 
     _, status = Open3.capture2e("codesign", "--verify", "--strict", path)
     assert_predicate status, :success?
-    assert_equal Fledge::Binary.parse({ "file" => macho }, readers: TestReaders.all).fetch("file").needed,
-      Fledge::Binary.parse({ "file" => cleaned }, readers: TestReaders.all).fetch("file").needed
+    assert_equal Fledge::Binary.parse({ "file" => macho }).fetch("file").needed,
+      Fledge::Binary.parse({ "file" => cleaned }).fetch("file").needed
   end
 
   def test_files_with_nothing_to_take_out_ship_as_they_are
@@ -140,18 +139,5 @@ class RunPathsMachOTest < Minitest::Test
     given = Fledge::Entry.file("lib/u.bundle", universal("arm64" => ["@loader_path/ok"], "x86_64" => ["@loader_path/ok"]))
 
     assert_equal [given], cleaner.relative([given])
-  end
-
-  # A reader that recognizes no file, as one does for a part it cannot
-  # read.
-  NoPartRead = Object.new
-  def NoPartRead.read(*) = {}
-
-  def test_a_part_of_a_universal_file_that_cannot_be_read_is_an_error_that_says_it_could_not_read_it
-    given = universal("arm64" => ["/abs/one"], "x86_64" => ["/abs/one"])
-
-    error = assert_raises(Fledge::Error) { Fledge::RunPaths.new(readers: NoPartRead, os: "darwin").clean("lib/u.bundle" => given) }
-
-    assert_equal "lib/u.bundle is a Mach-O file that Fledge could not read to take other computers' folders out of its run paths.", error.message
   end
 end

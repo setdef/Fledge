@@ -485,7 +485,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_includes notice, "#{File.basename(ndk.root)}, since a\nlibrary of the app's gems links it."
     assert notice.end_with?(File.read(File.join(ndk.bin, "..", "NOTICE"))), "the NDK's toolchain NOTICE, whole"
     assert_includes notice, "The libc++ library is dual licensed"
-    linkage = Fledge::MobileProject::AndroidLinkage.new(readers: Fledge::Binary::Readers.llvm(ndk.bin))
+    linkage = Fledge::MobileProject::AndroidLinkage.new
     assert_empty linkage.problems(project, libraries.judged), "the shared C++ runtime the app carries counts"
   end
 
@@ -510,7 +510,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     FileUtils.mkdir_p(ruby_root = File.join(project, "fledge"))
     libraries = Fledge::MobileProject::AndroidLibraries.new(built)
     libraries.call(project, ruby_root:)
-    linkage = Fledge::MobileProject::AndroidLinkage.new(readers: Fledge::Binary::Readers.llvm(ndk.bin))
+    linkage = Fledge::MobileProject::AndroidLinkage.new
 
     assert_equal [
 "thing's ext/libthing.so needs libnowhere.so, which neither Android, nor Fledge's runtime, nor the app's own native " \

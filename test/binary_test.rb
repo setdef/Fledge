@@ -3,12 +3,11 @@
 require_relative "test_helper"
 require_relative "support/binaries"
 
-# What Fledge::Binary reads from compiled files with the system's tools
-# (Fledge::Binary::Readers): files LLVM's compiler and linker made
-# (test/support/binaries.rb), read as each tool reads any compiler's.
+# What Fledge::Binary reads from compiled files: files LLVM's compiler and
+# linker made (test/support/binaries.rb), read as any compiler's are.
 class BinaryTest < Minitest::Test
   def parse(files)
-    Fledge::Binary.parse(files, readers: TestReaders.all)
+    Fledge::Binary.parse(files)
   end
 
   def one(bytes)
@@ -16,7 +15,6 @@ class BinaryTest < Minitest::Test
   end
 
   def test_reads_the_libraries_an_elf_file_needs_and_the_oldest_glibc_it_runs_on
-    TestReaders.need(self, :elf)
     binary = one(Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.2.5 GLIBC_2.34 GLIBC_2.17]))
 
     assert_equal [:elf, %w[libc.so.6], "2.34"], [binary.format, binary.needed, binary.glibc_minimum]
@@ -26,7 +24,6 @@ class BinaryTest < Minitest::Test
   end
 
   def test_reads_the_dylibs_a_mach_o_file_loads_and_the_oldest_macos_it_runs_on
-    TestReaders.need(self, :macho)
     binary = one(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib]))
 
     assert_equal [:macho, %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib], "14.0"], [binary.format, binary.needed, binary.macos_minimum]
@@ -38,8 +35,6 @@ class BinaryTest < Minitest::Test
   # dylib's install name (LC_ID_DYLIB). A file with none, or a bundle,
   # has none.
   def test_reads_the_name_a_library_gives_itself
-    TestReaders.need(self, :elf, :macho)
-
     assert_equal "libraylib.so.600", one(Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600")).soname
     assert_nil one(Binaries.elf(needed: %w[libc.so.6])).soname
     assert_equal "@rpath/libraylib.600.dylib",
@@ -50,20 +45,15 @@ class BinaryTest < Minitest::Test
   # Where Linux's loader looks for the libraries an ELF file needs: the
   # folders its RUNPATH names, in order, as the linker wrote them.
   def test_reads_the_folders_an_elf_files_run_path_names
-    TestReaders.need(self, :elf)
-
     assert_equal ["$ORIGIN/../tmp/installdir/lib", "/opt/xml/lib"],
       one(Binaries.elf(needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib")).rpaths
     assert_empty one(Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])).rpaths
   end
 
   # The processor each file's code is for, by Fledge::Platform#cpu's
-  # names, whichever processor the computer reading it has: an ELF
-  # file's from its header, which GNU's objdump names only for its own
-  # computer's processors, and a Mach-O or PE file's as LLVM's tools
-  # name it.
+  # names, whichever processor the computer reading it has, from the
+  # file's header.
   def test_reads_the_processor_an_elf_or_mach_o_files_code_is_for
-    TestReaders.need(self, :elf, :macho)
     found = {
       Binaries.elf(needed: %w[libc.so.6]) => ["x86_64"],
       Binaries.elf(needed: %w[libc.so.6 libGLX.so.0], cpu: "aarch64") => ["aarch64"],
@@ -77,23 +67,17 @@ class BinaryTest < Minitest::Test
   end
 
   def test_reads_the_processor_a_pe_files_code_is_for
-    TestReaders.need(self, :pe)
-
     assert_equal [["x86_64"], ["aarch64"]],
       [Binaries.pe(needed: %w[KERNEL32.dll]), Binaries.pe(needed: %w[KERNEL32.dll libxml2-16.dll], cpu: "aarch64")].map { |bytes| one(bytes).architectures }
   end
 
   # A file built for iOS names no macOS to run on.
   def test_a_mach_o_file_for_another_platform_says_no_macos
-    TestReaders.need(self, :macho)
-
     assert_nil one(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], platform: "ios")).macos_minimum
   end
 
-  # The import table and the delay import table, which only
-  # llvm-readobj prints, and the manifest's dependent assemblies.
+  # The import table and the delay import table, and the manifest's dependent assemblies.
   def test_reads_the_dlls_a_pe_file_imports_and_delay_loads
-    TestReaders.need(self, :pe)
     manifest = '<dependentAssembly><assemblyIdentity type="win32" name="ruby_builtin_dlls" /></dependentAssembly>'
     binary = one(Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll], payload: manifest))
 
@@ -102,18 +86,14 @@ class BinaryTest < Minitest::Test
   end
 
   def test_reads_whether_a_windows_program_is_a_console_or_a_gui_program
-    TestReaders.need(self, :pe)
-
     assert_equal 3, one(Binaries.pe(needed: %w[KERNEL32.dll], program: "console")).subsystem
     assert_equal 2, one(Binaries.pe(needed: %w[KERNEL32.dll], program: "windows")).subsystem
   end
 
-  # A file that begins as compiled code does but that the tool does not
-  # recognize, a Java class or a text that starts with MZ, holds none,
+  # A file that begins as compiled code does but holds none, a Java class or a text that starts with MZ,
   # and the files after it are still read. An archive is code that links
-  # nothing, which no tool need read.
-  def test_only_what_the_tool_recognizes_is_compiled_code
-    TestReaders.need(self, :elf, :macho, :pe)
+  # nothing, which nothing need read.
+  def test_only_what_holds_code_is_compiled_code
     found = parse({
       "Main.class" => [0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 65].pack("C*"),
       "notes.txt" => "MZ is where the notes begin\n",
@@ -141,50 +121,5 @@ class BinaryTest < Minitest::Test
     assert_equal :macho, Fledge::Binary.format_of([0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 44].pack("C*"))
     assert_nil Fledge::Binary.format_of([0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 0].pack("C*"))
     assert_nil Fledge::Binary.format_of([0xCA, 0xFE, 0xBA, 0xBE].pack("C*")), "a file this short says nothing of its parts"
-  end
-
-  # The license audit reads with LLVM's tools (Fledge::Binary::Readers.llvm)
-  # what fledge build reads with this computer's: both must say the same.
-  def test_llvms_tools_read_every_file_as_this_computers_own_do
-    llvm = ENV.fetch("FLEDGE_LLVM", "")
-    skip "FLEDGE_LLVM names no LLVM bin folder" if llvm.empty?
-
-    files = Binaries::CATALOG.to_h { |spec| [Binaries.name(spec), Binaries.file(spec, "")] }
-    own = Fledge::Binary::Readers.local(TestReaders.os)
-    mine = files.select { |_, bytes| own.reads?(Fledge::Binary.format_of(bytes)) }
-
-    assert_equal Fledge::Binary.parse(mine, readers: own), Fledge::Binary.parse(mine, readers: Fledge::Binary::Readers.llvm(llvm))
-    assert_equal files.keys.sort, Fledge::Binary.parse(files, readers: Fledge::Binary::Readers.llvm(llvm)).keys.sort
-  end
-
-  # Fledge reads ELF files itself, so no computer needs a tool for them.
-  def test_an_elf_file_is_read_on_a_computer_with_no_tool_at_all
-    readers = Fledge::Binary::Readers.new(commands: {}, install: "Install nothing.")
-
-    assert readers.reads?(:elf)
-    assert_equal %w[libc.so.6], Fledge::Binary.parse({ "x.so" => Binaries.elf(needed: %w[libc.so.6]) }, readers:).fetch("x.so").needed
-  end
-
-  def test_a_format_no_tool_here_reads_is_an_error_that_says_what_to_do
-    readers = Fledge::Binary::Readers.local("windows")
-
-    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.bundle" => Binaries.macho(needed: []) }, readers:) }
-    assert_includes error.message, "no tool on this computer reads macho files"
-    assert_includes error.message, "Build a Mac app on a Mac."
-  end
-
-  # A runtime's build runs a tool on its programs to see the protections
-  # they were built with (RuntimeBuilder::Hardening), PE ones too.
-  def test_the_tools_a_runtimes_build_runs_are_named_for_each_format
-    assert_equal %i[elf], Fledge::Binary::Readers.local("linux").commands.keys
-    assert_equal %i[elf macho], Fledge::Binary::Readers.local("darwin").commands.keys
-    assert_equal({ elf: "bin/llvm-objdump", macho: "bin/llvm-objdump", pe: "bin/llvm-readobj" }, Fledge::Binary::Readers.llvm("bin").commands)
-  end
-
-  def test_a_tool_that_cannot_run_says_what_to_install
-    readers = Fledge::Binary::Readers.new(commands: { macho: "/nonexistent/objdump" }, install: "Install Xcode's tools.")
-
-    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.bundle" => Binaries.macho(needed: []) }, readers:) }
-    assert_includes error.message, "Install Xcode's tools."
   end
 end

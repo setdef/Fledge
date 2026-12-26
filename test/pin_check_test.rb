@@ -102,7 +102,7 @@ class PinCheckTest < Minitest::Test
     Dir.mktmpdir do |dir|
       cache = Object.new.tap { |files| files.define_singleton_method(:fetch) { |url, _sha256| url } }
       texts = [before, after].map { |rubies| { "runtime/sources.yml" => outfit_sources(dir, rubies), "runtime/licenses.yml" => licenses("1") } }
-      PinCheck.new(before: texts.first, after: texts.last, entry: { "pins" => ["outfit"] }, cache:, readers: TestReaders.all).problems("0.2.6")
+      PinCheck.new(before: texts.first, after: texts.last, entry: { "pins" => ["outfit"] }, cache:).problems("0.2.6")
         .map { |problem| problem.delete_prefix("#{dir}/") }
     end
   end
@@ -111,7 +111,6 @@ class PinCheckTest < Minitest::Test
   # glibc, and a runtime built from one fails only in CI, so each Linux
   # ruby is held to its runtime's floor before the move is committed.
   def test_a_linux_ruby_that_needs_a_newer_glibc_than_its_runtimes_floor_fails_naming_its_files
-    TestReaders.need(self, :elf)
     late = Binaries.elf(cpu: "aarch64", needed: %w[libc.so.6], versions: %w[GLIBC_2.17 GLIBC_2.41])
     old = Binaries.elf(cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17])
     found = check_rubies({
@@ -163,7 +162,6 @@ class PinCheckTest < Minitest::Test
   end
 
   def test_an_ios_ruby_that_needs_a_newer_ios_than_the_apps_support_fails
-    TestReaders.need(self, :macho)
     found = check_rubies({
       ["ios", "default"] => {
         "OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib" => Binaries.macho(minos: "17.0", platform: "ios"),
@@ -178,7 +176,6 @@ class PinCheckTest < Minitest::Test
   end
 
   def test_a_mac_ruby_that_needs_a_newer_macos_than_the_apps_support_fails
-    TestReaders.need(self, :macho)
     found = check_rubies({
       ["arm64-darwin", "default"] => { "lib/libruby.4.1.dylib" => Binaries.macho(minos: "27.0"), "bin/ruby" => Binaries.macho(minos: "15.0") },
       ["arm64-darwin", "optin"] => { "bin/ruby" => Binaries.macho(minos: "15.0") },

@@ -41,7 +41,7 @@ The doors overlap so that a fault in one doesn't reach an app.
 | `runtime/licenses.yml` | the license map: each component of every runtime, the files that belong to it, its SPDX license expression, its notice text, and how it is linked; plus each platform's system libraries and the byte signatures that find a component compiled into another file |
 | `runtime/audited.yml` | what the audit found in each platform's runtime, generated: each gem's license, the files it accounted for, and what it found embedded |
 | `LicenseAudit` | audits one runtime tree for a platform: owns every file by its most specific component, reads compiled files' needs, and applies Outfit's rulings |
-| `LicenseAudit::Inventory`, `::Component`, `::Binaries` | the files and their owners; one component; what each compiled file needs and what is compiled into it |
+| `LicenseAudit::Inventory`, `::Component` | the files and their owners; one component |
 | `LicenseAudit::Policy`, `Fledge::LicensePolicy` | Outfit's ruling on an SPDX expression, and what the audit does with each ruling in each kind of runtime |
 | `LicenseAudit::OutfitRuby` | the files of a runtime's ruby that the audit leaves to Outfit's, by Outfit's SBOM, and Outfit's notices and SBOM, which Fledge's refer to |
 | `LicenseAudit::OutfitBill` | what Outfit's SBOM says of the components that are opt-in only and of each gem's license |

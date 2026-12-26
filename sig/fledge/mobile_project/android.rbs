@@ -49,7 +49,6 @@ module Fledge
 
       private def runtime_extensions?: (String project) -> bool
 
-      private def readers: () -> Binary::Readers
     end
   end
 end

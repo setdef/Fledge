@@ -86,13 +86,12 @@ class AppGemsTest < Minitest::Test
 
   # The run paths of the ELF file +content+.
   def run_paths(content)
-    Fledge::Binary.parse({ "file" => content }, readers: TestReaders.all).fetch("file").rpaths
+    Fledge::Binary.parse({ "file" => content }).fetch("file").rpaths
   end
 
   def contents = Fledge::RuntimeContents.read(FakeRuntime.write(@dir, LINUX))
 
   def test_the_app_needs_the_ignored_libraries_a_gem_in_the_project_loads
-    TestReaders.need(self, :elf)
     ["gems/greeter", "."].each do |folder|
       FileUtils.rm_rf(File.join(@root, "gems"))
       gem = greeter(folder, %w[libc.so.6 libxml2.so.2])
@@ -146,7 +145,6 @@ class AppGemsTest < Minitest::Test
   # A compiled file the developer's Ruby made, say, which the app never
   # gets, is no reason to refuse the gem, and provides it no library.
   def test_an_ignored_compiled_file_of_a_gem_in_the_project_is_not_judged
-    TestReaders.need(self, :elf)
     gem = greeter("gems/greeter", ["libm.so.6"])
     write("gems/greeter/lib/stale.so", Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
 
@@ -159,7 +157,6 @@ class AppGemsTest < Minitest::Test
   # computer the app goes to, whatever folder of the project the gem is
   # in, and whether the developer or the build compiled the file.
   def test_the_compiled_files_of_a_gem_in_the_project_ship_with_only_the_run_paths_relative_to_them
-    TestReaders.need(self, :elf)
     gem = greeter("gems/greeter", %w[libc.so.6])
     write("gems/greeter/lib/greeter.so", Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib:${ORIGIN}/../lib"))
     write("gems/greeter/test/fixture.so", Binaries.elf(needed: %w[libc.so.6], rpath: "/opt/xml/lib:$ORIGIN/../lib"))
@@ -175,7 +172,6 @@ class AppGemsTest < Minitest::Test
   end
 
   def test_the_files_a_build_wrote_into_a_gem_in_the_project_ship_with_only_the_run_paths_relative_to_them
-    TestReaders.need(self, :elf)
     extended = greeter("gems/greeter", %w[libc.so.6])
     write("gems/greeter/greeter.gemspec", "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.extensions = ['ext/extconf.rb'] }\n")
     built = [Fledge::Entry.file("lib/greeter/native.so", Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib:${ORIGIN}/../lib"))]
@@ -187,7 +183,6 @@ class AppGemsTest < Minitest::Test
   end
 
   def test_a_library_the_app_needs_from_a_gem_in_the_project_ships_with_only_the_run_paths_relative_to_it
-    TestReaders.need(self, :elf)
     gem = greeter("gems/greeter", %w[libc.so.6 libxml2.so.2])
     write("gems/greeter/tmp/lib/libxml2.so.2", Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib"))
     gems = gems(gem, "gems/greeter/tmp")
@@ -202,7 +197,6 @@ class AppGemsTest < Minitest::Test
   # compiled for the phone, so a compiled file of this computer's format
   # in a gem of the project is no concern of the app's.
   def test_a_gem_in_the_project_ships_to_a_phone_with_the_project_as_it_is
-    TestReaders.need(self, :elf)
     gem = greeter("gems/greeter", %w[libc.so.6])
     write("gems/greeter/lib/greeter.so", Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib"))
     android = Fledge::MobilePlatform.find("android")
@@ -218,7 +212,6 @@ class AppGemsTest < Minitest::Test
   # files of earlier builds, and cleaning changes only the bytes of
   # files the app ships anyway.
   def test_cleaning_adds_no_compiled_file_the_project_leaves_out
-    TestReaders.need(self, :elf)
     gem = greeter(".", %w[libc.so.6])
     old = Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib")
     write("dist/CACHEDIR.TAG", "Signature: 8a477f597d28d172789f06886806bc55\n")
@@ -239,7 +232,6 @@ class AppGemsTest < Minitest::Test
   # their computer unless the gem goes through the steps every other
   # gem's compiled files go through.
   def test_a_gem_in_the_project_that_holds_only_a_compiled_file_ships_it_with_only_the_run_paths_relative_to_it
-    TestReaders.need(self, :elf)
     ["gems/greeter", "."].each do |folder|
       FileUtils.rm_rf(File.join(@root, "gems"))
       gem = greeter(folder, %w[libc.so.6])
@@ -254,7 +246,6 @@ class AppGemsTest < Minitest::Test
   end
 
   def test_the_libraries_a_compiled_file_of_a_gem_in_the_project_needs_are_judged_though_the_gem_has_no_extension
-    TestReaders.need(self, :elf)
     gem = greeter("gems/greeter", %w[libc.so.6 libxml2.so.2])
 
     error = assert_raises(Fledge::Error) { gems(gem, bundle: Plain).for(LINUX, runtime: contents) }
@@ -263,7 +254,6 @@ class AppGemsTest < Minitest::Test
   end
 
   def test_a_gem_in_the_project_with_no_compiled_file_the_app_ships_goes_through_no_step
-    TestReaders.need(self, :elf)
     gem = greeter("gems/greeter", %w[libc.so.6])
     write("gems/greeter/greeter.gemspec", "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.required_ruby_version = '< 1' }\n")
     write("gems/greeter/tmp/ignored.so", Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
@@ -279,7 +269,6 @@ class AppGemsTest < Minitest::Test
   # the files of earlier builds, which the app doesn't have, so neither
   # their libraries nor their run paths are anything to the build.
   def test_a_compiled_file_the_project_never_ships_is_not_read_cleaned_or_judged
-    TestReaders.need(self, :elf)
     gem = greeter(".", %w[libc.so.6])
     cleaned = Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib")
     judged = Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])
@@ -298,7 +287,6 @@ class AppGemsTest < Minitest::Test
   # A phone's project is compiled for the phone, so this computer's
   # format in a gem of the project is no concern of the app's.
   def test_a_gem_in_the_project_that_holds_only_a_compiled_file_goes_through_no_step_for_a_phone
-    TestReaders.need(self, :elf)
     gem = greeter("gems/greeter", %w[libc.so.6])
     write("gems/greeter/lib/greeter.so", Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
     android = Fledge::MobilePlatform.find("android")

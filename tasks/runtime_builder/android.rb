@@ -72,10 +72,9 @@ class RuntimeBuilder
       pack_aar(libraries, File.join(stage, AAR))
     end
 
-    # The NDK's own LLVM tools, which read the Android runtime's every
-    # file for the license audit.
+    # The NDK's own LLVM tools.
     def readers
-      Fledge::Binary::Readers.llvm(tools)
+      Readers.llvm(tools)
     end
 
     # The NDK, unpacked from its pinned download into the build folder,

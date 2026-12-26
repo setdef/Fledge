@@ -72,7 +72,7 @@ class StepInputsTest < Minitest::Test
   # What a build reads compiled files with decides bytes of a runtime, and
   # the rest of Gemfile.lock doesn't.
   def test_a_runtimes_digest_reads_the_lockfiles_lines_of_the_reader_gems_alone
-    lock = -> (elftools, rake) { "CHECKSUMS\n  bindata (3.0.1) sha256=#{'b' * 64}\n  elftools (#{elftools}) sha256=#{'e' * 64}\n  rake (#{rake}) sha256=#{'a' * 64}\n" }
+    lock = -> (elftools, rake) { "CHECKSUMS\n  bindata (3.0.1) sha256=#{'b' * 64}\n  elftools (#{elftools}) sha256=#{'e' * 64}\n  ruby-macho (7.0.0) sha256=#{'c' * 64}\n  rake (#{rake}) sha256=#{'a' * 64}\n" }
     write("Gemfile.lock", lock.call("2.2.0", "13.0.0"))
     sh("git", "add", "-A")
     checks = %w[runtime-x86_64-linux audit-linux-x64 android-project-arm64-darwin]

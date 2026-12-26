@@ -26,12 +26,11 @@ module Fledge
     @declared: Array[String]
     @shipped: Array[String]
     @needed: Array[String]
-    @readers: Binary::Readers
     @visual_c_runtime: String?
     @visual_c: Array[String]
     @libraries: Hash[String, Array[String]]
 
-    def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?readers: Binary::Readers, ?visual_c_runtime: String?, ?shipped: Array[String]) -> void
+    def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?visual_c_runtime: String?, ?shipped: Array[String]) -> void
 
     def visual_c_libraries: () -> Array[String]
 

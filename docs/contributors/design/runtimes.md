@@ -47,7 +47,7 @@ CI builds the opt-in runtime of every platform right after its default one, in t
 
 ## The gems a build reads compiled files with
 
-A runtime is built where Ruby has no gems, and its license audit reads compiled files with `elftools`, which needs `bindata`. `ReaderGems` fetches the `.gem` file of each at the version and SHA-256 that `Gemfile.lock` gives, into the cache of the runtime's other downloads, unpacks it in a temporary folder, and puts it first on the load path. A Ruby that Bundler set up has them already. Nothing of them reaches a runtime or its license record.
+A runtime is built where Ruby has no gems, and its license audit reads compiled files with `elftools`, which needs `bindata`, and `ruby-macho`. `ReaderGems` fetches the `.gem` file of each at the version and SHA-256 that `Gemfile.lock` gives, into the cache of the runtime's other downloads, unpacks it in a temporary folder, and puts it first on the load path. A Ruby that Bundler set up has them already. Nothing of them reaches a runtime or its license record.
 
 They change no code in a runtime, but what they read of each file goes into its SBOM, so the [key](#where-each-platforms-ruby-comes-from) of a runtime covers their versions and SHA-256s, and so does the digest by which CI reuses a runtime (`StepInputs`). The rest of `Gemfile.lock` is in neither.
 

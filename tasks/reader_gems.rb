@@ -5,7 +5,8 @@ require "rubygems/package"
 require "tmpdir"
 require_relative "download_cache"
 
-# The gems that reading a compiled file takes, elftools and what it needs,
+# The gems that reading a compiled file takes, elftools, what it needs, and
+# ruby-macho,
 # for a runtime's build and the license audit, which run in a Ruby with no
 # gems. Each is the .gem file of rubygems.org at the version and SHA-256
 # that Gemfile.lock gives. Nothing of them reaches a runtime or its license
@@ -13,7 +14,7 @@ require_relative "download_cache"
 module ReaderGems
   LOCKFILE = File.expand_path("../Gemfile.lock", __dir__)
 
-  NAMES = %w[elftools bindata].freeze
+  NAMES = %w[elftools bindata ruby-macho].freeze
 
   # A gem as a lockfile locks it.
   Locked = Data.define(:name, :version, :sha256) do

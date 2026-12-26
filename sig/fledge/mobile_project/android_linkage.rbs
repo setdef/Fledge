@@ -3,7 +3,6 @@ module Fledge
     class AndroidLinkage
       RUNTIME: Array[String]
 
-      @readers: Binary::Readers
 
       @host: Array[String]
 
@@ -13,7 +12,7 @@ module Fledge
 
       def refused: () -> Array[String]
 
-      def initialize: (readers: Binary::Readers, ?host: Array[String]) -> void
+      def initialize: (?host: Array[String]) -> void
 
       def unused: () -> Array[String]
 

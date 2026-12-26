@@ -10,6 +10,7 @@ require "rubygems/package"
 require "stringio"
 require "yaml"
 require "zlib"
+require_relative "../lib/fledge/binary"
 require_relative "../lib/fledge/license_policy"
 require_relative "../lib/fledge/platform"
 require_relative "reader_gems"
@@ -22,8 +23,7 @@ require_relative "reader_gems"
 # whatever it carries, the app's developer distributes. The audit derives
 # the inventory from the tree itself rather than from what the build
 # meant to put there: it walks every file, reads every compiled file's
-# links (LicenseAudit::Binaries, with LLVM's tools or the computer's
-# own), reads every gem's license from the
+# links (Fledge::Binary, with no tool of the computer's), reads every gem's license from the
 # specification the tree holds, and matches the rest against the
 # checked-in map. Components that cannot be seen in a file's links, such
 # as OpenSSL compiled into openssl.so or Rust's standard library in YJIT,
@@ -36,11 +36,7 @@ require_relative "reader_gems"
 #
 # Run it as
 #   ruby tasks/license_audit.rb --platform x86_64-linux --tree DIR
-# against an unpacked runtime. It exits 1 when the tree breaks the policy. With FLEDGE_LLVM
-# naming the bin folder of an LLVM, such as the llvm-mingw
-# runtime/sources.yml pins, it reads every platform's Mach-O and PE files
-# with LLVM's llvm-objdump and llvm-readobj; without, a Mac's objdump
-# reads Mach-O. Fledge reads ELF itself.
+# against an unpacked runtime. It exits 1 when the tree breaks the policy.
 class LicenseAudit
   ROOT = File.expand_path("..", __dir__)
   MAP = File.join(ROOT, "runtime", "licenses.yml")
@@ -62,10 +58,10 @@ class LicenseAudit
   # +fledge+ names the Fledge that built +tree+, for the entries of
   # runtime/licenses.yml whose version is {fledge}: by default the commit
   # that builds (LicenseAudit.commit).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, opt_in: false)
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, opt_in: false)
     @platform = platform
     @opt_in = opt_in
-    @readers = readers
+    ReaderGems::LoadPath.new.add
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
     @sources = YAML.safe_load_file(sources)
@@ -76,25 +72,9 @@ class LicenseAudit
     @archived = {}
   end
 
-  # The tools the audit reads compiled files with
-  # (Fledge::Binary::Readers): LLVM's, in the folder FLEDGE_LLVM names,
-  # or else this computer's own, with the gems that reading takes
-  # (ReaderGems) on the load path.
-  def self.readers
-    ReaderGems::LoadPath.new.add
-    llvm = ENV.fetch("FLEDGE_LLVM", "")
-    return Fledge::Binary::Readers.llvm(llvm) unless llvm.empty?
-
-    os = if Gem.win_platform? then "windows"
-    elsif RUBY_PLATFORM.include?("darwin") then "darwin"
-    else "linux"
-    end
-    Fledge::Binary::Readers.local(os)
-  end
-
-  # The compiled files among +files+, labels and their bytes (LicenseAudit::Binaries).
+  # The compiled files among +files+, labels and their bytes.
   def compiled(files)
-    Binaries.new(@readers, method(:violate)).in_memory(files)
+    Fledge::Binary.parse(files)
   end
 
   # Audits the tree and returns the Report.
@@ -392,7 +372,8 @@ class LicenseAudit
 
   private def read_binaries(files)
     archived, local = files.partition { |path| @archived.key?(path) }
-    found = Binaries.new(@readers, method(:violate)).on_disk(local.to_h { |path| [path, File.join(tree, path)] })
+    paths = local.to_h { |path| [File.join(tree, path), path] }
+    found = Fledge::Binary.read(paths.keys).transform_keys { |path| paths.fetch(path) }
       .merge(compiled(archived.to_h { |path| [path, @archived.fetch(path)] }))
     files.filter_map { |path| (binary = found[path]) && [path, binary] }.to_h
   end
@@ -534,7 +515,6 @@ class LicenseAudit
   end
 end
 
-require_relative "license_audit/binaries"
 require_relative "license_audit/component"
 require_relative "license_audit/copyleft_text"
 require_relative "license_audit/default_ruby"

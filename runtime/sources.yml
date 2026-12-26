@@ -239,9 +239,8 @@ outfit-build-tools:
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a
-# Windows runtime, or reads a runtime's compiled files with its tools
-# (Fledge::Binary::Readers.llvm), as CI's x86_64 Linux leg does for every
-# platform. The launcher needs only Ruby's headers, never a library to
+# Windows runtime, whose programs' protections its llvm-readobj shows.
+# The launcher needs only Ruby's headers, never a library to
 # link (windows.c loads Ruby's DLL at run time). The UCRT flavor
 # matters: the launcher must share Ruby's C runtime, so that removing a
 # variable from its environment removes it from Ruby's, and Ubuntu's own

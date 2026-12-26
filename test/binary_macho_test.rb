@@ -142,4 +142,12 @@ class BinaryMachoTest < Minitest::Test
       assert_operator slowest, :<, 10
     end
   end
+
+  # A build reads the files it has in memory, and a damaged one ends it.
+  def test_binary_reads_a_mach_o_file_with_no_tool_and_refuses_a_damaged_one
+    assert_equal [LIBSYSTEM], Fledge::Binary.parse({ "x.bundle" => library }).fetch("x.bundle").needed
+
+    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "lib/x.bundle" => library.byteslice(0, 40) }) }
+    assert_includes error.message, "lib/x.bundle is a damaged Mach-O file"
+  end
 end

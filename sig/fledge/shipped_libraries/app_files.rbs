@@ -8,7 +8,7 @@ module Fledge
 
       attr_reader sources: Hash[String, String]
 
-      def initialize: (Array[String] names, entries: Array[Entry], originals: Array[Entry], platform: Platform, provided: Array[String], readers: Binary::Readers, run_paths: RunPaths) -> void
+      def initialize: (Array[String] names, entries: Array[Entry], originals: Array[Entry], platform: Platform, provided: Array[String], run_paths: RunPaths) -> void
 
       def problems: () -> Array[String]
 

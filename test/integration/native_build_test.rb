@@ -232,7 +232,7 @@ class NativeBuildTest < Minitest::Test
     assert_no_folder_outside_the_app(Dir.glob(File.join(gems, "**/greeter.#{RbConfig::CONFIG['DLEXT']}")), expected: 2)
     return unless @platform.os == "darwin"
 
-    minimum = Fledge::Binary.read([compiled], readers: Fledge::Binary::Readers.local("darwin")).fetch(compiled).macos_minimum
+    minimum = Fledge::Binary.read([compiled]).fetch(compiled).macos_minimum
     assert_operator Gem::Version.new(minimum), :<=, Gem::Version.new(Fledge::Platform::MACOS_MINIMUM)
   end
 
@@ -243,7 +243,7 @@ class NativeBuildTest < Minitest::Test
   def assert_no_folder_outside_the_app(paths, expected:)
     return if @platform.windows?
     assert_equal expected, paths.size, "the app's compiled files"
-    binaries = Fledge::Binary.read(paths, readers: Fledge::Binary::Readers.local(@platform.os))
+    binaries = Fledge::Binary.read(paths)
     assert_equal paths.size, binaries.size
     binaries.each do |path, binary|
       assert_empty binary.rpaths.grep_v(%r{\A(?:\$ORIGIN|\$\{ORIGIN\}|@loader_path)(?:/|\z)}), "#{path} has a folder outside the app in its run paths"
@@ -291,7 +291,7 @@ class NativeBuildTest < Minitest::Test
     assert_predicate ran, :success?, out
     assert_equal "hello\n", out
     compiled = Dir.glob(File.join(gem_dir(folder), "gems/greeter-1.0.0/lib/greeter/greeter.so")).first.to_s
-    needs = Fledge::Binary.read([compiled], readers: Fledge::Binary::Readers.local("linux")).fetch(compiled).glibc_minimum.to_s
+    needs = Fledge::Binary.read([compiled]).fetch(compiled).glibc_minimum.to_s
     assert_operator Gem::Version.new(needs), :>=, Gem::Version.new("2.36"), "the premise: the compiled file needs a glibc newer than the floor"
     assert_includes err, "fledge build: warning: greeter 1.0.0's lib/greeter/greeter.so needs glibc #{needs}, so the app for " \
       "#{@platform} runs only on Linux with glibc #{needs} or newer, where Fledge's runtime runs on glibc #{floor.glibc} and later."
@@ -341,7 +341,7 @@ class NativeBuildTest < Minitest::Test
     assert_predicate ran, :success?, out
     assert_equal "0.30000000000000004\n", out
     compiled = Dir.glob(File.join(gem_dir(folder), "gems/shorty-1.0.0/lib/shorty/shorty.so")).first.to_s
-    versions = Fledge::Binary.read([compiled], readers: Fledge::Binary::Readers.local("linux")).fetch(compiled).symbol_versions
+    versions = Fledge::Binary.read([compiled]).fetch(compiled).symbol_versions
     assert_operator Gem::Version.new(versions.fetch("GLIBCXX")), :>, Gem::Version.new(floor.libstdcxx.fetch("GLIBCXX")), "the premise"
     assert_includes err, "fledge build: warning: shorty 1.0.0's lib/shorty/shorty.so needs GLIBCXX_#{versions.fetch('GLIBCXX')} of libstdc++, so the app " \
       "for #{@platform} may not start on a Linux with glibc #{floor.glibc}"
@@ -852,7 +852,7 @@ class NativeBuildTest < Minitest::Test
       compiled = Dir.glob(File.join(folder, "**", "#{name}.#{RbConfig::CONFIG['DLEXT']}"))
       refute_empty compiled, "#{name}'s compiled files"
       assert_equal alike_files(name).fetch("test/Foo.class"), File.binread(Dir.glob(File.join(folder, "**", "#{name}*", "test", "Foo.class")).first.to_s)
-      Fledge::Binary.read(compiled, readers: Fledge::Binary::Readers.local(@platform.os)).each do |path, binary|
+      Fledge::Binary.read(compiled).each do |path, binary|
         assert_includes binary.rpaths, relative, path
         assert_empty binary.rpaths.grep_v(%r{\A(?:\$ORIGIN|\$\{ORIGIN\}|@loader_path)(?:/|\z)}), "#{path} has a folder outside the app in its run paths"
       end
@@ -893,7 +893,7 @@ class NativeBuildTest < Minitest::Test
     assert_equal 0, status, err
     compiled = Dir.glob(File.join(@dir, "dist", "MyApp-#{@platform}", "**", "pre.#{RbConfig::CONFIG['DLEXT']}"))
     refute_empty compiled
-    Fledge::Binary.read(compiled, readers: Fledge::Binary::Readers.local(@platform.os)).each do |path, binary|
+    Fledge::Binary.read(compiled).each do |path, binary|
       refute_includes binary.rpaths, "/opt/builder/lib", path
       assert_empty binary.rpaths.grep_v(%r{\A(?:\$ORIGIN|\$\{ORIGIN\}|@loader_path)(?:/|\z)}), "#{path} has a folder outside the app in its run paths"
     end

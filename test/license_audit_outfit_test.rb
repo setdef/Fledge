@@ -37,7 +37,6 @@ class LicenseAuditOutfitTest < Minitest::Test
   RUBY = { "SPDXID" => "SPDXRef-Outfit-ruby", "name" => "ruby", "downloadLocation" => "NOASSERTION", "licenseConcluded" => "Ruby" }.freeze
 
   def setup
-    TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit-outfit")
     OUTFIT.each { |path, bytes| write(path, bytes) }
     FileUtils.ln_s("libruby.so.4.1.0", File.join(@tree, "lib/libruby.so.4.1"))

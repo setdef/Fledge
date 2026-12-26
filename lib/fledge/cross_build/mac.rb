@@ -48,7 +48,7 @@ module Fledge
         return super if package.extensions?
 
         compiled = package.gem_files.each_value.any? { |content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }
-        "holds compiled files for macOS, which fledge build can't check yet on another system." if compiled
+        "holds compiled files for macOS, which fledge build can't ship from another system yet." if compiled
       end
 
       # A Mac gem's build holds what a Mac has to read, so locking one

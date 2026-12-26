@@ -38,7 +38,7 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   linkage = Fledge::MobileProject::AndroidLinkage.new(readers: Fledge::Binary::Readers.llvm(ndk.bin))
+    #   linkage = Fledge::MobileProject::AndroidLinkage.new
     #   linkage.problems(project, [["x86_64", "libfledgeffi.held.libheld.so", "held", "libheld.so"]])
     #   # => ["held's libheld.so needs libxml2.so, which neither Android, nor Fledge's runtime, nor ..."]
     #--
@@ -51,15 +51,12 @@ module Fledge
       # embedding API.
       RUNTIME = %w[libruby.so libfledgeruby.so].freeze
 
-      # [readers] The tools that read the libraries
-      #           (Fledge::Binary::Readers): the NDK's.
       # [host] The file names of the libraries the project lists as added
       #        by its host's own Gradle dependencies
       #        (Config::Phone#host_libraries), which no file in the project
       #        holds and a library may need, and #unused names when none
       #        does.
-      def initialize(readers:, host: [])
-        @readers = readers
+      def initialize(host: [])
         @host = host
         @linkages = [] # : Array[Linkage]
         @refused = [] # : Array[String]
@@ -96,7 +93,7 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   linkage = Fledge::MobileProject::AndroidLinkage.new(readers:, host: ["libgone.so"])
+      #   linkage = Fledge::MobileProject::AndroidLinkage.new(host: ["libgone.so"])
       #   linkage.unused # => ["fledge.kdl's android host-libraries lists libgone.so, which none of ..."]
       #--
       # SPDX-SnippetEnd
@@ -200,7 +197,7 @@ module Fledge
       # +cpu+ only, or of any processor when it is +nil+, beside the
       # libraries named +carried+.
       private def check_for(cpu, carried)
-        Linkage.new(os: "android", cpu:, provided: RUNTIME + carried, system: @host, readers: @readers).tap { |made| @linkages << made }
+        Linkage.new(os: "android", cpu:, provided: RUNTIME + carried, system: @host).tap { |made| @linkages << made }
       end
 
       # The processor each ABI's code is for, as Fledge::Binary#for? names

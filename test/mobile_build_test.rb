@@ -449,7 +449,6 @@ class MobileBuildTest < Minitest::Test
   # Linux, which its Ruby would open from fledge.zip on the phone, keeps
   # the Android app from shipping, named as a desktop's build names it.
   def test_an_android_app_whose_gem_carries_a_library_for_desktop_linux_cannot_ship
-    TestReaders.need(self, :elf)
     drawn = FakeGem.build(@gems, "drawn", "1.0.0", files: { "lib/drawn.rb" => "", "lib/libdrawn.x86_64.so" => Binaries.elf(needed: %w[libc.so.6]) })
     root = gem_project(dependencies: { "drawn" => ">= 0" }, locked: [drawn], platforms: %w[ruby arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt])
 
@@ -1098,7 +1097,6 @@ class MobileBuildTest < Minitest::Test
   # refuses a gem's file (Fledge::Linkage). One that needs only Android's
   # public libraries builds.
   def test_an_android_library_that_needs_what_no_phone_has_keeps_the_app_from_shipping
-    TestReaders.need(self, :elf)
     error = assert_raises(Fledge::Error) do
       phone_project_with_ffi_library("android", "x86_64-linux-android", "x86_64", "ext/x86_64-linux/libllhttp-ext.so",
         content: Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
@@ -1126,7 +1124,6 @@ class MobileBuildTest < Minitest::Test
   # needs only Android's libraries builds, and so does a file another
   # system's loader reads, or one fledge.links puts a native library at.
   def test_an_android_gems_compiled_file_inside_fledge_zip_is_judged_for_its_processor
-    TestReaders.need(self, :elf)
     gem = "lib/ruby/gems/4.1.0+5/gems/drawn-1.0.0"
     files = {
 "lib/libdrawn.x86_64.so" => Binaries.elf(needed: %w[libc.so.6]),
@@ -1156,7 +1153,6 @@ class MobileBuildTest < Minitest::Test
   # a library in jniLibs; one listed that nothing needs is refused, so
   # the list says only what is true.
   def test_an_android_library_may_need_a_library_the_host_adds
-    TestReaders.need(self, :elf)
     gem = "lib/ruby/gems/4.1.0+5/gems/drawn-1.0.0"
     files = { "lib/libdrawn.x86_64.so" => Binaries.elf(needed: %w[libc.so libSDL3.so]) }
     listed = "identifier \"com.example.Hello\"\nandroid {\n    host-libraries \"libSDL3.so\" \"libgone.so\"\n}\n"

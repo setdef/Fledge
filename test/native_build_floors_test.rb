@@ -9,17 +9,16 @@ require_relative "support/binaries"
 class NativeBuildFloorsTest < Minitest::Test
   def problems(platform, files)
     entries = files.map { |path, content| Fledge::Entry.file(path, content) }
-    Fledge::NativeBuild::Floors.problems("redcarpet 3.6.1", entries, Fledge::Platform.find(platform), readers: TestReaders.all)
+    Fledge::NativeBuild::Floors.problems("redcarpet 3.6.1", entries, Fledge::Platform.find(platform))
   end
 
   def warnings(name, files, opt_in: false, **)
     entries = files.map { |path, content| Fledge::Entry.file(path, content) }
     platform = Fledge::Platform.find(name)
-    Fledge::NativeBuild::Floors.warnings("redcarpet 3.6.1", entries, platform, floor: platform.linux_floor(opt_in:), readers: TestReaders.all, **)
+    Fledge::NativeBuild::Floors.warnings("redcarpet 3.6.1", entries, platform, floor: platform.linux_floor(opt_in:), **)
   end
 
   def test_a_mach_o_file_for_a_newer_macos_than_the_platforms_oldest_is_a_problem
-    TestReaders.need(self, :macho)
     found = problems("arm64-darwin", {
       "lib/redcarpet.bundle" => Binaries.macho(minos: "27.0"),
       "lib/old.bundle" => Binaries.macho(minos: "15.0"),
@@ -38,7 +37,6 @@ class NativeBuildFloorsTest < Minitest::Test
   # no problem, but the build says what the app now needs, and why, so
   # that the developer can build on an older system.
   def test_an_elf_file_that_needs_a_newer_glibc_than_the_platforms_oldest_is_a_warning_not_a_problem
-    TestReaders.need(self, :elf)
     files = {
       "lib/redcarpet.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.2.5 GLIBC_2.41]),
       "lib/old.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.34]),
@@ -61,7 +59,6 @@ class NativeBuildFloorsTest < Minitest::Test
   # have an older libstdc++, so the warning says which version the file
   # needs, and that the app may not load there.
   def test_an_elf_file_that_needs_a_newer_libstdcxx_than_the_platforms_oldest_is_a_warning
-    TestReaders.need(self, :elf)
     files = {
       "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.21 GLIBCXX_3.4.29 CXXABI_1.3.9 GLIBC_2.2.5]),
       "lib/at_the_floor.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.24 CXXABI_1.3.11 GLIBC_2.2.5]),
@@ -76,7 +73,6 @@ class NativeBuildFloorsTest < Minitest::Test
   end
 
   def test_a_file_newer_in_both_libstdcxx_families_names_both_and_a_precompiled_one_says_what_lowers_them
-    TestReaders.need(self, :elf)
     files = { "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.9 CXXABI_1.3.13 GLIBC_2.2.5]) }
     found = warnings("x86_64-linux", files, precompiled: true)
 
@@ -87,14 +83,12 @@ class NativeBuildFloorsTest < Minitest::Test
   end
 
   def test_a_file_that_needs_newer_libstdcxx_and_glibc_warns_of_each
-    TestReaders.need(self, :elf)
     files = { "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.30 GLIBC_2.41]) }
 
     assert_equal ["needs glibc 2.41", "needs GLIBCXX_3.4.30 of libstdc++"], warnings("x86_64-linux", files).map { |warning| warning[/needs [^,]+/] }
   end
 
   def test_a_file_for_another_processor_is_not_judged_by_the_platforms_libstdcxx
-    TestReaders.need(self, :elf)
     arm = Binaries.elf(cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17])
 
     assert_empty warnings("x86_64-linux", { "lib/libfoo.aarch64.so" => arm })
@@ -105,7 +99,6 @@ class NativeBuildFloorsTest < Minitest::Test
   # has GLIBCXX_3.4.29, so a file that needs it is a warning only on the
   # opt-in runtime, and one that needs more is told of a Linux of 2.39.
   def test_arm64s_files_are_judged_by_the_floor_of_the_runtime_the_app_is_built_on
-    TestReaders.need(self, :elf)
     libstdcxx = { "lib/libfoo.so" => Binaries.elf(cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17]) }
     glibc = { "lib/libfoo.so" => Binaries.elf(cpu: "aarch64", needed: ["libc.so.6"], versions: %w[GLIBC_2.17 GLIBC_2.41]) }
 
@@ -122,7 +115,6 @@ class NativeBuildFloorsTest < Minitest::Test
   # bytes at two paths, one file to the app (Fledge::CompiledGem), so one
   # warning, not one for each path.
   def test_the_same_file_at_two_paths_is_one_warning
-    TestReaders.need(self, :elf)
     elf = Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.2.5 GLIBC_2.41])
     files = { "lib/redcarpet.so" => elf, "redcarpet.so" => elf.dup, "lib/other.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.34]) }
 
@@ -133,7 +125,6 @@ class NativeBuildFloorsTest < Minitest::Test
   # platform carries one, loads only its own: a file for another
   # processor never loads in the app, so its floor raises nothing.
   def test_an_elf_file_for_another_processor_is_not_judged_by_the_platforms_glibc
-    TestReaders.need(self, :elf)
     arm = Binaries.elf(cpu: "aarch64", needed: ["libc.so.6"], versions: %w[GLIBC_2.17 GLIBC_2.41])
     x86 = Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.2.5 GLIBC_2.41])
     files = { "lib/libfoo.aarch64.so" => arm, "lib/libfoo.x86_64.so" => x86 }
@@ -143,8 +134,6 @@ class NativeBuildFloorsTest < Minitest::Test
   end
 
   def test_a_mach_o_file_for_another_processor_is_not_judged_by_the_platforms_macos
-    TestReaders.need(self, :macho)
-
     assert_empty problems("arm64-darwin", { "lib/libfoo.x86_64.bundle" => Binaries.macho(cpu: "x86_64", minos: "15.0") })
   end
 
@@ -154,7 +143,6 @@ class NativeBuildFloorsTest < Minitest::Test
   # app's. A platform without glibc needs none, and an app with no ELF
   # file is read by no tool.
   def test_the_apps_glibc_is_the_newest_its_files_for_its_processor_need
-    TestReaders.need(self, :elf)
     files = {
       "lib/newer.so" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]),
       "lib/newest.so" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.2.5 GLIBC_2.41]),
@@ -164,7 +152,7 @@ class NativeBuildFloorsTest < Minitest::Test
     }
     glibc = lambda do |chosen, platform = "x86_64-linux", **options|
       entries = files.slice(*chosen).map { |path, content| Fledge::Entry.file(path, content) }
-      Fledge::NativeBuild::Floors.glibc(entries, Fledge::Platform.find(platform), floor: "2.28", readers: TestReaders.all, **options)
+      Fledge::NativeBuild::Floors.glibc(entries, Fledge::Platform.find(platform), floor: "2.28", **options)
     end
 
     assert_equal "2.41", glibc.call(files.keys)
@@ -172,9 +160,8 @@ class NativeBuildFloorsTest < Minitest::Test
     assert_equal "2.28", glibc.call(%w[lib/plain.so lib/other.so])
     assert_equal "2.41", glibc.call(%w[lib/other.so], "aarch64-linux")
     assert_equal "2.39", glibc.call(%w[lib/newer.so], floor: "2.39")
-    nothing = Fledge::Binary::Readers.new(commands: {}, install: "no tool")
-    assert_equal "2.28", Fledge::NativeBuild::Floors.glibc([Fledge::Entry.file("main.rb", "puts 1\n")], Fledge::Platform.find("x86_64-linux"), floor: "2.28", readers: nothing)
-    assert_nil Fledge::NativeBuild::Floors.glibc([], Fledge::Platform.find("arm64-darwin"), floor: nil, readers: nothing)
+    assert_equal "2.28", Fledge::NativeBuild::Floors.glibc([Fledge::Entry.file("main.rb", "puts 1\n")], Fledge::Platform.find("x86_64-linux"), floor: "2.28")
+    assert_nil Fledge::NativeBuild::Floors.glibc([], Fledge::Platform.find("arm64-darwin"), floor: nil)
   end
 
   def test_a_platform_without_that_floor_judges_no_file_by_it

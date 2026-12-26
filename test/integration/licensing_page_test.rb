@@ -79,7 +79,6 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   end
 
   def page
-    TestReaders.need(self, :elf, :macho, :pe)
     Dir.mktmpdir do |directory|
       trees = {}
       runtime_with_ruby(directory, "arm64-darwin", unix(method(:darwin_binary)), unix_ruby, trees)
@@ -205,7 +204,6 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   end
 
   def test_a_runtime_that_breaks_the_policy_makes_no_page
-    TestReaders.need(self, :macho)
     Dir.mktmpdir do |directory|
       trees = {}
       runtime_with_ruby(directory, "arm64-darwin", unix(method(:darwin_binary)).merge("stray.txt" => "hello\n"), unix_ruby, trees)

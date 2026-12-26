@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "tmpdir"
 require_relative "error"
 
 module Fledge
@@ -15,19 +14,16 @@ module Fledge
   # another file loads, never compiled into it. The oldest macOS or glibc a
   # file names decides the oldest system it loads on.
   #
-  # Fledge reads ELF and PE in Ruby (Fledge::Binary::Elf, with the
-  # elftools gem, and Fledge::Binary::Pe), so that every computer judges
-  # such a file by the same code. Mach-O is read by a tool, <tt>objdump
-  # -p</tt> (a file's load commands), LLVM's, which Xcode's command line
-  # tools install as objdump, on a Mac (Fledge::Binary::Readers says
-  # which). This class picks out the files that begin as compiled code
-  # does, by the bytes each format starts with, as file(1) does. An ELF or
-  # PE file that can't be read as one is damaged, which raises
+  # Fledge reads all three formats in Ruby (Fledge::Binary::Elf with the
+  # elftools gem, Fledge::Binary::Macho with the ruby-macho gem, and
+  # Fledge::Binary::Pe), so that every computer judges a file by the same
+  # code, with no tool to install. This class picks out the files that
+  # begin as compiled code does, by the bytes each format starts with, as
+  # file(1) does. A file that can't be read as its format raises
   # Fledge::Error, except a file of text that only begins with a program's
-  # letters; a file objdump does not recognize holds no code. A static
-  # archive (ar) is code that links nothing, since what matters about it
-  # is that its code would be copied into whatever links it; nothing reads
-  # it.
+  # letters. A static archive (ar) is code that links nothing, since what
+  # matters about it is that its code would be copied into whatever links
+  # it; nothing reads it.
   #
   # Use it to audit a runtime, to check that an app's native
   # gems will load (Fledge::Linkage), and to check a compiled gem against
@@ -40,8 +36,7 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   readers = Fledge::Binary::Readers.local("linux")
-  #   binary = Fledge::Binary.read(["lib/sqlite3/4.0/sqlite3_native.so"], readers:).values.first
+  #   binary = Fledge::Binary.read(["lib/sqlite3/4.0/sqlite3_native.so"]).values.first
   #   binary.format        # => :elf
   #   binary.needed        # => ["libm.so.6", "libz.so.1", "libdl.so.2", "libpthread.so.0", "libc.so.6"]
   #   binary.glibc_minimum # => "2.29"
@@ -104,7 +99,7 @@ module Fledge
     # The processors the file holds code for, once each, by the names
     # Fledge::Platform#cpu gives them (<tt>x86_64</tt>,
     # <tt>aarch64</tt>), and <tt>i386</tt> or <tt>arm</tt>, or by the
-    # tool's own name for one Fledge does not name: one for most files,
+    # reader's own name for one Fledge does not name: one for most files,
     # one for each slice of a universal Mach-O file, and none for a static
     # archive. A file's code runs only in a process of one of them.
 
@@ -135,12 +130,9 @@ module Fledge
     # makes the word 45 or more.
     UNIVERSAL_PARTS = (1..44)
 
-    # The formats Fledge reads itself, the same on every computer.
-    IN_RUBY = %i[elf pe].freeze
-
     # The format each operating system's loader loads (by
     # Fledge::Platform#os or Fledge::Platform#libraries), so that a file
-    # in another format never loads there and needs no tool.
+    # in another format never loads there and needs no reading.
     LOADED_BY = {
       "linux" => :elf, "linux-musl" => :elf, "android" => :elf, "darwin" => :macho, "windows" => :pe, "windows-arm64" => :pe
     }.freeze
@@ -176,9 +168,7 @@ module Fledge
     end
 
     # The Binary of each file among +paths+ that holds compiled code, by
-    # its path, as +readers+ (Fledge::Binary::Readers) read them. Raises
-    # Fledge::Error when no reader reads a file's format, or a reader
-    # fails.
+    # its path. Raises Fledge::Error naming a file that is damaged.
     #
     # === Example
     #
@@ -187,23 +177,20 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Binary.read(Dir["bin/*"], readers: Fledge::Binary::Readers.local("darwin")).keys # => ["bin/ruby"]
+    #   Fledge::Binary.read(Dir["bin/*"]).keys # => ["bin/ruby"]
     #--
     # SPDX-SnippetEnd
     #++
-    def self.read(paths, readers:)
-      formats = {} # : Hash[String, Symbol]
+    def self.read(paths)
+      found = {} # : Hash[String, Binary]
       paths.each do |path|
         next if File.symlink?(path) || !File.file?(path)
 
-        format = format_of(File.binread(path, 8).to_s)
-        formats[path] = format if format
+        format = format_of(File.binread(path, 8).to_s) or next
+        binary = (format == :archive) ? archive : of(format, path, File.binread(path))
+        found[path] = binary if binary
       end
-      binaries = formats.select { |_, format| format == :archive }.transform_values { archive }
-      formats.reject { |_, format| format == :archive }.keys.group_by { |path| formats.fetch(path) }.each do |format, found|
-        binaries.merge!(read_as(format, found, readers))
-      end
-      paths.filter_map { |path| (binary = binaries[path]) && [path, binary] }.to_h
+      found
     end
 
     # The Binary of each of +files+ (names, and their bytes) that holds
@@ -217,28 +204,18 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   files = { "lib/ext.so" => File.binread("ext.so"), "lib/ext.rb" => "require 'ext.so'\n" }
-    #   Fledge::Binary.parse(files, readers: Fledge::Binary::Readers.local("linux")).keys # => ["lib/ext.so"]
+    #   Fledge::Binary.parse(files).keys # => ["lib/ext.so"]
     #--
     # SPDX-SnippetEnd
     #++
-    def self.parse(files, readers:)
-      compiled = files.select { |_, bytes| format_of(bytes.byteslice(0, 8).to_s) }
-      here = compiled.select { |_, bytes| IN_RUBY.include?(format_of(bytes.byteslice(0, 8).to_s)) }
-      found = written(compiled.except(*here.keys), readers)
-      here.each { |name, bytes| (binary = in_ruby(name, bytes)) && found[name] = binary }
-      compiled.keys.filter_map { |name| (binary = found[name]) && [name, binary] }.to_h # : Hash[String, Binary]
-    end
-
-    # +files+, whose format a tool reads, as that tool reads them once
-    # written where it can.
-    private_class_method def self.written(files, readers) # :nodoc:
-      return {} if files.empty?
-
-      Dir.mktmpdir("fledge-binary") do |dir|
-        names = files.keys.each_with_index.to_h { |name, index| [File.join(dir, index.to_s), name] }
-        names.each { |path, name| File.binwrite(path, files.fetch(name)) }
-        read(names.keys, readers:).transform_keys { |path| names.fetch(path) }
+    def self.parse(files)
+      found = {} # : Hash[String, Binary]
+      files.each do |name, bytes|
+        format = format_of(bytes.byteslice(0, 8).to_s) or next
+        binary = (format == :archive) ? archive : of(format, name, bytes)
+        found[name] = binary if binary
       end
+      found
     end
 
     # Whether a process on +cpu+ (Fledge::Platform#cpu) could load the
@@ -268,24 +245,14 @@ module Fledge
         soname: nil, architectures: [])
     end
 
-    # What the files at +paths+, all of +format+, say, by path.
-    private_class_method def self.read_as(format, paths, readers) # :nodoc:
-      return readers.read(format, paths) unless IN_RUBY.include?(format)
-
-      paths.filter_map { |path| (binary = in_ruby(path, File.binread(path))) && [path, binary] }.to_h
-    end
-
-    # What the ELF or PE file of +bytes+, called +name+, says, or +nil+
+    # What the file of +bytes+, called +name+, in +format+, says, or +nil+
     # when it holds no code after all.
-    private_class_method def self.in_ruby(name, bytes) # :nodoc:
-      reader = (format_of(bytes.byteslice(0, 8).to_s) == :elf) ? Elf : Pe
-      reader.binary(bytes, name)
+    private_class_method def self.of(format, name, bytes) # :nodoc:
+      { elf: Elf, macho: Macho, pe: Pe }.fetch(format).binary(bytes, name)
     end
   end
 end
 
 require_relative "binary/elf"
 require_relative "binary/macho"
-require_relative "binary/objdump"
 require_relative "binary/pe"
-require_relative "binary/readers"

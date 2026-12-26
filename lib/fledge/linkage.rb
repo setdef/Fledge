@@ -161,8 +161,6 @@ module Fledge
     #          (Config::Linux#system_libraries); on Android, those the
     #          app's host adds through its own Gradle dependencies
     #          (Config::Phone#host_libraries).
-    # [readers] The tools that read compiled files here
-    #           (Fledge::Binary::Readers).
     # [visual_c_runtime] How the app comes by Microsoft's Visual C++
     #                    runtime (Config::Windows#visual_c_runtime), or
     #                    +nil+ for not at all: with a way chosen, a DLL of
@@ -173,7 +171,7 @@ module Fledge
     #           (Config::Libraries): a need of one, by any
     #           path, is no gem's problem, since Fledge::ShippedLibraries
     #           copies it in and makes the file load the copy.
-    def initialize(os:, cpu: nil, provided: [], system: [], readers: Binary::Readers.local(os), visual_c_runtime: nil, shipped: [])
+    def initialize(os:, cpu: nil, provided: [], system: [], visual_c_runtime: nil, shipped: [])
       @system = SYSTEM_LIBRARIES.fetch(os)
       @shipped = (os == "darwin") ? shipped : []
       @cpu = cpu
@@ -182,7 +180,6 @@ module Fledge
       @provided = provided
       @declared = system
       @needed = [] # : Array[String]
-      @readers = readers
       @visual_c_runtime = visual_c_runtime
       @visual_c = [] # : Array[String]
       @libraries = {} # : Hash[String, Array[String]]
@@ -290,7 +287,7 @@ module Fledge
     # loader and for the app's processor, read.
     private def loadable(files)
       found = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == Binary::LOADED_BY.fetch(@os) }
-      Binary.parse(found, readers: @readers).select { |_, binary| native?(binary) }
+      Binary.parse(found).select { |_, binary| native?(binary) }
     end
 
     # +binaries+, with each file of +beside+ that one of them loads, and

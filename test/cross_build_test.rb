@@ -215,7 +215,7 @@ class CrossBuildTest < Minitest::Test
     assert_empty @server.requests
   end
 
-  # Fledge reads a Mac's compiled files with a Mac's own tool.
+  # Fledge changes a Mac's compiled files with a Mac's own tools.
   def test_a_gem_with_compiled_files_for_a_mac_is_named_on_linux
     built = FakeGem.build(@gems, "built", "1.0.0", platform: "arm64-darwin", files: { "lib/built.bundle" => Binaries.macho(needed: []) })
     root = project(dependencies: { "built" => ">= 0" }, locked: [built])
@@ -224,8 +224,8 @@ class CrossBuildTest < Minitest::Test
     _, err, status = cross(root, "arm64-darwin")
 
     assert_equal 1, status
-    assert_includes err, "  built 1.0.0 (arm64-darwin) holds compiled files for macOS, which fledge build can't check yet on " \
-      "another system.\n"
+    assert_includes err, "  built 1.0.0 (arm64-darwin) holds compiled files for macOS, which fledge build can't ship from " \
+      "another system yet.\n"
     assert_includes err, "Build the app on an arm64-darwin computer.\n"
     refute_includes err, "add-platform"
   end

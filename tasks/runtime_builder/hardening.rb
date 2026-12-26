@@ -16,8 +16,8 @@ class RuntimeBuilder
   # A program that lacks one is refused before the runtime is archived,
   # whatever the compiler's own defaults were: Fledge asks for each
   # protection (COMPILE, LINK), and then reads the built file for it
-  # (#missing), with the readers the license audit reads the same file
-  # with (Fledge::Binary::Readers), so a change of the build image's
+  # (#missing), with the tools of
+  # RuntimeBuilder::Readers, so a change of the build image's
   # compiler cannot drop one unseen.
   #
   # A protection a platform's C library or object format does not have
@@ -76,7 +76,7 @@ class RuntimeBuilder
     attr_reader :kind
 
     # +kind+ is :glibc, :musl, :darwin, or :windows; +readers+ the
-    # Fledge::Binary::Readers that read this kind's files.
+    # RuntimeBuilder::Readers that read this kind's files.
     def initialize(kind:, readers:)
       raise ArgumentError, "no hardening of #{kind}" unless REQUIRED.key?(kind)
 

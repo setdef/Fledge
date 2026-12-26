@@ -51,7 +51,7 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   shipped = Fledge::ShippedLibraries.new(["libSDL3.0.dylib"], files:, platform: Fledge::Platform.local, readers:)
+  #   shipped = Fledge::ShippedLibraries.new(["libSDL3.0.dylib"], files:, platform: Fledge::Platform.local)
   #   shipped.sources # => { "libSDL3.0.dylib" => "/opt/homebrew/Cellar/sdl3/3.2.26/lib/libSDL3.0.dylib" }
   #   shipped.changes # => { "lib/ruby/gems/4.1.0+5/gems/gosu-1.5.0/lib/gosu-ffi.bundle" => [["@rpath/libSDL3.0.dylib", "@loader_path/..."]] }
   #--
@@ -76,14 +76,12 @@ module Fledge
     # [run_paths] The Fledge::RunPaths that cleans the copies.
     # [platform] The Fledge::Platform the app is for: its processor and
     #            its oldest macOS.
-    # [readers] The tools that read compiled files (Fledge::Binary::Readers).
     # [provided] The file names of the libraries the runtime ships.
     # [root] The folder that stands for this computer's root, where
     #        absolute paths are looked up: <tt>/</tt> but in a test.
-    def initialize(names, files:, platform:, readers:, originals: files, run_paths: RunPaths.new(readers:, os: platform.os), provided: [], root: "/")
+    def initialize(names, files:, platform:, originals: files, run_paths: RunPaths.new(os: platform.os), provided: [], root: "/")
       @names = names
       @platform = platform
-      @readers = readers
       @provided = provided.map(&:downcase)
       @root = root
       @files = files
@@ -141,7 +139,7 @@ module Fledge
     # app), one sentence each, or none: the reachability check of
     # Fledge::Linkage::Dyld, judging the files as the app holds them.
     def unreached(files)
-      binaries = Binary.parse(files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }, readers: @readers)
+      binaries = Binary.parse(files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho })
       dyld = Linkage::Dyld.new(binaries)
       binaries.flat_map do |path, binary|
         shipped_needs(binary).filter_map do |need|
@@ -156,7 +154,7 @@ module Fledge
     # The gems' Mach-O files for the app's processor, by path.
     private def gem_binaries
       machos = @originals.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }
-      Binary.parse(machos, readers: @readers).select { |_, binary| binary.for?(@platform.cpu) }
+      Binary.parse(machos).select { |_, binary| binary.for?(@platform.cpu) }
     end
 
     # Finds each listed library the gems' files need, and each library
@@ -187,7 +185,7 @@ module Fledge
     # Reads the library at +source+, ships it as +name+ when it suits
     # the app, and returns it.
     private def ship(name, source)
-      binary = Binary.parse({ source => File.binread(host(source)) }, readers: @readers).fetch(source)
+      binary = Binary.parse({ source => File.binread(host(source)) }).fetch(source)
       floor = @platform.macos_minimum.to_s
       if !binary.for?(@platform.cpu)
         arch = (@platform.cpu == "aarch64") ? "arm64" : @platform.cpu

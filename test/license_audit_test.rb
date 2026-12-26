@@ -28,7 +28,6 @@ class LicenseAuditTest < Minitest::Test
   OUTFIT = { "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash") }.freeze
 
   def setup
-    TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit")
     @pins = Dir.mktmpdir("license-audit-pins")
     write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2], payload: "GCC: (Ubuntu 13.3.0)"))
@@ -284,7 +283,7 @@ class LicenseAuditTest < Minitest::Test
     write("tools/nsis/Stubs/lzma_solid-x86-unicode", Binaries.pe(needed: %w[KERNEL32.dll]))
     write("tools/nsis/Stubs/bzip2_solid-x86-unicode", Binaries.pe(needed: %w[KERNEL32.dll]))
     write("notices/sources/nsis/nsis-src.tar.bz2", "NSIS's source")
-    found = LicenseAudit.new(platform: "x64-mingw-ucrt", sources: @sources, tree: @tree, fledge: "0.0.0", readers: TestReaders.all).call
+    found = LicenseAudit.new(platform: "x64-mingw-ucrt", sources: @sources, tree: @tree, fledge: "0.0.0").call
       .violations.select { |violation| violation.rule == "policy" }.map(&:to_s)
 
     assert_equal [
@@ -425,14 +424,12 @@ class LicenseAuditTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
         File.binwrite(File.join(tree, path), bytes)
       end
-      LicenseAudit.new(platform: "arm64-darwin", tree:, fledge: "0.0.0", readers: TestReaders.all).call
+      LicenseAudit.new(platform: "arm64-darwin", tree:, fledge: "0.0.0").call
         .violations.select { |violation| violation.rule == "macos-floor" }.map(&:to_s)
     end
   end
 
   def test_refuses_a_mach_o_that_needs_a_newer_macos_than_the_floor
-    TestReaders.need(self, :macho)
-
     assert_empty macos_floors({ "launcher" => Binaries.macho, "bin/ruby" => Binaries.macho })
     assert_empty macos_floors({ "launcher" => Binaries.macho(minos: "15.0") }), "a file built for a macOS below the floor"
     %w[launcher bin/ruby lib/ruby/4.1.0+5/arm64-darwin23/a.bundle].each do |path|
@@ -442,15 +439,12 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_refuses_a_mach_o_that_names_no_macos_at_all
-    TestReaders.need(self, :macho)
-
     assert_equal ["macos-floor: launcher: names no macOS it runs on, and Fledge's macOS apps run on macOS 26.0 and later"],
       macos_floors({ "launcher" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], platform: "ios") })
   end
 
   def test_reads_the_libraries_elf_pe_and_mach_o_files_need
-    TestReaders.need(self, :elf, :macho, :pe)
-    audit = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0", readers: TestReaders.all)
+    audit = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0")
     found = audit.compiled({
       "a.so" => Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2]),
       "b.dll" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll],
@@ -469,17 +463,6 @@ class LicenseAuditTest < Minitest::Test
     assert_equal [:macho, %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib]], [found.fetch("c.bundle").format, found.fetch("c.bundle").needed]
     assert_equal :archive, found.fetch("d.a").format
     refute found.key?("e.rb")
-  end
-
-  # Compiled code of a format no tool on the computer reads is still
-  # compiled code: the audit says so, and fails, rather than pass it.
-  def test_compiled_code_no_tool_here_reads_fails_the_audit
-    readers = Fledge::Binary::Readers.new(commands: TestReaders.all.commands.slice(:elf), install: "Set FLEDGE_LLVM.")
-    write("lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/stray.bundle", Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
-
-    report = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0", readers:).call
-
-    assert_includes rules(report), ["unreadable", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/stray.bundle"]
   end
 
   def test_writes_an_spdx_sbom_that_accounts_for_every_file_and_link

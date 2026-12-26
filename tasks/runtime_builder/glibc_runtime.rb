@@ -19,17 +19,17 @@ class RuntimeBuilder
     def finish(stage)
       super
       floor = @builder.linux_floor.glibc
-      late = GlibcRuntime.above_floor(GlibcRuntime.needing_glibc(stage, readers: Fledge::Binary::Readers.local("linux")), floor)
+      late = GlibcRuntime.above_floor(GlibcRuntime.needing_glibc(stage), floor)
       raise "these need a glibc newer than #{floor}, the floor of apps on #{@builder.top}: #{late.join(', ')}" unless late.empty?
     end
 
     # The glibc that each ELF file in +folder+ needs, by the file's path
     # in it: the newest GLIBC_ symbol version it references, as
     # Fledge::NativeBuild::Floors reads a compiled gem's. A file that
-    # references none, or that +readers+ can't read, is left out.
-    def self.needing_glibc(folder, readers:)
+    # references none is left out.
+    def self.needing_glibc(folder)
       files = Dir.glob("**/*", base: folder).sort.map { |path| File.join(folder, path) }
-      Fledge::Binary.read(files, readers:).filter_map { |path, binary| [path.delete_prefix("#{folder}/"), binary.glibc_minimum] if binary.glibc_minimum }.to_h
+      Fledge::Binary.read(files).filter_map { |path, binary| [path.delete_prefix("#{folder}/"), binary.glibc_minimum] if binary.glibc_minimum }.to_h
     end
 
     # Each file of +needing+ (GlibcRuntime.needing_glibc) that needs a

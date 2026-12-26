@@ -26,7 +26,6 @@ class LicenseAuditOutfitIOSTest < Minitest::Test
   NAMESPACE = "https://github.com/outfit-rb/builds/spdx/ruby-ios-test"
 
   def setup
-    TestReaders.need(self, :macho)
     @tree = Dir.mktmpdir("license-audit-outfit-ios")
     @outfit = outfit_files
     @outfit.each { |path, bytes| write(path, bytes) }

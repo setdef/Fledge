@@ -5,14 +5,10 @@ require_relative "support/binaries"
 
 # That Fledge::RunPaths touches only the files an app's system loads, as
 # Fledge::Linkage judges only those: a gem for another system's file ships
-# byte for byte, and no tool needs to read it. Every test here gives the
-# cleaner readers that read nothing, so that it fails on any computer,
-# whatever tools it has, when a file of another format is read or edited.
+# byte for byte, and nothing reads it.
 class RunPathsSystemsTest < Minitest::Test
-  NO_READERS = Fledge::Binary::Readers.new(commands: {}, install: "No tool reads anything here.")
-
   def cleaner(os)
-    Fledge::RunPaths.new(readers: NO_READERS, os:)
+    Fledge::RunPaths.new(os:)
   end
 
   def entries(files)

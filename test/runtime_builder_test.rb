@@ -184,7 +184,6 @@ class RuntimeBuilderTest < Minitest::Test
   # launcher and bin/ruby, and a ruby of Outfit's, whose notices and SBOM
   # the stage keeps. Returns the sources.yml that pins them.
   def linux_stage(root, folder)
-    TestReaders.need(self, :elf)
     {
       "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "GCC: ("),
       "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "GCC: ( ruby: could not run "),
@@ -351,7 +350,6 @@ class RuntimeBuilderTest < Minitest::Test
   # floor, the programs the builder compiles as much as the Ruby's own
   # extensions, so a build machine's newer glibc cannot raise it unseen.
   def test_a_glibc_runtime_names_each_file_that_needs_a_newer_glibc_than_its_floor
-    TestReaders.need(self, :elf)
     Dir.mktmpdir do |stage|
       {
         "launcher" => Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]),
@@ -365,7 +363,7 @@ class RuntimeBuilderTest < Minitest::Test
         File.binwrite(File.join(stage, path), bytes)
       end
 
-      needing = RuntimeBuilder::GlibcRuntime.needing_glibc(stage, readers: TestReaders.all)
+      needing = RuntimeBuilder::GlibcRuntime.needing_glibc(stage)
 
       assert_equal({ "bin/ruby" => "2.34", "launcher" => "2.34", "lib/ruby/4.1.0+5/x86_64-linux/socket.so" => "2.41" }, needing)
       assert_equal ["bin/ruby (2.34)", "launcher (2.34)", "lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],

@@ -109,7 +109,7 @@ module Fledge
       @project_folders = {} # : Hash[PathGem, GemFolder]
       @libraries = {} # : Hash[locked_gem, Array[String]]
       @packages = {} # : Hash[locked_gem, uncompiled]
-      @run_paths = RunPaths.new(readers: Binary::Readers.local(Platform.local.os), os: Platform.local.os)
+      @run_paths = RunPaths.new(os: Platform.local.os)
     end
 
     # What the app's +app+ folder holds in place of the project's own
@@ -184,7 +184,7 @@ module Fledge
       bundler = locked_bundler(runtime, running)
       @bundler = bundler&.version
       @desktop = !platform.is_a?(MobilePlatform)
-      @run_paths = RunPaths.new(readers: Binary::Readers.local(platform.os), os: platform.os) unless platform.is_a?(MobilePlatform)
+      @run_paths = RunPaths.new(os: platform.os) unless platform.is_a?(MobilePlatform)
       locked = @bundle.gems_for(platform, ruby_version: runtime.ruby_version, patchlevel: runtime.patchlevel, bundler: @bundler || running,
         arch: runtime.arch) { |gem| required_ruby(gem) }
         .reject { |gem| !gem.is_a?(PathGem) && runtime.gems.include?(gem.full_name) }
@@ -468,8 +468,7 @@ module Fledge
     # later.
     private def desktop_problems(packages, platform, runtime)
       way = @app.config.visual_c_runtime if platform.windows?
-      readers = Binary::Readers.local(platform.os)
-      linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
+      linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os),
         visual_c_runtime: way, shipped: @app.config.shipped_libraries(platform.os))
       found = packages.flat_map do |gem, package|
         files = package.gem_files
@@ -478,7 +477,7 @@ module Fledge
         @libraries[gem] = linkage.libraries(gem.to_s)
         refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *problems])
       end
-      redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
+      redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32)
       @visual_c_entries = redistributable.entries(runtime.bin_dir)
       @shipped_dlls = redistributable.sources
       @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
@@ -528,7 +527,7 @@ module Fledge
       return nil if names.empty?
 
       @shipping = ShippedLibraries::AppFiles.new(names, entries:, originals:, platform:, provided: runtime.libraries,
-        readers: Binary::Readers.local(platform.os), run_paths: @run_paths)
+        run_paths: @run_paths)
     end
 
     # What keeps each gem from running on a phone: the Ruby it asks for,

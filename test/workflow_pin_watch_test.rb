@@ -47,8 +47,8 @@ class WorkflowPinWatchTest < Minitest::Test
   end
 
   # mise gives a variable that names a tool's folder only once the tool
-  # is installed, and the move's checks read a Mac's ruby with the LLVM
-  # that FLEDGE_LLVM names (tasks/pin_check.rb). The script installs every
+  # is installed, such as FLEDGE_LLVM, which the move's gate reads. The
+  # script installs every
   # tool when it names none, and test/workflow_mise_install_test.rb puts
   # the step that takes their environment right after it.
   def test_the_watch_installs_every_tool_before_it_takes_their_environment

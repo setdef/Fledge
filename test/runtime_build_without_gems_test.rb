@@ -12,17 +12,17 @@ require "rbconfig"
 # what RuntimeBuilder loads and runs may need nothing but Ruby's standard
 # library. A child Ruby with gems disabled reads a compiled file the ways
 # a runtime's build does: its license audit and glibc floor through
-# Fledge::Binary (Binary::Elf, Binary::Pe, Binary::Objdump), and, on a
+# Fledge::Binary (Binary::Elf, Binary::Pe, Binary::Macho), and, on a
 # computer whose builds have the tool, its hardening check through the
-# tools that Fledge::Binary::Readers names (RuntimeBuilder::Hardening).
+# tools that RuntimeBuilder::Readers names (RuntimeBuilder::Hardening).
 class RuntimeBuildWithoutGemsTest < Minitest::Test
   BUILD = <<~RUBY
     require "./tasks/runtime_builder"
     format, path, hardens = ARGV
-    readers = LicenseAudit.readers
-    require "elftools" if format == "elf"
-    read = Fledge::Binary.read([path], readers:).fetch(path)
-    RuntimeBuilder::GlibcRuntime.needing_glibc(File.dirname(path), readers:) if format == "elf"
+    ReaderGems::LoadPath.new.add
+    readers = RuntimeBuilder::Readers.default
+    read = Fledge::Binary.read([path]).fetch(path)
+    RuntimeBuilder::GlibcRuntime.needing_glibc(File.dirname(path)) if format == "elf"
     kind = { "elf" => :glibc, "macho" => :darwin, "pe" => :windows }.fetch(format)
     RuntimeBuilder::Hardening.new(kind:, readers:).missing(path) if hardens == "true"
     print read.format
@@ -75,10 +75,7 @@ class RuntimeBuildWithoutGemsTest < Minitest::Test
     builds(:elf, Binaries.elf(needed: %w[libc.so.6]))
   end
 
-  # Fledge reads Mach-O with a tool, so a computer with none reads none.
   def test_a_mach_o_file_is_read_with_no_gems
-    skip "no tool on this computer reads Mach-O files" unless tool_here?(:macho)
-
     builds(:macho, Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
   end
 

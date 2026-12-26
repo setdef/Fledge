@@ -319,7 +319,7 @@ module Fledge
       # The rest is Gradle's to build.
       private def finish(project)
         judged = @judged || [] # : Array[[String, String, String, String]]
-        checker = AndroidLinkage.new(readers:, host: @app.config.android&.host_libraries || [])
+        checker = AndroidLinkage.new(host: @app.config.android&.host_libraries || [])
         linkage = judged.empty? ? [] : checker.problems(project, judged) # : Array[String]
         found = [*packaging_problem(project), *linkage, *checker.zipped(project, ruby_root(project), @gem_folders), *checker.unused]
         return if found.empty?
@@ -353,13 +353,6 @@ module Fledge
       private def runtime_extensions?(project)
         links = File.join(ruby_root(project), AndroidLibraries::LINKS)
         File.file?(links) && File.foreach(links).any? { |line| line.split("\t")[1].to_s.start_with?("#{RUNTIME_EXTENSION}.") }
-      end
-
-      # The tools that read the app's libraries: the NDK's, or, for a
-      # build with no NDK, as in a test, this computer's own.
-      private def readers
-        ndk = @built&.ndk
-        ndk ? Binary::Readers.llvm(ndk.bin) : Binary::Readers.local(Platform.local.os)
       end
     end
   end

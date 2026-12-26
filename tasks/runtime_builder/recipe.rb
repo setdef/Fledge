@@ -40,11 +40,10 @@ class RuntimeBuilder
       Hardening.new(kind:, readers:).check(programs(stage))
     end
 
-    # The tools the license audit reads the runtime's compiled files with
-    # (LicenseAudit.readers): the building computer's own, or LLVM's in
-    # FLEDGE_LLVM.
+    # The tools Hardening reads the programs with: the building computer's
+    # own, or LLVM's in FLEDGE_LLVM.
     def readers
-      LicenseAudit.readers
+      Readers.default
     end
   end
 end

@@ -14,7 +14,6 @@ class RunPathsTest < Minitest::Test
   LINUX = Fledge::Platform.find("x86_64-linux")
 
   def setup
-    TestReaders.need(self, :elf)
     @dir = Dir.mktmpdir
   end
 
@@ -23,7 +22,7 @@ class RunPathsTest < Minitest::Test
   end
 
   def cleaner
-    RunPaths.new(readers: TestReaders.all, os: "linux")
+    RunPaths.new(os: "linux")
   end
 
   def entries(files)
@@ -34,7 +33,7 @@ class RunPathsTest < Minitest::Test
   # reads them.
   def run_paths(entries)
     files = entries.to_h { |entry| [entry.path, entry.content.to_s] }
-    Fledge::Binary.parse(files, readers: TestReaders.all).transform_values(&:rpaths)
+    Fledge::Binary.parse(files).transform_values(&:rpaths)
   end
 
   def test_an_absolute_run_path_goes_and_one_relative_to_the_file_stays
@@ -64,7 +63,7 @@ class RunPathsTest < Minitest::Test
     cleaned = cleaner.relative(entries("lib/a.so" => Binaries.elf(needed: ["libc.so.6"], runpath: "/opt/xml/lib:${ORIGIN}/../lib")))
     files = cleaned.to_h { |entry| [entry.path, entry.content.to_s] }
 
-    assert_equal %w[libc.so.6], Fledge::Binary.parse(files, readers: TestReaders.all).fetch("lib/a.so").needed
+    assert_equal %w[libc.so.6], Fledge::Binary.parse(files).fetch("lib/a.so").needed
     assert_equal 0o644, cleaned.first.mode
   end
 
@@ -107,7 +106,7 @@ class RunPathsTest < Minitest::Test
     run_paths = cleaner
     cleaned = run_paths.clean("lib/a.so" => content, "lib/b.so" => content, "lib/a.rb" => "puts 1\n")
 
-    assert_equal ["${ORIGIN}/../lib"], Fledge::Binary.parse(cleaned.slice("lib/a.so"), readers: TestReaders.all).fetch("lib/a.so").rpaths
+    assert_equal ["${ORIGIN}/../lib"], Fledge::Binary.parse(cleaned.slice("lib/a.so")).fetch("lib/a.so").rpaths
     assert_same cleaned.fetch("lib/a.so"), cleaned.fetch("lib/b.so"), "a file's bytes are edited once, whichever path asks"
     assert_equal "puts 1\n", cleaned.fetch("lib/a.rb")
     assert_equal ["/opt/xml/lib"], run_paths.removed(content)

@@ -25,9 +25,8 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   readers = Fledge::Binary::Readers.local("darwin")
     #   files = Fledge::ShippedLibraries::AppFiles.new(["libSDL3.0.dylib"], entries:, originals: entries,
-    #     platform: Fledge::Platform.find("arm64-darwin"), provided: [], readers:, run_paths: Fledge::RunPaths.new(readers:, os: "darwin"))
+    #     platform: Fledge::Platform.find("arm64-darwin"), provided: [], run_paths: Fledge::RunPaths.new(os: "darwin"))
     #   files.problems                  # => []
     #   files.entries("Game").last.path # => "lib/shipped/libSDL3.0.dylib"
     #--
@@ -41,11 +40,11 @@ module Fledge
       # A plan to ship the libraries +names+ for +platform+, over the
       # gems' files +entries+, which are +originals+ as +run_paths+
       # (a Fledge::RunPaths) cleaned them, with what the runtime
-      # +provided+, reading compiled files with +readers+.
-      def initialize(names, entries:, originals:, platform:, provided:, readers:, run_paths:)
+      # +provided+.
+      def initialize(names, entries:, originals:, platform:, provided:, run_paths:)
         @entries = entries
         @held = held(entries)
-        @plan = ShippedLibraries.new(names, files: @held, originals: held(originals), run_paths:, platform:, provided:, readers:)
+        @plan = ShippedLibraries.new(names, files: @held, originals: held(originals), run_paths:, platform:, provided:)
         @sources = @plan.sources
       end
 

@@ -33,7 +33,7 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   runtime = Fledge::VisualCRuntime.new(["MSVCP140.dll"], folder: 'C:\Windows\System32', readers:)
+  #   runtime = Fledge::VisualCRuntime.new(["MSVCP140.dll"], folder: 'C:\Windows\System32')
   #   runtime.entries("ruby/bin").map(&:path)
   #   # => ["ruby/bin/msvcp140.dll", "ruby/bin/vcruntime140.dll", ...]
   #--
@@ -48,11 +48,10 @@ module Fledge
     end
 
     # Finds +names+, the runtime's DLLs the gems need, in +folder+,
-    # reading each with +readers+ (Fledge::Binary::Readers) for the
+    # reading each for the
     # runtime's DLLs it needs.
-    def initialize(names, folder:, readers:)
+    def initialize(names, folder:)
       @folder = folder
-      @readers = readers
       @found = {} # : Hash[String, String]
       @missing = [] # : Array[String]
       gather(names)
@@ -92,7 +91,7 @@ module Fledge
 
         content = File.binread(File.join(@folder, file))
         @found[file] = content
-        queue.concat(Binary.parse({ file => content }, readers: @readers).fetch(file).needed.grep(Linkage::VISUAL_C_RUNTIME))
+        queue.concat(Binary.parse({ file => content }).fetch(file).needed.grep(Linkage::VISUAL_C_RUNTIME))
       end
     end
   end

@@ -84,8 +84,7 @@ jobs:
 
       # Every tool, before mise-action takes their environment: mise gives a
       # variable that names a tool's folder, such as FLEDGE_LLVM, only once
-      # the tool is installed, and pin_check.rb reads a Mac's and an
-      # iPhone's ruby with the LLVM that it names.
+      # the tool is installed.
       - name: Install the tools mise.toml pins
         run: .github/scripts/mise-install.sh
 

@@ -159,6 +159,24 @@ Some gems carry a C library's source and compile it, as `sqlite3` does with SQLi
 
 Such a gem's build can need a tool that you have to install. `sqlite3`'s stops without `pkg-config`, which you install on a Mac with `brew install pkgconf`, and on Debian and Ubuntu with `sudo apt-get install pkgconf`. fledge has `pkg-config` find the libraries that the gem built, and none of your computer's, which no phone can load.
 
+### A gem that calls what iOS doesn't have
+
+iOS doesn't let an app start another program, so C code can't call `system()` there, among other functions. A gem whose C code calls one doesn't compile, and fledge says which it called:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge ios project
+fledge ios project: compiling census 1.0.0's extension extconf.rb for ios-arm64 failed; the tools' output is above
+fledge ios project: It calls system, which iOS doesn't have. If the gem has a build option that leaves that code out, set it with fledge bundle config set --local build.GEM, and run this again. Otherwise leave the gem out of the app's ios build, with platforms: in the Gemfile, or ask its author to support iOS.
+```
+<!-- SPDX-SnippetEnd -->
+
+Look for the option in the gem's documentation. A build option holds for the project's desktop builds too.
+
 ## The main thread
 
 On a phone, the app's Ruby runs on the process's main thread, as `ruby main.rb` runs on a desktop, whatever `kind` says. That is the thread UIKit and Android's views call back on, so a program that drives the platform's widgets can answer them. It also means a program that holds the main thread freezes its screen, as a native app does:

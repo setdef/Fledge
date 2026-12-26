@@ -7,13 +7,19 @@ module Fledge
 
       NO_SHELL: String
 
+      # Clang's words for a call that iOS's headers mark as unavailable.
+      UNAVAILABLE: Regexp
+
       def initialize: (log: CLI::_Output, env: Runtimes::_Env, host: Platform) -> void
 
       def clean_env: () -> Hash[String, String?]
 
       def call: (Hash[String, String?] env, *String command, what: String, ?chdir: String?) -> void
 
-      private def failed: (Hash[String, String?] env, String what) -> String
+      private def failed: (Hash[String, String?] env, String what, Array[String] lacking) -> String
+
+      # What says that iOS has none of the functions +names+, and what to do.
+      private def unavailable: (Array[String] names) -> String
 
       private def shell?: (Hash[String, String?] env) -> bool
     end

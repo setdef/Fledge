@@ -15,6 +15,25 @@ class MobileRunnerTest < Minitest::Test
     assert_raises(Fledge::Error) { runner.call({ "PATH" => path }, RbConfig.ruby, "-e", "exit 1", what: "compiling tally") }.message
   end
 
+  # A gem's build prints hundreds of lines, so the message has what it calls
+  # that iOS lacks, in the words clang has for it, once for each.
+  def test_a_build_that_calls_what_ios_does_not_have_is_told_what_and_what_to_do
+    said = [
+      "shell.c:9:1: error: 'system' is unavailable: not available on iOS",
+      "a.c:2:2: error: 'fork' is unavailable: not available on iOS",
+      "b.c:3:3: error: 'system' is unavailable: not available on iOS",
+      "\xFF".b,
+]
+    runner = Fledge::MobileExtensions::Runner.new(log: StringIO.new, env: {}, host: Fledge::Platform.find("arm64-darwin"))
+    message = -> (lines) { assert_raises(Fledge::Error) { runner.call({}, RbConfig.ruby, "-e", "puts ARGV; exit 1", *lines, what: "compiling tally") }.message }
+
+    assert_equal "compiling tally failed; the tools' output is above\nIt calls system and fork, which iOS doesn't have. If the gem has a build option that " \
+      "leaves that code out, set it with fledge bundle config set --local build.GEM, and run this again. Otherwise leave the gem out of the " \
+      "app's ios build, with platforms: in the Gemfile, or ask its author to support iOS.", message[said]
+    assert_includes message[said.first(1)], "\nIt calls system, which iOS doesn't have."
+    assert_equal "compiling tally failed; the tools' output is above", message[["a.c:1:1: error: 'x' undeclared"]]
+  end
+
   # A computer may have the NDK's make and no shell, which a gem's build
   # can need.
   def test_a_windows_computer_with_no_shell_is_told_what_needs_one_and_what_to_install

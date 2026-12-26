@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A gem's build for iOS or Android can run `pkg-config` on a library that it built, as `sqlite3`'s does, and still finds none of your computer's libraries with it. The build stopped before, asking for `pkg-config`.
 - An iPhone and iPad app can have the `sqlite3` gem, which compiles for iOS with nothing to set. The app gets the gem's SQLite, not iOS's ([A gem that builds a C library](docs/how-to/phones.md#a-gem-that-builds-a-c-library)).
 
+### Changed
+
+- When a gem doesn't compile for iOS because it calls a function that iOS doesn't have, such as `system()`, fledge names the function and says what you can do ([A gem that calls what iOS doesn't have](docs/how-to/phones.md#a-gem-that-calls-what-ios-doesnt-have)).
+
 ## [0.34.0] - 2026-12-26
 
 ### Added

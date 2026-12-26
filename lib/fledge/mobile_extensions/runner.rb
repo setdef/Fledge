@@ -13,7 +13,9 @@ module Fledge
     #
     # On a Windows computer with no +sh+, a failure also says what needs
     # one and what to install: the NDK's +make+ runs a recipe without a
-    # shell only when it is a plain program and arguments.
+    # shell only when it is a plain program and arguments. A failure over a
+    # function that iOS doesn't have names it, since the compiler's line is
+    # among hundreds.
     #
     # It also knows the environment every such command starts from: the
     # developer's own, less the variables of this computer's toolchain
@@ -38,6 +40,9 @@ module Fledge
       NO_SHELL = "This computer has no sh on its PATH. A build that runs a shell command needs one, as does a build in a " \
         "folder with a space in its name. Install Git for Windows or MSYS2, add its usr\\bin folder to PATH, and build again."
 
+      # Clang's words for a call that iOS's headers mark as unavailable.
+      UNAVAILABLE = /error: '([^']+)' is unavailable: (?:not available on|obsoleted in) iOS/
+
       # Creates the runner.
       #
       # [log] Where the tools' output goes, such as <tt>$stderr</tt>.
@@ -61,18 +66,31 @@ module Fledge
       # it fails, or naming the tool when it cannot be run.
       def call(env, *command, what:, chdir: nil)
         @log.puts "#{what[0]&.upcase}#{what[1..]}"
+        lacking = [] # : Array[String]
         status = Open3.popen2e(env, *command, chdir: chdir || Dir.pwd) do |_, output, thread|
-          output.each_line { |line| @log.puts line }
+          output.each_line do |line|
+            @log.puts line
+            lacking << Regexp.last_match(1).to_s if line.scrub =~ UNAVAILABLE
+          end
           thread.value
         end
-        raise Error, failed(env, what) unless status.success?
+        raise Error, failed(env, what, lacking.uniq) unless status.success?
       rescue SystemCallError => e
         raise Command.missing(command, e)
       end
 
-      # What says that the command +what+ describes failed, in +env+.
-      private def failed(env, what)
-        ["#{what} failed; the tools' output is above", (NO_SHELL if @host.windows? && !shell?(env))].compact.join("\n")
+      # What says that the command +what+ describes failed, in +env+, where a
+      # compiler named the functions +lacking+ that iOS doesn't have.
+      private def failed(env, what, lacking)
+        ["#{what} failed; the tools' output is above", (NO_SHELL if @host.windows? && !shell?(env)), (unavailable(lacking) unless lacking.empty?)].compact.join("\n")
+      end
+
+      # What says that iOS has none of the functions +names+, and what to do.
+      private def unavailable(names)
+        *most, last = names
+        "It calls #{[*(most.join(', ') unless most.empty?), last].join(' and ')}, which iOS doesn't have. If the gem has a build option that " \
+          "leaves that code out, set it with fledge bundle config set --local build.GEM, and run this again. Otherwise leave the gem " \
+          "out of the app's ios build, with platforms: in the Gemfile, or ask its author to support iOS."
       end
 
       # Whether a command run in +env+ finds a shell.

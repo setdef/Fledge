@@ -31,6 +31,8 @@ module Fledge
 
     def self.kit_name: (target platform, ?version: String, ?opt_in: bool) -> String
 
+    def self.makensis_name: (Platform computer, ?version: String) -> String
+
     def initialize: (?folder: String?, ?unchecked: bool, ?mirror: String?, ?cache_home: String?, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool, ?env: _Env) -> void
 
     def with: (opt_in: bool) -> Runtimes
@@ -45,6 +47,10 @@ module Fledge
     # The path of the file at +url+ with that SHA-256, a program a build
     # needs beyond its runtime, which +note+ describes.
     def tool: (String url, sha256: String, note: String) -> String
+
+    # The path of the file +name+ of this Fledge's release, a program a
+    # build needs beyond its runtime, which +note+ describes.
+    def companion: (String name, note: String) -> String
 
     def at_hand: (Platform platform) -> String?
 

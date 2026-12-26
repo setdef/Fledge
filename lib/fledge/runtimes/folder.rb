@@ -40,6 +40,17 @@ module Fledge
         @checked[name] ||= checked(name, path) { @release.kept_sums }
       end
 
+      # The file +name+ of Fledge's release, which +note+ describes, checked
+      # once, as a kit is.
+      def companion(name, note:)
+        path = File.join(@directory, name)
+        unless File.file?(path)
+          raise Error, "#{about} which has no #{name}: copy it there from Fledge's v#{VERSION} release (#{RELEASES_PAGE}/tag/v#{VERSION}). It is #{note}."
+        end
+
+        @checked[name] ||= checked(name, path) { @release.kit_sums }
+      end
+
       # The archive of Outfit's that +kit+ was tested with.
       def outfit(kit)
         path = File.join(@directory, kit.name)

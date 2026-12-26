@@ -594,6 +594,15 @@ nsis:
     url: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
     sha256: a8ffe024602d46b6d766f9e1ce30c324ad2a24daeacd3efc2642d436a0c157ac
 
+# SCons, NSIS's build tool, which builds makensis from the source above for
+# the Macs and Linux computers that build a Windows app
+# (tasks/runtime_builder/makensis.rb): the archive of its release's tag,
+# which Python runs as it is.
+scons:
+  version: 4.11.1
+  url: https://github.com/SCons/scons/archive/refs/tags/4.11.1.tar.gz
+  sha256: 9087b5068572e9e4d9347c987e3fa5ab0edf3fa84935f7ac5c0508792bb7a776
+
 # What the phones' builds use besides Outfit's rubies (the outfit pin
 # above), which both phones take whole (ADR 110): Fledge's embedding API is C that
 # a phone's runtime compiles beside Outfit's ruby, with Xcode's compilers

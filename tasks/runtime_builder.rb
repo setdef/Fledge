@@ -314,14 +314,26 @@ class RuntimeBuilder
   # +version+, by kind: the runtime archive Fledge::Runtimes joins, its
   # SPDX SBOM and NOTICES (the same files as the archive's notices/), for a
   # desktop runtime the source bundle of its LGPL libraries, named whether
-  # or not the runtime ships one (#published), and its kit (Kit), which a
-  # release publishes in place of the archive (.release_assets).
+  # or not the runtime ships one (#published), its kit (Kit), which a
+  # release publishes in place of the archive (.release_assets), and the
+  # makensis for the platform's computers, which no runtime holds
+  # (Makensis).
   def assets(version: Fledge::VERSION)
     archive = Fledge::Runtimes.file_name(platform, version:, opt_in: @opt_in)
     base = File.basename(archive, Fledge::Runtimes::EXTENSION)
     described = { runtime: archive, sbom: "#{base}.spdx.json", notices: "#{base}-NOTICES.txt" }
     described[:sources] = LicenseAudit::Notices.source_bundle(version, platform.name, opt_in: @opt_in) unless mobile?
-    described.merge(kit: Fledge::Runtimes.kit_name(platform, version:, opt_in: @opt_in))
+    described[:kit] = Fledge::Runtimes.kit_name(platform, version:, opt_in: @opt_in)
+    described[:makensis] = Fledge::Runtimes.makensis_name(platform, version:) if makensis?
+    described
+  end
+
+  # Whether a build of this runtime builds NSIS's compiler too, for
+  # computers of its platform (Makensis): with the platform's default
+  # runtime, on a Mac, and on musl Linux, whose program runs on glibc's
+  # too.
+  private def makensis?
+    !@opt_in && Makensis.builds_on?(platform)
   end
 
   # The #assets a build of this runtime at +version+ writes, its archive
@@ -394,12 +406,13 @@ class RuntimeBuilder
   end
 
   # Writes the release assets beside the archive: copies of the SBOM and
-  # NOTICES the runtime carries, and the LGPL source bundle.
+  # NOTICES the runtime carries, the LGPL source bundle, and makensis.
   private def publish(stage)
     FileUtils.cp(File.join(stage, "notices", "sbom.spdx.json"), File.join(@work, assets.fetch(:sbom)))
     FileUtils.cp(File.join(stage, "notices", "NOTICES.txt"), File.join(@work, assets.fetch(:notices)))
     bundle = source_bundle.write(@work, version: Fledge::VERSION, runtime: stage)
     puts "Wrote #{bundle}" if bundle
+    Makensis.new(builder: self, build_dir: File.join(build_dir, "makensis")).call(File.join(@work, assets.fetch(:makensis))) if makensis?
   end
 
   # The source of this runtime's components whose licenses ask for it
@@ -582,6 +595,7 @@ require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/outfit_musl"
 require_relative "runtime_builder/outfit_darwin"
 require_relative "runtime_builder/appimage_runtime"
+require_relative "runtime_builder/makensis"
 require_relative "runtime_builder/windows"
 require_relative "runtime_builder/mobile"
 require_relative "runtime_builder/ios"

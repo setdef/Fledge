@@ -8,7 +8,8 @@
 #                               here: a C toolchain for the launcher and
 #                               bin/ruby, binutils, whose readelf, strip,
 #                               and objdump the build and its license
-#                               audit run, and GNU tar
+#                               audit run, GNU tar, and the Python that
+#                               runs SCons, which builds makensis
 #   alpine-packages.sh appimage what builds AppImage's runtime
 #                               (RuntimeBuilder::AppImageRuntime), which
 #                               .github/scripts/linux-runtime.sh builds
@@ -52,7 +53,7 @@
 set -eu
 
 case "${1:?usage: alpine-packages.sh runtime|appimage|tests}" in
-  runtime) names="build-base gcc musl-dev binutils tar" ;;
+  runtime) names="build-base gcc musl-dev binutils tar python3" ;;
   appimage) names="build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
   tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc tzdata gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust rust-doc cargo clang22-libclang python3 uv nodejs npm" ;;
   *)

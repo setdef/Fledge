@@ -93,7 +93,7 @@ class ReleaseFilesTest < Minitest::Test
     in_folders do |runtimes, page, out|
       gathered = ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION)
 
-      assert_empty gathered.grep(/\Afledge-(?!runtime-|kit-|\d)/)
+      assert_empty gathered.grep(/\Afledge-(?!runtime-|kit-|makensis-|\d)/)
     end
   end
 

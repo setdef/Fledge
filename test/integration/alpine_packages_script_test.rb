@@ -34,8 +34,8 @@ class AlpinePackagesScriptTest < Minitest::Test
 
   # What builds a musl runtime: the compiler, and the tools the build and
   # its license audit run.
-  def test_the_runtime_role_installs_a_c_toolchain_binutils_and_tar
-    assert_equal %w[build-base gcc musl-dev binutils tar], asked("runtime").drop(2).map { |package| package.split("~").first }
+  def test_the_runtime_role_installs_a_c_toolchain_binutils_tar_and_python
+    assert_equal %w[build-base gcc musl-dev binutils tar python3], asked("runtime").drop(2).map { |package| package.split("~").first }
   end
 
   # The tests of a musl runtime link GMP in the phone tests, and run the

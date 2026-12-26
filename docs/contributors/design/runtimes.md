@@ -62,6 +62,29 @@ Options that lost:
 
 A runtime's build writes the runtime through the join, so the archive CI tests is one the join made. It writes the kit beside the runtime, and puts Outfit's archive there too, so `tmp/runtime` holds both parts, as `FLEDGE_RUNTIME_DIR` takes them. A run uploads the kit with the runtime, which tests and tasks read by its name, and a release publishes the kit alone. `RuntimeBuilder::Kit` writes the kit after the audit, by comparing the folder the audit judged with Outfit's archive laid out again, so a recipe that adds or changes a file has no list to add it to. It fails when the folder lacks a file of Outfit's, which the join would put back.
 
+## makensis for macOS and Linux
+
+A build of a Windows app on macOS or Linux writes the app's setup program with `makensis`, which NSIS releases for Windows alone ([Desktop apps](desktop-apps.md)). `RuntimeBuilder::Makensis` builds it from the source of the release that `sources.yml` pins, with SCons, NSIS's build tool, also pinned, and NSIS's default options. Another choice of options, such as longer strings, writes setup programs that the release's stubs misread.
+
+A release publishes three, `fledge-makensis-VERSION-PLATFORM.tar.gz`, each with its notices: `arm64-darwin`, and `x86_64-linux-musl` and `aarch64-linux-musl`, which link everything statically and run on glibc's Linux too. `Runtimes#companion` finds one as it finds a kit, from the folder, the cache, the mirror, or the release, checked against `SHA256SUMS`.
+
+It is no part of a runtime, and is built with the default runtime of its platform (`RuntimeBuilder#assets`), since that build runs where its compiler is, on a Mac and in Alpine. So CI needs neither another job nor another container for it, a run reuses it with the runtime it was built beside, and `RuntimeBuilder::Key` covers its inputs.
+
+On Linux, `makensis_iconv.c` stands before musl's `iconv_open`. makensis asks for `CP1252//TRANSLIT`, whose suffix is GNU's, and musl refuses the name, so makensis stops as it starts. The linker's `--wrap` puts the function there and leaves NSIS's source as released.
+
+The options weighed, against "nothing that the developer installs", ADR 112's driver that Fledge releases by itself, and what each costs a developer who never builds for Windows. For what was chosen, that developer downloads nothing. One who builds for Windows downloads less than 1 MB with each version of Fledge.
+
+Options that lost:
+
+- **In every Windows runtime's kit,** beside `makensis.exe`. A folder or a mirror would hold one file less, but a Windows leg would wait for the Mac's and both Linux legs, and nobody could build a Windows runtime on one computer. Every developer on Windows would download three programs that can't run there.
+- **In the runtimes of macOS and Linux.** Every developer there would download it, whether or not they build for Windows, and `--target` doesn't take the runtime of the computer that builds.
+- **One release of it apart from Fledge's,** pinned by SHA-256 in `lib/` as rcodesign is. The file would download once for many versions. A person, or another workflow that pushes to `trunk`, would publish it and then commit its SHA-256 at each move of NSIS, which ADR 112 took out of Fledge's own releases.
+- **Homebrew's, Debian's, or electron-builder's build.** None is for every computer, and Debian's and electron-builder's write other bytes ([#599](https://github.com/setdef/Fledge/issues/599)).
+- **Compiling it on the developer's computer,** which needs a C++ compiler, Python, and zlib's headers there.
+- **GNU libiconv in place of `makensis_iconv.c`.** It is under the LGPL, whose duties the release would take on for one name.
+- **A program for each C library on Linux.** Two builds and two files for what one program does.
+- **Compiling the files with a list of Fledge's,** without SCons. The list and NSIS's default options would be copies to keep, and the pin watch moves NSIS with nobody reading its build.
+
 ## Where AppImage's runtime comes from
 
 A Linux opt-in runtime's `tools/appimage-runtime` is AppImage's type 2 runtime. A default Linux runtime has neither it nor the sources that came with it, since it links libfuse, under the LGPL-2.1, which Outfit rules opt-in only (ADR 111). `licenses.yml` marks the program and each library linked into it `optin_only`, so the audit fails a default runtime that holds one. `LinuxRuntime` copies the program into the opt-in runtime alone, and `linux-runtime.sh` starts Alpine only to build that runtime. `RuntimeBuilder::AppImageRuntime` builds the program from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves.
@@ -135,7 +158,7 @@ The checks of apps built on a musl runtime run in the same image, through `.gith
 
 | Task | What it does |
 | - | - |
-| `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `aarch64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime` |
+| `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `aarch64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime`, and for a Mac's or musl Linux's, [makensis](#makensis-for-macos-and-linux) |
 | `rake runtime[PLATFORM,optin]` | builds PLATFORM's opt-in runtime into `tmp/runtime` |
 | `rake runtime:prove[PLATFORM]` | builds the default and opt-in runtimes and runs CI's checks of apps built from them; for a musl platform, the checks run in Alpine |
 

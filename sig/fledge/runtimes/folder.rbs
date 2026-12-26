@@ -14,6 +14,8 @@ module Fledge
 
       def kit_at_hand: (String name) -> String?
 
+      def companion: (String name, note: String) -> String
+
       def outfit: (RuntimeJoin::Kit kit) -> String
 
       def outfit_at_hand: (RuntimeJoin::Kit kit) -> String?

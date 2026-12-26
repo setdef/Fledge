@@ -54,6 +54,7 @@ runs:
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-NOTICES.txt
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-lgpl-sources.tar.gz
           tmp/runtime/fledge-kit-*-${{ inputs.platform }}.tar.gz
+          tmp/runtime/fledge-makensis-*-${{ inputs.platform }}.tar.gz
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-optin.tar.gz
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-optin.spdx.json
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-optin-NOTICES.txt

@@ -46,14 +46,22 @@ module Fledge
         parse(File.read(path), path) if File.file?(path)
       end
 
-      # The kit +name+, whose SHA-256 is +sha256+, in the cache.
-      def kit(name, sha256)
+      # The kit +name+, whose SHA-256 is +sha256+, in the cache. The log
+      # says it is downloading +as+.
+      def kit(name, sha256, as: name)
         cached = File.join(@cache, name)
         return cached if cached?(cached, sha256, "the v#{VERSION} release's #{SUMS}")
 
-        fetch(name, cached, sha256, "#{@releases}/v#{VERSION}", "the v#{VERSION} release's #{SUMS} lists") do |error|
+        fetch(name, cached, sha256, "#{@releases}/v#{VERSION}", "the v#{VERSION} release's #{SUMS} lists", as:) do |error|
           no_longer_available(name, error)
         end
+      end
+
+      # The file +name+ that the release publishes beside its kits, which
+      # +note+ describes, in the cache, checked as a kit is.
+      def companion(name, note:)
+        sha256 = sum(name) or raise Error, "The v#{VERSION} release's #{SUMS} lists no #{name}, which is #{note}."
+        kit(name, sha256, as: "#{name}, #{note},")
       end
 
       # The kit +name+ when the cache has it, as the release's SHA256SUMS on

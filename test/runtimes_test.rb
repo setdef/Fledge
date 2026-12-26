@@ -336,6 +336,57 @@ class RuntimesTest < Minitest::Test
       "Upgrade Fledge: its releases are listed at #{Fledge::Runtimes::RELEASES_PAGE}.", error.message
   end
 
+  COMPANION = "fledge-tool-#{Fledge::VERSION}-arm64-darwin.tar.gz".freeze
+
+  # Another file of Fledge's release is taken and checked as a kit is.
+  def test_a_file_of_the_release_is_downloaded_once_and_checked_by_its_sums
+    release = server("#{RELEASE}/#{COMPANION}" => [200, {}, TOOL], "#{RELEASE}/SHA256SUMS" => [200, {}, "#{TOOL_SHA256}  #{COMPANION}\n"])
+    log = StringIO.new
+
+    path = finder(releases: release.url("/r"), log:).companion(COMPANION, note: "a tool (2.0 MB)")
+
+    assert_equal [File.join(@cache, COMPANION), TOOL], [path, File.binread(path)]
+    assert_includes log.string, "Downloading #{COMPANION}, a tool (2.0 MB), from #{release.url(RELEASE)}\n"
+    assert_equal path, finder(releases: release.url("/r"), log:).companion(COMPANION, note: "a tool (2.0 MB)")
+    assert_equal 2, release.requests.size
+  end
+
+  def test_a_file_of_other_bytes_than_the_release_lists_is_refused
+    release = server("#{RELEASE}/#{COMPANION}" => [200, {}, "tampered"], "#{RELEASE}/SHA256SUMS" => [200, {}, "#{TOOL_SHA256}  #{COMPANION}\n"])
+
+    assert_raises(Fledge::Download::Mismatch) { finder(releases: release.url("/r")).companion(COMPANION, note: "a tool") }
+    refute_path_exists File.join(@cache, COMPANION)
+  end
+
+  def test_a_file_the_release_does_not_list_is_refused
+    release = server("#{RELEASE}/SHA256SUMS" => [200, {}, "#{TOOL_SHA256}  #{KIT}\n"])
+
+    error = assert_raises(Fledge::Error) { finder(releases: release.url("/r")).companion(COMPANION, note: "a tool") }
+
+    assert_equal "The v#{Fledge::VERSION} release's SHA256SUMS lists no #{COMPANION}, which is a tool.", error.message
+  end
+
+  def test_a_file_of_the_release_comes_from_the_directory_alone_when_one_is_set
+    error = assert_raises(Fledge::Error) { finder(folder: @folder).companion(COMPANION, note: "a tool") }
+    assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, which has no #{COMPANION}: copy it there from Fledge's v#{Fledge::VERSION} release " \
+      "(#{Fledge::Runtimes::RELEASES_PAGE}/tag/v#{Fledge::VERSION}). It is a tool.", error.message
+
+    File.binwrite(File.join(@folder, COMPANION), TOOL)
+    sums = File.join(@dir, "SHA256SUMS")
+    File.write(sums, "#{TOOL_SHA256}  #{COMPANION}\n")
+    assert_equal File.join(@folder, COMPANION), finder(folder: @folder, sums:).companion(COMPANION, note: "a tool")
+
+    File.write(sums, "#{'0' * 64}  #{COMPANION}\n")
+    error = assert_raises(Fledge::Error) { finder(folder: @folder, sums:).companion(COMPANION, note: "a tool") }
+    assert_includes error.message, "whose #{COMPANION} has SHA-256 #{TOOL_SHA256}"
+  end
+
+  def test_makensis_is_named_for_the_computers_it_runs_on
+    names = %w[arm64-darwin x86_64-linux x86_64-linux-musl aarch64-linux].map { |name| Fledge::Runtimes.makensis_name(Fledge::Platform.find(name), version: "1.2.3") }
+
+    assert_equal %w[arm64-darwin x86_64-linux-musl x86_64-linux-musl aarch64-linux-musl].map { |build| "fledge-makensis-1.2.3-#{build}.tar.gz" }, names
+  end
+
   # FLEDGE_RUNTIME_DIR is the only place looked, and what it holds must
   # match the pin.
   def test_a_program_in_the_directory_must_be_the_pinned_one

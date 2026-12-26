@@ -27,6 +27,7 @@ class RuntimeBuilder
       "build tasks" => %w[
         tasks/runtime_builder.rb
         tasks/runtime_builder/**/*.rb
+        tasks/runtime_builder/**/*.c
         tasks/license_audit.rb
         tasks/license_audit/**/*.rb
         tasks/download_cache.rb
@@ -52,6 +53,7 @@ class RuntimeBuilder
         lib/fledge/error.rb
         lib/fledge/command.rb
         lib/fledge/license_policy.rb
+        lib/fledge/makensis.rb
         lib/fledge/sbom.rb
         lib/fledge/binary.rb
         lib/fledge/binary/**/*.rb

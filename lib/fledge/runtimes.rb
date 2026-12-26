@@ -129,6 +129,29 @@ module Fledge
       "fledge-kit-#{version}-#{platform}#{'-optin' if opt_in}#{EXTENSION}"
     end
 
+    # The file name, in the release of +version+, of the makensis that runs
+    # on +computer+, a Mac's or a Linux computer's Fledge::Platform: NSIS's
+    # compiler, which makes a Windows app's setup program. Linux has one for
+    # each processor, which links musl statically, so it runs with any C
+    # library.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.makensis_name(Fledge::Platform.find("x86_64-linux"), version: "0.1.0")
+    #   # => "fledge-makensis-0.1.0-x86_64-linux-musl.tar.gz"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.makensis_name(computer, version: VERSION)
+      build = (computer.os == "linux") ? "#{computer.cpu}-linux-musl" : computer
+      "fledge-makensis-#{version}-#{build}#{EXTENSION}"
+    end
+
     # Creates the finder.
     #
     # [folder] A folder to take the parts of runtimes from, and nowhere
@@ -267,6 +290,27 @@ module Fledge
     #++
     def tool(url, sha256:, note:)
       source.tool(url, sha256:, note:)
+    end
+
+    # The path of the file +name+ of this Fledge's release: a program a
+    # build needs beyond its runtime, which +note+ describes to a person. It
+    # comes from where a kit does, and is checked as one is. Raises
+    # Fledge::Error when it cannot be found, downloaded, or checked.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.companion("fledge-makensis-0.1.0-arm64-darwin.tar.gz", note: "NSIS's compiler")
+    #   # => "/home/you/.cache/fledge/runtimes/fledge-makensis-0.1.0-arm64-darwin.tar.gz"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def companion(name, note:)
+      source.companion(name, note:)
     end
 
     # The path of the runtime archive for +platform+ when this computer has

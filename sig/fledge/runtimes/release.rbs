@@ -18,7 +18,9 @@ module Fledge
 
       def kept_sums: () -> Hash[String, String]?
 
-      def kit: (String name, String sha256) -> String
+      def kit: (String name, String sha256, ?as: String) -> String
+
+      def companion: (String name, note: String) -> String
 
       def kit_at_hand: (String name) -> String?
 

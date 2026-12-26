@@ -1,0 +1,14 @@
+module Fledge
+  # NSIS's compiler for a Mac or a Linux computer that builds a Windows
+  # app's setup program.
+  module Makensis
+    PROGRAM: String
+    NOTE: String
+    MOST: Integer
+    GUIDE: String
+
+    # The path of the makensis that runs on +computer+, fetched through
+    # +runtimes+ and unpacked into +work+.
+    def self.fetch: (Platform computer, runtimes: Runtimes, work: String) -> String
+  end
+end

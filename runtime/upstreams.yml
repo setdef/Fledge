@@ -454,6 +454,14 @@ watched:
     advisories:
       git: https://github.com/nsis-dev/nsis
       tag: v{digits}
+  # SCons' releases, whose tag's archive has no digest in GitHub's listing.
+  scons:
+    pins: [scons]
+    github: SCons/scons
+    tag: '\A(?<version>\d+\.\d+\.\d+)\z'
+    checksum: download
+    names: [SCons]
+    ships: false
   zlib:
     pins: [appimage-zlib]
     github: madler/zlib

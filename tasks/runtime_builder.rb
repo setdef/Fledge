@@ -345,8 +345,12 @@ class RuntimeBuilder
     every_published(version).map { |published| published.fetch(:runtime) }.sort
   end
 
+  # Kept for the process: each runtime's answer reads the license map and
+  # the pins anew, and a release's gathering asks several times over, which
+  # took test/release_files_test.rb over the limit of the check before a
+  # push on Windows.
   private_class_method def self.every_published(version)
-    [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
+    (@every_published ||= {})[version] ||= [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
       released(name).map { |builder| builder.published(version:) }
     end
   end

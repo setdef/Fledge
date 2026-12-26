@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** `fledge build --target` stops before it starts when `installers` lists an installer of the app's platform that this computer can't write, and says where to build it, where it wrote the app without that installer. A default installer is still left out, and the build says so.
 - `fledge build` names the gems it compiles, with the platform.
 - fledge writes a `.deb` itself, so a build no longer needs `dpkg-deb` or `gzip`, and the same app makes the same bytes on every computer. The package is compressed with gzip, and each installed file is dated October 26, 1985. On a computer with no `dpkg-shlibdeps`, the build writes the `.deb` and names the `system-libraries` whose packages to list in `deb-depends`, where it failed.
 - An app no longer holds the project's `vendor/fledge` folder, where `fledge vendor` keeps compiled gems. Move your files out of a folder of that name.

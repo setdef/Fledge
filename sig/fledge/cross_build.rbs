@@ -50,6 +50,12 @@ module Fledge
 
     private def system: () -> system_target
 
+    private def unwritten: (App app) -> Array[String]
+
+    private def where: () -> String
+
+    private def installer_problem: (App app) -> String?
+
     private def option_problems: (CLI::Build::Options options, String? sign_command) -> Array[String?]
 
     private def config_problems: (Config config) -> Array[String?]

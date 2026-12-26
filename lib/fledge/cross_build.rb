@@ -64,7 +64,7 @@ module Fledge
     def check(app, options, sign_command:)
       return unless cross?
 
-      problems = [*option_problems(options, sign_command), *config_problems(app.config)].compact
+      problems = [*option_problems(options, sign_command), *config_problems(app.config), installer_problem(app)].compact
       begin
         yield
       rescue Error => e
@@ -105,13 +105,14 @@ module Fledge
       Makensis.fetch(computer, runtimes:, work:) if installers(app).include?("nsis") && !computer.windows?
     end
 
-    # The line that names the installers +app+ would have and this build
-    # leaves out, or +nil+ when it leaves out none.
+    # The line that names the default installers +app+ would have and this
+    # build leaves out, or +nil+ when it leaves out none. A listed one
+    # stops the build instead (#check).
     def left_out(app)
-      formats = Installers.formats(app, target) - installers(app)
+      formats = unwritten(app)
       return if formats.empty?
 
-      "Left out the #{formats.join(' and ')} installer, which fledge build writes for #{target} only on #{system.computer}."
+      "Left out the #{formats.join(' and ')} installer, which #{where}."
     end
 
     # What the developer is told of the signature of +app+ when this build
@@ -123,6 +124,26 @@ module Fledge
 
     private def system
       Target.for(target, host: computer)
+    end
+
+    # The installers +app+ would have that this computer can't write.
+    private def unwritten(app)
+      Installers.formats(app, target) - installers(app)
+    end
+
+    # Where the installers this computer can't write are written.
+    private def where
+      "fledge build writes for #{target} only on #{system.computer}"
+    end
+
+    # A project that lists an installer has asked for it, so a build that
+    # can't write it stops, where one of the defaults is left out.
+    private def installer_problem(app)
+      formats = unwritten(app)
+      return if formats.empty? || !app.config.installers
+
+      names = formats.join(" and ")
+      "#{Config::FILE}'s installers has #{names}, which #{where}. Build there, or take #{names} out of installers."
     end
 
     private def option_problems(options, sign_command)

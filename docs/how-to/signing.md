@@ -137,7 +137,7 @@ $ fledge build --target x64-mingw-ucrt --sign-command './sign.sh %1'
 ```
 <!-- SPDX-SnippetEnd -->
 
-Single quotes keep your shell from reading the command before fledge does. A build on macOS or Linux signs the app's files, and the setup program with the uninstaller in it. It leaves out the MSIX package. Your command gets the uninstaller as a temporary file whose name has no `.exe`, so have your signing tool judge a file by its contents.
+Single quotes keep your shell from reading the command before fledge does. A build on macOS or Linux signs the app's files, and the setup program with the uninstaller in it. It stops before it starts when `installers` lists `msix`. Your command gets the uninstaller as a temporary file whose name has no `.exe`, so have your signing tool judge a file by its contents.
 
 Keep a password out of the command, since your computer's other users can see the arguments of a program that runs. Have your signing tool read it from a file.
 

@@ -163,7 +163,7 @@ class CrossBuildTest < Minitest::Test
 
   # Only a build that writes a setup program needs makensis.
   def test_a_windows_app_that_gets_no_setup_program_needs_no_makensis
-    ["installers msix\nwindows { msix publisher=\"CN=Example\" }\n", "installers dmg\n"].each do |kdl|
+    ["installers dmg\n", "installers\n"].each do |kdl|
       _, err, status = cross(windowed_project(kdl))
 
       assert_equal 0, status, err
@@ -172,17 +172,28 @@ class CrossBuildTest < Minitest::Test
     end
   end
 
-  def test_the_installers_left_out_are_named_once_just_before_the_paths
+  # A project that lists an installer this computer can't write gets no
+  # app without it.
+  def test_a_listed_installer_that_cant_be_made_here_stops_the_build_before_it_starts
     root = windowed_project("installers nsis msix\nwindows { msix publisher=\"CN=Example\" }\n")
+
+    out, err, status = cross(root)
+
+    assert_equal [1, ""], [status, out]
+    assert_equal "fledge build: fledge.kdl's installers has msix, which fledge build writes for #{WINDOWS} only on an #{WINDOWS} computer. " \
+      "Build there, or take msix out of installers.\n", err
+    assert_empty Dir.glob("dist/*", base: @dir).grep_v("dist/CACHEDIR.TAG")
+  end
+
+  # The list serves every platform, so an installer for another system
+  # than the target's stops nothing.
+  def test_a_listed_installer_of_another_system_stops_no_build
+    root = windowed_project("installers dmg nsis\n")
     give_nsis("x86_64-linux")
 
     _, err, status = cross(root, env: UNCHECKED)
 
     assert_equal 0, status, err
-    note = "fledge build: Left out the msix installer, which fledge build writes for #{WINDOWS} only on an #{WINDOWS} computer.\n"
-    assert_equal note, err.lines.last
-    assert_equal 1, err.scan("Left out the").size
-    assert_empty Dir.glob("dist/*.msix", base: @dir)
   end
 
   def test_an_app_that_would_have_no_installer_says_nothing_of_one
@@ -603,15 +614,15 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     assert_equal ["2", "start.sh"], [installed(deb, "#{app}/app/latest").type, installed(deb, "#{app}/app/latest").link]
   end
 
-  # What this computer can't write, and the .deb beside it.
-  def test_an_installer_left_out_of_a_linux_app_is_named_beside_the_deb
+  # A default that this computer can't write is left out, and said to be.
+  def test_an_installer_left_out_of_the_defaults_is_named
     root = pure_project
-    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"deb\" \"appimage\"\n" \
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n" \
       "accept-additional-license-obligations { opt-in-components }\n")
     target = Fledge::CrossBuild.new(computer: Fledge::Platform.find("arm64-darwin"), target: Fledge::Platform.find("x86_64-linux"))
     app = Fledge::App.at(File.join(root, "exe/my_app"))
 
-    assert_equal ["deb"], target.installers(app)
+    assert_equal [], target.installers(app)
     assert_equal "Left out the appimage installer, which fledge build writes for x86_64-linux only on an x86_64-linux computer.", target.left_out(app)
   end
 

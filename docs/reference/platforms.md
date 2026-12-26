@@ -51,7 +51,7 @@ $ fledge build --target x64-mingw-ucrt
 
 The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
 
-The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. It can't write an MSIX package, an AppImage, or a disk image here, and says which of them it left out. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
+The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. It can't write an MSIX package, an AppImage, or a disk image here. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
 
 <a id="a-windows-app-built-on-macos-or-linux"></a>
 

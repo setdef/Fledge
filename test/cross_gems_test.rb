@@ -2,14 +2,19 @@
 
 require_relative "test_helper"
 require_relative "support/stand_in_program"
+require_relative "../tasks/ci_plan"
 require_relative "../tasks/cross_gems"
+require_relative "../tasks/step_inputs"
+require "bundler"
 require "digest"
 require "stringio"
 
 # The app that tasks/cross_gems.rb has one system compile the gems of, and
 # the app's system load, with a stand-in for fledge build and for the app
-# it writes.
+# it writes, and the files its CI check reads.
 class CrossGemsTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+
   def setup
     @dir = File.realpath(Dir.mktmpdir)
     @computer = Fledge::Platform.local
@@ -101,5 +106,29 @@ class CrossGemsTest < Minitest::Test
     error = assert_raises(CrossGems::Broken) { cross_gems.load(archive) }
 
     assert_match(/ended with status 0 and said:\ntally sums 7/, error.message)
+  end
+
+  def test_the_app_locks_every_platform_that_ci_compiles_it_for
+    locked = Bundler::LockfileParser.new(File.read(File.join(CrossGems::APP, "Gemfile.lock"))).platforms.map(&:to_s)
+
+    assert_empty CIPlan::CROSS_COMPILERS.values.flatten - locked
+  end
+
+  # ci.yml reuses the pass of a check whose files have not changed, so
+  # these have to be among them: the task, the app and its gems, and the
+  # two pins that move the toolchain and the Ruby.
+  def test_the_check_reads_the_pins_the_app_and_what_compiles_it
+    listed = StepInputs::CROSS_GEMS.flat_map { |glob| Dir.glob(glob, base: ROOT) }
+
+    assert_empty %w[
+      tasks/cross_gems.rb
+      lib/fledge/llvm_mingw.yml
+      lib/fledge/native_build/windows_tools.rb
+      lib/fledge/cross_build/windows.rb
+      runtime/sources.yml
+      test/fixtures/cross_gems/main.rb
+      test/fixtures/cross_gems/vendor/cache/tally-1.0.0.gem
+      test/fixtures/cpp_extension/gems/census/ext/census/census.cc
+    ] - listed
   end
 end

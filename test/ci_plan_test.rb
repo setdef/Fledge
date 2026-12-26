@@ -293,6 +293,37 @@ class CIPlanTest < Minitest::Test
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("setup-program") })
   end
 
+  # Each target's leg records that it loaded what another system compiled
+  # for it, so while it has yet to, that system's leg compiles for it, and
+  # for no target whose leg has.
+  def test_a_platforms_gems_are_compiled_and_loaded_while_its_leg_has_yet_to_load_them
+    assert(CIPlan.every_leg(**context(passed: every_check_passed)).values.all? { |outputs| outputs.fetch("cross-gems").empty? })
+    passed = every_check_passed
+    passed.delete("passed-cross-gems-aarch64-mingw-ucrt-d-cross-gems-aarch64-mingw-ucrt")
+    answers = CIPlan.every_leg(**context(passed:))
+
+    assert_equal({ "linux-x64" => "aarch64-mingw-ucrt" }, answers.transform_values { |outputs| outputs.fetch("cross-gems") }.reject { |_, targets| targets.empty? })
+    assert answers.dig("windows-arm64", "cross-gems-aarch64-mingw-ucrt")
+    refute answers.dig("windows-x64", "cross-gems-x64-mingw-ucrt")
+    assert_equal %w[linux-arm64 macos windows-x64], CIPlan.idle(answers)
+    assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.all? { |outputs| outputs.fetch("cross-gems").empty? })
+  end
+
+  # A platform's gems are compiled on another system than its own, and
+  # loaded by the leg that checks it.
+  def test_each_platform_compiled_for_is_loaded_by_its_own_leg_of_another_system
+    legs = YAML.load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true).dig("jobs", "check", "strategy", "matrix", "include")
+
+    CIPlan::CROSS_COMPILERS.each do |compiler, platforms|
+      platforms.each do |platform|
+        loader = legs.find { |leg| leg.fetch("platform") == platform }
+
+        assert_includes CIPlan::LEGS.fetch(loader.fetch("leg")), "cross-gems-#{platform}"
+        refute_equal legs.find { |leg| leg.fetch("leg") == compiler }.fetch("system"), loader.fetch("system"), platform
+      end
+    end
+  end
+
   def test_in_a_proven_run_every_leg_is_idle
     assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
   end

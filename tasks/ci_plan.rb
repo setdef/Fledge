@@ -50,7 +50,10 @@ require_relative "unreleased_entries"
 #   (StepInputs::SEAL) change, whether or not the run is releasing;
 # - the setup programs that each computer's makensis writes, which the x64
 #   Windows leg compares with those of NSIS's own, when the files of that
-#   check (StepInputs::SETUP_PROGRAM) change, in the same way.
+#   check (StepInputs::SETUP_PROGRAM) change, in the same way;
+# - the app of C and C++ gems that one system compiles for another
+#   (CROSS_COMPILERS), which each target's leg loads, when the files of
+#   that check (StepInputs::CROSS_GEMS) change, in the same way.
 #
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
@@ -71,7 +74,8 @@ require_relative "unreleased_entries"
 # whether the macOS leg's check of the sealed apps is due, so that each
 # other leg seals one for it; setup-program, whether the x64 Windows leg's
 # comparison is due, so that the legs of SETUP_LEGS write what it compares;
-# gate,
+# cross-gems, the platforms whose gems the leg compiles, separated by
+# spaces, for their own legs to load; gate,
 # whether the leg runs the lint gate; fledge-app, whether it builds
 # Fledge as an app; and works, whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
@@ -108,8 +112,8 @@ class CIPlan
     ],
     "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux tests-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux],
     "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin seal],
-    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt setup-program],
-    "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt],
+    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt setup-program cross-gems-x64-mingw-ucrt],
+    "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt cross-gems-aarch64-mingw-ucrt],
   }.freeze
 
   # The runtimes each leg's license checks check, which run when one of
@@ -135,6 +139,11 @@ class CIPlan
   # own, so it is one check, as SEAL is.
   SETUP_PROGRAM = "setup-program"
   SETUP_LEGS = %w[linux-x64 linux-arm64 macos windows-x64].freeze
+
+  # The platforms whose gems each leg compiles, on another system than
+  # theirs (tasks/cross_gems.rb). Each platform's check is in its own
+  # leg's list, which loads the gems and records the pass.
+  CROSS_COMPILERS = { "linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt] }.freeze
 
   # The leg that runs the lint gate on every push, whatever its checks.
   GATE = "linux-x64"
@@ -334,17 +343,32 @@ class CIPlan
       out["#{check}-from"] = answer.fetch(:from).to_s
       out["#{check}-marker"] = answer.fetch(:marker)
     end
-    seal = !proven && due?(SEAL)
-    setup = !proven && SETUP_LEGS.include?(@leg) && due?(SETUP_PROGRAM)
-    checking = !proven && works?(seal || setup || plan.keys.any? { |check| answers.fetch(check) })
+    parts = parts_in_joint_checks(proven)
+    checking = !proven && works?(parts.values.any? { |part| part && part != "" } || plan.keys.any? { |check| answers.fetch(check) })
     app = fledge_app?(checking)
-    answers.merge("seal" => seal, "setup-program" => setup, "gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
+    answers.merge(parts, "gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
   end
 
-  # Whether no run has passed +check+, one that several legs do together, on
-  # its files.
+  # What the leg does for the checks that legs besides it have a part in:
+  # nothing in a run +proven+ by its parent's.
+  private def parts_in_joint_checks(proven)
+    {
+      "seal" => !proven && due?(SEAL),
+      "setup-program" => !proven && SETUP_LEGS.include?(@leg) && due?(SETUP_PROGRAM),
+      "cross-gems" => proven ? "" : cross_compiled.join(" "),
+    }
+  end
+
+  # Whether no run has passed +check+, one that legs besides this one have
+  # a part in, on its files.
   private def due?(check)
     runs?(check, @passed.run_for(PassedSteps.marker(check, @inputs.digest(check))))
+  end
+
+  # The platforms of CROSS_COMPILERS whose gems the leg compiles: those
+  # whose check is due.
+  private def cross_compiled
+    CROSS_COMPILERS.fetch(@leg, []).select { |platform| due?("cross-gems-#{platform}") }
   end
 
   # Whether the leg builds Fledge as an app for its platforms and tests it

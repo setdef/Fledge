@@ -196,6 +196,21 @@ class StepInputs
     lib/fledge/{runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
   ].freeze
 
+  # What has one system compile a C gem and a C++ gem for another, which
+  # loads them: the task, the app and its gems, what drives the compiler,
+  # and the runtimes' inputs, among them the pins of llvm-mingw and of the
+  # Ruby. Not all of lib/, which would start a runner for each target on
+  # almost every push, when what the check is for is a pin that moves.
+  CROSS_GEMS = [
+    "tasks/cross_gems.rb",
+    "test/fixtures/cross_gems/**/*",
+    "test/fixtures/cpp_extension/gems/census/**/*",
+    "lib/fledge/{llvm_mingw.rb,llvm_mingw.yml,kept_folder.rb,native_build.rb,cross_build.rb,app_gems.rb,hidden_folders.rb}",
+    "lib/fledge/{native_build,cross_build}/**/*",
+    "lib/fledge/cli/workshop.rb",
+    *RUNTIME,
+  ].freeze
+
   # The globs of each kind of check, by the first word of its name.
   KINDS = {
     "runtime" => RUNTIME,
@@ -209,6 +224,7 @@ class StepInputs
     "msix-install" => MSIX_INSTALL,
     "seal" => SEAL,
     "setup-program" => SETUP_PROGRAM,
+    "cross-gems" => CROSS_GEMS,
   }.freeze
 
   # The workflow whose legs run the checks.
@@ -230,6 +246,7 @@ class StepInputs
     "msix-install" => "msix-install-",
     "seal" => "outputs.seal",
     "setup-program" => "outputs.setup-program",
+    "cross-gems" => "cross-gems",
   }.freeze
 
   # The kinds whose checks build or audit a runtime, and so read compiled

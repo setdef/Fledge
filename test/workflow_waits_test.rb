@@ -56,6 +56,23 @@ class WorkflowWaitsTest < Minitest::Test
     assert_equal ["x64-mingw-ucrt", *platforms.sort], verified(compare.fetch("run")).then { |first, *rest| [first, *rest.sort] }
   end
 
+  # The leg that compiles gems for another system takes each such system's
+  # runtime from that system's leg, and that leg takes the apps from the
+  # compiling leg and loads the one for its platform.
+  def test_each_platform_compiled_for_waits_for_the_compiling_leg_and_it_for_that_platforms_runtime
+    taken = CHECK.fetch("steps").select { |step| step["uses"] == "./.github/actions/from-leg" }.map { |step| step.fetch("with") }
+
+    CIPlan::CROSS_COMPILERS.each do |compiler, platforms|
+      compiled = LEGS.find { |leg| leg.fetch("leg") == compiler }.fetch("platform")
+      platforms.each do |platform|
+        runtime = taken.find { |each| each.fetch("name") == "runtime-#{platform}" }
+        assert_equal leg_job(platform), runtime&.fetch("job"), platform
+      end
+      apps = taken.find { |each| each.fetch("name") == "cross-gems-#{compiled}" }
+      assert_equal leg_job(compiled), apps&.fetch("job"), compiled
+    end
+  end
+
   # A download that follows a wait reads the listing the wait read. Without
   # a token the action asks another service, keyed by the job's runtime
   # token, which may not find what a run's earlier attempt uploaded; with

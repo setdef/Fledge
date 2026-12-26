@@ -155,6 +155,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `sealed_app.rb` | has this computer's rcodesign seal a Mac app, and on a Mac verifies and opens what each system sealed ([Sealed Mac apps](#sealed-mac-apps)) |
 | `setup_program.rb` | has this computer's makensis write setup programs, and on x64 Windows compares each system's with NSIS's own ([Setup programs](#setup-programs)) |
+| `cross_gems.rb` | compiles an app's C and C++ gems for another system, and runs the app on that system ([Gems compiled for another system](#gems-compiled-for-another-system)) |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 
 musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `tests-` output for that platform says so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
@@ -245,6 +246,21 @@ Options that lost:
 - **The SHA-256 of each setup program, kept in the repository.** A move of NSIS changes the bytes, so a person would record them again before the pin watch's move could pass.
 - **Installing each system's setup program on Windows.** It takes minutes for each, and finds only what one app shows.
 - **Wine on the Linux legs.** It is one more input to pin, and isn't Windows.
+
+### Gems compiled for another system
+
+`fledge build --target` compiles gems with a toolchain that a pin moves, and only the target's system can say whether what it wrote loads. So the leg of one system builds `test/fixtures/cross_gems`, an app with a C gem and a C++ gem, for each platform of `CIPlan::CROSS_COMPILERS` (`tasks/cross_gems.rb`), and the platform's own leg runs the app with no compiler or DLL of the runner's on `PATH`. x86_64 Linux compiles for both Windows platforms. Its build takes the runtimes, Outfit's rubies, and llvm-mingw from a folder, as a build takes them from `FLEDGE_RUNTIME_DIR`, and steps before it fill the folder.
+
+A platform's leg records that its apps loaded, so each platform is compiled for and loaded again only when the files of its check (`StepInputs::CROSS_GEMS`) change, on every push that changes them, releasing or not. The files are the ones that decide what gets compiled and how, the pins of llvm-mingw and of the Ruby among them, and not all of `lib/`: a change elsewhere there would start an ARM64 Windows runner on almost every push. The compiling leg waits for each platform's runtime, and the platform's leg waits for the apps.
+
+The test tier compiles a C++ gem with the real llvm-mingw too (`test/integration/cross_compile_test.rb`), which reads the compiled file and loads nothing.
+
+Options that lost:
+
+- **Compiling on a Windows leg for the other processor,** so that one system does it all. It shows nothing of a build on another system than the target's.
+- **Loading the compiled files alone in the target runtime's Ruby.** The app is what a developer ships, and it needs no runtime, bundle, or gem on the loading leg.
+- **A job of its own to load on Windows.** A run gives each kind of runner one job.
+- **A C gem and a C++ gem from RubyGems.org,** such as sqlite3. A third party's release or server could turn the run red.
 
 ### Traps
 

@@ -30,6 +30,7 @@ class StepInputsTest < Minitest::Test
     assert_equal "msix-install", StepInputs.kind("msix-install-x64-mingw-ucrt")
     assert_equal "seal", StepInputs.kind("seal")
     assert_equal "setup-program", StepInputs.kind("setup-program")
+    assert_equal "cross-gems", StepInputs.kind("cross-gems-x64-mingw-ucrt")
     assert_raises(ArgumentError) { StepInputs.kind("lint") }
   end
 

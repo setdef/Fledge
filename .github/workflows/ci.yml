@@ -10,7 +10,8 @@
 #   a runtime (taken from the run that built it), the iOS and Android
 #   integration tests, an Android project on a desktop host, the license
 #   checks of a runtime, and the install of windowed_app's .deb with apt
-#   on each Linux leg and of its MSIX packages on each Windows leg;
+#   on each Linux leg and of its MSIX packages on each Windows leg, and
+#   the C and C++ gems that another system compiles for a platform;
 # - the lint gate, the licensing page, and the test suites of x86_64
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
 #   Linux, x86_64 musl Linux, and ARM64 Windows, in a releasing run, whose
@@ -636,6 +637,58 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+      # test/fixtures/cross_gems, an app with a C gem and a C++ gem, which
+      # fledge build --target compiles here for each platform whose own leg
+      # is to load them (tasks/cross_gems.rb, issue 600). It takes the
+      # platform's runtime from that leg, and Outfit's archive and
+      # llvm-mingw in steps of their own, so that the compiling reaches no
+      # server.
+      - name: Take the runtime to compile x64-mingw-ucrt's gems with (x64-mingw-ucrt)
+        if: contains(format(' {0} ', steps.plan.outputs.cross-gems), ' x64-mingw-ucrt ')
+        uses: ./.github/actions/from-leg
+        with:
+          name: runtime-x64-mingw-ucrt
+          job: Check (x64 Windows)
+          path: ${{ runner.temp }}/cross-gems-parts
+
+      - name: Take the runtime to compile aarch64-mingw-ucrt's gems with (aarch64-mingw-ucrt)
+        if: contains(format(' {0} ', steps.plan.outputs.cross-gems), ' aarch64-mingw-ucrt ')
+        uses: ./.github/actions/from-leg
+        with:
+          name: runtime-aarch64-mingw-ucrt
+          job: Check (ARM64 Windows)
+          path: ${{ runner.temp }}/cross-gems-parts
+
+      - name: Gather what compiles gems for other platforms (${{ matrix.platform }})
+        if: steps.plan.outputs.cross-gems != ''
+        timeout-minutes: 10
+        run: |
+          cp "$RUNNER_TEMP/runtimes/$PLATFORM"/* "$RUNNER_TEMP/cross-gems-parts/"
+          ruby tasks/runtime_builder.rb outfit "$RUNNER_TEMP/cross-gems-parts"
+          bundle exec ruby tasks/cross_gems.rb fetch "$RUNNER_TEMP/cross-gems-parts"
+
+      - name: Compile a C gem and a C++ gem for other platforms (${{ matrix.platform }})
+        if: steps.plan.outputs.cross-gems != ''
+        timeout-minutes: 10
+        env:
+          TARGETS: ${{ steps.plan.outputs.cross-gems }}
+        run: |
+          read -ra targets <<< "$TARGETS"
+          bundle exec ruby tasks/cross_gems.rb build "$RUNNER_TEMP/cross-gems-parts" "$RUNNER_TEMP/cross-gems" "${targets[@]}"
+
+      - if: steps.plan.outputs.cross-gems != ''
+        name: Give the run the apps whose gems it compiled (${{ matrix.platform }})
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cross-gems-${{ matrix.platform }}
+          # The archives alone, not the folders they were packed from.
+          path: |
+            ${{ runner.temp }}/cross-gems/*.zip
+            ${{ runner.temp }}/cross-gems/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
       # test/fixtures/windowed_app's MSIX packages, built from this runtime:
       # unsigned, as the Microsoft Store takes one, and signed with a
       # certificate made for the step, with --sign and through
@@ -964,6 +1017,28 @@ jobs:
         uses: ./.github/actions/passed
         with:
           marker: ${{ steps.plan.outputs.setup-program-marker }}
+
+      # The apps whose C gem and C++ gem x86_64 Linux compiled for this
+      # leg's platform, run on it with no compiler on PATH: a move of a pin
+      # that breaks compiled gems turns the run red.
+      - name: Take the apps x86_64 Linux compiled gems for (${{ matrix.platform }})
+        if: matrix.system == 'Windows' && steps.plan.outputs[format('cross-gems-{0}', matrix.platform)] == 'true'
+        uses: ./.github/actions/from-leg
+        with:
+          name: cross-gems-x86_64-linux
+          job: Check (x86_64 Linux)
+          path: ${{ runner.temp }}/cross-gems
+
+      - name: Load the C gem and the C++ gem compiled on x86_64 Linux (${{ matrix.platform }})
+        if: matrix.system == 'Windows' && steps.plan.outputs[format('cross-gems-{0}', matrix.platform)] == 'true'
+        timeout-minutes: 5
+        run: bundle exec ruby tasks/cross_gems.rb load "$RUNNER_TEMP/cross-gems/CrossGems-$PLATFORM.zip"
+
+      - if: matrix.system == 'Windows' && steps.plan.outputs[format('cross-gems-{0}', matrix.platform)] == 'true'
+        name: Record that the gems compiled on x86_64 Linux loaded (${{ matrix.platform }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('cross-gems-{0}-marker', matrix.platform)] }}
 
       # The iOS runtime (ADR 110): Outfit's ruby for iOS and iPadOS, with
       # Fledge's library built beside it with the pinned Xcode, audited

@@ -2,6 +2,7 @@
 
 require_relative "../error"
 require_relative "../mobile_platform"
+require_relative "ios_triple"
 
 module Fledge
   class MobileExtensions
@@ -65,13 +66,12 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.ios(triple:, sysroot:, cc:, cxx:)
-        match = /\A(?<arch>[^-]+)-apple-ios(?<version>[\d.]+)(?:-simulator)?\z/.match(triple) or
-          raise Error, "#{triple} is not a target triple of iOS"
+        parts = IOSTriple.parse(triple)
         header(MobilePlatform.new("ios")) + <<~CMAKE
           set(CMAKE_SYSTEM_NAME iOS)
           set(CMAKE_OSX_SYSROOT #{string(sysroot)})
-          set(CMAKE_OSX_ARCHITECTURES #{match[:arch]})
-          set(CMAKE_OSX_DEPLOYMENT_TARGET #{match[:version]})
+          set(CMAKE_OSX_ARCHITECTURES #{parts.arch})
+          set(CMAKE_OSX_DEPLOYMENT_TARGET #{parts.version})
           set(CMAKE_C_COMPILER #{string(cc)})
           set(CMAKE_CXX_COMPILER #{string(cxx)})
           set(CMAKE_OBJC_COMPILER #{string(cc)})

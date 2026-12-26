@@ -2,6 +2,7 @@
 
 require "open3"
 require_relative "../error"
+require_relative "ios_triple"
 require_relative "linking"
 
 module Fledge
@@ -122,11 +123,10 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.ios(name, triple:, sysroot:)
-        version = triple[/-ios([\d.]+)/, 1] or raise Error, "#{triple} is not a target triple of iOS"
         rust = triple(name)
         {
           "CARGO_BUILD_TARGET" => rust,
-          "IPHONEOS_DEPLOYMENT_TARGET" => version,
+          "IPHONEOS_DEPLOYMENT_TARGET" => IOSTriple.parse(triple).version,
           bindgen(rust) => "-isysroot #{sysroot}",
           "FLEDGE_RUST_TARGET_OS" => "ios",
         }

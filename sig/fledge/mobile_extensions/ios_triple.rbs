@@ -1,0 +1,20 @@
+module Fledge
+  class MobileExtensions
+    # The clang target triple of an iOS slice, such as
+    # +arm64-apple-ios15.0-simulator+, in its parts.
+    class IOSTriple < Data
+      # The processor (+arm64+).
+      attr_reader arch: String
+      # The oldest iOS the slice runs on (+15.0+).
+      attr_reader version: String
+      # Whether the slice is the Simulator's.
+      attr_reader simulator: bool
+
+      def self.new: (arch: String, version: String, simulator: bool) -> instance
+                  | (String arch, String version, bool simulator) -> instance
+
+      # The parts of +triple+. Raises Fledge::Error for one that is not iOS's.
+      def self.parse: (String triple) -> IOSTriple
+    end
+  end
+end

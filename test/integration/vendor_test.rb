@@ -118,10 +118,10 @@ class VendorTest < Minitest::Test
 
     _, err = build(root, "native")
     assert_includes err, "was compiled with other build options than Bundler's settings have for greet (build.greet), so this build compiles greet 1.0.0."
-    assert_includes err, "Compiling native gems"
+    assert_includes err, "Compiling greet 1.0.0 for arm64-darwin with the runtime's Ruby\n"
 
     _, err = vendor(root)
-    assert_includes err, "Compiling native gems"
+    assert_includes err, "Compiling greet 1.0.0 for arm64-darwin with the runtime's Ruby\n"
     _, err = build(root, "elsewhere", host: linux)
     assert_includes err, "Using greet 1.0.0"
   end

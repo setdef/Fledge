@@ -1,0 +1,34 @@
+module Fledge
+  class OldestSystem < Data
+    IOS: String
+    ANDROID_API: Integer
+    MANIFEST: String
+    MIN_SDK: Regexp
+    ANY_SDK: String
+
+    attr_reader system: String
+    attr_reader minimum: String
+    attr_reader evidence: String
+    attr_reader reading: ^(String) -> Hash[String, String?]
+
+    def self.new: (system: String, minimum: String, evidence: String, reading: ^(String) -> Hash[String, String?]) -> instance
+
+    def self.of: (target platform, opt_in: bool) -> OldestSystem?
+
+    private def self.phone: (String name) -> OldestSystem
+
+    private def self.linux: (LinuxFloor? floor) -> OldestSystem?
+
+    private def self.needing_glibc: (String folder) -> Hash[String, String?]
+
+    private def self.needing_macos: (String folder) -> Hash[String, String?]
+
+    private def self.needing_ios: (String folder) -> Hash[String, String?]
+
+    private def self.needing_api: (String folder) -> Hash[String, String?]
+
+    private def self.files: (String folder) -> Array[String]
+
+    def problem: (String folder, String apps, ?advice: String) -> String?
+  end
+end

@@ -126,9 +126,10 @@ class PinCheck
   # support (OldestSystem).
   private def newer_systems
     rubies.filter_map do |platform, kind, url, sha256|
-      oldest = OldestSystem.for(platform, kind) or next
+      next unless OldestSystem.of(platform, kind)
+
       problem = Dir.mktmpdir("pin-system") do |folder|
-        oldest.problem(Fledge::Archive.unpack(@cache.fetch(url, sha256), into: folder), "#{platform}'s #{kind} runtime")
+        OldestSystem.problem(Fledge::Archive.unpack(@cache.fetch(url, sha256), into: folder), platform, kind)
       end
       "#{url} #{problem}" if problem
     end

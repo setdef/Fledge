@@ -6,7 +6,9 @@ module Zip
   end
 
   class File
-    def self.open: (String file_name) { (File zip) -> void } -> void
+    def self.open: [T] (String file_name) { (File zip) -> T } -> T
+
+    def read: (String name) -> String
 
     def each: () { (Entry entry) -> void } -> void
   end

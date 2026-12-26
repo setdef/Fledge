@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "zip"
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "../tasks/pin_check"
@@ -121,8 +122,8 @@ class PinCheckTest < Minitest::Test
     floor = Fledge::Platform.find("aarch64-linux").linux_floor(opt_in: false).glibc
 
     assert_equal [
-"ruby-aarch64-linux-default.tar.gz needs a newer glibc than #{floor}, the oldest that apps on aarch64-linux's default runtime support " \
-  "(Fledge::Platform::LINUX_FLOORS): ruby-aarch64-linux-default/lib/libruby.so.4.1.0 (2.41). Raising it is a breaking change, " \
+"ruby-aarch64-linux-default.tar.gz needs a newer glibc than #{floor}, the oldest that apps on aarch64-linux's default runtime support: " \
+  "ruby-aarch64-linux-default/lib/libruby.so.4.1.0 (2.41). Raising Fledge::Platform::LINUX_FLOORS is a breaking change, " \
   "which a person makes, with its image in runtime/sources.yml's manylinux pin, before this move",
 ], found
   end
@@ -140,15 +141,15 @@ class PinCheckTest < Minitest::Test
   # Gradle refuses an app whose minSdk is older than its library's, which
   # only the build of an Android app shows, in CI.
   def test_an_android_ruby_whose_aar_needs_a_newer_api_than_the_apps_support_fails
-    api = RuntimeBuilder::Mobile::ANDROID_API
+    api = Fledge::OldestSystem::ANDROID_API
     found = check_rubies({
       ["android", "default"] => { "OutfittedRuby.aar" => aar(api + 1) },
       ["android", "optin"] => { "OutfittedRuby.aar" => aar(api) },
     })
 
     assert_equal [
-"ruby-android-default.tar.gz needs a newer Android API than #{api}, the oldest that apps on android's default runtime support " \
-  "(RuntimeBuilder::Mobile::ANDROID_API): ruby-android-default/OutfittedRuby.aar (#{api + 1}). Raising it is a breaking change, " \
+"ruby-android-default.tar.gz needs a newer Android API than #{api}, the oldest that apps on android's default runtime support: " \
+  "ruby-android-default/OutfittedRuby.aar (#{api + 1}). Raising Fledge::OldestSystem::ANDROID_API is a breaking change, " \
   "which a person makes, with every other place that gives it, before this move",
 ], found
   end
@@ -165,13 +166,13 @@ class PinCheckTest < Minitest::Test
     found = check_rubies({
       ["ios", "default"] => {
         "OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib" => Binaries.macho(minos: "17.0", platform: "ios"),
-        "OutfittedRuby.xcframework/ios-arm64/lib/libgmp.dylib" => Binaries.macho(minos: RuntimeBuilder::Mobile::IOS_MINIMUM, platform: "ios"),
+        "OutfittedRuby.xcframework/ios-arm64/lib/libgmp.dylib" => Binaries.macho(minos: Fledge::OldestSystem::IOS, platform: "ios"),
       },
-      ["ios", "optin"] => { "OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib" => Binaries.macho(minos: RuntimeBuilder::Mobile::IOS_MINIMUM, platform: "ios") },
+      ["ios", "optin"] => { "OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib" => Binaries.macho(minos: Fledge::OldestSystem::IOS, platform: "ios") },
     })
 
     assert_equal 1, found.size
-    assert_includes found.first, "ruby-ios-default.tar.gz needs a newer iOS than #{RuntimeBuilder::Mobile::IOS_MINIMUM}, the oldest that apps on ios's default runtime support"
+    assert_includes found.first, "ruby-ios-default.tar.gz needs a newer iOS than #{Fledge::OldestSystem::IOS}, the oldest that apps on ios's default runtime support"
     assert_includes found.first, ": ruby-ios-default/OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib (17.0). "
   end
 

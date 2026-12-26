@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: MIT
 #++
 
+require_relative "../../lib/fledge/oldest_system"
+
 class RuntimeBuilder
   # What the phones' runtimes share: their platforms and targets, and where
   # the embedding API's C is. Each phone takes Outfit's ruby (ADR 110), and
@@ -36,12 +38,11 @@ class RuntimeBuilder
       end
     end
 
-    # The oldest iOS a runtime runs on, which Outfit's iOS ruby declares.
-    IOS_MINIMUM = "15.0"
+    # The oldest iOS a runtime runs on.
+    IOS_MINIMUM = Fledge::OldestSystem::IOS
 
-    # The oldest Android a runtime runs on, which Outfit's Android ruby
-    # declares: API 34, Android 14.
-    ANDROID_API = 34
+    # The oldest Android a runtime runs on.
+    ANDROID_API = Fledge::OldestSystem::ANDROID_API
 
     PLATFORMS = {
       "ios" => Platform.new(name: "ios", hosts: %w[arm64-darwin], targets: [

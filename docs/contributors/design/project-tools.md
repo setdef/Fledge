@@ -378,13 +378,13 @@ Rejected:
 
 What the rule can't see: a move that also raises the oldest system an app runs on. Nothing in a release's listing or `SHA256SUMS` says so, so the rule would give such a move a plain entry.
 
-**A ruby that needs a newer system than Fledge's apps support** stops its move in the watch. `pin_check.rb` has downloaded each archive the move pins by then, so it unpacks each and reads what its files say they need (`PinCheck::OldestSystem`):
+**A ruby that needs a newer system than Fledge's apps support** stops its move in the watch. `pin_check.rb` has downloaded each archive the move pins by then, so it unpacks each and reads what its files say they need (`Fledge::OldestSystem`):
 
 | Platform | What the check reads | Held to |
 | - | - | - |
-| Linux with glibc | the glibc each ELF file needs, read as the runtime's build reads it (`RuntimeBuilder::GlibcRuntime`) | `Platform::LINUX_FLOORS`, for each kind of runtime |
-| macOS, iOS | the oldest version in each Mach-O file's `LC_BUILD_VERSION` | `Platform::MACOS_MINIMUM`, `RuntimeBuilder::Mobile::IOS_MINIMUM` |
-| Android | `minSdkVersion` in the AAR's manifest, which Gradle compares with an app's `minSdk`; Gradle takes an AAR that has none, such as v0.3.10's, in any app | `RuntimeBuilder::Mobile::ANDROID_API` |
+| Linux with glibc | the glibc each ELF file needs, by the versions of the symbols it takes | `Platform::LINUX_FLOORS`, for each kind of runtime |
+| macOS, iOS | the oldest version in each Mach-O file's `LC_BUILD_VERSION` | `Platform::MACOS_MINIMUM`, `OldestSystem::IOS` |
+| Android | `minSdkVersion` in the AAR's manifest, which Gradle compares with an app's `minSdk`; Gradle takes an AAR that has none, such as v0.3.10's, in any app | `OldestSystem::ANDROID_API` |
 
 A file that needs a newer system fails the move, and the watch calls a person. Fledge supports the platforms that Outfit's rubies support ([#569](https://github.com/setdef/Fledge/issues/569)), since an app can't run where its ruby doesn't. So that person follows Outfit: before the move, they raise the minimum wherever Fledge gives it, in the documents too, list it in `CHANGELOG.md` as breaking, and for glibc change the image in the `manylinux` pin.
 

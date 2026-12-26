@@ -1,93 +1,33 @@
 # frozen_string_literal: true
 
-require "zip"
-require_relative "../../lib/fledge/binary"
-require_relative "../../lib/fledge/platform"
-require_relative "../runtime_builder"
+require_relative "../../lib/fledge/mobile_platform"
+require_relative "../../lib/fledge/oldest_system"
 
 class PinCheck
-  # The oldest system that Fledge's apps run on, on one platform, which a
-  # ruby of Outfit's has to run on too: +system+ is what its versions
-  # count (glibc, macOS), +minimum+ the oldest one apps support, and
-  # +constant+ where Fledge says so. +evidence+ is the kind of file in a
-  # ruby that says what it needs, and +reading+ takes the folder of an
-  # unpacked ruby, and gives what each such file needs, by its path. +besides+ is what else a person changes with
-  # the minimum.
-  #
-  #   oldest = PinCheck::OldestSystem.for("android", "default")
-  #   oldest.problem(folder, "android's default runtime") # => nil when the ruby runs on it
-  class OldestSystem < Data.define(:system, :minimum, :constant, :evidence, :reading, :besides)
-    # An Android library's manifest, and the oldest API level in it, which
-    # Gradle holds an app's minSdk to; and the level Android gives a
-    # manifest with none.
-    MANIFEST = "AndroidManifest.xml"
-    MIN_SDK = /\bandroid:minSdkVersion="(\d+)"/
-    ANY_SDK = "1"
+  # What a person changes to have Fledge's apps support no older system than
+  # a ruby of Outfit's needs (Fledge::OldestSystem): the constant that says
+  # which is the oldest, and what else changes with it.
+  module OldestSystem
+    RAISED = {
+      "glibc" => ["Fledge::Platform::LINUX_FLOORS", ", with its image in runtime/sources.yml's manylinux pin"],
+      "macOS" => ["Fledge::Platform::MACOS_MINIMUM", ""],
+      "iOS" => ["Fledge::OldestSystem::IOS", ", with every other place that gives it"],
+      "Android API" => ["Fledge::OldestSystem::ANDROID_API", ", with every other place that gives it"],
+    }.freeze
 
-    # The oldest system of +platform+'s +kind+ of runtime (default, optin);
-    # nil where no file of a ruby says which system it needs: on musl
-    # Linux, whose symbols have no versions, and on Windows, where Outfit's
-    # files have the versions the linker writes by default.
-    def self.for(platform, kind)
-      case platform
-      when "arm64-darwin" then macos
-      when "ios" then ios
-      when "android" then android
-      else linux(Fledge::Platform::LINUX_FLOORS.dig(platform, kind.to_sym))
-      end
+    # The oldest system of the +kind+ of runtime (default, optin) of the
+    # platform named +platform+ (Fledge::OldestSystem.of).
+    def self.of(platform, kind)
+      Fledge::OldestSystem.of(Fledge::MobilePlatform.find(platform) || Fledge::Platform.find(platform), opt_in: kind == "optin")
     end
 
-    private_class_method def self.linux(floor)
-      floor && new(system: "glibc", minimum: floor.glibc, constant: "Fledge::Platform::LINUX_FLOORS", evidence: "ELF file",
-        reading: -> (folder) { RuntimeBuilder::GlibcRuntime.needing_glibc(folder) },
-        besides: ", with its image in runtime/sources.yml's manylinux pin")
-    end
-
-    private_class_method def self.macos
-      new(system: "macOS", minimum: Fledge::Platform::MACOS_MINIMUM, constant: "Fledge::Platform::MACOS_MINIMUM", evidence: "Mach-O file",
-        reading: -> (folder) { Fledge::Binary.read(files(folder)).transform_values(&:macos_minimum) }, besides: "")
-    end
-
-    private_class_method def self.ios
-      new(system: "iOS", minimum: RuntimeBuilder::Mobile::IOS_MINIMUM, constant: "RuntimeBuilder::Mobile::IOS_MINIMUM", evidence: "Mach-O file",
-        reading: method(:needing_ios).to_proc, besides: ", with every other place that gives it")
-    end
-
-    private_class_method def self.android
-      new(system: "Android API", minimum: RuntimeBuilder::Mobile::ANDROID_API.to_s, constant: "RuntimeBuilder::Mobile::ANDROID_API",
-        evidence: "AAR", reading: -> (folder) { needing_api(folder) }, besides: ", with every other place that gives it")
-    end
-
-    # The iOS that each Mach-O file in +folder+ needs. Fledge::Binary gives
-    # only the macOS a file needs, since no app that fledge build makes is
-    # for a phone.
-    private_class_method def self.needing_ios(folder)
-      machos = files(folder).select { |path| Fledge::Binary.format_of(File.binread(path, 8).to_s) == :macho }
-      machos.to_h { |path| [path, Fledge::Binary::Macho.ios_minimum(File.binread(path), path)] }
-    end
-
-    # The API level that each AAR in +folder+ needs.
-    private_class_method def self.needing_api(folder)
-      files(folder).select { |path| path.end_with?(".aar") }.to_h { |path| [path, Zip::File.open(path) { |aar| aar.read(MANIFEST) }[MIN_SDK, 1] || ANY_SDK] }
-    end
-
-    private_class_method def self.files(folder)
-      Dir.glob("**/*", base: folder).sort.map { |path| File.join(folder, path) }.select { |path| File.file?(path) && !File.symlink?(path) }
-    end
-
-    # Why the ruby unpacked in +folder+ can't be in +runtime+; nil when it
-    # can. A tool that reads none of its files, as one that refuses another
-    # processor's would, proves nothing.
-    def problem(folder, runtime)
-      needed = reading.call(folder).compact.transform_keys { |path| path.delete_prefix("#{folder}/") }
-      return "has no #{evidence} that could be read, so nothing shows which #{system} it needs" if needed.empty?
-
-      late = needed.select { |_, version| Gem::Version.new(version) > Gem::Version.new(minimum) }
-      return if late.empty?
-
-      "needs a newer #{system} than #{minimum}, the oldest that apps on #{runtime} support (#{constant}): " \
-        "#{late.map { |path, version| "#{path} (#{version})" }.join(', ')}. " \
-        "Raising it is a breaking change, which a person makes#{besides}, before this move"
+    # What keeps the ruby unpacked in +folder+ out of +platform+'s +kind+ of
+    # runtime, as the end of a sentence about it, or nil.
+    def self.problem(folder, platform, kind)
+      oldest = of(platform, kind) or return
+      constant, besides = RAISED.fetch(oldest.system)
+      oldest.problem(folder, "#{platform}'s #{kind} runtime",
+        advice: ". Raising #{constant} is a breaking change, which a person makes#{besides}, before this move")
     end
   end
 end

@@ -885,19 +885,19 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: ruby .github/scripts/read-system-opengl.rb
 
-      # The rubies of a release that the kits were not tested with
-      # (.config/ci-pins.yml, chosen-ruby), on which
-      # test/integration/chosen_ruby_test.rb builds apps as a project that
+      # The rubies of two releases that the kits were not tested with
+      # (.config/ci-pins.yml, chosen-rubies), on which
+      # test/integration/chosen_rubies_test.rb builds apps as a project that
       # chooses another release does, in a step of its own, so that the tests
       # reach no server.
-      - name: Gather the rubies of another release of Outfit's (${{ matrix.platform }})
+      - name: Gather the rubies of other releases of Outfit's (${{ matrix.platform }})
         if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true'
         timeout-minutes: 5
         env:
           MUSL: ${{ matrix.musl }}
         run: |
           for platform in "$PLATFORM" $MUSL; do
-            if [ -d "$RUNNER_TEMP/runtimes/$platform" ]; then ruby tasks/chosen_ruby.rb "$RUNNER_TEMP/runtimes/$platform"; fi
+            if [ -d "$RUNNER_TEMP/runtimes/$platform" ]; then ruby tasks/chosen_rubies.rb "$RUNNER_TEMP/runtimes/$platform"; fi
           done
 
       # The unit tests, in one process per CPU, balanced by each file's
@@ -1664,7 +1664,7 @@ jobs:
           echo "ANDROID_NDK_ROOT=$(echo "$RUNNER_TEMP"/ndk/android-ndk-*)" >> "$GITHUB_ENV"
           echo "BUNDLETOOL=$(ruby .github/scripts/fetch_pin.rb mobile bundletool)" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/runtimes/phone" "$RUNNER_TEMP/android-builds"
-          # With the folder of another release's rubies, where a step before
+          # With the folder of other releases' rubies, where a step before
           # this put one there.
           cp -R "$RUNNER_TEMP"/runtimes/android/* "$RUNNER_TEMP"/runtimes/x86_64-linux/* "$RUNNER_TEMP/runtimes/phone/"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

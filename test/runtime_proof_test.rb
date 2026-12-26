@@ -278,7 +278,7 @@ class RuntimeProofTest < Minitest::Test
     assert_equal [
       "the x86_64-linux-musl runtime",
       "the x86_64-linux-musl opt-in runtime",
-      "the rubies of another release",
+      "the rubies of other releases",
       "the tests and the parity check in Alpine",
       "the licensing page's test",
     ], proof.steps
@@ -304,7 +304,7 @@ class RuntimeProofTest < Minitest::Test
     proof = musl_proof(runtimes: folder)
 
     assert_equal folder, alpine_step(proof).last.last
-    assert_equal ["the rubies of another release", "the tests and the parity check in Alpine", "the licensing page's test"], proof.steps
+    assert_equal ["the rubies of other releases", "the tests and the parity check in Alpine", "the licensing page's test"], proof.steps
   end
 
   # A proof that records its steps and reads the runtimes it is given.

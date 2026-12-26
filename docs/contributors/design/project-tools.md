@@ -320,13 +320,15 @@ Options that lost:
 
 ### Apps on another release's ruby
 
-`Runtimes` can join its kits with another release of Outfit's rubies than the one they were tested with ([Runtimes](runtimes.md#what-the-join-fits-to-a-ruby)). So that a change that breaks this turns `trunk` red, `test/integration/chosen_ruby_test.rb` runs apps on such a release, among each platform's integration tests: whatever changes the join or its callers changes what those tests read, so the plan needs no check of its own.
+`Runtimes` can join its kits with another release of Outfit's rubies than the one they were tested with ([Runtimes](runtimes.md#what-the-join-fits-to-a-ruby)). So that a change that breaks this turns `trunk` red, `test/integration/chosen_rubies_test.rb` runs apps on two such releases, among each platform's integration tests: whatever changes the join or its callers changes what those tests read, so the plan needs no check of its own.
 
-The release is `chosen-ruby` in `.config/ci-pins.yml`, which the pin watch leaves alone. If it moved with `outfit`, the kits would be joined with the rubies they were built on, and the test would show nothing. It is a preview, whose standard library is in another folder and whose version is another, so that what the join changes does change. A person moves it when Fledge moves to another line of Ruby: a kit's programs run the rubies of one line alone, so the test fails until then.
+The releases are `chosen-rubies` in `.config/ci-pins.yml`. One lays its files out as the tested release does, so that what differs is the build alone. The other is a preview, whose standard library is in another folder, so that the join has files to move. The pin watch leaves both alone: a pin that moved with `outfit` would join the kits with the rubies they were built on, and show nothing.
+
+A kit's programs run the rubies of one line alone, so from the day `outfit` moves to a new line, such as 4.2, neither release fits. That move needs no person ([#297](https://github.com/setdef/Fledge/issues/297)), so the tests then skip and never fail. Each run of CI says in a warning on its page that nothing checks a chosen ruby, until a person pins two releases of the new line.
 
 Options that lost:
 
-- **The release before the one that `outfit` pins,** moved by the watch. Two builds of one Ruby have one folder name, so the test would pass with a join that moves nothing.
+- **The release before the one that `outfit` pins,** moved by the watch. What the test covers would depend on what Outfit released last.
 - **Every release of Outfit's.** Each is 26 to 48 MB for a platform, and nearly all differ in nothing the join reads.
 - **A made-up archive.** The unit tests have one. It can't show that a real libruby starts.
 

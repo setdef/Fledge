@@ -32,29 +32,51 @@ pym:
       url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.8/pym-0.2.8-x86_64-linux.gem
       sha256: 6f6ae9042db3b6346f9db35e9e6566e3820be1e1709d56ce8ad7f4bfce7fe07b
 
-# The release of Outfit's rubies that CI builds apps on as a project does
+# The releases of Outfit's rubies that CI builds apps on as a project does
 # that chooses another release than the one its Fledge was tested with
-# (tasks/chosen_ruby.rb, issue 659): each archive's SHA-256, as the
-# release's SHA256SUMS lists it. It stays behind runtime/sources.yml's
-# outfit on purpose: with the same release, no kit would be fitted to
-# another ruby. This one is a preview, whose standard library is in a folder
-# of another name (4.1.0+8) and which reports another version, so more
-# differs than between two builds of one Ruby. A person moves it when
-# Fledge moves to another line of Ruby, since a kit runs only rubies of its
-# line. Of the opt-in rubies, it has the two that hold the most that only an
-# opt-in ruby may.
-chosen-ruby:
-  repository: outfit-rb/builds
-  version: 0.5.3
-  archives:
-    ruby-4.1.0-preview2.android.tar.gz: e9a14e72e5c5168d0eb82a5c81d862ba6ff965ddd26b507aa09fa4614b3fb27c
-    ruby-4.1.0-preview2.arm64_linux.tar.gz: 348220054747a0bbc3583f53742c1ccd02ad7c519b014d2fa0003f623fcb56ac
-    ruby-4.1.0-preview2.arm64_linux_optin.tar.gz: c8c5c2d238ceda8b86c3aa50c151f03d4d547497312c0ac13013ad1ad077f2e5
-    ruby-4.1.0-preview2.arm64_linux_musl.tar.gz: cb56972bd80b72a28ebb1f66ab2c9c0f3bcfdc608831480a6edf9293f079942a
-    ruby-4.1.0-preview2.arm64_windows.tar.gz: 1fbb84491a4ca8ffc8a35c95adc20a9292a7aac12ce584394ae99257a463d3fb
-    ruby-4.1.0-preview2.ios.tar.gz: c3e31b25066d36a24b07654b30c9f906c148b72c41f21cf740f59f5930c4c1bd
-    ruby-4.1.0-preview2.macos.tar.gz: 4a6cb712e441dac829fb06ebdaeaf895d53d7562d61688ed36b9dc8b4d378fce
-    ruby-4.1.0-preview2.x86_64_linux.tar.gz: 9a0c1504505db3dec31875bd2afc7ba0e96157b9c498862a8bf502569102049c
-    ruby-4.1.0-preview2.x86_64_linux_optin.tar.gz: 381dd8c02bbe537275c02f61375aa7ebd5379caccca4aab786dd071f120f3fe6
-    ruby-4.1.0-preview2.x86_64_linux_musl.tar.gz: 6f802e5b05d4c757da8ec69713c3a382a0a9712397c73d68ffbd2fa4135f8e51
-    ruby-4.1.0-preview2.x86_64_windows.tar.gz: 05e5ac5153087917dbf16e6c7fc422cf14c49118d85943b3b45584e7909153ba
+# (tasks/chosen_rubies.rb, issue 659): each archive's SHA-256, as the
+# release's SHA256SUMS lists it. The pin watch moves neither, since a
+# release that runtime/sources.yml's outfit pins too would fit no kit to
+# another ruby, and since what the check covers would change with each
+# release of Outfit's. A kit runs only rubies of its line, so once Fledge
+# has moved to another line of Ruby, the checks skip, with a warning on the
+# run's page, until a person pins two releases of that line here.
+chosen-rubies:
+  # Its files are laid out as the tested release's are, and are another
+  # build of them.
+  laid-out-alike:
+    repository: outfit-rb/builds
+    version: 1.0.0
+    archives:
+      ruby-4.1.0.android.tar.gz: 74f3a671f39c0e2607f62c69e89ba57db1d747e0e771f24019bb99a942afcf9f
+      ruby-4.1.0.arm64_linux.tar.gz: 1b332d1bf9947d9c14b152ad0a942cd88f6841e2faae15b4cfe72d5a888d7b47
+      ruby-4.1.0.arm64_linux_musl.tar.gz: 93ba3c0d1e0fd0a9d0ce20992ad16248fee9738b8fabbeffcba9b557ccda69f4
+      ruby-4.1.0.arm64_windows.tar.gz: dbe34cba862302ad2da5019914820363683b47d11080315c757d60aacf2713ba
+      ruby-4.1.0.ios.tar.gz: 46712f68ce20d09020ac64a9ba786eae85f8b9455c33388997443ceb6dbb91cb
+      ruby-4.1.0.macos.tar.gz: 901c57efb9f77be11b730c9b06dde7788a02f85ea43446bf03fd17ec8620fd81
+      ruby-4.1.0.x86_64_linux.tar.gz: 791ac8cdc6e718b732f9283848073f130d3779186bdca497262c438f8192a325
+      ruby-4.1.0.x86_64_linux_musl.tar.gz: c928c4d52ccbd586c88838d9d4d7621724dc7dd78e04350f0fa730fea431a0a0
+      ruby-4.1.0.x86_64_windows.tar.gz: 7c91cb76420976e031467608aae2cb1a9e64015a5fe3e409978d42a4304d0dd9
+  # A preview, whose standard library is in a folder of another name
+  # (4.1.0+8), which every file of a kit's has to follow. Its opt-in rubies
+  # are here too, for each desktop platform.
+  laid-out-otherwise:
+    repository: outfit-rb/builds
+    version: 0.5.3
+    archives:
+      ruby-4.1.0-preview2.android.tar.gz: e9a14e72e5c5168d0eb82a5c81d862ba6ff965ddd26b507aa09fa4614b3fb27c
+      ruby-4.1.0-preview2.arm64_linux.tar.gz: 348220054747a0bbc3583f53742c1ccd02ad7c519b014d2fa0003f623fcb56ac
+      ruby-4.1.0-preview2.arm64_linux_musl.tar.gz: cb56972bd80b72a28ebb1f66ab2c9c0f3bcfdc608831480a6edf9293f079942a
+      ruby-4.1.0-preview2.arm64_linux_musl_optin.tar.gz: b2ac6e3367119eb76d09abae22c10959328b2f2b84cbc1f501f32b6505263f55
+      ruby-4.1.0-preview2.arm64_linux_optin.tar.gz: c8c5c2d238ceda8b86c3aa50c151f03d4d547497312c0ac13013ad1ad077f2e5
+      ruby-4.1.0-preview2.arm64_windows.tar.gz: 1fbb84491a4ca8ffc8a35c95adc20a9292a7aac12ce584394ae99257a463d3fb
+      ruby-4.1.0-preview2.arm64_windows_optin.tar.gz: d3ae37eb3852eddf8ad5ab6808b3ec8889c246f22086471507a3386e598f46a5
+      ruby-4.1.0-preview2.ios.tar.gz: c3e31b25066d36a24b07654b30c9f906c148b72c41f21cf740f59f5930c4c1bd
+      ruby-4.1.0-preview2.macos.tar.gz: 4a6cb712e441dac829fb06ebdaeaf895d53d7562d61688ed36b9dc8b4d378fce
+      ruby-4.1.0-preview2.macos_optin.tar.gz: cc632048cb4fb9fb7905e54db81570a72f2c3e3298c0faaacb877e4a5f3a6429
+      ruby-4.1.0-preview2.x86_64_linux.tar.gz: 9a0c1504505db3dec31875bd2afc7ba0e96157b9c498862a8bf502569102049c
+      ruby-4.1.0-preview2.x86_64_linux_musl.tar.gz: 6f802e5b05d4c757da8ec69713c3a382a0a9712397c73d68ffbd2fa4135f8e51
+      ruby-4.1.0-preview2.x86_64_linux_musl_optin.tar.gz: 932ecf0946d2537ccf604c8056174d6c752d9b815a5aa70698d045d28dfc98cb
+      ruby-4.1.0-preview2.x86_64_linux_optin.tar.gz: 381dd8c02bbe537275c02f61375aa7ebd5379caccca4aab786dd071f120f3fe6
+      ruby-4.1.0-preview2.x86_64_windows.tar.gz: 05e5ac5153087917dbf16e6c7fc422cf14c49118d85943b3b45584e7909153ba
+      ruby-4.1.0-preview2.x86_64_windows_optin.tar.gz: b4cae6fa6d0264cf97f3fa4ff35a755e8508b1cbfe0abbc0d8ba779eb2d37a81

@@ -16,10 +16,12 @@ module Fledge
       "and fledge can't read the file you gave as one. Download it again."
 
     # A build that never reads a profile's file has none of its words to say.
-    def self.at(path)
+    def self.at(path, read: File.method(:binread))
       raise Error, "#{FLAG} takes the path of a file, and there is none at the path you gave." unless File.file?(path)
 
-      of(File.binread(path))
+      of(read.call(path))
+    rescue SystemCallError
+      raise Error, "#{FLAG} takes a file that fledge can read, and it can't read the one you gave. Check its permissions."
     end
 
     # The signature is checked against the certificate in the file, which

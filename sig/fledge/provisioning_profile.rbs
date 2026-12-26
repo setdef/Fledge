@@ -25,7 +25,7 @@ module Fledge
 
     # The profile in the file at +path+. Raises Fledge::Error for a file that
     # is missing or is no Mac app's profile.
-    def self.at: (String path) -> ProvisioningProfile
+    def self.at: (String path, ?read: ^(String) -> String) -> ProvisioningProfile
 
     def self.of: (String bytes) -> ProvisioningProfile
 

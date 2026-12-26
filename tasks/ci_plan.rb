@@ -7,6 +7,8 @@ require_relative "github_api"
 require_relative "passed_steps"
 require_relative "plan_base"
 require_relative "step_inputs"
+require_relative "suspects"
+require_relative "suspects/report"
 require_relative "unreleased_entries"
 
 # Which of ci.yml's checks a leg of the run does, as often as each one's
@@ -63,8 +65,9 @@ require_relative "unreleased_entries"
 #   ruby tasks/ci_plan.rb plan
 #
 # says every leg's answers on standard output, and in the job's summary
-# (GITHUB_STEP_SUMMARY) the commits it compared with and what it planned
-# from them, and writes three outputs to GITHUB_OUTPUT: legs, a JSON
+# (GITHUB_STEP_SUMMARY) the commits it compared with, what it planned
+# from them, and, for each check the run does, the commits that could have
+# broken it (tasks/suspects.rb), and writes three outputs to GITHUB_OUTPUT: legs, a JSON
 # object that gives each leg its answers as the NAME=VALUE lines
 # GITHUB_OUTPUT takes; idle, a JSON array of the legs that do nothing;
 # and release, whether Cutter releases from the commit's run
@@ -250,6 +253,11 @@ class CIPlan
   # The legs among +answers+ (every_leg's) that do nothing.
   def self.idle(answers)
     answers.reject { |_, outputs| outputs.fetch("works") }.keys
+  end
+
+  # The names of the checks that the legs of +answers+ (every_leg's) do.
+  def self.due(answers)
+    answers.flat_map { |leg, outputs| LEGS.fetch(leg).select { |check| outputs.fetch(check) } }.uniq
   end
 
   # What a person reads to see why a check was planned or wasn't: the
@@ -483,5 +491,17 @@ if $PROGRAM_NAME == __FILE__
     file.puts("legs=#{JSON.generate(legs)}")
     file.puts("idle=#{JSON.generate(CIPlan.idle(answers))}")
     file.puts("release=#{answers.values.first.fetch('release')}")
+  end
+
+  # Last, once the plan is written, since what a person reads of the
+  # commits is no reason to check nothing.
+  if proven.empty?
+    begin
+      report = Suspects::Report.new(Suspects.new(git:, github:, inputs: StepInputs.new, released: released.commit), checks: CIPlan.due(answers), base: base.commit).to_s
+    rescue GitHubAPI::Error, SystemCallError, Timeout::Error, RuntimeError => e
+      report = "The commits that could have broken each check can't be listed: #{e.message}"
+    end
+    puts report
+    File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "\n#{report}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
   end
 end

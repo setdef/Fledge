@@ -157,6 +157,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `setup_program.rb` | has this computer's makensis write setup programs, and on x64 Windows compares each system's with NSIS's own ([Setup programs](#setup-programs)) |
 | `cross_gems.rb` | compiles an app's C and C++ gems for another system, and runs the app on that system ([Gems compiled for another system](#gems-compiled-for-another-system)) |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
+| `suspects.rb`, `suspects/report.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
 
 musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `tests-` output for that platform says so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
 
@@ -176,6 +177,19 @@ A push's event holds the commit before it, and comparing with that commit loses 
 A pull request's run answers both from the commit it merges into, since it releases nothing. The run of the tag `v1.0.0`, and `trunk`'s run of a commit whose subject starts `chore: release `, answer both from the last release, so that the commit a person is about to tag has passed everything the tag's run checks before the tag exists. The commits Cutter makes for its releases have other subjects (`chore: write`, `chore: record`), and their runs repeat nothing, but for the Fledge app ([Fledge as an app](#fledge-as-an-app)). With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
 
 Rejected: comparing with the last run that started, which loses what a red run never reached; comparing everything with the last release, which would build each app changed since then in every run; and a recorded pass for each app, which needs a list of each app's files kept by hand, and can't answer for an entry in the changelog.
+
+### Which commits could have broken a check
+
+A red run checked every commit since the last green one, and its page names only the newest. So the plan job's summary lists, for each check the run does, the commits since that check last passed that touch a file it reads. The check's last pass can be in a red run, which another check failed, and is found by the artifact that each pass uploads. The files are the ones in the check's list in `step_inputs.rb`. The gate, the Fledge app, the apps, and ruby/spec leave no such artifact, so every commit since the last green run is listed for them.
+
+Options that lost:
+
+- **A job after the checks, for a red run alone.** It would hold a runner, and say nothing until the slowest leg ended.
+- **A step in each leg that a failure starts.** Each leg would fetch the history and ask GitHub for the runs again.
+- **Bisecting, to name the one commit.** It takes a run for each half, while a list narrowed by files is often a few commits long.
+- **The commits since the last green run, the same for every check.** After hours without a green run, that is every commit of those hours, for a check that passed 20 minutes ago as well.
+
+A list can leave the commit at fault out when a check reads a file its list in `step_inputs.rb` lacks, or when a runtime it was given changed. The second has a list under the runtime's name.
 
 ### Fledge as an app
 

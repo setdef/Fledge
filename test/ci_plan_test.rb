@@ -450,6 +450,14 @@ class CIPlanTest < Minitest::Test
     assert_includes says.call, "this run does a breaking release's checks."
   end
 
+  # A check that two legs have a part in is named once.
+  def test_the_checks_due_are_those_a_leg_does
+    passed = every_check_passed
+    %w[seal runtime-aarch64-linux tests-arm64-darwin].each { |check| passed.delete("passed-#{check}-d-#{check}") }
+
+    assert_equal %w[audit-linux-arm64 audit-linux-x64 runtime-aarch64-linux seal tests-arm64-darwin], CIPlan.due(CIPlan.every_leg(**context(passed:))).sort
+  end
+
   def test_an_unknown_leg_is_refused
     error = assert_raises(ArgumentError) { plan(leg: "beos") }
 

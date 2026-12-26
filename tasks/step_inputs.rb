@@ -268,11 +268,19 @@ class StepInputs
     @root = root
   end
 
+  # What git's commands take after "--" to name every file whose change can
+  # change what +check+ does: those its globs match, WORKFLOW, which holds
+  # its steps, and Gemfile.lock when the check reads compiled files. A change
+  # to another check's steps, or to another gem, is among them too.
+  def pathspecs(check)
+    kind = self.class.kind(check)
+    [*globs(kind), WORKFLOW, *("Gemfile.lock" if READING.include?(kind)), *LEFT_OUT.map { |path| ":(exclude)#{path}" }]
+  end
+
   # The files, with git's object ID for each, that +check+ reads: one
   # line each, sorted.
   def listing(check)
-    globs = KINDS.fetch(self.class.kind(check)).map { |glob| ":(glob)#{glob}" }
-    out, status = Open3.capture2("git", "-C", @root, "ls-files", "-s", "-z", "--", *globs)
+    out, status = Open3.capture2("git", "-C", @root, "ls-files", "-s", "-z", "--", *globs(self.class.kind(check)))
     raise "git ls-files failed in #{@root}" unless status.success?
 
     out.split("\0").filter_map do |entry|
@@ -308,4 +316,6 @@ class StepInputs
   def digest(check)
     Digest::SHA256.hexdigest([check, *listing(check), *steps(check), *locks(check)].join("\n"))[0, 24]
   end
+
+  private def globs(kind) = KINDS.fetch(kind).map { |glob| ":(glob)#{glob}" }
 end

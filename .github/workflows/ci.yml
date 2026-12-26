@@ -3,7 +3,8 @@
 # each of five kinds of runner, one matrix (issue 307), then the
 # release's files and Cutter's release. The plan says which of each leg's checks the run calls for
 # (tasks/ci_plan.rb), from what changed since trunk's newest green run
-# (tasks/plan_base.rb):
+# (tasks/plan_base.rb), and the job's summary lists the commits that could
+# have broken each check (tasks/suspects.rb):
 #
 # - a check whose files have not changed since a run for trunk where it
 #   passed is not done again, and the plan names that run: a test suite,

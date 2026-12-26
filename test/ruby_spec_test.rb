@@ -406,46 +406,66 @@ class RubySpecTest < Minitest::Test
     assert_equal YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).dig("outfit-build-tools", "url"), RubySpec::OutfitSet.for.url
   end
 
-  # What an unpacked archive of the builder holds that the reader needs:
-  # tasks/ruby_spec/exceptions.rb, which lists the examples of each
-  # platform it names.
-  def builder(folder, listed: { "ios" => ["core: A#a fails"], "android" => [], "x86_64-linux-musl" => ["library: C.c fails"], "aarch64-linux-musl" => [] })
+  # One reason as the builder's file gives them, over a group of
+  # exceptions for each list of platforms in +groups+.
+  def reason(groups)
+    { "because" => "why", "evidence" => ["https://example.test"], "exceptions" => groups.map { |platforms, kinds| { "platforms" => platforms }.merge(kinds) } }
+  end
+
+  # An unpacked archive of the builder, whose set holds +reasons+.
+  def builder(folder, reasons)
     FileUtils.mkdir_p(File.join(folder, "tasks", "ruby_spec"))
-    File.write(File.join(folder, "tasks", "ruby_spec", "exceptions.rb"), <<~RUBY)
-      module RubySpec
-        module Exceptions
-          LISTED = #{listed.inspect}
-          NAMES = LISTED.keys.to_h { |platform| [platform, platform] }
-          def self.examples(platform) = LISTED.fetch(platform).to_h { |example| [example, "why"] }
-        end
-      end
-    RUBY
+    File.write(File.join(folder, "tasks", "ruby_spec", "exceptions.yml"), reasons.is_a?(String) ? reasons : YAML.dump(reasons))
     folder
   end
 
-  def test_the_list_is_read_from_the_builders_own_code_in_a_ruby_of_its_own
-    Dir.mktmpdir do |folder|
-      may_fail = RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder))
+  def may_fail(reasons)
+    Dir.mktmpdir { |folder| RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder, reasons)) }
+  end
 
-      assert_equal({ "ios" => ["core: A#a fails"], "android" => [], "x86_64-linux-musl" => ["library: C.c fails"], "aarch64-linux-musl" => [] }, may_fail)
+  def test_each_platform_may_fail_the_examples_of_the_groups_that_name_it_and_no_other
+    reasons = [
+      reason(%w[ios android] => { "examples" => { "core: A#a fails" => "Fails." } }, %w[linux] => { "examples" => { "core: B#b fails" => "Fails." } }),
+      reason(%w[linux-musl ios] => { "examples" => { "library: C.c fails" => "Fails." }, "methods" => { "Process.fork" => "Needs one." } }),
+      reason(%w[linux-musl] => { "methods" => { "String#crypt" => "Needs one." } }),
+    ]
+    musl = ["library: C.c fails"]
+
+    assert_equal({ "ios" => ["core: A#a fails", *musl], "android" => ["core: A#a fails"], "x86_64-linux-musl" => musl, "aarch64-linux-musl" => musl }, may_fail(reasons))
+  end
+
+  def test_a_platform_whose_groups_list_only_methods_may_fail_nothing
+    listed = may_fail([reason(%w[ios android linux-musl] => { "methods" => { "Process.fork" => "Needs one." } })])
+
+    assert_equal RubySpec::OutfitSet::NAMES.keys.to_h { |platform| [platform, []] }, listed
+  end
+
+  # A builder that keeps its set another way stops the run, saying what
+  # to change.
+  def test_a_set_kept_another_way_is_an_error_that_says_what_to_change
+    all = %w[ios android linux-musl]
+    {
+      "no group is of linux-musl, its name for x86_64-linux-musl" => [reason(%w[ios android] => { "examples" => {} })],
+      "NoMatchingPatternError" => { "ios" => ["core: A#a fails"] },
+      "platforms" => [{ "exceptions" => [{ "examples" => {} }] }],
+      "only" => [reason(all => { "examples" => {}, "only" => "4.1" })],
+      "core: A#a fails" => [reason(all => { "examples" => ["core: A#a fails"] })],
+      "did not find" => "- [",
+    }.each do |why, reasons|
+      error = assert_raises(RuntimeError, why) { may_fail(reasons) }
+
+      assert_includes error.message, "Outfit's set at build-tools 5bd945b210c2 can't be read from tasks/ruby_spec/exceptions.yml"
+      assert_includes error.message, why
+      assert_includes error.message, "change RubySpec::OutfitSet (tasks/ruby_spec/outfit_set.rb)"
     end
   end
 
-  def test_a_platform_the_builder_does_not_name_is_an_error
-    Dir.mktmpdir do |folder|
-      listed = { "ios" => [], "android" => [], "x86_64-linux-musl" => [] }
-      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder, listed:)) }
-
-      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on aarch64-linux-musl", error.message
-    end
-  end
-
-  def test_a_builder_without_the_file_that_lists_them_is_an_error_that_says_so
+  def test_a_builder_without_the_file_is_an_error_that_says_so
     Dir.mktmpdir do |folder|
       error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(folder) }
 
-      assert_includes error.message, "reading Outfit's set at build-tools 5bd945b210c2 failed"
-      assert_includes error.message, "cannot load such file"
+      assert_includes error.message, "can't be read from tasks/ruby_spec/exceptions.yml"
+      assert_includes error.message, "No such file or directory"
     end
   end
 end

@@ -209,12 +209,12 @@ class PinCheckTest < Minitest::Test
   end
 
   # The problems of a move of Outfit's builder to an archive whose
-  # tasks/ruby_spec/exceptions.rb is +code+.
-  def check_builder(code)
+  # tasks/ruby_spec/exceptions.yml is +set+.
+  def check_builder(set)
     Dir.mktmpdir do |dir|
       builder = File.join(dir, "build-tools")
       FileUtils.mkdir_p(File.join(builder, "tasks", "ruby_spec"))
-      File.write(File.join(builder, "tasks", "ruby_spec", "exceptions.rb"), code)
+      File.write(File.join(builder, "tasks", "ruby_spec", "exceptions.yml"), set)
       Fledge::Archive.pack(builder, to: "#{builder}.tar.gz")
       texts = ["before", "#{builder}.tar.gz"].map do |url|
         { "runtime/sources.yml" => YAML.dump("outfit-build-tools" => { "url" => url, "sha256" => "ab", "revision" => "5bd945b210c2" }), "runtime/licenses.yml" => licenses("1") }
@@ -225,21 +225,20 @@ class PinCheckTest < Minitest::Test
     end
   end
 
-  # The ruby/spec check reads Outfit's set from the builder's code, which a
-  # release of the builder can change, so a move to a builder it can't read
-  # stops before it reaches trunk.
+  # The ruby/spec check reads Outfit's set from a file of the builder,
+  # which a release of the builder can change, so a move to a builder it
+  # can't read stops before it reaches trunk.
   def test_a_builder_whose_set_the_ruby_spec_check_cannot_read_fails_saying_why
-    found = check_builder("module RubySpec\n  module Exceptions\n  end\nend\n")
+    found = check_builder("exceptions: []\n")
 
     assert_equal 1, found.size
-    assert_includes found.first, "reading Outfit's set at build-tools 5bd945b210c2 failed"
-    assert_includes found.first, "uninitialized constant RubySpec::Exceptions::NAMES"
+    assert_includes found.first, "Outfit's set at build-tools 5bd945b210c2 can't be read"
   end
 
   def test_a_builder_whose_set_the_ruby_spec_check_reads_passes
-    names = RubySpec::OutfitSet::PLATFORMS.to_h { |platform| [platform, platform] }
+    group = { "platforms" => %w[ios android linux-musl], "examples" => {} }
 
-    assert_empty check_builder("module RubySpec\n  module Exceptions\n    NAMES = #{names.inspect}\n    def self.examples(_platform) = {}\n  end\nend\n")
+    assert_empty check_builder(YAML.dump([{ "exceptions" => [group] }]))
   end
 
   # The NDK's entries name the release its pins carry beside the

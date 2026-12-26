@@ -29,7 +29,7 @@ require_relative "pin_check/oldest_system"
 # nowhere in its listing that it raised one, so only its files show it.
 # And the ruby/spec check has to read Outfit's set in the
 # archive of the builder that the move pins (RubySpec::OutfitSet): the
-# builder can change the file the set is read from in any release, which
+# builder can change how it keeps the set in any release, which
 # the gate, offline, can't see.
 #
 #   PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(dir)).problems("3.8.1")

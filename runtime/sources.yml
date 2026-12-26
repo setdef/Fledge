@@ -225,12 +225,11 @@ outfit-ruby-source:
 
 # The code of outfit-rb/build-tools that built the release in the outfit pin,
 # the commit its .github/workflows/ci.yml calls rubies.yml at, which holds
-# the list of examples of ruby/spec that may fail on each phone and the list
-# of what a phone never runs (tasks/ruby_spec/outfit_set.rb). The ruby/spec
-# check downloads it, reads the two lists in a process of its own, and loads
-# none of its code into Fledge's; nothing of it is copied into this
-# repository, since its code is AGPL-3.0-or-later. The pin watch moves it with
-# outfit.
+# the set of examples of ruby/spec that may fail on each phone and on musl
+# Linux (tasks/ruby_spec/outfit_set.rb). The ruby/spec check downloads it
+# and reads the set's file as data: it runs none of its code, and nothing of
+# it is copied into this repository, since it is AGPL-3.0-or-later. The pin
+# watch moves it with outfit.
 outfit-build-tools:
   version: 1.0.0
   revision: "2d0fdc2274930de3adb4847def3490309e4cd307"

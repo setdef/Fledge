@@ -9,7 +9,7 @@ class DesignDocumentLinksTest < Minitest::Test
   def test_each_link_to_a_section_leads_to_one
     broken = Dir.glob("docs/contributors/design/*.md", base: ROOT).sort.flat_map do |page|
       prose(page).scan(/\]\(([^()\s:]*)#([^()\s]+)\)/).filter_map do |target, anchor|
-        linked = target.empty? ? page : File.expand_path(target, File.join("/", File.dirname(page))).delete_prefix("/")
+        linked = target.empty? ? page : (Pathname(page).dirname / target).cleanpath.to_s
         "#{page} links to #{linked}##{anchor}" if linked.end_with?(".md") && !anchors(linked).include?(anchor)
       end
     end

@@ -33,6 +33,8 @@ module Fledge
 
       private def llvm_mingw: () -> LlvmMingw
 
+      private def write_site: () -> String
+
       private def write_toolchain: (system: Hash[String, String], compilers: Hash[String, String], roots: Array[String]) -> String
 
       private def compiler_to_run: (String path) -> String?

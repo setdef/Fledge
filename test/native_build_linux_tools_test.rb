@@ -118,6 +118,17 @@ class NativeBuildLinuxToolsTest < Minitest::Test
     assert_includes arguments, "-Wl,--strip-debug"
   end
 
+  # RubyGems gives a gem's configure script no --host, and a build that gives
+  # one means it.
+  def test_a_configure_script_that_was_told_of_no_host_compiles_for_the_platform
+    answers = ["", "other"].map do |given|
+      script = "host_alias=#{given}; . \"$1\"; echo \"$host_alias $cross_compiling $ac_tool_prefix\""
+      Open3.capture2("sh", "-c", script, "sh", environment.fetch("CONFIG_SITE")).first.strip
+    end
+
+    assert_equal ["x86_64-linux-gnu yes x86_64-linux-gnu-", "other"], answers
+  end
+
   def test_cmake_and_cargo_build_for_the_platform
     toolchain = File.read(environment.fetch("CMAKE_TOOLCHAIN_FILE"))
 

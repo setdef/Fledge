@@ -105,6 +105,7 @@ module Fledge
         {
           "PATH" => [folder, path].join(File::PATH_SEPARATOR),
           "CMAKE_TOOLCHAIN_FILE" => cmake,
+          "CONFIG_SITE" => write_site,
           "FLEDGE_TRIPLE" => triple,
           **LINKING.to_h { |name| [name.upcase, "#{triple}-#{name}"] },
           "CARGO_BUILD_TARGET" => rust,
@@ -115,6 +116,22 @@ module Fledge
 
       private def llvm_mingw
         @llvm_mingw ||= LlvmMingw.fetch(@computer, runtimes: @runtimes, log: @log, pins: @pins)
+      end
+
+      # Writes the file that every configure script of autoconf's reads as it
+      # starts (<tt>CONFIG_SITE</tt>), and returns its path. It gives the
+      # platform to a script that was started with no <tt>--host</tt>, as
+      # RubyGems starts one, which would otherwise try to run what it compiled.
+      private def write_site
+        path = File.join(@work, "config.site")
+        File.write(path, <<~SH)
+          if test -z "$host_alias"; then
+            host_alias=#{triple}
+            ac_tool_prefix=#{triple}-
+            cross_compiling=yes
+          fi
+        SH
+        path
       end
 
       # Writes the file from which CMake learns that it builds for the

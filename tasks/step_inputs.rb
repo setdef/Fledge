@@ -177,6 +177,22 @@ class StepInputs
     lib/fledge/rcodesign.yml
   ].freeze
 
+  # What has each system's makensis write setup programs, and x64 Windows
+  # compare them: the task, what builds makensis, and every file of lib/
+  # and tasks/ it loads (test/setup_program_test.rb holds the list to that).
+  SETUP_PROGRAM = %w[
+    tasks/setup_program.rb
+    tasks/download_cache.rb
+    tasks/runtime_builder/makensis.rb
+    tasks/runtime_builder/makensis_iconv.c
+    runtime/sources.yml
+    test/fixtures/windowed_app/icons/icon.ico
+    lib/fledge/{archive,command,config,download,entry,error,icon,identity,makensis,nsis,platform}.rb
+    lib/fledge/{archive,config,download,identity,nsis,runtime_join,runtimes,windows_resources}/**/*
+    lib/fledge/{file_lock,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
+    lib/fledge/{runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
+  ].freeze
+
   # The globs of each kind of check, by the first word of its name.
   KINDS = {
     "runtime" => RUNTIME,
@@ -189,6 +205,7 @@ class StepInputs
     "system-library-install" => SYSTEM_LIBRARY_INSTALL,
     "msix-install" => MSIX_INSTALL,
     "seal" => SEAL,
+    "setup-program" => SETUP_PROGRAM,
   }.freeze
 
   # The workflow whose legs run the checks.
@@ -209,6 +226,7 @@ class StepInputs
     "system-library-install" => "system-library-install-",
     "msix-install" => "msix-install-",
     "seal" => "outputs.seal",
+    "setup-program" => "outputs.setup-program",
   }.freeze
 
   # The kinds whose checks build or audit a runtime, and so read compiled

@@ -29,6 +29,7 @@ class StepInputsTest < Minitest::Test
     assert_equal "system-library-install", StepInputs.kind("system-library-install-x86_64-linux")
     assert_equal "msix-install", StepInputs.kind("msix-install-x64-mingw-ucrt")
     assert_equal "seal", StepInputs.kind("seal")
+    assert_equal "setup-program", StepInputs.kind("setup-program")
     assert_raises(ArgumentError) { StepInputs.kind("lint") }
   end
 

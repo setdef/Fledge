@@ -154,6 +154,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `sealed_app.rb` | has this computer's rcodesign seal a Mac app, and on a Mac verifies and opens what each system sealed ([Sealed Mac apps](#sealed-mac-apps)) |
+| `setup_program.rb` | has this computer's makensis write setup programs, and on x64 Windows compares each system's with NSIS's own ([Setup programs](#setup-programs)) |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 
 musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `tests-` output for that platform says so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
@@ -234,6 +235,16 @@ Options that lost:
 - **`fledge build --target arm64-darwin` on each system.** In Alpine it takes the whole bundle, whose `ferro-kdl` compiles with Rust and libclang, to reach the same two calls of rcodesign.
 - **A program compiled on the Mac leg** and handed to the others. They would wait for the Mac leg, which waits for them.
 - **A job of its own on a Mac,** which takes a second Mac runner in a run that gives each kind of runner one job.
+
+### Setup programs
+
+On macOS and Linux, `fledge build` writes a Windows app's setup program with a makensis that Fledge builds, and nothing there can run what it writes. So `tasks/setup_program.rb` has each makensis write the setup programs of one app, with each of the two compressors: the Mac's, and each Linux processor's on glibc and in Alpine. The x64 Windows leg writes them with NSIS's own `makensis.exe` and compares the bytes. The installers that the tests and `installed.yml` run on Windows then stand for them all. The check runs when its files change, a move of NSIS's or SCons' pin among them, and Cutter releases nothing from a run that fails it.
+
+Options that lost:
+
+- **The SHA-256 of each setup program, kept in the repository.** A move of NSIS changes the bytes, so a person would record them again before the pin watch's move could pass.
+- **Installing each system's setup program on Windows.** It takes minutes for each, and finds only what one app shows.
+- **Wine on the Linux legs.** It is one more input to pin, and isn't Windows.
 
 ### Traps
 

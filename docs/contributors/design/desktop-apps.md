@@ -102,7 +102,7 @@ Options that lost:
 
 Every computer writes a setup program (`CrossBuild::ANYWHERE`). A setup program is NSIS's stub, which runs on Windows, with the script and the files that makensis compiled and packed. The stubs, plug-ins, headers, and Modern UI come from NSIS's release for Windows, in the Windows runtime, on every computer. Only `makensis` has to run where the app is built, and NSIS releases it for Windows alone. `Makensis` fetches the one that Fledge builds for the computer ([Runtimes](runtimes.md#makensis-for-macos-and-linux)) before the build writes the app, and hands `Nsis` its path.
 
-With the same files at the same times, every makensis writes the same bytes, so what installs from Windows' build installs from the others. One order differs: a file name with a character past U+FFFF, such as an emoji, sorts before U+FF21 on Windows and after it elsewhere, so an app with both gets other bytes, and installs the same files.
+With the same files at the same times, every makensis writes the same bytes, so what installs from Windows' build installs from the others. CI holds them to that ([Project tools](project-tools.md#setup-programs)). One order differs: a file name with a character past U+FFFF, such as an emoji, sorts before U+FF21 on Windows and after it elsewhere, so an app with both gets other bytes, and installs the same files.
 
 Traps:
 

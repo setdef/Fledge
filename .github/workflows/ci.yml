@@ -600,6 +600,42 @@ jobs:
         if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' x86_64-linux-musl ')
         run: .github/scripts/license-checks.sh x86_64-linux-musl tmp/runtime
 
+      # The setup programs that this leg's makensis writes, which the x64
+      # Windows leg compares with those of NSIS's own (tasks/setup_program.rb,
+      # issue 599). Their makensis is the one a build of the runtime left in
+      # tmp/runtime, Alpine's on Linux. NSIS's release is fetched in a step of
+      # its own, so that the writing reaches no server.
+      - name: Gather NSIS and makensis (${{ matrix.platform }})
+        if: steps.plan.outputs.setup-program == 'true'
+        timeout-minutes: 5
+        run: bundle exec ruby tasks/setup_program.rb fetch "$RUNNER_TEMP/nsis" tmp/runtime
+
+      - name: Write setup programs with makensis (${{ matrix.platform }})
+        if: steps.plan.outputs.setup-program == 'true'
+        timeout-minutes: 5
+        run: bundle exec ruby tasks/setup_program.rb write "$RUNNER_TEMP/nsis" "$RUNNER_TEMP/setup-programs/$PLATFORM"
+
+      - name: Write setup programs with makensis in Alpine (${{ matrix.musl }})
+        if: matrix.musl && steps.plan.outputs.setup-program == 'true'
+        timeout-minutes: 5
+        env:
+          MUSL: ${{ matrix.musl }}
+        run: |
+          docker pull --quiet "$ALPINE_RUBY"
+          docker run --rm --network none -v "$PWD:/fledge:ro" -v "$RUNNER_TEMP/nsis:/nsis:ro" \
+            -v "$RUNNER_TEMP/setup-programs:/setup-programs" \
+            "$ALPINE_RUBY" ruby /fledge/tasks/setup_program.rb write /nsis "/setup-programs/$MUSL"
+
+      - if: matrix.leg != 'windows-x64' && steps.plan.outputs.setup-program == 'true'
+        name: Give the run the setup programs (${{ matrix.platform }})
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: setup-programs-${{ matrix.platform }}
+          path: ${{ runner.temp }}/setup-programs/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
       # test/fixtures/windowed_app's MSIX packages, built from this runtime:
       # unsigned, as the Microsoft Store takes one, and signed with a
       # certificate made for the step, with --sign and through
@@ -880,6 +916,44 @@ jobs:
         uses: ./.github/actions/passed
         with:
           marker: ${{ steps.plan.outputs.seal-marker }}
+
+      # What every other makensis wrote: each has to be, byte for byte, what
+      # NSIS's own wrote here, which the tests install. A move of NSIS or of
+      # SCons that builds another makensis turns the run red, and Cutter
+      # releases only from a run that passed.
+      - name: Wait for the setup programs the other legs wrote (x64-mingw-ucrt)
+        if: matrix.leg == 'windows-x64' && steps.plan.outputs.setup-program == 'true'
+        timeout-minutes: 90
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for leg in "x86_64-linux:x86_64 Linux" "aarch64-linux:aarch64 Linux" "arm64-darwin:arm64 macOS"; do
+            ruby tasks/ci_plan.rb wait "setup-programs-${leg%%:*}" 5400 "Check (${leg#*:})"
+          done
+
+      - if: matrix.leg == 'windows-x64' && steps.plan.outputs.setup-program == 'true'
+        name: Take the setup programs (x64-mingw-ucrt)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: setup-programs-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/setup-programs
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Compare each system's setup programs with NSIS's own (x64-mingw-ucrt)
+        if: matrix.leg == 'windows-x64' && steps.plan.outputs.setup-program == 'true'
+        timeout-minutes: 5
+        run: |
+          bundle exec ruby tasks/setup_program.rb compare "$RUNNER_TEMP/setup-programs/$PLATFORM" \
+            "$RUNNER_TEMP"/setup-programs/{x86_64,aarch64}-{linux,linux-musl} \
+            "$RUNNER_TEMP"/setup-programs/arm64-darwin
+
+      - if: matrix.leg == 'windows-x64' && steps.plan.outputs.setup-program == 'true'
+        name: Record that every makensis writes what NSIS's own does (x64-mingw-ucrt)
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs.setup-program-marker }}
 
       # The iOS runtime (ADR 110): Outfit's ruby for iOS and iPadOS, with
       # Fledge's library built beside it with the pinned Xcode, audited

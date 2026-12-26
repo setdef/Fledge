@@ -44,6 +44,18 @@ class WorkflowWaitsTest < Minitest::Test
     assert_equal platforms.sort, verified(verify.fetch("run")).sort
   end
 
+  # The x64 Windows leg waits for the setup programs of each other leg that
+  # writes them, and compares those of each system by name.
+  def test_the_x64_windows_leg_compares_the_setup_programs_of_each_other_system
+    others = LEGS.select { |leg| CIPlan::SETUP_LEGS.include?(leg.fetch("leg")) && leg.fetch("leg") != "windows-x64" }
+    wait = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Wait for the setup programs the other legs wrote") }
+    compare = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Compare each system's setup programs") }
+
+    assert_equal(others.map { |leg| ["setup-programs-#{leg.fetch('platform')}", leg_job(leg.fetch("platform"))] }.sort, waits(wait.fetch("run"), "").sort)
+    platforms = others.flat_map { |leg| leg.values_at("platform", "musl") }.compact
+    assert_equal ["x64-mingw-ucrt", *platforms.sort], verified(compare.fetch("run")).then { |first, *rest| [first, *rest.sort] }
+  end
+
   # A download that follows a wait reads the listing the wait read. Without
   # a token the action asks another service, keyed by the job's runtime
   # token, which may not find what a run's earlier attempt uploaded; with
@@ -52,7 +64,7 @@ class WorkflowWaitsTest < Minitest::Test
   def test_a_download_that_follows_a_wait_reads_the_listing_of_this_run
     downloads = [CHECK.fetch("steps"), FROM_LEG.dig("runs", "steps")].flat_map { |steps| downloads_after_a_wait(steps) }
 
-    assert_equal 3, downloads.size
+    assert_equal 4, downloads.size
     downloads.each do |download|
       assert_equal "${{ github.token }}", download.dig("with", "github-token"), "#{download.inspect} lacks the run's token"
       assert_equal "${{ github.run_id }}", download.dig("with", "run-id"), "#{download.inspect} lacks the current run's id"
@@ -79,7 +91,7 @@ class WorkflowWaitsTest < Minitest::Test
 
   # The platforms of the archives the step's script hands to the task.
   private def verified(script)
-    out, status = Open3.capture2({ "RUNNER_TEMP" => "/temp" }, "bash", "-c", "bundle() { printf '%s\\n' \"$@\"; }\n#{script}")
+    out, status = Open3.capture2({ "RUNNER_TEMP" => "/temp", "PLATFORM" => "x64-mingw-ucrt" }, "bash", "-c", "bundle() { printf '%s\\n' \"$@\"; }\n#{script}")
     assert_predicate status, :success?
     out.lines(chomp: true).grep(%r{\A/temp/}).map { |path| File.basename(path, ".tar.gz") }
   end

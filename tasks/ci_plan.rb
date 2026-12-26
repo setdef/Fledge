@@ -47,7 +47,10 @@ require_relative "unreleased_entries"
 #
 # - an app sealed by rcodesign on every system that runs it, which the
 #   macOS leg verifies and opens, when the files of that check
-#   (StepInputs::SEAL) change, whether or not the run is releasing.
+#   (StepInputs::SEAL) change, whether or not the run is releasing;
+# - the setup programs that each computer's makensis writes, which the x64
+#   Windows leg compares with those of NSIS's own, when the files of that
+#   check (StepInputs::SETUP_PROGRAM) change, in the same way.
 #
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
@@ -66,7 +69,9 @@ require_relative "unreleased_entries"
 # check it may do, CHECK (true or false), CHECK-from (the run whose pass is reused), and
 # CHECK-marker (the artifact a pass uploads); the run's kind; seal,
 # whether the macOS leg's check of the sealed apps is due, so that each
-# other leg seals one for it; gate,
+# other leg seals one for it; setup-program, whether the x64 Windows leg's
+# comparison is due, so that the legs of SETUP_LEGS write what it compares;
+# gate,
 # whether the leg runs the lint gate; fledge-app, whether it builds
 # Fledge as an app; and works, whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
@@ -103,7 +108,7 @@ class CIPlan
     ],
     "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux tests-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux],
     "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin seal],
-    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt],
+    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt setup-program],
     "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt],
   }.freeze
 
@@ -123,6 +128,13 @@ class CIPlan
   # for it, so it is one check: a record for each leg would let a later run
   # reuse a seal no Mac had judged.
   SEAL = "seal"
+
+  # The check that every makensis writes the setup programs that NSIS's own
+  # writes on Windows. The x64 Windows leg, which has that one, compares
+  # them and records the pass, and the legs of SETUP_LEGS each write their
+  # own, so it is one check, as SEAL is.
+  SETUP_PROGRAM = "setup-program"
+  SETUP_LEGS = %w[linux-x64 linux-arm64 macos windows-x64].freeze
 
   # The leg that runs the lint gate on every push, whatever its checks.
   GATE = "linux-x64"
@@ -322,15 +334,17 @@ class CIPlan
       out["#{check}-from"] = answer.fetch(:from).to_s
       out["#{check}-marker"] = answer.fetch(:marker)
     end
-    seal = !proven && seal?
-    checking = !proven && works?(seal || plan.keys.any? { |check| answers.fetch(check) })
+    seal = !proven && due?(SEAL)
+    setup = !proven && SETUP_LEGS.include?(@leg) && due?(SETUP_PROGRAM)
+    checking = !proven && works?(seal || setup || plan.keys.any? { |check| answers.fetch(check) })
     app = fledge_app?(checking)
-    answers.merge("seal" => seal, "gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
+    answers.merge("seal" => seal, "setup-program" => setup, "gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
   end
 
-  # Whether no run has passed SEAL on its files.
-  private def seal?
-    runs?(SEAL, @passed.run_for(PassedSteps.marker(SEAL, @inputs.digest(SEAL))))
+  # Whether no run has passed +check+, one that several legs do together, on
+  # its files.
+  private def due?(check)
+    runs?(check, @passed.run_for(PassedSteps.marker(check, @inputs.digest(check))))
   end
 
   # Whether the leg builds Fledge as an app for its platforms and tests it

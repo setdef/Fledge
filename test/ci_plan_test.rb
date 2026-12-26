@@ -279,6 +279,20 @@ class CIPlanTest < Minitest::Test
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("seal") })
   end
 
+  # The x64 Windows leg records that every makensis writes what NSIS's own
+  # does, so while it has yet to, a leg of each system writes for it, and
+  # ARM64 Windows, which runs the same makensis, doesn't.
+  def test_a_leg_of_each_system_writes_setup_programs_while_the_comparison_is_due
+    assert(CIPlan.every_leg(**context(passed: every_check_passed)).values.none? { |outputs| outputs.fetch("setup-program") })
+    passed = every_check_passed
+    passed.delete("passed-setup-program-d-setup-program")
+    answers = CIPlan.every_leg(**context(passed:))
+
+    assert_equal(%w[linux-x64 linux-arm64 macos windows-x64], answers.select { |_, outputs| outputs.fetch("setup-program") }.keys)
+    assert_equal %w[windows-arm64], CIPlan.idle(answers)
+    assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("setup-program") })
+  end
+
   def test_in_a_proven_run_every_leg_is_idle
     assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
   end

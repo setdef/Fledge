@@ -67,6 +67,17 @@ class FastCheck
     @added_or_removed ||= (git("diff", "--name-only", "--no-renames", "--diff-filter=AD", "-z", base).split("\0") + untracked).uniq.sort
   end
 
+  # The text of the file at +path+ as the base has it, or nil where the
+  # base lacks it.
+  def at_base(path) = text_at(base, path)
+
+  # The text of the file at +path+ as the first commit that added +line+
+  # to it wrote it, or nil where no commit did.
+  def as_first_written(path, line)
+    first = git("log", "--reverse", "--format=%H", "-S", line, "HEAD", "--", path).lines(chomp: true).first
+    first && text_at(first, path)
+  end
+
   # The changed files that are still there, for a lint that reads each.
   def present
     changed.select { |path| File.exist?(File.join(@root, path)) }
@@ -94,6 +105,10 @@ class FastCheck
   private def untracked
     @untracked ||= git("ls-files", "--others", "--exclude-standard", "-z").split("\0")
   end
+
+  # Git's output comes in the computer's encoding, and the files are
+  # UTF-8.
+  private def text_at(commit, path) = git?("show", "#{commit}:#{path}")&.force_encoding(Encoding::UTF_8)
 
   private def merge_base(ref)
     git?("merge-base", ref, "HEAD")&.strip

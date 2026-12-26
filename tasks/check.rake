@@ -7,7 +7,8 @@
 # narrowed so: RuboCop (on every file when its
 # configuration or version changes), the shape of a Ruby file's header
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
-# clang-format; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
+# clang-format; that no released version's notes change
+# (tasks/released_notes.rb); then usage lint when the Usage spec changes, REUSE, Alibi, Steep
 # and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes; and the unit test files the change calls for
 # (tasks/chosen_tests.rb), but the slow ones. They all run at once, each in
@@ -28,6 +29,7 @@ task :check, [:base] do |_task, arguments|
   require_relative "check_steps"
   require_relative "chosen_tests"
   require_relative "fast_check"
+  require_relative "released_notes"
   require_relative "ruby_header"
 
   # The hook's 60 seconds, less what setup takes before the check starts.
@@ -44,6 +46,14 @@ task :check, [:base] do |_task, arguments|
   # The gate's lint:fix rewrites a header the check leaves be, and the
   # step "Fail if the gate changed a file" then fails the run.
   failures = RubyHeader.check(root, check.present)
+
+  changelog = File.join(root, ReleasedNotes::CHANGELOG)
+  if check.changed.include?(ReleasedNotes::CHANGELOG)
+    after = File.exist?(changelog) ? File.read(changelog, encoding: Encoding::UTF_8) : ""
+    failures.concat(ReleasedNotes.check(check.at_base(ReleasedNotes::CHANGELOG).to_s, after) do |version|
+      check.as_first_written(ReleasedNotes::CHANGELOG, "## [#{version}]")
+    end)
+  end
 
   durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
   chosen = ChosenTests.new(root:, changed: check.changed, added_or_removed: check.added_or_removed, durations:)

@@ -135,6 +135,21 @@ class FastCheckTest < Minitest::Test
     refute_predicate check, :documented?
   end
 
+  # What the check of the released notes reads (tasks/released_notes.rb).
+  def test_a_file_can_be_read_as_the_base_has_it_and_as_the_commit_that_added_a_line_wrote_it
+    write("CHANGELOG.md" => "## [0.1.0]\n\n- Caf\u00e9.\n")
+    commit("chore: record v0.1.0")
+    write("CHANGELOG.md" => "## [0.1.0]\n\n- Caf\u00e9.\n- More.\n")
+    base = commit("docs: claim more")
+    write("CHANGELOG.md" => "## [0.1.0]\n\n- Less.\n")
+    check = FastCheck.new(root: @root, base:)
+
+    assert_equal "## [0.1.0]\n\n- Caf\u00e9.\n- More.\n", check.at_base("CHANGELOG.md")
+    assert_equal "## [0.1.0]\n\n- Caf\u00e9.\n", check.as_first_written("CHANGELOG.md", "## [0.1.0]")
+    assert_nil check.at_base("lib/new.rb")
+    assert_nil check.as_first_written("CHANGELOG.md", "## [9.9.9]")
+  end
+
   def test_a_base_it_is_given_comes_before_origin_trunk
     first, second = two_commits
 

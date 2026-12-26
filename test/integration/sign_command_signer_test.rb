@@ -4,7 +4,8 @@ require_relative "../test_helper"
 require_relative "../support/binaries"
 require_relative "../support/stand_in_signer"
 
-# Fledge::SignCommand running a signing command on an app's files: the
+# Fledge::SignCommand running a signing command on an app's files, with
+# this computer's shell: the
 # stand-in of test/support/stand_in_signer.rb, a .cmd file on Windows
 # and a shell script elsewhere, which records each path and marks each
 # file. No agent has a certificate in a cloud signing service.
@@ -43,6 +44,30 @@ class SignCommandSignerTest < Minitest::Test
         refute_includes error.message, "s3cret"
         assert_equal 2, signed.call.size, "nothing after the file that failed"
       end
+    end
+  end
+
+  # Names that a shell which read them as its own words would run or
+  # change. NTFS takes no quote or line break in a name.
+  HOSTILE = [
+    "a b.dll",
+    "a&echo ran>ran.dll",
+    "a'b`c$HOME^d.dll",
+    "a(1);b,c=d!.dll",
+    *(Gem.win_platform? ? [] : ["a\"b.dll", "a\nb.dll", "$(touch ran).dll", "`touch ran`.dll", "%PATH%.dll"]),
+  ].freeze
+
+  # The command appends to the file it is given, so a file that grew got
+  # there whole, and nothing else in the folder changed or appeared.
+  def test_a_name_reaches_the_command_as_it_is
+    pe = Binaries.pe(needed: %w[KERNEL32.dll])
+    Dir.mktmpdir do |dir|
+      HOSTILE.each { |name| File.binwrite(File.join(dir, name), pe) }
+
+      Dir.chdir(dir) { Fledge::SignCommand.new("echo signed>>%1").sign_folder(dir) }
+
+      assert_equal HOSTILE.sort, Dir.children(dir).sort
+      HOSTILE.each { |name| assert_operator File.size(File.join(dir, name)), :>, pe.bytesize, name.inspect }
     end
   end
 

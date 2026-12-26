@@ -141,7 +141,7 @@ module Fledge
           Packages.for(app, platform).check
           @fledge.check if app.config.build_tools
         end
-        signing = phone ? nil : signing(options, computer, platform)
+        signing = phone ? nil : signing(options, platform)
         @disk = phone ? phone.disk(computer) : @cross.disk
         project = ProjectFiles.new(app, skip: [out_dir(app, options.out)], disk: @disk).ask
         if from then build_from(from.adopt(app), project, from, platform, options.out, signing)
@@ -175,8 +175,8 @@ module Fledge
 
       # The signer +options+ ask for on +host+ (Fledge::Signing.for), or
       # +nil+. FLEDGE_SIGN_COMMAND stands for <tt>--sign-command</tt> in a
-      # Windows build whose command line asks for no signing of its own,
-      # as an environment variable gives a default an option overrides.
+      # build of a Windows app whose command line asks for no signing of its
+      # own, as an environment variable gives a default an option overrides.
       # Refuses what a build for another platform can't do, before
       # anything is downloaded.
       private def check_target(app, options)
@@ -185,9 +185,9 @@ module Fledge
         end
       end
 
-      private def signing(options, computer, platform)
+      private def signing(options, platform)
         command = options.sign_command
-        command ||= settings.sign_command if computer.windows? && platform.windows? && !options.sign
+        command ||= settings.sign_command if platform.windows? && !options.sign
         Signing.for(platform, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
       end
 

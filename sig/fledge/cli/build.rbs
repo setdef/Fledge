@@ -24,7 +24,7 @@ module Fledge
 
       private def check_target: (App app, Options options) -> void
 
-      private def signing: (Options options, Platform computer, Platform platform) -> Signing::signer?
+      private def signing: (Options options, Platform platform) -> Signing::signer?
 
       private def settings: () -> Settings
 

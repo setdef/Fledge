@@ -4,6 +4,7 @@ require "open3"
 require_relative "error"
 require_relative "nsis"
 require_relative "sign_command/cmd"
+require_relative "sign_command/sh"
 require_relative "windows_signing"
 
 module Fledge
@@ -20,18 +21,21 @@ module Fledge
   #
   # This class runs that command once for each PE file Fledge signs, the
   # programs, Ruby's libraries, and its extensions, in the order of
-  # their paths, with the file's path, in double quotes, in place of each
-  # <tt>%1</tt>, or after the command when it has none; and gives makensis
-  # the same command for the uninstaller and the setup program, which
-  # NSIS's <tt>!uninstfinalize</tt> and <tt>!finalize</tt> run on each as
-  # makensis writes it. The command runs as makensis runs it, through
-  # Windows' <tt>cmd.exe</tt>, so it behaves the same for every file. A
-  # file whose name the shell would not pass as it is fails the build
-  # before any file is signed, as does a <tt>%1</tt> inside a longer quoted
-  # string, where the quotes around the path would end the developer's.
+  # their paths, with the file's path in place of each <tt>%1</tt>, or
+  # after the command when it has none. The command is written for the
+  # shell of the computer that signs, and a path reaches it as it is:
+  # Windows' <tt>cmd.exe</tt> gets it in double quotes, and a file whose
+  # name cmd.exe would change fails the build before any file is signed;
+  # <tt>sh</tt>, on macOS and Linux, gets it as a positional parameter,
+  # which holds any name. A <tt>%1</tt> inside a longer quoted string is
+  # refused on both, since the path's quoting would end the developer's.
   # Exit status 0 means signed; anything else fails the build, naming the
   # file and saying what the command printed, but never the command
   # itself, which may hold a secret.
+  #
+  # It also gives makensis the command for the uninstaller and the setup
+  # program, which NSIS's <tt>!uninstfinalize</tt> and <tt>!finalize</tt>
+  # run through cmd.exe on each as makensis writes it.
   #
   # Use it through Fledge::Signing, which <tt>fledge build --sign-command</tt>
   # calls.
@@ -44,29 +48,27 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   signing = Fledge::SignCommand.new("jsign --storetype AZUREKEYVAULT --keystore example --alias code %1")
-  #   signing.line("dist/Hello-x64-mingw-ucrt/Hello.exe")
-  #   # => "jsign --storetype AZUREKEYVAULT --keystore example --alias code \"C:\\...\\Hello.exe\""
   #   signing.sign_folder("dist/Hello-x64-mingw-ucrt")
   #--
   # SPDX-SnippetEnd
   #++
   class SignCommand
-    # Creates the signer that runs +command+. Raises Fledge::Error when
+    # Creates the signer that runs +command+ with the shell of a Windows
+    # computer, when +windows+, or else with sh. Raises Fledge::Error when
     # +command+ is blank, or has a %1 inside a longer quoted string.
-    def initialize(command)
+    def initialize(command, windows: Gem.win_platform?)
       raise Error, "--sign-command needs a command to run, such as: signtool sign /fd sha256 ... %1" if command.strip.empty?
 
       @command = command.strip
-      @shell = Cmd.new
+      @shell = windows ? Cmd.new : Sh.new
       return unless buried_placeholder?
 
       raise Error, "--sign-command has %1 inside a longer quoted string, where the quotes around a file's path would end yours; " \
         "write %1 as a word of its own, or quoted by itself"
     end
 
-    # The command line that signs the file at +path+: the command, with
-    # the path in double quotes in place of each %1, or after it. Raises
-    # Fledge::Error when the shell would not pass the path as it is.
+    # The arguments that sign the file at +path+. Raises Fledge::Error
+    # when the shell would not pass the path as it is.
     #
     # === Example
     #
@@ -75,13 +77,15 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::SignCommand.new("sign.cmd").line("C:/app/Hello.exe") # => "sign.cmd \"C:\\app\\Hello.exe\""
+    #   Fledge::SignCommand.new("sign.sh", windows: false).argv("/app/Hello.exe")
+    #   # => ["/bin/sh", "-c", "sign.sh \"$1\"", "sh", "/app/Hello.exe"]
     #--
     # SPDX-SnippetEnd
     #++
-    def line(path)
+    def argv(path)
       refuse_unfit(path)
-      expand(@shell.quoted(Nsis.host_path(path)))
+      full = Nsis.host_path(path)
+      @shell.argv(script(full), full)
     end
 
     # Signs every PE file under +folder+ (WindowsSigning.files), one at a
@@ -95,21 +99,33 @@ module Fledge
     # Runs the command on the file at +path+. Raises Fledge::Error, naming
     # the file, when it does not exit 0.
     def sign(path)
-      script = line(path)
-      output, status = Open3.capture2e(*(Gem.win_platform? ? @shell.argv(script, Nsis.host_path(path)) : [script]))
+      output, status = Open3.capture2e(*argv(path))
       return if status.success?
 
-      said = output.dup.force_encoding(Encoding::UTF_8).scrub.strip
+      said = said(output, script(Nsis.host_path(path)))
       raise Error, "the signing command failed on #{path} (#{status})#{":\n#{said}" unless said.empty?}"
     rescue SystemCallError => e
       # The error's message ends with what it ran, the command itself.
       raise Error, "the signing command could not run on #{path} (#{e.message.split(' - ').first})"
     end
 
+    # +output+, what a command that failed printed, without the lines
+    # that quote +script+, the command as the shell got it: sh prints a
+    # line it can't read, which may hold a secret.
+    def said(output, script) # :nodoc:
+      parts = script.lines(chomp: true).map(&:strip).reject(&:empty?)
+      output.dup.force_encoding(Encoding::UTF_8).scrub.lines.reject { |line| parts.any? { |part| line.include?(part) } }.join.strip
+    end
+
     # The command makensis runs to sign the uninstaller and the installer
     # it writes, with "%1", which makensis fills in, for the file.
     def command_line
-      expand(@shell.quoted("%1"))
+      expand('"%1"')
+    end
+
+    # The command as the shell gets it for the file at +path+.
+    private def script(path)
+      expand(@shell.quoted(path))
     end
 
     # The command with +quoted+ in place of each %1, or after it.

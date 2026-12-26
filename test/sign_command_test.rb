@@ -12,15 +12,32 @@ require_relative "support/binaries"
 class SignCommandTest < Minitest::Test
   # The path, quoted, goes where %1 is, bare or in quotes, as Tauri's
   # signCommand and NSIS's !finalize write it, or after the command.
-  def test_the_path_goes_in_place_of_percent_one_or_after_the_command
+  def test_cmd_gets_the_path_in_place_of_percent_one_or_after_the_command
     path = Fledge::Nsis.host_path("Hello Window/Hello Window.exe")
     {
       "signtool sign /fd sha256 %1" => "signtool sign /fd sha256 \"#{path}\"",
       "signtool sign \"%1\" /v" => "signtool sign \"#{path}\" /v",
+      "sign --in=\"%1\"" => "sign --in=\"#{path}\"",
       "sign.cmd" => "sign.cmd \"#{path}\"",
       "  sign.cmd  " => "sign.cmd \"#{path}\"",
     }.each do |command, line|
-      assert_equal line, Fledge::SignCommand.new(command).line("Hello Window/Hello Window.exe"), command
+      argv = Fledge::SignCommand.new(command, windows: true).argv("Hello Window/Hello Window.exe")
+
+      assert_equal ["IF 1==1 #{line}"], argv, command
+    end
+  end
+
+  # sh reads the script, and takes the path from its first positional
+  # parameter, so no byte of a name is read as shell words.
+  def test_sh_gets_the_path_as_a_parameter_of_the_script
+    name = "a \"b\" 'c' `d` $HOME 100%\n.dll"
+    path = Fledge::Nsis.host_path(name)
+    {
+      "sign.sh --fd %1" => "sign.sh --fd \"$1\"",
+      "sign.sh \"%1\" '%1'" => "sign.sh \"$1\" \"$1\"",
+      "sign.sh" => "sign.sh \"$1\"",
+    }.each do |command, script|
+      assert_equal ["/bin/sh", "-c", script, "sh", path], Fledge::SignCommand.new(command, windows: false).argv(name), command
     end
   end
 
@@ -31,19 +48,22 @@ class SignCommandTest < Minitest::Test
     assert_equal 'sign.cmd "%1"', Fledge::SignCommand.new("sign.cmd").command_line
   end
 
-  def test_percent_one_may_follow_other_words_in_the_same_argument
-    assert_equal "sign --in=\"#{Fledge::Nsis.host_path('A.exe')}\"", Fledge::SignCommand.new("sign --in=\"%1\"").line("A.exe")
-  end
-
-  # The quotes around the path would end the developer's, and leave what is
-  # in the file's name outside any, where cmd.exe runs what follows an &.
+  # Inside a longer quoted string, the quotes around the path would end the
+  # developer's: cmd.exe would run what follows an & in a file's name, and
+  # sh would split the name, or not put it there at all.
   def test_percent_one_inside_a_longer_quoted_string_is_refused
-    ["cmd /c \"sign.cmd %1\"", "sign \"/path/%1\"", "sign \"%1.sig\"", "sign \"%1"].each do |command|
-      error = assert_raises(Fledge::Error, command) { Fledge::SignCommand.new(command) }
-      assert_equal "--sign-command has %1 inside a longer quoted string, where the quotes around a file's path would end yours; " \
-        "write %1 as a word of its own, or quoted by itself", error.message
+    message = "--sign-command has %1 inside a longer quoted string, where the quotes around a file's path would end yours; " \
+      "write %1 as a word of its own, or quoted by itself"
+    {
+      true => ["cmd /c \"sign.cmd %1\"", "sign \"/path/%1\"", "sign \"%1.sig\"", "sign \"%1"],
+      false => ["sh -c 'sign %1'", "sign \"a \\\" %1\"", "sign '\"%1\"'", "sign \"%1"],
+    }.each do |windows, commands|
+      commands.each do |command|
+        assert_equal message, assert_raises(Fledge::Error, command) { Fledge::SignCommand.new(command, windows:) }.message
+      end
     end
-    assert_equal "a \"b c\" ^\" \"%1\"", Fledge::SignCommand.new("a \"b c\" ^\" %1").command_line
+    assert_equal "a \"b c\" ^\" \"%1\"", Fledge::SignCommand.new("a \"b c\" ^\" %1", windows: true).command_line
+    assert Fledge::SignCommand.new("a \\\" 'b c' %1", windows: false)
   end
 
   # cmd.exe expands %NAME% inside quotes too, so a file whose name holds a
@@ -53,7 +73,7 @@ class SignCommandTest < Minitest::Test
       names = ["a.exe", "%PATH%.dll"]
       names.each { |name| File.binwrite(File.join(dir, name), Binaries.pe(needed: %w[KERNEL32.dll])) }
 
-      error = assert_raises(Fledge::Error) { Fledge::SignCommand.new("this-command-does-not-exist").sign_folder(dir) }
+      error = assert_raises(Fledge::Error) { Fledge::SignCommand.new("this-command-does-not-exist", windows: true).sign_folder(dir) }
 
       assert_equal "the signing command can't be given #{File.join(dir, '%PATH%.dll')}: cmd.exe would expand the % in its name. " \
         "Rename it, or what it is in.", error.message
@@ -61,10 +81,20 @@ class SignCommandTest < Minitest::Test
   end
 
   def test_a_name_with_a_quote_or_a_line_break_is_refused
-    signing = Fledge::SignCommand.new("sign.cmd")
+    signing = Fledge::SignCommand.new("sign.cmd", windows: true)
     ["a\"b.dll", "a\nb.dll"].each do |name|
-      assert_match(/its name holds a quote or a line break/, assert_raises(Fledge::Error) { signing.line(name) }.message, name.inspect)
+      assert_match(/its name holds a quote or a line break/, assert_raises(Fledge::Error) { signing.argv(name) }.message, name.inspect)
     end
+  end
+
+  # bash prints the line it can't read, with a password that is in it.
+  def test_what_a_failed_command_printed_leaves_out_the_lines_that_quote_it
+    script = "sign ( --password=s3cret \"$1\""
+    output = "sh: -c: line 0: syntax error near `('\nsh: -c: line 0: `#{script}'\nrefused\n"
+
+    said = Fledge::SignCommand.new("sign", windows: false).said(output, script)
+
+    assert_equal "sh: -c: line 0: syntax error near `('\nrefused", said
   end
 
   def test_a_blank_command_is_refused

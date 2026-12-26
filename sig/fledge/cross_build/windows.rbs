@@ -6,11 +6,9 @@ module Fledge
 
       def signing_problems: (CLI::Build::Options options) -> Array[String?]
 
-      def environment_problem: () -> String?
-
       def config_problem: (Config config) -> String?
 
-      private def only_on_windows: (String what) -> String
+      THUMBPRINT: String
     end
   end
 end

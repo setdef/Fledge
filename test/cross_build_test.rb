@@ -5,6 +5,7 @@ require_relative "support/binaries"
 require_relative "support/fledge_folder"
 require_relative "support/gem_app_build"
 require_relative "support/git_repos"
+require_relative "support/stand_in_signer"
 
 # fledge build --target, through real streams: an app for another platform
 # than the computer's, from real gems served over HTTP into fake runtimes.
@@ -52,19 +53,38 @@ class CrossBuildTest < Minitest::Test
     end
   end
 
-  # Windows' signing tool and a command sign an app for either processor,
-  # so only what no Windows computer can do is refused there.
-  def test_signing_a_windows_app_for_the_other_processor_is_not_refused_on_windows
+  # Windows' signing tool signs an app for either processor, and a command
+  # signs one on any computer, so only what no such computer can do is
+  # refused.
+  def test_signing_a_windows_app_is_not_refused_where_it_can_be_done
     root = pure_project
     remove_runtimes
-    [[%w[--sign me], {}], [%w[--sign-command sign.cmd], {}], [[], { "FLEDGE_SIGN_COMMAND" => "sign.cmd %1" }]].each do |argv, env|
-      File.write(File.join(root, "fledge.kdl"), "build-tools #true\n")
+    command = [[%w[--sign-command sign.cmd], {}], [[], { "FLEDGE_SIGN_COMMAND" => "sign.cmd %1" }]]
+    [[WINDOWS, "aarch64-mingw-ucrt", [[%w[--sign me], {}], *command]], ["arm64-darwin-25", WINDOWS, command]].each do |computer, target, asked|
+      asked.each do |argv, env|
+        File.write(File.join(root, "fledge.kdl"), "build-tools #true\n")
 
-      _, err, status = cross(root, "aarch64-mingw-ucrt", *argv, host: WINDOWS, env:)
+        _, err, status = cross(root, target, *argv, host: computer, env:)
 
-      assert_equal 1, status, argv.inspect
-      assert_equal 1, err.lines.size, err
-      assert_includes err, "build-tools"
+        assert_equal 1, status, argv.inspect
+        assert_equal 1, err.lines.size, err
+        assert_includes err, "build-tools"
+      end
+    end
+  end
+
+  # The command a developer wrote for this computer's shell signs the
+  # program of a Windows app built here.
+  def test_a_windows_app_built_on_another_computer_is_signed_by_the_developers_command
+    root = pure_project
+
+    StandInSigner.with do |signer, signed|
+      _, err, status = cross(root, WINDOWS, env: { "FLEDGE_SIGN_COMMAND" => "\"#{signer}\" %1" })
+
+      assert_equal 0, status, err
+      program = File.join(@dir, "dist/MyApp-#{WINDOWS}/MyApp.exe")
+      assert_includes signed.call, Fledge::Nsis.host_path(program)
+      assert File.binread(program).end_with?(StandInSigner::MARKER)
     end
   end
 
@@ -284,7 +304,8 @@ class CrossBuildTest < Minitest::Test
 
     assert_equal [1, ""], [status, out]
     assert_equal [
-      "--sign signs a Windows app with a tool fledge build runs only on Windows. Build without it, or build on a Windows computer.",
+      "--sign signs a Windows app with signtool, which fledge build runs only on Windows. Sign it with a command of your own, as " \
+        "--sign-command \"COMMAND %1\", build without it, or build on a Windows computer.",
       "fledge.kdl's build-tools puts Fledge and its compiled gems, as this computer has them, in the app, which #{WINDOWS} can't run. " \
         "Take build-tools out, or build on an #{WINDOWS} computer.",
       "fledge.kdl's accept-additional-license-obligations { visual-c-runtime } copies Microsoft's DLLs from the computer that builds, and " \
@@ -307,23 +328,11 @@ class CrossBuildTest < Minitest::Test
     assert_empty @server.requests
   end
 
-  def test_the_signing_command_in_the_environment_is_refused_not_left_out
-    root = pure_project
-
-    _, err, status = cross(root, env: { "FLEDGE_SIGN_COMMAND" => "sign.cmd %1" })
-
-    assert_equal 1, status
-    assert_equal "fledge build: FLEDGE_SIGN_COMMAND is set, and fledge build runs it only on Windows, so the app would go unsigned. " \
-      "Unset it to build an unsigned app, or build on a Windows computer.\n", err
-  end
-
   def test_from_and_notarize_are_refused_for_another_platform
     root = pure_project
     {
       ["--from", "dist/App"] => "--from builds only for the computer it runs on, since an app keeps the runtime and gems it was built with. " \
         "Take out --from, or --target.",
-      ["--sign-command", "sign.cmd"] => "--sign-command signs a Windows app with a command fledge build runs only on Windows. " \
-        "Build without it, or build on a Windows computer.",
       ["--sign", "me", "--notarize", "me"] => "--notarize has Apple notarize a macOS app; build it on a Mac, or build this one without --notarize",
     }.each do |argv, message|
       _, err, status = cross(root, WINDOWS, *argv)

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--sign-command` and `FLEDGE_SIGN_COMMAND` sign a Windows app built on macOS or Linux with `--target`, with a command for `sh`, which gets each file's path whole, whatever characters are in its name ([Sign with your own command](docs/how-to/signing.md#windows-apps-sign-with-your-own-command)).
 - On Windows, `RubyVM::YJIT.enable` turns on YJIT, as on macOS and Linux.
 - `fledge build --target arm64-darwin` builds a Mac app on Linux and on Windows, when each gem is Ruby alone or has a build locked for that platform. A windowed app there is sealed ad hoc with [rcodesign](https://github.com/indygreg/apple-platform-rs), which fledge downloads the first time (about 11 MB) and checks by SHA-256. For a computer that can't reach GitHub, add rcodesign to your folder or mirror of runtimes, and on Windows, install Microsoft's Visual C++ Redistributable for x64 where it is missing. Nothing there signs the app with your identity or notarizes it, and the build says what a person who downloads it sees ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
 - `fledge build --target` builds on Windows too: for the other Windows processor, where `--sign` and `--sign-command` sign the app, for Linux, and for a Mac app. A macOS or Linux app built on Windows takes which of your files are executable or symbolic links from git, and Windows writes no packages for one.
@@ -23,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- On Windows, `fledge build --sign-command` refuses a file whose path holds a `%`, which `cmd.exe` expanded, and a command with `%1` inside a longer quoted string, such as `cmd /c "sign.cmd %1"`, where a `&` in a file's name could run as a command.
+- `fledge build --sign-command` refuses a file whose path holds a `%` on Windows, which `cmd.exe` expanded, and a command with `%1` inside a longer quoted string, such as `cmd /c "sign.cmd %1"`, where a `&` in a file's name could run as a command.
 - A Windows app's setup program and MSIX package take their version numbers as its program does, from the numbers the version begins with: `3.4rc1` is 3.4.0.0 in them, where it was 3.0.0.0, and `2.10.3-beta.1` is 2.10.3.0, where it was 2.10.0.0.
 - An app no longer holds what a gem's build left of a `.dSYM` folder of debug symbols, as an iOS app did of each extension an `extconf.rb` builds.
 - A Mac or iOS app no longer holds the paths of your home folder, your project, or the build's temporary folder in the files that a gem's build wrote, as every app with a Rust extension did: underscores take their place ([What a gem's build writes for itself](docs/reference/differences.md#what-a-gems-build-writes-for-itself)).

@@ -44,6 +44,12 @@ module Fledge
         @host.windows? ? Disk::FromGit.new : Disk.new
       end
 
+      # Why FLEDGE_SIGN_COMMAND, when it is set, can't be left unused, or
+      # +nil+ for an app it signs.
+      def environment_problem
+        nil
+      end
+
       # Each reason +config+, the app's Fledge::Config, can't be built.
       def config_problems(config)
         [config_problem(config), (packages_problem if config.packages && !disk.keeps_links?)]

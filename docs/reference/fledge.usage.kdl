@@ -73,7 +73,7 @@ config {
     prop "sign.command" type="string" help="The Windows signing command to use when the build gives none" {
         env "FLEDGE_SIGN_COMMAND"
         long_help """
-            On Windows, a build that has neither --sign nor --sign-command signs with this command, as --sign-command would. fledge ignores it on other systems.
+            A build of a Windows app that has neither --sign nor --sign-command signs with this command, as --sign-command would, on any computer. fledge ignores it for other apps.
             """
     }
     prop "appimage.timestamp" type="int" help="The time, in seconds since 1970, that an AppImage's file system records" {
@@ -126,9 +126,9 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
             """#
     }
 
-    flag "--sign-command <command>" available_if="windows" conflicts="--sign" help="Sign each Windows file of code with a command you give" {
+    flag "--sign-command <command>" conflicts="--sign" help="Sign each Windows file of code with a command you give" {
         long_help """
-            Signs each Windows file of code with a command such as "sign.cmd %1", which cmd.exe runs with the path at %1, or at the end. Without either flag, FLEDGE_SIGN_COMMAND gives the command.
+            Signs each Windows file of code with a command such as "sign.sh %1", for cmd.exe or sh, with the path at %1 or the end. FLEDGE_SIGN_COMMAND gives one too.
             """
     }
 

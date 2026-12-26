@@ -146,6 +146,7 @@ class StepInputs
     lib/fledge/windows_sdk.rb
     lib/fledge/windows_signing.rb
     lib/fledge/sign_command.rb
+    lib/fledge/sign_command/**/*
     lib/fledge/signing.rb
     lib/fledge/config/windows.rb
     lib/fledge/config/file_association.rb

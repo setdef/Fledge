@@ -1,17 +1,21 @@
 module Fledge
   class SignCommand
     @command: String
-    @shell: Cmd
+    @shell: Cmd | Sh
 
-    def initialize: (String command) -> void
+    def initialize: (String command, ?windows: bool) -> void
 
-    def line: (String path) -> String
+    def argv: (String path) -> Array[String]
 
     def sign_folder: (String folder) -> void
 
     def sign: (String path) -> void
 
     def command_line: () -> String
+
+    def said: (String output, String script) -> String
+
+    private def script: (String path) -> String
 
     private def expand: (String quoted) -> String
 

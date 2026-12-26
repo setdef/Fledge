@@ -111,9 +111,9 @@ $ spctl --assess --type execute --verbose "dist/Cool App-arm64-darwin/Cool App.a
 
 fledge signs with `signtool` from the Windows SDK, with SHA-256 and DigiCert's timestamp server. It finds `signtool` on `PATH`, or in the newest Windows SDK installed. Install one with `winget install Microsoft.WindowsSDK.10.0.26100`, or put Microsoft's SDK build-tools package's folder for your processor on `PATH`.
 
-## Windows: sign with your own command
+## Windows apps: sign with your own command
 
-For a signing service, a hardware token, or a cloud key that `signtool` alone cannot reach, give fledge the command that signs one file:
+For a signing service, a hardware token, or a cloud key that `signtool` alone cannot reach, give fledge the command that signs one file. It signs a Windows app that you build on Windows, or with [`--target`](../reference/platforms.md#build-for-another-platform) on macOS or Linux. The command is one for the computer that builds: `cmd.exe` runs it on Windows, and `sh` on macOS and Linux. On Windows:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -125,7 +125,23 @@ For a signing service, a hardware token, or a cloud key that `signtool` alone ca
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge runs the command, through `cmd.exe`, once for each file, with the file's path, in quotes, in place of `%1`, or after the command when it has no `%1`. Write `%1` as a word of its own, or with quotes around it alone. fledge refuses a `%1` inside a longer quoted string, such as `cmd /c "sign.cmd %1"`, where a `&` in a file's name could run what follows it. It also refuses, before it signs any file, a file whose path holds a `%`, which `cmd.exe` would expand. A command that exits with a status other than 0 fails the build, which names the file. A command that holds all three of `'`, `"`, and `` ` `` can't be quoted for the setup program's compiler; put it in a `.cmd` file, as here. To sign every build on a computer without typing it, set `FLEDGE_SIGN_COMMAND` to the command instead.
+On macOS or Linux, write the command for `sh`. Here `sign.sh` is a script of yours that signs the file it is given, in place, with a signing tool that runs there:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge build --target x64-mingw-ucrt --sign-command './sign.sh %1'
+```
+<!-- SPDX-SnippetEnd -->
+
+Single quotes keep your shell from reading the command before fledge does. A build on macOS or Linux signs the app's files and writes its archive; it leaves out the setup program and the MSIX package.
+
+Keep a password out of the command, since your computer's other users can see the arguments of a program that runs. Have your signing tool read it from a file.
+
+fledge runs the command once for each file, with the file's path in place of `%1`, or after the command when it has no `%1`. On Windows the path is in double quotes; on macOS and Linux `sh` gives it to the command as one argument, whatever characters are in it. Write `%1` as a word of its own, or with quotes around it alone. fledge refuses a `%1` inside a longer quoted string, such as `cmd /c "sign.cmd %1"` or `sh -c 'sign %1'`, where the path wouldn't reach your command whole, and a character in a file's name could run as a command. On Windows, it also refuses, before it signs any file, a file whose path holds a `%`, which `cmd.exe` would expand. A command that exits with a status other than 0 fails the build, which names the file. On Windows, a command that holds all three of `'`, `"`, and `` ` `` can't be quoted for the setup program's compiler; put it in a `.cmd` file, as here. To sign every build on a computer without typing it, set `FLEDGE_SIGN_COMMAND` to the command instead.
 
 ## Windows: sign with Azure Artifact Signing
 

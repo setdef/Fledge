@@ -26,6 +26,10 @@ module Fledge
       # The disk the build reads the app's files from.
       def disk: () -> Disk
 
+      # Why FLEDGE_SIGN_COMMAND, when it is set, can't be left unused, or
+      # +nil+.
+      def environment_problem: () -> String?
+
       # Each reason +config+ can't be built.
       def config_problems: (Config config) -> Array[String?]
 

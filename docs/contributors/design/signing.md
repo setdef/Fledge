@@ -10,7 +10,7 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | `MacSigning` | runs `codesign` with the hardened runtime, a timestamp, and `templates/macos/entitlements.plist`; signs folders, bundles, and disk images |
 | `Notary` | submits to Apple's notary service with `notarytool`, waits, reports Apple's issues, and staples |
 | `WindowsSigning` | runs the Windows SDK's `signtool` with a certificate thumbprint, SHA-256, and a timestamp |
-| `SignCommand` | runs the developer's command once per file, with the path in place of `%1` |
+| `SignCommand`, `SignCommand::Cmd`, `SignCommand::Sh` | runs the developer's command once per file, with the path in place of `%1`, as the shell of the computer that builds reads one ([A file's name and the shell](#a-files-name-and-the-shell)) |
 | `WindowsSdk` | finds an SDK tool on `PATH` or in the newest installed Windows SDK |
 | `Signing.code_files` | finds the files to sign by their first bytes, not their names |
 
@@ -24,6 +24,18 @@ Signing seals files, so it comes after everything that changes them, and before 
 4. **Notarizing,** after the installers and before the archive: the disk image, or else the bundle, or else the folder, zipped with `ditto`. Stapling changes the bundle and the image, so the archive packs the stapled ones.
 
 Because every app's specifics are in `fledge.cfg`, the launcher compiles nothing of one app in (ADR 001): what signing seals is the runtime's launcher, renamed, with, on Windows, the version resources and icon `fledge build` wrote.
+
+## A file's name and the shell
+
+The developer's command goes to a shell, and the files it signs have names that an app or a gem brought. `SignCommand::Sh` gives the path to `/bin/sh` as the script's first positional parameter and writes `"$1"` where `%1` stands, so sh never reads the name. `cmd.exe` has no such parameter: the path is in double quotes in the command line, which keep every character a name on NTFS can hold but `%`, so `SignCommand::Cmd` refuses a name with one. Both refuse a `%1` inside a longer quoted string, where the quotes around the path, or around `$1`, would close the developer's.
+
+Options that lost:
+
+- **Escaping the path into the command for sh.** The escaping depends on the quotes `%1` sits in, so it takes a reader of sh's grammar, and a mistake in it runs what is in a name.
+- **Signing a copy under a plain name.** The command would get another path than the file's, and a signing tool that shows or logs a name would show the wrong one.
+- **Escaping `%` for cmd.exe** by closing the quotes around `^%`. A batch file that passes the argument to another expands it again.
+
+`command_line`, which makensis runs, is cmd.exe's alone. makensis puts the path into the command itself, so a setup program written on macOS or Linux would need another way to keep a name from sh.
 
 ## Sealing a Mac bundle ad hoc
 

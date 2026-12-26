@@ -36,7 +36,7 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 
 ## Build for another platform
 
-Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, one of the four Linux platforms of [the desktops](#desktops), or `arm64-darwin`. On Windows, `--sign` and `--sign-command` sign a Windows app for either processor. For Windows on x64:
+Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, one of the four Linux platforms of [the desktops](#desktops), or `arm64-darwin`. On Windows, `--sign` signs a Windows app for either processor, and on every computer, [`--sign-command` signs one with your own command](../how-to/signing.md#windows-apps-sign-with-your-own-command). For Windows on x64:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -65,9 +65,10 @@ A Mac app built on Linux or Windows is signed ad hoc, and the person who downloa
 A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac. The build stops, before it compiles anything, when any other gem has an extension to compile. It also stops for each of these:
 
 - `--from` and `--notarize`;
-- `--sign` and `--sign-command`, unless a Windows computer builds a Windows app;
+- `--sign`, unless a Windows computer builds a Windows app;
+- `--sign-command`, unless the app is for Windows;
 - for a Mac app, macOS `libraries` in `accept-additional-license-obligations`;
-- `FLEDGE_SIGN_COMMAND`, unless a Windows computer builds a Windows app: unset it to build an unsigned app;
+- `FLEDGE_SIGN_COMMAND`, for a macOS or Linux app: unset it to build an unsigned app;
 - [`packages`](fledge-kdl.md#packages), when a Windows computer builds a macOS or Linux app;
 - [`build-tools`](fledge-kdl.md#build-tools);
 - [`visual-c-runtime`](fledge-kdl.md#accept-additional-license-obligations) in `accept-additional-license-obligations`, which copies Microsoft's DLLs from the computer that builds. `windows { visual-c-runtime central }` works.

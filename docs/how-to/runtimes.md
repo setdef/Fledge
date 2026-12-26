@@ -11,7 +11,7 @@ fledge takes both files from the first of these that applies:
 3. **`FLEDGE_RUNTIME_MIRROR`**, when it is set: a server that holds copies of both, which fledge downloads from into the cache.
 4. **The two releases** on GitHub, `setdef/Fledge` for the kit and `outfit-rb/builds` for the archive, downloaded into the cache.
 
-A kit must have the SHA-256 that Fledge's release lists for it in `SHA256SUMS`, and the archive the SHA-256 that the kit gives, so fledge uses only a pair that Fledge's CI built and tested together. A file in the cache that doesn't match is downloaded again, and one from a mirror or a folder fails the build.
+A kit must have the SHA-256 that Fledge's release lists for it in `SHA256SUMS`, and the archive the SHA-256 that the kit gives, so fledge uses only a pair that Fledge's CI built and tested together, unless [your project chose another ruby](#a-ruby-your-project-chose). A file in the cache that doesn't match is downloaded again, and one from a mirror or a folder fails the build.
 
 fledge reads `SHA256SUMS` from GitHub the first time, whether the files come from a folder, a mirror, or the releases, and keeps it in its cache. A computer that never reaches GitHub needs that file in its cache's `fledge/runtimes` folder, as `vVERSION/SHA256SUMS`, or a kit [used unchecked](#a-runtime-you-built-yourself).
 
@@ -47,6 +47,27 @@ $ tar -xzOf fledge-kit-0.33.0-x86_64-linux.tar.gz fledge-runtime-x86_64-linux/fl
 <!-- SPDX-SnippetEnd -->
 
 Keep a folder for each version of Fledge. Outfit publishes the archive of one Ruby under the same name in each of its releases, so two versions of Fledge can need different files of that name. A folder that lacks a file, or holds another archive than the kit's, fails the build, naming the file it needs.
+
+## A ruby your project chose
+
+A project that chooses a release of Outfit's with [`ruby`](../reference/fledge-kdl.md#ruby) takes that release's archive in place of the one in the kit, from the same places in the same order. Outfit's releases use the same file names, so a folder and a mirror have a chosen archive in a folder of its release, such as:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```
+/srv/fledge-runtimes/outfit-rb/builds/v1.0.2/ruby-4.1.0.x86_64_linux.tar.gz
+https://artifacts.example.com/fledge/outfit-rb/builds/v1.0.2/ruby-4.1.0.x86_64_linux.tar.gz
+```
+<!-- SPDX-SnippetEnd -->
+
+Beside it, the build needs the kit where it always is. When a folder lacks the archive, the build fails and names the path to put it at and the address to copy it from.
+
+fledge checks the archive against the `SHA256SUMS` of its release, which it reads from GitHub the first time, never from a folder or a mirror, and keeps in its cache. A computer that never reaches GitHub needs that file in its cache's `fledge/runtimes` folder, as `outfit-rb/builds/v1.0.2/SHA256SUMS`. `FLEDGE_RUNTIME_DIR_UNCHECKED` changes nothing here: fledge always checks an archive of Outfit's.
+
+To ready an offline computer, build the project once on an online one with the same system and processor, and copy the cache.
 
 ## Mirror the releases
 

@@ -10,6 +10,7 @@ module Fledge
 
       @root: String
       @specs: Hash[String, Gem::Specification]
+      @api: String
       @files: Array[Entry]?
       @gems: Array[Gem::Specification]?
 
@@ -19,9 +20,11 @@ module Fledge
         def entries: (launcher: String, program: String) -> Array[Entry]
       end
 
-      def initialize: (?String root, ?specs: Hash[String, Gem::Specification]) -> void
+      def initialize: (?String root, ?specs: Hash[String, Gem::Specification], ?api: String) -> void
 
       def check: () -> void
+
+      def check_ruby: (String library, RubyChoice choice) -> void
 
       def files: () -> Array[Entry]
 

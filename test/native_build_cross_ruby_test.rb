@@ -13,6 +13,7 @@ class NativeBuildCrossRubyTest < Minitest::Test
   StandInRuntimes = Data.define(:files) do
     def archive(platform) = files.fetch(platform.name)
     def linux_floor(_platform) = nil
+    def check_computer(_computer, _platform) = nil
   end
 
   # What gives a build its compilers: here, only their name.

@@ -6,6 +6,7 @@ require "tmpdir"
 require_relative "../app_gems"
 require_relative "../bundle"
 require_relative "../carried_versions"
+require_relative "../chosen_ruby"
 require_relative "../error"
 require_relative "../gem_fetcher"
 require_relative "../git_checkout"
@@ -54,6 +55,22 @@ module Fledge
       def runtimes(**)
         Runtimes.new(folder: settings["runtime.dir"], unchecked: settings.on?("runtime.unchecked"), mirror: settings["runtime.mirror"],
           cache_home: settings["cache.home"], log: @err, sums: @sums, env: @env, **)
+      end
+
+      # The finder of the runtimes that +app+ is built on: the opt-in ones
+      # when its project opted in, and on the rubies of the release its
+      # project chose, if it chose one.
+      def runtimes_for(app)
+        config = app.config
+        runtimes(opt_in: config.opt_in_components?, chosen: config.ruby&.then { |choice| ChosenRuby.new(choice) })
+      end
+
+      # Says, for a build for +platform+ on +runtimes+ that takes another
+      # ruby than its kit was tested with, which it is, since the developer takes
+      # on what Fledge's CI does for the tested one.
+      def say_ruby(runtimes, platform)
+        choice = runtimes.choice(platform) or return
+        @err.puts "Building on #{choice}, Ruby #{runtimes.ruby(platform).name[ChosenRuby::ARCHIVE, :version]}, as #{Config::FILE} says. #{ChosenRuby::UNTESTED}"
       end
 
       # The bundle of +app+, which has a Gemfile, read once.
@@ -111,7 +128,7 @@ module Fledge
       # for the Ruby of the runtime that +runtimes+ gives and whose
       # RuntimeContents are +contents+.
       def vendored(app, platform, runtimes, contents)
-        ruby = VendoredGems::Origin::Ruby.new(version: contents.ruby_version, archive: runtimes.kit(platform).sha256)
+        ruby = VendoredGems::Origin::Ruby.new(version: contents.ruby_version, archive: runtimes.ruby(platform).sha256)
         VendoredGems.new(root: app.root, platform:, ruby:)
       end
 
@@ -126,6 +143,7 @@ module Fledge
         build_args = gems.extension_build_args
         ios = phone.name == "ios"
         compiling = lambda do |packages|
+          runtimes.check_computer(computer, phone)
           MobileExtensions.new(platform: phone, packages:, build_args:, host: computer, runtimes:,
             work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
             dependencies: gems.extension_dependencies, names:, hidden: (hidden(app, work) if ios), **settings.android)

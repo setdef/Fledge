@@ -29,6 +29,7 @@ module Fledge
     attr_reader license: String?
     attr_reader links: Config::Links?
     attr_reader packages: Config::Packages?
+    attr_reader ruby: RubyChoice?
     attr_reader license_file: String?
     attr_reader installers: Array[String]?
     attr_reader programs: Array[Config::Program]?
@@ -42,7 +43,7 @@ module Fledge
     attr_reader ship_ignored: Array[String]?
     attr_reader accept_additional_license_obligations: AdditionalLicenseObligations?
 
-    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, build: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?, accept_additional_license_obligations: AdditionalLicenseObligations?, license: String?, links: Config::Links?, packages: Config::Packages?) -> instance
+    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, build: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?, accept_additional_license_obligations: AdditionalLicenseObligations?, license: String?, links: Config::Links?, packages: Config::Packages?, ruby: RubyChoice?) -> instance
 
     def self.none: () -> Config
 

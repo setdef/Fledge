@@ -1,6 +1,6 @@
 # fledge.kdl
 
-`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, build number, icon, identifier, installers, packages, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and the choices it makes that add to what you owe. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
+`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, build number, icon, identifier, installers, packages, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, which release its ruby comes from, and the choices it makes that add to what you owe. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
 
 This page is the complete list of nodes. For a walk through the common ones, see the [tutorial](../tutorial.md) and [Make a windowed app](../how-to/windowed-app.md).
 
@@ -876,6 +876,60 @@ On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems
 Fledge is in the app before the app is signed, so the app's signature covers it. The tools that make an app, such as NSIS, are as the runtime has them. Only the `fledge` app of a release can build an app with `build-tools`: a Fledge run from its source lacks the notices of the Rust code in its gems, and is refused. An app that `fledge build --from` writes has the tools only when the `fledge.kdl` of the project it is built from sets `build-tools`.
 
 `fledge build --from` refuses a `fledge.kdl` with `program` nodes, `system-libraries`, `libraries`, `visual-c-runtime`, `ios`, or `android`, since each changes the runtime or the gems, and `--from` keeps the old app's. It also refuses one whose opt-in chooses another runtime than the old app's (see [accept-additional-license-obligations](#opt-in-components)).
+
+## ruby
+
+The release of [Outfit](https://github.com/outfit-rb)'s rubies that the project's apps are built on, in place of the one that your version of Fledge was tested with: one with a fix, an older one, or a build of Ruby's master.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+ruby "outfit-rb/builds" release="1.0.2"
+```
+<!-- SPDX-SnippetEnd -->
+
+- **The value** is the repository that publishes the release: `outfit-rb/builds`, whose rubies are Ruby's releases and previews, or `outfit-rb/builds-dev`, whose rubies are builds of Ruby's master. fledge takes no other.
+- **`release=`** is the release's number alone, as [builds](https://github.com/outfit-rb/builds/releases) or [builds-dev](https://github.com/outfit-rb/builds-dev/releases) lists it, without the `v`. It is Outfit's number, not Ruby's. fledge refuses anything else, such as `latest`, and gives the line to write.
+- **Default:** none. The app's ruby is then the one that your version of Fledge was tested with, and a newer Fledge can bring another.
+- **What the choice covers:** every app of the project, on every desktop and both phones. A project that chooses [`opt-in-components`](#opt-in-components) gets the release's opt-in ruby, and any other project its default ruby.
+- **How long it holds:** until you change the node. A newer Fledge builds on the same release, or refuses it and says why. To go back to the ruby that Fledge was tested with, take the node out.
+
+fledge downloads the release's ruby once for all your projects, and checks it against the SHA-256 in the release's `SHA256SUMS`. To build without reaching GitHub, see [A ruby your project chose](../how-to/runtimes.md#a-ruby-your-project-chose).
+
+> [!WARNING]
+> You take on what Fledge's CI does for the ruby it tests. Try each app on every platform you ship it for, and follow the releases of the repository. Your app keeps every fault and vulnerability that a later release fixes, until you choose that release and build the app again.
+
+Each `build`, `vendor`, and `run` on such a ruby says so on standard error. When the release you chose is the one that your Fledge was tested with, it says nothing:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```
+Building on outfit-rb/builds 1.0.0, Ruby 4.1.0, as fledge.kdl says. Fledge 0.34.1's CI didn't test it with this ruby.
+```
+<!-- SPDX-SnippetEnd -->
+
+fledge refuses a release, before it compiles anything, when:
+
+- **The release doesn't exist,** or has no ruby for the platform. A gem that compiles for a phone or [for another platform](../how-to/native-gems.md#compile-for-another-platform) also needs the release's ruby for the computer that builds.
+- **Its Ruby is of another line** than the one your Fledge builds apps on, such as 4.2 where Fledge has 4.1 ([Ruby](platforms.md#ruby)). Choose a release of Fledge's line, or use a Fledge of the ruby's.
+- **It needs a newer system** than fledge says your apps run on: a newer glibc, macOS, iOS, or Android. For a newer macOS, you can have the app need it too, with [`minimum-version`](#the-oldest-macos).
+- **It contains code under a license that your Fledge doesn't know a ruling for,** in a project that doesn't choose `opt-in-components`. A newer Fledge may know the ruling.
+- **Fledge can't bring the app's notices or software bill of materials in line with it,** or it lacks source that they say the app comes with.
+- **The project sets [`build-tools`](#build-tools), and Fledge's gems don't load on it.** They load on a release of Ruby, and on neither a preview nor a build of master.
+
+> [!WARNING]
+> Nothing in a ruby for Windows says which Windows it needs, so fledge can't refuse one that needs a newer Windows than [its apps run on](platforms.md#desktops). Try the app on the oldest Windows you support.
+
+- **Gems compile for the chosen ruby.** A gem that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled for another ruby is never used, and the build names each one to compile again.
+- **`fledge build --from` keeps the old app's ruby,** and refuses a project that chooses another. When the project chooses none, the build says which ruby the app keeps.
+- **`fledge bundle` runs on Fledge's Ruby,** whatever the project chooses.
+- **The app's `notices/NOTICES.txt`** gives the address of the release that its ruby came from.
 
 ## Examples
 

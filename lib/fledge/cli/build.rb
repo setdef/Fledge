@@ -220,11 +220,14 @@ module Fledge
 
       private def build(app, project, platform, out, signing)
         out_dir = out_dir(app, out)
-        runtimes = @workshop.runtimes(opt_in: app.config.opt_in_components?)
+        runtimes = @workshop.runtimes_for(app)
         @workshop.folder do |work|
           @workshop.bundle(app) if app.gemfile
           runtime = runtimes.archive(platform)
           contents = @workshop.contents(runtime, platform)
+          @workshop.say_ruby(runtimes, platform)
+          ruby = runtimes.choice(platform)
+          check_tools(app, ruby, contents)
           store = store_for(app, platform, runtimes, contents)
           kept = store ? VendoredGems::Desktop.new(store, platform) : VendoredGems::Desktop::None.new
           gems = gems_for(app, project, runtimes, work, @cross.compiler(@workshop.compiler(app, runtimes, work, platform:), kept:))
@@ -238,17 +241,28 @@ module Fledge
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.installers, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
-            seal: @cross.seal(app, runtimes:, work:)), out_dir, app, signed: !signing.nil?)
+            seal: @cross.seal(app, runtimes:, work:), ruby:), out_dir, app, signed: !signing.nil?)
         end
       end
 
       # Builds +app+ from the built app +from+: with its runtime
       # and gems, downloading, installing, and compiling nothing.
       private def build_from(app, project, from, platform, out, signing)
+        ruby = from.ruby
+        ruby.note(app.config.ruby)&.then { |note| @err.puts note }
+        check_tools(app, ruby.chosen, ruby)
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.installers, fledge: @fledge), out_dir, app, signed: !signing.nil?)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.installers, fledge: @fledge, ruby: ruby.chosen), out_dir, app, signed: !signing.nil?)
+      end
+
+      # Raises Fledge::Error when +app+ sets build-tools and Fledge couldn't
+      # start on +ruby+, the Fledge::RubyChoice that isn't the tested one, or
+      # +nil+. The +holder+ of that ruby is a runtime's RuntimeContents or a
+      # BuiltApp::KeptRuby.
+      private def check_tools(app, ruby, holder)
+        @fledge.check_ruby(holder.library, ruby) if ruby && app.config.build_tools
       end
 
       # Says what the project's accept-additional-license-obligations
@@ -298,12 +312,13 @@ module Fledge
         phone.check_host(host)
         out_dir = out_dir(app, out)
 
-        runtimes = @workshop.runtimes(opt_in: app.config.opt_in_components?)
+        runtimes = @workshop.runtimes_for(app)
         writer = MobileProject.for(phone)
         @workshop.folders do |work, names|
           @workshop.bundle(app) if app.gemfile
           runtime = runtimes.archive(phone)
           contents = @workshop.contents(runtime, phone, under: writer.ruby_under)
+          @workshop.say_ruby(runtimes, phone)
           store = store_for(app, phone, runtimes, contents)
           kept = store ? VendoredGems::Phone.new(store) : VendoredGems::Phone::None.new
           gems = gems_for(app, project, runtimes, work, @workshop.compiler(app, runtimes, work), kept:)

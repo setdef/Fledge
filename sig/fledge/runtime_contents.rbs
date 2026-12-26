@@ -26,6 +26,8 @@ module Fledge
 
     def bin_dir: () -> String
 
+    def library: () -> String
+
     def tool: (String name, into: String) -> String?
 
     def sbom: () -> Sbom

@@ -1,0 +1,12 @@
+module Fledge
+  class Config
+    # The project's +ruby+ node.
+    module Ruby
+      EXAMPLE: RubyChoice
+
+      def self.from: (Config::Node? node) -> RubyChoice?
+
+      private def self.choice: (String repository, String? release, RubyChoice example, Config::Node node) -> RubyChoice
+    end
+  end
+end

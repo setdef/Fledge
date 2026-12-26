@@ -130,7 +130,7 @@ gemfile = Gemfile
 ```
 <!-- SPDX-SnippetEnd -->
 
-The comment lines say which Fledge wrote it, for which platform, the app's main program, and, on Linux, the oldest glibc the app runs on. Each other line is `key = value`:
+The comment lines say which Fledge wrote it, for which platform, the app's main program, on Linux the oldest glibc the app runs on, and the release that the app's ruby is from when the project [chose it](fledge-kdl.md#ruby). Each other line is `key = value`:
 
 | Key | Value |
 | - | - |
@@ -180,6 +180,6 @@ Beside your program's statuses, a person can meet these, each with a message on 
 
 ## Notices
 
-The `notices` folder holds the licenses and notices of everything in the runtime: Ruby, its libraries, Fledge's launcher, and the tools it carries. Its notices list the runtime alone; your app's code and gems are yours to license, and to give notices for.
+The `notices` folder holds the licenses and notices of everything in the runtime: Ruby, its libraries, Fledge's launcher, and the tools it carries. Its notices list the runtime alone; your app's code and gems are yours to license, and to give notices for. `NOTICES.txt` gives the address of the release that the app's ruby came from.
 
 An app on the opt-in runtime also holds, in `notices`, the source of each component Outfit rules "opt-in only", with a `BUILD.txt` that says how it was built. [The licensing page](licensing.md#components-that-only-an-opt-in-runtime-contains) lists each one's folder. Fledge's and Outfit's releases publish the same source. Fledge's release also publishes each runtime's software bill of materials, as SPDX.

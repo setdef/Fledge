@@ -108,10 +108,11 @@ module Fledge
 
       private def vendor(app, options)
         project = ProjectFiles.new(app).ask
-        runtimes = @workshop.runtimes(opt_in: app.config.opt_in_components?)
+        runtimes = @workshop.runtimes_for(app)
         @workshop.bundle(app)
         @workshop.folders do |work, names|
           contents = @workshop.contents(runtimes.archive(platform), platform, under: @phone ? MobileProject::IOS.ruby_under : "")
+          @workshop.say_ruby(runtimes, platform)
           store = @workshop.vendored(app, platform, runtimes, contents)
           store.check_folder
           if (phone = @phone) then keep_for_phone(app, project, phone, runtimes, contents, store, work, names)

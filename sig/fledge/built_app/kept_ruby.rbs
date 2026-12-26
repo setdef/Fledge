@@ -1,0 +1,32 @@
+module Fledge
+  class BuiltApp
+    # The ruby of a built app, which every app built from it keeps.
+    class KeptRuby
+      CHOSEN: Regexp
+      ADDRESS: Regexp
+
+      @given: String
+      @contents: String
+
+      # The release that the app's project chose, when Fledge's CI didn't
+      # test it.
+      attr_reader chosen: RubyChoice?
+
+      def initialize: (String given, contents: String, config: String) -> void
+
+      # The release that the ruby is from, chosen or not.
+      def release: () -> RubyChoice?
+
+      # The name of the folder of its standard library.
+      def library: () -> String
+
+      # Refuses a project that chose another release.
+      def check: (RubyChoice? choice, String file) -> void
+
+      # What a build from the app says of its ruby.
+      def note: (RubyChoice? choice) -> String?
+
+      private def choice_in: (Regexp pattern, String text) -> RubyChoice?
+    end
+  end
+end

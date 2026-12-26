@@ -26,6 +26,9 @@ module Fledge
       # The name of what compiles.
       def name: () -> String
 
+      # Refuses a build that can't compile for the target here.
+      def check: () -> void
+
       # The variables a build runs with, aimed at the target.
       def env: () -> Hash[String, String?]
 

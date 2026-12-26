@@ -38,6 +38,8 @@ module Fledge
 
       private def build_from: (App app, ProjectFiles project, BuiltApp from, Platform platform, String out, Signing::signer? signing) -> void
 
+      private def check_tools: (App app, RubyChoice? ruby, RuntimeContents | BuiltApp::KeptRuby holder) -> void
+
       private def say_tools_left_out: (App app, Platform platform) -> void
 
       private def say_obligations: (App app, Platform | MobilePlatform platform, ?(RuntimeContents | BuiltApp)? holder, ?libraries: Hash[String, String]?, ?dlls: Hash[String, String]?) -> void

@@ -552,6 +552,23 @@ document {
             tag { pattern "(?!)"; }
         }
     }
+    node ruby description="The release of Outfit's rubies that the project's apps are built on" {
+        max 1
+        tag { pattern "(?!)"; }
+        value description="The repository that publishes the release" {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            enum "outfit-rb/builds" "outfit-rb/builds-dev"
+        }
+        prop release description="The release's number, such as 1.0.2" {
+            required #true
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[0-9]+\.[0-9]+\.[0-9]+$"#
+        }
+    }
     node accept-additional-license-obligations description="Every choice that adds to what the developer owes, each chosen by writing it" {
         max 1
         tag { pattern "(?!)"; }

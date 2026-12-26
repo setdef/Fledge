@@ -224,6 +224,7 @@ module Fledge
       wanted = packages.select { |gem, package| package.extensions? && only.include?(gem) }
       return packages if wanted.empty?
 
+      @ruby.check
       jobs = install_order(packages, wanted).map { |gem| job(gem, packages.fetch(gem), build_args.fetch(gem.name, [])) }
       @log.puts "Compiling #{wanted.keys.join(', ')} for #{@platform} with #{@ruby.name}"
       results = @ruby.run(jobs.map { |job| job[2] })

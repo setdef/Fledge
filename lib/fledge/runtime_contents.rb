@@ -126,6 +126,25 @@ module Fledge
       [gem_dir.sub(%r{/?lib/ruby/gems/[^/]+\z}, ""), "bin"].reject(&:empty?).join("/")
     end
 
+    # The name of the folder of Ruby's standard library, and of its gems',
+    # such as <tt>4.1.0+8</tt>: Ruby's version for extensions
+    # (Gem.ruby_api_version).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   contents.library # => "4.1.0+5"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def library
+      File.basename(gem_dir)
+    end
+
     # A gem specification's path in a runtime: the gem folder, and the
     # gem's full name.
     SPECIFICATION = %r{\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\.gemspec\z}

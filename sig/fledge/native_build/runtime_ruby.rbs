@@ -15,6 +15,8 @@ module Fledge
       # What compiles, for a person.
       def name: () -> String
 
+      def check: () -> void
+
       def run: (Array[Hash[String, String | Array[String]]] jobs, ?source: String) -> Array[Hash[String, String | Array[String]]]
 
       private def cross?: () -> bool
@@ -26,8 +28,6 @@ module Fledge
       private def unpack: (Platform platform, String name) -> String
 
       private def prepare: () -> String
-
-      private def check_glibc: () -> void
 
       private def opt_in_advice: (String glibc) -> String
 

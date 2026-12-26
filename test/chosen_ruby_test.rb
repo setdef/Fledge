@@ -183,15 +183,12 @@ class ChosenRubyTest < Minitest::Test
 
     assert_equal [runtime, finder.kit(LINUX).ruby], [finder.at_hand(LINUX), finder.ruby(LINUX)]
     assert_includes text(runtime, "notices/NOTICES.txt"), "/v1.0.0/"
-    assert_nil chosen.note(finder.ruby(LINUX), finder.kit(LINUX).ruby)
+    assert_nil finder.choice(LINUX)
   end
 
-  def test_a_build_on_another_ruby_says_that_it_was_not_tested
-    host = outfits
-    finder = runtimes(host)
-
-    assert_equal "Building on outfit-rb/builds 0.5.3, Ruby 4.1.0-preview7, as fledge.kdl says. Fledge #{Fledge::VERSION}'s CI didn't test it with this ruby.",
-      Fledge::ChosenRuby.new(choice, host: host.url("")).note(finder.ruby(LINUX), finder.kit(LINUX).ruby)
+  def test_a_ruby_that_the_kit_was_not_tested_with_is_a_choice
+    assert_equal choice, runtimes(outfits).choice(LINUX)
+    assert_nil Fledge::Runtimes.new(folder: @folder, unchecked: true).choice(LINUX)
   end
 
   def test_a_release_that_does_not_exist_is_refused

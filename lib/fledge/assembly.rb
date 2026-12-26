@@ -120,6 +120,12 @@ module Fledge
     # reads it as OPT_IN, so that an app built then counts as opted in.
     EARLIER_OPT_IN = "# Built on its platform's copyleft runtime."
 
+    # The start of the comment in CONFIG of an app whose ruby is another
+    # than the one its Fledge was tested with, which the release it is from
+    # follows (Fledge::RubyChoice). <tt>fledge build --from</tt> reads it
+    # (Fledge::BuiltApp), so that an app built from it says so too.
+    CHOSEN = "# Built on a ruby that its project chose: "
+
     # Creates the assembly.
     #
     # [app] The Fledge::App to ship.
@@ -166,10 +172,14 @@ module Fledge
     #            computer that isn't Windows' (CrossBuild#makensis), or +nil+.
     # [seal] What signs a Mac bundle ad hoc when +signing+ is +nil+
     #        (Fledge::MacBundle#finish).
+    # [ruby] The Fledge::RubyChoice of the release that the runtime's ruby
+    #        is from, when it is another than the one this Fledge was tested
+    #        with, or +nil+.
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
       log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, time: RepeatableTarGz::TIME, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, makensis: nil, disk: Disk.new,
-      seal: MacBundle::Codesign
+      seal: MacBundle::Codesign, ruby: nil
     )
+      @ruby = ruby
       @app = app
       @bundler = bundler
       @visual_c_runtime = visual_c_runtime
@@ -287,7 +297,7 @@ module Fledge
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
         built: "#{VERSION} for #{@platform}", main: @app.main.name, bundler: @bundler, glibc:, opt_in: @app.config.opt_in_components?,
-        macos_minimum: @platform.macos_required)
+        macos_minimum: @platform.macos_required, ruby: @ruby)
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>
@@ -325,7 +335,9 @@ module Fledge
     # glibc or a newer one: the launcher refuses a key it does not know,
     # and skips a comment, so an app's runtime need not know the line.
     # Given +opt_in+, a comment after those, OPT_IN, says the app was
-    # built on its platform's opt-in runtime.
+    # built on its platform's opt-in runtime. Given +ruby+, a
+    # Fledge::RubyChoice, another, CHOSEN, says which release its ruby is
+    # from.
     # Raises
     # Fledge::Error for a program or Gemfile whose name the file cannot
     # hold.
@@ -363,10 +375,10 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil,
-      opt_in: false, main: nil, macos_minimum: nil
+      opt_in: false, main: nil, macos_minimum: nil, ruby: nil
     )
       by = built ? "#{writer} #{built}" : writer
-      notes = [("#{MAIN_PROGRAM}#{main}" if main), ("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (OPT_IN if opt_in)]
+      notes = [("#{MAIN_PROGRAM}#{main}" if main), ("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (OPT_IN if opt_in), ("#{CHOSEN}#{ruby}." if ruby)]
       needs = notes.compact.map { |note| "#{note}\n" }.join
       programs = app.programs
       shared = system_config(system_libraries, system_typelibs, visual_c_runtime, macos_minimum)

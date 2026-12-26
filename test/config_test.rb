@@ -119,7 +119,7 @@ class ConfigTest < Minitest::Test
     KDL
     assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10", build: nil,
       icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil), config
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil, ruby: nil), config
     assert_equal "console", load("kind console\n").kind
     assert_equal "0.1.0.pre.2", load(%(version "0.1.0.pre.2"\n)).version
   end
@@ -247,7 +247,7 @@ class ConfigTest < Minitest::Test
   # code holds are gone, and fail like any other node Fledge does not
   # know.
   def test_refuses_what_it_cannot_use
-    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license, links, license-file, installers, packages, program, ios, android, linux, macos, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
+    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license, links, license-file, installers, packages, program, ios, android, linux, macos, windows, file-association, build-tools, ruby, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
       "name [\n" => /\Afledge\.kdl: this is not KDL 2: Failed to parse KDL document\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
@@ -359,6 +359,30 @@ class ConfigTest < Minitest::Test
     assert_nil config.for_program(config.programs.to_a.first).name
   end
 
+  def test_reads_the_release_of_the_rubies_that_the_apps_are_built_on
+    assert_equal Fledge::RubyChoice.new(repository: "outfit-rb/builds-dev", release: "1.0.1"), load(%(ruby "outfit-rb/builds-dev" release="1.0.1"\n)).ruby
+    assert_nil load("name A\n").ruby
+  end
+
+  # A release is written as its number alone, and each refusal has the line
+  # to write.
+  def test_refuses_a_ruby_that_is_no_release_of_outfits
+    builds = 'ruby "outfit-rb/builds" release="1.0.2"'
+    one = "one that https://github.com/outfit-rb/builds/releases lists"
+    assert_refusals(
+      %(ruby "outfit-rb/builds" release="v1.0.1"\n) => %r{\Afledge\.kdl: ruby release= must be a release's number alone, #{one}, as in ruby "outfit-rb/builds" release="1\.0\.1", not "v1\.0\.1"\z},
+      %(ruby "outfit-rb/builds" release="latest"\n) => /\Afledge\.kdl: ruby release= must be a release's number alone, #{one}, as in #{builds}, not "latest"\z/,
+      %(ruby "outfit-rb/builds" release="1.0.2\\n"\n) => /\Afledge\.kdl: ruby release= must be a release's number alone, #{one}, as in #{builds}, not "1\.0\.2\\n"\z/,
+      %(ruby "outfit-rb/builds-dev" release="1.0"\n) => %r{lists, as in ruby "outfit-rb/builds-dev" release="1\.0\.2", not "1\.0"\z},
+      %(ruby "outfit-rb/builds" release=1.0\n) => /\Afledge\.kdl: ruby release= takes a string, such as #{builds}, not 1\.0\z/,
+      %(ruby "outfit-rb/builds"\n) => %r{\Afledge\.kdl: ruby needs release=, the number of a release that https://github\.com/outfit-rb/builds/releases lists, as in #{builds}\z},
+      %(ruby "outfit-rb/builds" version="1.0.2"\n) => /\Afledge\.kdl: ruby takes no property version=; it takes release=\z/,
+      %(ruby "1.0.2"\n) => %r{\Afledge\.kdl: ruby takes one of Outfit's repositories, outfit-rb/builds or outfit-rb/builds-dev, as in #{builds}, not "1\.0\.2"\z},
+      "ruby release=\"1.0.2\"\n" => /\Afledge\.kdl: ruby takes one value, such as #{builds}, not 0\z/,
+      "#{builds}\n#{builds}\n" => /\Afledge\.kdl: ruby is given twice, and takes one value\z/,
+    )
+  end
+
   # A program's configuration is the project's with the program's own
   # name, kind, identifier, and icon.
   def test_a_programs_configuration_is_the_projects_with_its_own_identity
@@ -366,7 +390,7 @@ class ConfigTest < Minitest::Test
 
     assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", build: nil, icon: "art",
       publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil), config.for_program(config.programs.to_a.first)
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil, ruby: nil), config.for_program(config.programs.to_a.first)
   end
 
   # A refusal names the node by its path, and by its first value where

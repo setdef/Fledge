@@ -21,7 +21,13 @@ module Fledge
       def computer: () -> Platform
 
       # The finder of runtimes, as the settings have it.
-      def runtimes: (?opt_in: bool) -> Runtimes
+      def runtimes: (?opt_in: bool, ?chosen: ChosenRuby?) -> Runtimes
+
+      # The finder of the runtimes that +app+ is built on.
+      def runtimes_for: (App app) -> Runtimes
+
+      # Says which ruby a build takes that its kit was not tested with.
+      def say_ruby: (Runtimes runtimes, target platform) -> void
 
       # The bundle of +app+, read once.
       def bundle: (App app) -> Bundle

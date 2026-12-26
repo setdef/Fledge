@@ -46,6 +46,13 @@ module Fledge
     # Which archive of Outfit's holds the ruby of that runtime.
     def ruby: (target platform) -> RuntimeJoin::Ruby
 
+    # The chosen release, when its ruby isn't the one the kit was tested with.
+    def choice: (target platform) -> RubyChoice?
+
+    # Refuses a chosen release that has no ruby for +computer+, on whose Ruby
+    # the gems for +platform+ compile.
+    def check_computer: (Platform computer, target platform) -> nil
+
     # The kit of the runtime for +platform+.
     def kit: (target platform) -> RuntimeJoin::Kit
 

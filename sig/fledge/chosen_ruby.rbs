@@ -1,6 +1,7 @@
 module Fledge
   class ChosenRuby
     ARCHIVE: Regexp
+    UNTESTED: String
 
     @host: String
 
@@ -15,10 +16,6 @@ module Fledge
     def check: (RuntimeJoin::Ruby ruby, target platform, String stage, opt_in: bool) -> void
 
     def mark: (RuntimeJoin::Ruby ruby, target platform, opt_in: bool) -> String
-
-    def note: (RuntimeJoin::Ruby ruby, RuntimeJoin::Ruby tested) -> String?
-
-    private def version: (RuntimeJoin::Ruby ruby) -> String
 
     private def listed: () { () -> Hash[String, String] } -> Hash[String, String]
 

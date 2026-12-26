@@ -18,6 +18,7 @@ require_relative "runtimes"
 require_relative "sbom"
 require_relative "version"
 require_relative "assembly"
+require_relative "chosen_ruby"
 
 module Fledge
   # An app <tt>fledge build</tt> wrote, which <tt>fledge build --from</tt>
@@ -139,7 +140,8 @@ module Fledge
       @platform = platform
       check(config[HEADER, 1], config[HEADER, 2])
       @opt_in = config.lines(chomp: true).intersect?([Assembly::OPT_IN, Assembly::EARLIER_OPT_IN])
-      @runtimes = runtimes.with(opt_in: @opt_in)
+      @ruby = KeptRuby.new(given, contents:, config:)
+      @runtimes = runtimes.with(opt_in: @opt_in, chosen: @ruby.chosen&.then { |choice| ChosenRuby.new(choice) })
       @gemfile = config[/^gemfile = (.+)$/, 1]
       @bundler = config[/^bundler = (.+)$/, 1]
       @system_libraries = config[/^system_libraries = (.+)$/, 1].to_s.split
@@ -177,6 +179,21 @@ module Fledge
     def path
       @given
     end
+
+    # The app's ruby, a BuiltApp::KeptRuby, which an app built from it keeps.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   from.ruby.release.to_s # => "outfit-rb/builds 1.0.2"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    attr_reader :ruby
 
     # The version of the Bundler the app runs with in place of its
     # runtime's own, which its gem folder holds, as its
@@ -288,6 +305,7 @@ module Fledge
 
       config = app.config
       same_runtime(config, root)
+      ruby.check(config.ruby, File.join(root, Config::FILE))
       check_macos(config, root)
       check_setup_program(app)
       libraries = config.system_libraries("linux")
@@ -399,11 +417,6 @@ module Fledge
         "write #{Config::AdditionalLicenseObligations::EXAMPLE} there, or build this project with fledge build."
     end
 
-    # Raises Fledge::Error when +app+, the project, gets a setup program
-    # on Windows and the tools folder of this app, built with
-    # +build-tools+, has no NSIS: <tt>build-tools</tt> puts NSIS in an
-    # app only when its project chose +opt-in-components+, so an app
-    # built on the default runtime can't write one.
     # The old app's compiled files may need the macOS that it needs, so the
     # new project may not have its app run on an older one.
     private def check_macos(config, root)
@@ -414,6 +427,11 @@ module Fledge
         "runs on an older one: write #{Config::Macos.line(needed)} there, or build this project with fledge build."
     end
 
+    # Raises Fledge::Error when +app+, the project, gets a setup program
+    # on Windows and the tools folder of this app, built with
+    # +build-tools+, has no NSIS: <tt>build-tools</tt> puts NSIS in an
+    # app only when its project chose +opt-in-components+, so an app
+    # built on the default runtime can't write one.
     private def check_setup_program(app)
       folder = File.join(@contents, Assembly::TOOLS)
       return unless File.directory?(folder) && @platform.windows?
@@ -608,3 +626,5 @@ module Fledge
     end
   end
 end
+
+require_relative "built_app/kept_ruby"

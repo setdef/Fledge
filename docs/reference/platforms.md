@@ -123,7 +123,7 @@ A Linux app takes no signature. Only Apple's software is known to write a `.dmg`
 
 ## Ruby
 
-Every runtime of Fledge 0.34.1 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
+Every runtime of Fledge 0.34.1 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them. A project can choose another release of the same line with [`ruby`](fledge-kdl.md#ruby).
 
 A `ruby` line in your `Gemfile` must accept the runtime's Ruby. `Gemfile.lock` must lock `ruby` or the platform you build on (`fledge bundle lock --add-platform`); on a Mac, the same platform under another Darwin version counts too.
 

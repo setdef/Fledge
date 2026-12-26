@@ -37,6 +37,17 @@ module Fledge
         "the runtime's Ruby"
       end
 
+      # Raises Fledge::Error when this computer's glibc is older than the runtime's Ruby
+      # needs, which would otherwise end as a gem that did not compile.
+      def check
+        glibc = @glibc
+        floor = @runtimes.linux_floor(@platform)
+        return if glibc.nil? || floor.nil? || floor.runs_on?(glibc)
+
+        raise Error, "the runtime's Ruby, which compiles the app's gems and writes their executables, needs glibc #{floor.glibc} or newer, and this " \
+          "computer has glibc #{glibc}. Build on a newer Linux, such as #{floor.distribution}#{opt_in_advice(glibc)}."
+      end
+
       # Runs +source+ (default: SCRIPT) on the runtime's Ruby for +jobs+, and
       # returns what it wrote for each: where each gem and its extensions
       # went.
@@ -87,7 +98,7 @@ module Fledge
       # Unpacks the runtime, once, and returns the path of its Ruby.
       private def prepare
         @ruby ||= begin
-          check_glibc
+          check
           unpack(@platform, "ruby")
         end
       end
@@ -101,17 +112,6 @@ module Fledge
         # Of the runtimes, a Windows one alone holds no link.
         (@platform.windows? && !platform.windows?) ? Archive.unpack_without_links(archive, into: folder) : Archive.unpack(archive, into: folder)
         platform.runtime_ruby(File.join(folder, Dir.children(folder).first.to_s))
-      end
-
-      # Raises when this computer's glibc is older than the runtime's Ruby
-      # needs, which would otherwise end as a gem that did not compile.
-      private def check_glibc
-        glibc = @glibc
-        floor = @runtimes.linux_floor(@platform)
-        return if glibc.nil? || floor.nil? || floor.runs_on?(glibc)
-
-        raise Error, "the runtime's Ruby, which compiles the app's gems and writes their executables, needs glibc #{floor.glibc} or newer, and this " \
-          "computer has glibc #{glibc}. Build on a newer Linux, such as #{floor.distribution}#{opt_in_advice(glibc)}."
       end
 
       # What a project can do on a computer of +glibc+ whose platform has

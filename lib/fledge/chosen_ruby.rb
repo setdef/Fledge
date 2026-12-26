@@ -21,6 +21,9 @@ module Fledge
     # such as x86_64_linux_optin.
     ARCHIVE = /\Aruby-(?<version>(?<line>\d+\.\d+)\.\d+(?:-\w+)?)\.(?<use>\w+)\.tar\.gz\z/
 
+    # What a build on such a ruby says of it.
+    UNTESTED = "Fledge #{VERSION}'s CI didn't test it with this ruby.".freeze
+
     # The choice, a Fledge::RubyChoice.
     attr_reader :choice
 
@@ -67,16 +70,6 @@ module Fledge
     # one than another project's.
     def mark(ruby, platform, opt_in:)
       [ruby.sha256, OldestSystem.of(platform, opt_in:)&.minimum].compact.join(" ")
-    end
-
-    # Why a build on +ruby+ is the developer's to test, in one line, or nil
-    # when Fledge's CI tested +tested+, which is the same.
-    def note(ruby, tested)
-      "Building on #{@choice}, Ruby #{version(ruby)}, as fledge.kdl says. Fledge #{VERSION}'s CI didn't test it with this ruby." unless ruby == tested
-    end
-
-    private def version(ruby)
-      ruby.name[ARCHIVE, :version].to_s
     end
 
     private def listed

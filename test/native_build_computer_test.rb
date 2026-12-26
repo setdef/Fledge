@@ -18,6 +18,8 @@ class NativeBuildComputerTest < Minitest::Test
   Compiles = Data.define(:home) do
     def name = "a stand-in"
 
+    def check = nil
+
     def run(_jobs)
       folders = %w[gem extensions].map { |folder| File.join(home, folder) }
       folders.each do |folder|

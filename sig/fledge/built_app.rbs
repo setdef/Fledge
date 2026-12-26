@@ -33,6 +33,8 @@ module Fledge
 
     attr_reader bundler: String?
 
+    attr_reader ruby: KeptRuby
+
     attr_reader visual_c_runtime: Array[String]
 
     attr_reader glibc: String?

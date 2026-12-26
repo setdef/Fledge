@@ -82,6 +82,13 @@ module Fledge
         @tools.name
       end
 
+      # Raises Fledge::Error when gems for the target can't compile here,
+      # which has to be known before the compilers are downloaded.
+      def check
+        @runtimes.check_computer(@platform, @target)
+        super
+      end
+
       # The variables a build runs with (RuntimeRuby#env), aimed at the
       # target.
       def env

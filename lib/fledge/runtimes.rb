@@ -288,8 +288,49 @@ module Fledge
       rubies.ruby(kit(platform), platform)
     end
 
+    # The release of Outfit's that was chosen, a Fledge::RubyChoice, when
+    # its ruby for +platform+ is another than the one that this version's kit
+    # was tested with, or +nil+.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.choice(Fledge::Platform.local) # => nil
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def choice(platform)
+      @chosen&.choice unless ruby(platform) == kit(platform).ruby
+    end
+
+    # Raises Fledge::Error when the chosen release has no ruby for
+    # +computer+, the one that builds, on whose Ruby the gems of an app for
+    # +platform+ compile.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.check_computer(Fledge::Platform.local, Fledge::MobilePlatform.find("android")) # => nil
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def check_computer(computer, platform)
+      ruby(computer) if @chosen
+      nil
+    rescue Error => e
+      raise Error, "#{e.message}\nThis computer is #{computer}, and gems for #{platform} compile on its Ruby, of the same release."
+    end
+
     # The kit of the runtime #archive gives for +platform+, which says which
-    # archive of Outfit's holds its ruby.
+    # archive of Outfit's it was tested with.
     #
     # === Example
     #

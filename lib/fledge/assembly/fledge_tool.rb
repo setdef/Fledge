@@ -57,8 +57,10 @@ module Fledge
       end
 
       # Fledge from the folder +root+, the running Fledge's by default,
-      # with its gems, those of +specs+ it depends on.
-      def initialize(root = File.expand_path("../../..", __dir__.to_s), specs: Gem.loaded_specs)
+      # with its gems, those of +specs+ it depends on, which were compiled
+      # for a Ruby of the version +api+ (Gem.ruby_api_version).
+      def initialize(root = File.expand_path("../../..", __dir__.to_s), specs: Gem.loaded_specs, api: Gem.ruby_api_version)
+        @api = api
         @root = root
         @specs = specs
       end
@@ -75,6 +77,18 @@ module Fledge
 
         raise Error, "build-tools puts Fledge in the app, with its gems, and Outfit doesn't rule the license of #{refused.map(&:full_name).join(', ')} \"both\", " \
           "so no app may hold it. This is a fault in Fledge: report it at https://github.com/setdef/Fledge/issues."
+      end
+
+      # Raises Fledge::Error when this Fledge couldn't start on +choice+, the
+      # release of Outfit's (a Fledge::RubyChoice) that the app's ruby is
+      # from, whose version for extensions is +library+: a preview or a
+      # development build of Ruby loads no extension that was compiled for
+      # another version.
+      def check_ruby(library, choice)
+        return if library == @api
+
+        raise Error, "build-tools puts Fledge in the app, and Fledge's gems, compiled for Ruby #{@api}, don't load on #{choice}, whose version for extensions is #{library}. " \
+          "In fledge.kdl, take build-tools out, or in place of #{choice.node} choose a release whose version for extensions is #{@api}, as a release of Ruby has and a preview hasn't."
       end
 
       # The entries of the tool's gems, with paths relative to the app's

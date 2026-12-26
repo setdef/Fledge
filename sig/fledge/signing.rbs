@@ -4,7 +4,7 @@ module Fledge
 
     NOT_APPLE: String
 
-    def self.for: (Platform platform, String? identity, ?command: String?, ?notarize: String?, ?env: Runtimes::_Env, ?log: CLI::_Output?) -> signer?
+    def self.for: (Platform platform, String? identity, ?command: String?, ?notarize: String?, ?env: Runtimes::_Env, ?log: CLI::_Output?, ?grant: Entitlements::Grant?) -> signer?
 
     private def self.sign_command: (Platform platform, String command) -> SignCommand
 

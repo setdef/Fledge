@@ -279,6 +279,36 @@ class BuildCommandTest < Minitest::Test
     end
   end
 
+  # A contributor with no identity builds the project as it is, on any
+  # system, and is told what the app goes without.
+  def test_an_unsigned_mac_app_has_none_of_the_projects_entitlements_and_the_build_says_so
+    File.write(File.join(@app, "fledge.kdl"), "macos { entitlements \"app.entitlements\" }\n")
+    File.write(File.join(@app, "app.entitlements"), Fledge::PropertyList.dump({ "com.apple.developer.healthkit" => true }))
+    said = "fledge build: No identity signs the app, so it has none of the entitlements in app.entitlements: com.apple.developer.healthkit. " \
+      "To have them, sign it on a Mac, with --sign IDENTITY.\n"
+
+    [[%w[hello], "arm64-darwin-25"], [%w[--target arm64-darwin hello], "x86_64-linux"], [%w[--target arm64-darwin hello], "x64-mingw-ucrt"]].each do |argv, host|
+      _, err, status = build(*argv, host: Gem::Platform.new(host))
+
+      assert_equal 0, status, err
+      assert_includes err, said, host
+    end
+    assert_empty build("hello")[1], "a Linux app has no use for the file"
+  end
+
+  def test_a_signed_mac_app_is_refused_what_macos_would_not_open_before_a_runtime_is_looked_for
+    File.write(File.join(@app, "fledge.kdl"), "macos { entitlements \"app.entitlements\" }\n")
+    [[Fledge::PropertyList.dump({ "com.apple.developer.healthkit" => true }), "com.apple.developer.healthkit"], ["", "can't read app.entitlements"]].each do |file, message|
+      File.write(File.join(@app, "app.entitlements"), file)
+
+      _, err, status = build("--sign", "-", "hello", host: Gem::Platform.new("arm64-darwin-25"), env: { "FLEDGE_RUNTIME_DIR" => File.join(@dir, "none") })
+
+      assert_equal 1, status
+      assert_includes err, message
+      refute_includes err, "FLEDGE_RUNTIME_DIR"
+    end
+  end
+
   # FLEDGE_SIGN_COMMAND is a Windows build's default for --sign-command:
   # a build for any other system, which it could not sign, ignores it.
   def test_the_signing_command_in_the_environment_is_only_windows

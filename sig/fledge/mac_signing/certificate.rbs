@@ -1,0 +1,24 @@
+module Fledge
+  class MacSigning
+    # The certificate that codesign signs with for an identity, as codesign
+    # finds it in the keychain.
+    class Certificate
+      # The identity that signs with no certificate.
+      AD_HOC: String
+      TEAM: Regexp
+
+      @identity: String
+      @said: String?
+
+      def initialize: (String identity) -> void
+
+      # The identifier of the certificate's team at Apple, or +nil+ for a
+      # certificate that Apple didn't issue and for an ad hoc signature.
+      def team: () -> String?
+
+      private def said: () -> String
+
+      private def codesign: (*String arguments) -> String
+    end
+  end
+end

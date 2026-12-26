@@ -434,6 +434,7 @@ What a Mac app needs that only a Mac reads. Other builds ignore it, and so does 
 ```kdl
 macos {
     minimum-version "27.0"
+    entitlements "app.entitlements"
 }
 ```
 <!-- SPDX-SnippetEnd -->
@@ -441,6 +442,9 @@ macos {
 | Node | Value | Default |
 | - | - | - |
 | `minimum-version` | the oldest macOS the app runs on, quoted, such as `"27.0"` or `"27.0.1"`: 26.0, the oldest Fledge's runtime runs on, or newer | `"26.0"` |
+| `entitlements` | a property list in the project, of what the app asks macOS to allow it, such as `"app.entitlements"` | Fledge's two |
+
+### The oldest macOS
 
 `fledge build` holds to the app's macOS every compiled file of its gems that the app could load on a Mac, whether fledge compiled it, the gem came with it, or `vendor/fledge` keeps it, and every library it puts in the app. A compiled file of the project's that no gem holds is yours to check ([The project's files](built-app.md#the-projects-files)).
 
@@ -452,6 +456,42 @@ Write `minimum-version` when a gem, or a library the app ships, needs a newer ma
 - A wheel's platform tag has the version's major number, such as `macosx_27_0_arm64` for `"27.2"`, so pip doesn't install it on a Mac of an older major version. A Mac of the same major version with an older minor one installs it, and the app says which macOS it needs when it runs.
 - A gem and npm packages can't state a minimum macOS, so they install on any Mac with Apple silicon, and the app says which macOS it needs when it runs.
 - `fledge build --from` an app that needs a version refuses a project whose app would run on an older one.
+
+### Entitlements
+
+The file is a property list in XML, as Xcode writes one: a dictionary with a key for each [entitlement](https://developer.apple.com/documentation/bundleresources/entitlements). [Sign and notarize an app](../how-to/signing.md#macos-give-the-app-entitlements) walks through it.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <false/>
+</dict>
+</plist>
+```
+<!-- SPDX-SnippetEnd -->
+
+- **Only a signed app has them.** `fledge build --sign` gives them to the app. A build with no `--sign` gives the app none, and names the ones it goes without on standard error, so a project with the file builds on every computer.
+- **Fledge's two** are `com.apple.security.cs.allow-unsigned-executable-memory` and `com.apple.security.cs.disable-library-validation`. A signed app has both unless the file turns one off ([what each is for](../how-to/signing.md#macos-turn-off-an-entitlement-of-fledges)).
+- **A key with `<false/>`** is in nothing of the app, whether it is one of Fledge's or not.
+- **Your entitlements go to your program alone:** the bundle's program in a windowed app, and each program in a console app. The runtime's `ruby`, the libraries, and the console programs in a windowed app's bundle have Fledge's.
+- **Variables:** fledge fills in `$(TeamIdentifierPrefix)` and `$(AppIdentifierPrefix)`, each a team's identifier and a period, from the identity in `--sign`, and `$(CFBundleIdentifier)` from the app's `identifier`. It refuses any other.
+- **`com.apple.security.get-task-allow`,** which lets a debugger into the app, is left out by a build with `--notarize`, since Apple notarizes no app that has it. The build says so.
+
+A build that signs stops before it compiles anything when macOS wouldn't open the app:
+
+- for an entitlement that needs a provisioning profile, which is any whose name doesn't begin with `com.apple.security.`, except `com.apple.application-identifier`
+- for `com.apple.security.app-sandbox` in a console app
+- for `com.apple.security.cs.disable-library-validation` turned off with an identity that has no team at Apple, such as `-`
 
 ## windows
 

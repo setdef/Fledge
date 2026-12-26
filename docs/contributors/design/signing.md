@@ -7,7 +7,10 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | Piece | Role |
 | - | - |
 | `Signing.for` | picks the signer for a platform from the CLI's options: `MacSigning`, `WindowsSigning`, `SignCommand`, or none, and refuses an option the platform can't use |
-| `MacSigning` | runs `codesign` with the hardened runtime, a timestamp, and `templates/macos/entitlements.plist`; signs folders, bundles, and disk images |
+| `MacSigning` | runs `codesign` with the hardened runtime, a timestamp, and entitlements; signs folders, bundles, and disk images |
+| `MacSigning::Certificate` | asks `codesign` which team the certificate of an identity is of |
+| `Entitlements`, `Entitlements::Grant` | read a project's entitlements file, and work out what the app's code is signed to be allowed ([What a Mac app is allowed](#what-a-mac-app-is-allowed)) |
+| `PropertyList` | reads a property list as untrusted input, and writes one |
 | `Notary` | submits to Apple's notary service with `notarytool`, waits, reports Apple's issues, and staples |
 | `WindowsSigning` | runs the Windows SDK's `signtool` with a certificate thumbprint, SHA-256, and a timestamp |
 | `SignCommand`, `SignCommand::Cmd`, `SignCommand::Sh` | runs the developer's command once per file, with the path in place of `%1`, as the shell of the computer that builds reads one ([A file's name and the shell](#a-files-name-and-the-shell)) |
@@ -24,6 +27,19 @@ Signing seals files, so it comes after everything that changes them, and before 
 4. **Notarizing,** after the installers and before the archive: the disk image, or else the bundle, or else the folder, zipped with `ditto`. Stapling changes the bundle and the image, so the archive packs the stapled ones.
 
 Because every app's specifics are in `fledge.cfg`, the launcher compiles nothing of one app in (ADR 001): what signing seals is the runtime's launcher, renamed, with, on Windows, the version resources and icon `fledge build` wrote.
+
+## What a Mac app is allowed
+
+`templates/macos/entitlements.plist` has the two entitlements every signed Mac app gets. A project's file adds to them and takes them away, and `Grant` answers two sets: the program's, and that of all the app's other code. A set goes to `codesign` as a file in a temporary folder that only this account reads, since a team's identifier may be in it. An app whose project has no file is signed with the template itself, comment and all.
+
+- **The two sets differ only by what the project asks for.** An entitlement of the project's in the runtime's `ruby` would let any script that a person runs with it act as the app. One of Fledge's that the project turns off is out of both: every program of an app runs the same Ruby and gems, and one left in `ruby` would keep in the app the weakness that its developer meant to remove.
+- **What macOS won't open is refused, not warned of,** in a build that signs, since the app would be of no use. Which entitlements need a provisioning profile is taken from what macOS does. Each of 17 keys outside `com.apple.security.`, one of an invented name among them, ended an ad hoc signed program as it started, and none of 13 keys inside it did. `com.apple.security.app-sandbox` ended a program outside a bundle, and not one in a bundle. `com.apple.application-identifier` alone, though outside, ended none (macOS 27.2.1, December 26, 2026).
+- **The team comes from a signature.** `--sign` takes part of a certificate's name, or its hash, and only `codesign` knows which certificate that finds. So `Certificate` signs an empty file and reads what `codesign` says of it. It does so only for a project whose file needs a team, since `codesign` can ask a person to unlock a keychain.
+
+Options that lost:
+
+- **Reading the certificate with `security find-identity`.** It lists every identity of the person's, and Fledge would match a name to one of them by rules that are `codesign`'s.
+- **Entitlements as nodes of `fledge.kdl`.** Their values are strings, lists, and dictionaries, and Apple's pages and Xcode show them as a property list, which a developer can copy.
 
 ## A file's name and the shell
 
@@ -72,6 +88,7 @@ Apple's timestamp service and `hdiutil` fail now and then for reasons outside th
 
 ## Traps
 
+- **The plist gem unmarshals data unless told not to,** so `PropertyList` alone calls its reader. The gem also reads much that isn't a sound list. It drops a key that has no value, so `PropertyList` counts the keys.
 - **Credentials never reach a command line.** `--notarize` takes a keychain profile's name; the credentials stay in the keychain. A Windows identity is a certificate's thumbprint in the store. Anything else would show in the process list.
 - **An ad hoc signature takes no timestamp,** and Apple notarizes no ad hoc signature, so `Signing.for` refuses `--notarize` with `--sign -`.
 - **NSIS must quote the signing command.** `Nsis::Script` picks a quote character the command doesn't contain, and refuses a command that contains all three.

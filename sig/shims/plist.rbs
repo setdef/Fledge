@@ -1,6 +1,8 @@
 # The part of the plist gem (https://github.com/patsplat/plist) that Fledge
 # uses.
 module Plist
+  def self.parse_xml: (StringIO xml, marshal: false) -> Fledge::PropertyList::value?
+
   module Emit
     def self.dump: (Object object) -> String
   end

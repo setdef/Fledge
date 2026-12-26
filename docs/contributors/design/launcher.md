@@ -54,7 +54,7 @@ The macOS launcher opens `ROOT/lib/libruby.4.1.dylib`, where ROOT is the folder 
 
 - **Without `--sign`,** the launcher keeps the runtime's ad hoc signature, which has no hardened runtime, and dyld doesn't check libruby's.
 - **With `--sign -`, or any identity without a Team ID,** `MacSigning` signs libruby with the rest of the app's Mach-O files, and the entitlement lets the launcher open it.
-- **With a Developer ID,** `MacSigning` signs libruby with the developer's identity, the launcher's, so the two carry one Team ID, which library validation accepts by Apple's rule; the entitlement is there besides. No Developer ID signature was tried.
+- **With a Developer ID,** `MacSigning` signs libruby with the developer's identity, the launcher's, so the two carry one Team ID, which library validation accepts by Apple's rule; the entitlement is there besides, unless the project turns it off. No Developer ID signature was tried.
 
 Options that lost: leaving libruby with Outfit's signature in a signed app, which Apple's notary service doesn't take, since it needs every Mach-O file signed with a Developer ID and a timestamp; and taking the entitlement out once libruby carries the app's Team ID, which would stop an app signed ad hoc and a gem's library signed by someone else.
 

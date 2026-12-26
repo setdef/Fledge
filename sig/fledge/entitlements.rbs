@@ -1,0 +1,58 @@
+module Fledge
+  # What a project asks macOS to allow its Mac app, as its entitlements file
+  # has it.
+  class Entitlements < Data
+    type values = Hash[String, PropertyList::value]
+
+    # The one of Fledge's that lets an app load a library of another team's.
+    LIBRARIES: String
+    SANDBOX: String
+
+    # The one that lets a debugger into an app, with which Apple notarizes
+    # none.
+    DEBUGGED: String
+
+    # The entitlements that macOS allows with no provisioning profile.
+    UNRESTRICTED: Regexp
+
+    # A team's identifier.
+    TEAM: Regexp
+
+    # An entitlement's name. What messages print of a file is held to it.
+    NAME: Regexp
+
+    # The file's path in the project, empty for a project with none.
+    attr_reader file: String
+    attr_reader values: values
+
+    def self.new: (file: String, values: values) -> instance
+
+    # The two that Fledge gives every Mac app it signs.
+    def self.fledges: () -> values
+
+    # The entitlements of +app+, none for a project that lists no file.
+    # Raises Fledge::Error for a file that is missing or can't be read.
+    def self.of: (App app) -> Entitlements
+
+    private def self.read: (String file, String path) -> Entitlements
+
+    # Those the app is to have.
+    def asked: () -> values
+
+    # The names of those the app is to go without, which the file gives as
+    # false.
+    def refused: () -> Array[String]
+
+    # The names of those that macOS allows only with a provisioning profile.
+    def restricted: () -> Array[String]
+
+    # The entitlement +name+ with its value as the file has it, for a message.
+    def shown: (String name) -> String
+
+    def none?: () -> bool
+
+    # What a build that signs nothing says of the entitlements the app goes
+    # without, or +nil+ when the project asks for none.
+    def unsigned: () -> String?
+  end
+end

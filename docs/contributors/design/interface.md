@@ -170,7 +170,7 @@ These options stay in a system's node, each judged by that rule:
 | - | - |
 | `linux`: `system-libraries`, `system-typelibs` | Only a Linux app may rely on libraries that a distribution provides. The other systems have a fixed set, which Fledge knows. |
 | `linux`: `deb-depends`, `deb-changelog` | They describe a `.deb`. |
-| `macos`: `minimum-version` | Only Fledge's Mac apps would read it. |
+| `macos`: `minimum-version`, `entitlements` | Only Fledge's Mac apps would read them. |
 | `windows`: `visual-c-runtime central` | Only Windows has Microsoft's Visual C++ runtime. |
 | `windows`: `msix` | It describes an MSIX package. |
 | `ios` and `android`: `host` | Each is a folder of files for one tool's project, Xcode's or Gradle's. No folder serves both. |

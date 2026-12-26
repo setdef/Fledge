@@ -6,6 +6,7 @@ require_relative "../assembly"
 require_relative "../built_app"
 require_relative "../checksum"
 require_relative "../cross_build"
+require_relative "../entitlements"
 require_relative "../error"
 require_relative "../installers"
 require_relative "../license_expression"
@@ -99,6 +100,7 @@ module Fledge
         @workshop = Workshop.new(err:, env:, host:, ruby:, sums:, gemspec_loads:)
         @phone = phone
         @fledge = fledge
+        @unsigned = nil # : String?
         @name = name || (phone ? phone.project_command : "fledge build")
       end
 
@@ -142,7 +144,7 @@ module Fledge
           Packages.for(app, platform).check
           @fledge.check if app.config.build_tools
         end
-        signing = phone ? nil : signing(options, platform)
+        signing = phone ? nil : signing(app, options, platform)
         @disk = phone ? phone.disk(computer) : @cross.disk
         project = ProjectFiles.new(app, skip: [out_dir(app, options.out)], disk: @disk).ask
         if from then build_from(from.adopt(app), project, from, platform, options.out, signing)
@@ -186,10 +188,26 @@ module Fledge
         end
       end
 
-      private def signing(options, platform)
+      private def signing(app, options, platform)
         command = options.sign_command
         command ||= settings.sign_command if platform.windows? && !options.sign
-        Signing.for(platform, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
+        Signing.for(platform, options.sign, command:, notarize: options.notarize, env: @env, log: @err, grant: grant(app, options, platform))
+      end
+
+      # What the project's entitlements come to for the Mac app a build
+      # signs, or +nil+ where there is nothing to grant, after telling the
+      # developer what the app goes without.
+      private def grant(app, options, platform)
+        return unless platform.os == "darwin"
+
+        entitlements = Entitlements.of(app)
+        @unsigned = entitlements.unsigned unless options.sign
+        identity = options.sign
+        return if entitlements.none? || identity.nil?
+
+        grant = Entitlements::Grant.new(app, entitlements, certificate: MacSigning::Certificate.new(identity), notarized: !options.notarize.nil?).check
+        grant.notes.each { |note| @err.puts "#{@name}: #{note}" }
+        grant
       end
 
       # The settings of the environment.
@@ -256,7 +274,7 @@ module Fledge
       # absolute, since the person may use it from another folder than the build ran in.
       private def written(assembly, out_dir, app, signed:)
         paths = [assembly.call, *assembly.beside_archive]
-        [@cross.signature(app, signed:), @cross.left_out(app)].compact.each { |line| @err.puts "#{@name}: #{line}" }
+        [@cross.signature(app, signed:), @unsigned, @cross.left_out(app)].compact.each { |line| @err.puts "#{@name}: #{line}" }
         paths.each do |path|
           Checksum.write(path)
           @out.puts File.join(out_dir, File.basename(path))

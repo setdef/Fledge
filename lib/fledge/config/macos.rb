@@ -10,9 +10,11 @@ module Fledge
     #
     # [minimum_version] The oldest macOS the app runs on, or +nil+ for the
     #                   one Fledge's runtime runs on (Platform::MACOS_MINIMUM).
-    class Macos < Data.define(:minimum_version)
+    # [entitlements] The path in the project of the property list of what the
+    #                app asks macOS to allow it, or +nil+.
+    class Macos < Data.define(:minimum_version, :entitlements)
       # The nodes it takes.
-      NODES = %w[minimum-version].freeze
+      NODES = %w[minimum-version entitlements].freeze
 
       # A macOS's version as Apple writes one, such as 27.0 or 27.0.1: two
       # or three numbers between periods, each with no leading zero.
@@ -38,7 +40,7 @@ module Fledge
         return nil if node.nil?
 
         nodes = node.only(children: NODES).block("macos { #{EXAMPLE} }")
-        new(minimum_version: version(nodes.one("minimum-version")))
+        new(minimum_version: version(nodes.one("minimum-version")), entitlements: entitlements(nodes.one("entitlements")))
       end
 
       # The line that has a project's app need macOS +version+.
@@ -56,6 +58,11 @@ module Fledge
       #++
       def self.line(version)
         "macos { minimum-version \"#{version}\" }"
+      end
+
+      private_class_method def self.entitlements(node) # :nodoc:
+        example = 'entitlements "app.entitlements"'
+        Config.file(node.text(example), node, example) if node
       end
 
       private_class_method def self.version(node) # :nodoc:

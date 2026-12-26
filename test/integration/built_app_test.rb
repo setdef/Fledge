@@ -1734,6 +1734,32 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # A project's entitlements are in the signature of the app's program and
+  # of nothing else, one of Fledge's that it turns off is in none, and
+  # macOS starts the app. Only a program that turns YJIT on needs the one
+  # that is off here.
+  def test_a_signed_app_has_its_projects_entitlements_in_its_program_alone
+    skip "entitlements are macOS's" unless @platform.os == "darwin"
+    identity = signing_identity
+    camera, memory = "com.apple.security.device.camera", "com.apple.security.cs.allow-unsigned-executable-memory"
+    Dir.mktmpdir do |dir|
+      [["console", "Hi"], ["windowed", "Hi.app/Contents/MacOS/Hi"]].each do |kind, program|
+        project = File.join(dir, kind)
+        FileUtils.mkdir_p(project)
+        File.write(File.join(project, "main.rb"), "require \"openssl\"\nputs :started\n")
+        File.write(File.join(project, "app.entitlements"), Fledge::PropertyList.dump({ camera => true, memory => false }))
+        File.write(File.join(project, "fledge.kdl"), "name \"Hi\"\nkind \"#{kind}\"\nidentifier \"com.example.fledge.Hi\"\nmacos { entitlements \"app.entitlements\" }\n")
+
+        folder = signed_build(project, project, identity).first.delete_suffix(".tar.gz")
+
+        signatures = Fledge::Signing.code_files(folder, :macho).to_h { |file| [file.delete_prefix("#{folder}/"), signature(file)] }
+        assert_equal [program], signatures.select { |_, said| said.include?(camera) }.keys
+        assert_empty signatures.select { |_, said| said.include?(memory) }.keys
+        assert_equal ["started\n", "", 0], run_app({ "HOME" => dir }, File.join(folder, program)).then { |out, err, status| [out, err, status.exitstatus] }
+      end
+    end
+  end
+
   # Windows' setup program is what an opt-in runtime makes differently:
   # its makensis compresses with LZMA's module, where a default
   # runtime's compresses with bzip2's, and signs the uninstaller and the

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A Mac app can need a newer macOS than Fledge's runtime does, for a gem or a library that uses what only that macOS has: write `macos { minimum-version "27.0" }` in `fledge.kdl`. Gems compile for that version, `fledge build` takes a compiled file that needs up to it, and on an older Mac macOS or the app says that it needs a newer one ([`macos`](docs/reference/fledge-kdl.md#macos)).
+- A Mac app can have entitlements of its own, such as the microphone's: write `macos { entitlements "app.entitlements" }` in `fledge.kdl`, with the path of a property list in your project, and `fledge build --sign` signs the app's program with them. The same file can turn off either of the two entitlements that Fledge gives every signed Mac app ([Give the app entitlements](docs/how-to/signing.md#macos-give-the-app-entitlements)).
 - `fledge build --target` compiles gems for Linux, with glibc or musl on x86-64 or ARM64, on Windows too ([Compile for another platform](docs/how-to/native-gems.md#compile-for-another-platform)).
 
 ### Fixed

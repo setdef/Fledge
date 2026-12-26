@@ -12,6 +12,10 @@ module Fledge
       @cross: CrossBuild
       @disk: Disk
 
+      # What the developer is told of the entitlements of an app that nothing
+      # signs.
+      @unsigned: String?
+
       def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?name: String?, ?fledge: Assembly::FledgeTool) -> void
 
       def call: (Array[String]) -> Integer
@@ -24,7 +28,9 @@ module Fledge
 
       private def check_target: (App app, Options options) -> void
 
-      private def signing: (Options options, Platform platform) -> Signing::signer?
+      private def signing: (App app, Options options, Platform platform) -> Signing::signer?
+
+      private def grant: (App app, Options options, Platform platform) -> Entitlements::Grant?
 
       private def settings: () -> Settings
 

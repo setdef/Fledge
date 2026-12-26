@@ -1,0 +1,62 @@
+module Fledge
+  class Entitlements
+    # What one signed Mac app's code is allowed: Fledge's two and the
+    # project's, with the team and the identifier filled in.
+    class Grant
+      interface _Certificate
+        def team: () -> String?
+      end
+
+      # A variable in an entitlement's value, as Xcode's files write one.
+      VARIABLE: Regexp
+
+      @app: App
+      @entitlements: Entitlements
+      @certificate: _Certificate
+      @notarized: bool
+      @program: Entitlements::values?
+
+      def initialize: (App app, Entitlements entitlements, certificate: _Certificate, ?notarized: bool) -> void
+
+      # Raises Fledge::Error for what macOS wouldn't open the app with, and
+      # for a value that can't be filled in.
+      def check: () -> self
+
+      # The entitlements of all the app's code but its programs: Fledge's,
+      # less those the project turns off.
+      def code: () -> Entitlements::values
+
+      # The entitlements of a program of the app.
+      def program: () -> Entitlements::values
+
+      # The names of the programs that have them in a console app's folder. A
+      # windowed app has one, its bundle's, and none here.
+      def programs: () -> Array[String]
+
+      # What the build tells the developer of the entitlements it changed.
+      def notes: () -> Array[String]
+
+      private def asked: () -> Entitlements::values
+
+      private def undebugged?: () -> bool
+
+      private def windowed?: () -> bool
+
+      private def restricted_problem: () -> String?
+
+      private def sandbox_problem: () -> String?
+
+      private def libraries_problem: () -> String?
+
+      private def filled: (PropertyList::value value, String name) -> PropertyList::value
+
+      private def variable: (String word, String name) -> String
+
+      private def team: (String word, String name) -> String
+
+      private def identifier: (String name) -> String
+
+      private def file: () -> String
+    end
+  end
+end

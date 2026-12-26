@@ -2,6 +2,8 @@
 
 require_relative "test_helper"
 require_relative "support/binaries"
+require_relative "support/entitled_app"
+require_relative "support/recorded_commands"
 require "open3"
 require "stringio"
 
@@ -10,6 +12,8 @@ require "stringio"
 # FLEDGE_TEST_SIGN_IDENTITY names: "-", ad hoc, on any Mac, and in CI a
 # self-signed certificate it makes on macOS and Windows.
 class SigningTest < Minitest::Test
+  include RecordedCommands
+
   MAC = Fledge::Platform.find("arm64-darwin")
   WINDOWS = Fledge::Platform.find("x64-mingw-ucrt")
   THUMBPRINT = "0123456789ABCDEF0123456789ABCDEF01234567"
@@ -99,6 +103,75 @@ class SigningTest < Minitest::Test
   # may delete.
   def test_the_entitlements_every_signature_carries_cite_no_adr
     refute_match(/\bADRs?\b/, File.read(Fledge::MacSigning::ENTITLEMENTS))
+  end
+
+  # What a project's entitlements come to, as Fledge::Entitlements::Grant
+  # answers it.
+  Grant = Struct.new(:code, :program, :programs)
+
+  # Yields a folder, and the signer that +grant+ goes to, and returns the
+  # entitlements that codesign was given for each file, by its path in the
+  # folder.
+  def entitlements_given(grant)
+    Dir.mktmpdir do |dir|
+      given = {}
+      recording_commands(answer: lambda { |*command|
+        list = command.fetch(command.index("--entitlements") + 1)
+        command.drop(command.index("--entitlements") + 2).grep(%r{\A/|\A[A-Z]:}).each do |file|
+          given[file.delete_prefix("#{dir}/")] = (list == Fledge::MacSigning::ENTITLEMENTS) ? :fledges : Fledge::PropertyList.read(File.binread(list))
+        end
+      }) { yield dir, Fledge::MacSigning.new("-", grant:) }
+      given
+    end
+  end
+
+  def macho(path)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.binwrite(path, Binaries.macho(minos: "15.0"))
+    path
+  end
+
+  def test_only_the_programs_of_a_console_app_have_its_entitlements
+    files = %w[one two bin/ruby bin/one]
+    grant = Grant.new({ "code" => true }, { "program" => true }, %w[one two])
+
+    given = entitlements_given(grant) do |dir, signing|
+      files.each { |file| macho(File.join(dir, file)) }
+      signing.sign_folder(dir)
+    end
+    assert_equal({ "one" => grant.program, "two" => grant.program, "bin/ruby" => grant.code, "bin/one" => grant.code }, given)
+    assert_equal({ "one" => :fledges }, entitlements_given(nil) { |dir, signing| macho(File.join(dir, "one")) && signing.sign_folder(dir) })
+  end
+
+  def test_only_the_program_of_a_bundle_has_its_entitlements
+    grant = Grant.new({ "code" => true }, { "program" => true }, [])
+
+    given = entitlements_given(grant) do |dir, signing|
+      macho(File.join(dir, "A.app/Contents/Resources/lib/a.bundle"))
+      signing.sign_bundle(File.join(dir, "A.app"), identifier: "com.example.A", helpers: [macho(File.join(dir, "A.app/Contents/MacOS/cli"))])
+    end
+    assert_equal({ "A.app/Contents/Resources/lib/a.bundle" => grant.code, "A.app/Contents/MacOS/cli" => grant.code, "A.app" => grant.program }, given)
+  end
+
+  # codesign finds the certificate of a part of a name, so it is asked for
+  # the team of the one that it signed with, once.
+  def test_the_team_is_that_of_the_certificate_codesign_signs_with
+    certificate = Fledge::MacSigning::Certificate.new("Developer ID")
+    recorded = recording_commands(answer: -> (*command) { command.include?("--display") ? "Authority=A\nTeamIdentifier=ABCDE12345\n" : "" }) do
+      assert_equal %w[ABCDE12345 ABCDE12345], [certificate.team, certificate.team]
+    end
+    assert_equal [%w[codesign --sign], %w[codesign --display]], recorded.runs.map { |command| command.first(2) }
+
+    recording_commands(answer: -> (*) { "TeamIdentifier=not set\n" }) { assert_nil Fledge::MacSigning::Certificate.new("Self-signed").team }
+    assert_empty recording_commands { assert_nil Fledge::MacSigning::Certificate.new("-").team }.runs
+  end
+
+  def test_no_team_is_in_what_codesign_says_of_an_identity
+    refusal = -> (*) { raise Fledge::Error, "codesign failed: Developer ID: ambiguous (matches \"Developer ID Application: Example (ABCDE12345)\")" }
+    recording_commands(answer: refusal) do
+      error = assert_raises(Fledge::Error) { Fledge::MacSigning::Certificate.new("Developer ID").team }
+      assert_equal "codesign failed: Developer ID: ambiguous (matches \"Developer ID Application: Example (...)\")", error.message
+    end
   end
 
   # An ad hoc signature has no certificate for a timestamp to stamp.

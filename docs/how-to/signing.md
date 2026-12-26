@@ -37,7 +37,71 @@ With no identity, fledge signs a windowed app's bundle ad hoc, which lets it run
 
 `--sign` with a Developer ID Application identity is what `--notarize` needs: Apple notarizes no ad hoc signature.
 
-fledge signs every file of code in the app with the hardened runtime, a secure timestamp, and Fledge's entitlements, then the app's bundle, then its disk image. When Apple's timestamp service doesn't answer, fledge asks it again, waiting 5, 10, 20, and 40 seconds, before it fails the build with `codesign`'s words.
+fledge signs every file of code in the app with the hardened runtime, a secure timestamp, and [entitlements](#macos-give-the-app-entitlements), then the app's bundle, then its disk image. When Apple's timestamp service doesn't answer, fledge asks it again, waiting 5, 10, 20, and 40 seconds, before it fails the build with `codesign`'s words.
+
+## macOS: give the app entitlements
+
+An entitlement is a permission that macOS reads from an app's signature, such as one to use the microphone. To give your app one:
+
+1. Write a property list in your project, with a key for each entitlement. For an app that records sound, `app.entitlements` is:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+       <key>com.apple.security.device.audio-input</key>
+       <true/>
+   </dict>
+   </plist>
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+2. Name the file in `fledge.kdl`:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```kdl
+   macos {
+       entitlements "app.entitlements"
+   }
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+3. Build with `--sign`, as in [macOS: sign](#macos-sign). A build with no `--sign` says which entitlements the app goes without.
+
+4. See what the program was given:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```console
+   $ codesign --display --entitlements - "dist/Cool App-arm64-darwin/Cool App.app"
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+The [reference](../reference/fledge-kdl.md#entitlements) says which programs of an app have them, and which variables of Xcode's the file can use.
+
+## macOS: turn off an entitlement of Fledge's
+
+fledge signs every Mac app with two entitlements, each of which loosens a protection of the hardened runtime. An app that works without one is safer without it. Give its key as `<false/>` in the entitlements file, and it is in no file of the app.
+
+| Entitlement | What the app can't do without it |
+| - | - |
+| `com.apple.security.cs.allow-unsigned-executable-memory` | Turn on YJIT. macOS ends the app, with status 137, once your code or a gem calls `RubyVM::YJIT.enable`. |
+| `com.apple.security.cs.disable-library-validation` | Load a library that another team signed, or nobody, such as one of Homebrew's. fledge signs every library in the app with your identity, so the app loads those. The app also can't be signed ad hoc, or with a certificate that Apple didn't issue, since its libraries then have no team. |
+
+fledge can't tell from your code whether the app needs either, so run the signed app through all it does before you hand it out.
 
 ## macOS: notarize
 

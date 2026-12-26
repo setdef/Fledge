@@ -67,12 +67,14 @@ module Fledge
     #            Apple notarize a macOS app signed with +identity+
     #            (Fledge::Notary), or +nil+.
     # [log] Where the notary says what it is doing, or +nil+.
-    def self.for(platform, identity, command: nil, notarize: nil, env: ENV, log: nil)
+    # [grant] The Fledge::Entitlements::Grant of a macOS app whose project
+    #         has entitlements of its own, or +nil+.
+    def self.for(platform, identity, command: nil, notarize: nil, env: ENV, log: nil, grant: nil)
       return sign_command(platform, command) if command
       return nil if identity.nil?
 
       case platform.os
-      when "darwin" then MacSigning.new(identity, notary: notarize && notary(identity, notarize, log))
+      when "darwin" then MacSigning.new(identity, notary: notarize && notary(identity, notarize, log), grant:)
       when "windows"
         raise Error, NOT_APPLE if notarize
 

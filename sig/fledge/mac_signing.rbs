@@ -8,22 +8,29 @@ module Fledge
     @identity: String
     @waits: Array[Integer]
     @notary: Notary?
+    @grant: Entitlements::Grant?
 
     attr_reader identity: String
 
     attr_reader notary: Notary?
 
-    def initialize: (String identity, ?waits: Array[Integer], ?notary: Notary?) -> void
+    def initialize: (String identity, ?waits: Array[Integer], ?notary: Notary?, ?grant: Entitlements::Grant?) -> void
 
-    def code_options: () -> Array[String]
+    def code_options: (?String entitlements) -> Array[String]
 
     def sign_folder: (String folder) -> void
 
     def self.object_file?: (String path) -> bool
 
-    def sign_bundle: (String path, identifier: String, ?helpers: Array[String]) -> String
+    def sign_bundle: (String path, identifier: String, ?helpers: Array[String]) -> void
 
     def sign_image: (String path) -> String
+
+    private def program?: (String path, String folder) -> bool
+
+    private def sign: (Array[String] files, Entitlements::values? entitlements, *String options) -> void
+
+    private def with_list: (Entitlements::values? entitlements) { (String path) -> void } -> void
 
     private def codesign: (*String arguments) -> String
 

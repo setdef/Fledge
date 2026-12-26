@@ -733,6 +733,15 @@ class ConfigTest < Minitest::Test
     assert_nil load(nil).macos
   end
 
+  def test_reads_the_file_of_a_mac_apps_entitlements
+    assert_equal "mac/app.entitlements", load("macos { entitlements \"mac/app.entitlements\" }\n").macos&.entitlements
+    assert_nil load("macos {}\n").macos&.entitlements
+    [%("../app.entitlements"), %("/app.entitlements")].each do |path|
+      error = assert_raises(Fledge::Error) { load("macos { entitlements #{path} }\n") }
+      assert_includes error.message, "macos: entitlements must name a file in the project, with / between folders, such as entitlements \"app.entitlements\""
+    end
+  end
+
   def test_refuses_a_minimum_macos_it_cannot_take
     assert_refusals(
       %(macos { minimum-version "25.7" }\n) =>
@@ -745,7 +754,7 @@ class ConfigTest < Minitest::Test
       %(macos { minimum-version " 27.0" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version/,
       %(macos { minimum-version 27.0 }\n) => /fledge\.kdl: macos: minimum-version takes a string, such as minimum-version "27\.0", not 27\.0/,
       %(macos "27.0"\n) => /fledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ minimum-version "27\.0" \}/,
-      %(macos { entitlement "x" }\n) => /fledge\.kdl: macos: entitlement is not a node macos takes; it takes minimum-version/,
+      %(macos { entitlement "x" }\n) => /fledge\.kdl: macos: entitlement is not a node macos takes; it takes minimum-version and entitlements/,
     )
   end
 end

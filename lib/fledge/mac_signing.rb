@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
+require "tmpdir"
 require_relative "command"
 require_relative "notary"
+require_relative "property_list"
 
 module Fledge
   # Signs a macOS app with its developer's identity, through codesign.
@@ -45,8 +47,8 @@ module Fledge
   # SPDX-SnippetEnd
   #++
   class MacSigning
-    # The entitlements every Mach-O file is signed with, Briefcase's
-    # defaults: executable memory made without MAP_JIT, which YJIT makes,
+    # The entitlements every Mach-O file of an app that asks for none is
+    # signed with, Briefcase's defaults: executable memory made without MAP_JIT, which YJIT makes,
     # and libraries the app did not sign.
     ENTITLEMENTS = File.join(File.dirname(__FILE__), "templates", "macos", "entitlements.plist")
 
@@ -74,8 +76,11 @@ module Fledge
 
     # Creates the signer for +identity+, which runs codesign again after
     # each of +waits+, in seconds, while Apple's timestamp server does
-    # not answer, and whose build +notary+ notarizes, when given one.
-    def initialize(identity, waits: WAITS, notary: nil)
+    # not answer, and whose build +notary+ notarizes, when given one. The
+    # code gets the entitlements of +grant+, a Fledge::Entitlements::Grant,
+    # or else ENTITLEMENTS.
+    def initialize(identity, waits: WAITS, notary: nil, grant: nil)
+      @grant = grant
       @identity = identity
       @waits = waits
       @notary = notary
@@ -83,9 +88,10 @@ module Fledge
 
     # codesign's options for every piece of code: replace any signature,
     # sign with the identity, the hardened runtime, a secure timestamp
-    # from Apple's server (but for an ad hoc signature), and ENTITLEMENTS.
-    def code_options
-      ["--force", "--sign", @identity, "--options", "runtime", *timestamp, "--entitlements", ENTITLEMENTS]
+    # from Apple's server (but for an ad hoc signature), and the
+    # entitlements in the file at +entitlements+.
+    def code_options(entitlements = ENTITLEMENTS)
+      ["--force", "--sign", @identity, "--options", "runtime", *timestamp, "--entitlements", entitlements]
     end
 
     # Signs every Mach-O program and library under +folder+
@@ -106,7 +112,9 @@ module Fledge
     #++
     def sign_folder(folder)
       files = Signing.code_files(folder, :macho).reject { |path| MacSigning.object_file?(path) }
-      files.each_slice(100) { |slice| codesign(*code_options, *slice) }
+      programs, code = files.partition { |path| program?(path, folder) }
+      sign(code, @grant&.code)
+      sign(programs, @grant&.program)
     end
 
     # Whether the Mach-O file at +path+ is an object file (MH_OBJECT, 1,
@@ -124,14 +132,40 @@ module Fledge
     # then the bundle itself, as +identifier+, which seals them.
     def sign_bundle(path, identifier:, helpers: [])
       sign_folder(File.join(path, "Contents", "Resources"))
-      codesign(*code_options, *helpers) unless helpers.empty?
-      codesign(*code_options, "--identifier", identifier, path)
+      sign(helpers, @grant&.code)
+      sign([path], @grant&.program, "--identifier", identifier)
     end
 
     # Signs the disk image at +path+, after the bundle in it, as
     # notarization asks of an image it staples a ticket to.
     def sign_image(path)
       codesign("--force", "--sign", @identity, *timestamp, path)
+    end
+
+    # Whether the file at +path+ is a program of the console app in
+    # +folder+, which gets the project's entitlements.
+    private def program?(path, folder)
+      File.dirname(path) == folder && @grant&.programs.to_a.include?(File.basename(path))
+    end
+
+    # Signs +files+ with +entitlements+, or with ENTITLEMENTS for +nil+, and
+    # codesign's further +options+.
+    private def sign(files, entitlements, *options)
+      with_list(entitlements) do |list|
+        files.each_slice(100) { |slice| codesign(*code_options(list), *options, *slice) }
+      end
+    end
+
+    # Yields the path of a property list of +entitlements+, which only this
+    # account can read while it is there, since a team's identifier may be in it.
+    private def with_list(entitlements)
+      return yield(ENTITLEMENTS) if entitlements.nil?
+
+      Dir.mktmpdir("fledge-entitlements") do |folder|
+        path = File.join(folder, "entitlements.plist")
+        File.binwrite(path, PropertyList.dump(entitlements))
+        yield path
+      end
     end
 
     # Runs codesign with +arguments+, and again after each of the waits
@@ -158,3 +192,5 @@ module Fledge
     end
   end
 end
+
+require_relative "mac_signing/certificate"

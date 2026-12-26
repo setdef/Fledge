@@ -1,0 +1,26 @@
+module Fledge
+  # Apple's property lists in XML, read as input that nobody vouches for.
+  module PropertyList
+    type value = String | Integer | Float | bool | DateTime | StringIO | Array[value] | Hash[String, value]
+
+    # Why a file isn't a property list Fledge can read, as a clause about "it".
+    class Unreadable < Error
+    end
+
+    # The largest list it reads, in bytes, which is many times what an
+    # entitlements file or a provisioning profile takes.
+    LIMIT: Integer
+    COMMENT: Regexp
+
+    # The dictionary at the top of the list in +bytes+. Raises Unreadable
+    # for anything else, a binary list among them.
+    def self.read: (String bytes) -> Hash[String, value]
+
+    def self.dump: (Hash[String, value] list) -> String
+
+    # How many keys +value+ has, those of the dictionaries in it among them.
+    private def self.keys: (value value) -> Integer
+
+    private def self.parse: (String text) -> value?
+  end
+end

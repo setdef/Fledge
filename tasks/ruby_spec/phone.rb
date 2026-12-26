@@ -64,8 +64,8 @@ class RubySpec
     NO_USER = "The iOS Simulator gives an app no user, where an iPhone does: an iPhone's app runs as mobile, which " \
       "its /etc/passwd lists, and an app in the Simulator reads the Mac's /etc/passwd, which lists only the " \
       "system's users. getpwuid then finds no user for the process, and Apple's Libc fails getgroups with EINVAL " \
-      "(sys/getgroups.c). Outfit's set can't list these examples: Outfit's check links its app with a library " \
-      "that answers for the user, which the app Fledge builds doesn't have (issue 511)."
+      "(sys/getgroups.c). Outfit's check links its app with a library that answers for the user, which the app " \
+      "Fledge builds doesn't have, so Outfit's set doesn't list these examples (issue 511)."
 
     # The locale the app starts in, in the iOS Simulator: a UTF-8 one, as
     # the desktops' runs and Outfit's run of a phone's ruby have, since
@@ -81,9 +81,6 @@ class RubySpec
       "ios" => {
         "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK" => LINKED_STACK,
         "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK" => LINKED_STACK,
-        "core: File.grpowned? takes non primary groups into account" => NO_USER,
-        "core: File::Stat#grpowned? takes non primary groups into account" => NO_USER,
-        "core: FileTest.grpowned? takes non primary groups into account" => NO_USER,
         "core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid" => NO_USER,
         "core: Process.initgroups initializes the supplemental group access list" => NO_USER,
         "library: Etc.getpwuid uses Process.uid as the default value for the argument" => NO_USER,

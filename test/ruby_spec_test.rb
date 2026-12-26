@@ -374,9 +374,9 @@ class RubySpecTest < Minitest::Test
   # JUSTIFIED_FAILURES is the one place that names a failure that is not
   # Outfit's, each with its reason: on an iPhone, the two examples of
   # Process.setrlimit of the stack, which iOS refuses in an app linked
-  # with a stack size; and, in the Simulator, six that need the user an
+  # with a stack size; and, in the Simulator, three that need the user an
   # iPhone gives an app.
-  def test_the_only_failures_outside_the_set_are_ios_two_of_setrlimit_and_six_of_the_user_each_with_its_reason
+  def test_the_only_failures_outside_the_set_are_ios_two_of_setrlimit_and_three_of_the_user_each_with_its_reason
     justified = RubySpec::Phone::JUSTIFIED_FAILURES
 
     assert_equal %w[ios], justified.keys
@@ -385,9 +385,6 @@ class RubySpecTest < Minitest::Test
       "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK",
     ]
     user = [
-      "core: File.grpowned? takes non primary groups into account",
-      "core: File::Stat#grpowned? takes non primary groups into account",
-      "core: FileTest.grpowned? takes non primary groups into account",
       "core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid",
       "core: Process.initgroups initializes the supplemental group access list",
       "library: Etc.getpwuid uses Process.uid as the default value for the argument",

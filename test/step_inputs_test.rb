@@ -128,6 +128,18 @@ class StepInputsTest < Minitest::Test
     refute_equal before, inputs.digest("integration-x86_64-linux")
   end
 
+  # git's pathspecs know no braces, and several of the lists' globs hold them.
+  def test_a_glob_with_braces_reads_each_file_it_names
+    files = %w[lib/fledge/rcodesign.rb lib/fledge/nsis/host.rb lib/fledge/llvm_mingw.yml]
+    files.each { |path| write(path, "one\n") }
+    sh("git", "add", "-A")
+    listed = -> (check) { inputs.listing(check).map { |line| line.split(" ", 2).last } & files }
+
+    assert_equal %w[lib/fledge/nsis/host.rb lib/fledge/rcodesign.rb], listed.call("seal").sort
+    assert_equal %w[lib/fledge/nsis/host.rb], listed.call("setup-program")
+    assert_equal %w[lib/fledge/llvm_mingw.yml], listed.call("cross-gems-x64-mingw-ucrt")
+  end
+
   private def workflow(tests, audit)
     steps = [
       { "name" => "Run the tests", "if" => "steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true'", "run" => tests },

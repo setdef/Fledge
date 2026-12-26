@@ -330,6 +330,13 @@ class StepInputs
   end
 
   private def globs(kind)
-    KINDS.fetch(kind).map { |glob| glob.start_with?("!") ? ":(glob,exclude)#{glob.delete_prefix('!')}" : ":(glob)#{glob}" }
+    KINDS.fetch(kind).flat_map { |glob| unbraced(glob) }.map { |glob| glob.start_with?("!") ? ":(glob,exclude)#{glob.delete_prefix('!')}" : ":(glob)#{glob}" }
+  end
+
+  # +glob+ as one glob for each choice in its braces, since git's pathspecs
+  # know none, and a glob with them matches no file.
+  private def unbraced(glob)
+    head, choices, tail = glob.match(/\A([^{]*)\{([^}]*)\}(.*)\z/)&.captures
+    choices ? choices.split(",").flat_map { |choice| unbraced("#{head}#{choice}#{tail}") } : [glob]
   end
 end

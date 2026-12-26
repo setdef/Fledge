@@ -65,11 +65,11 @@ Rejected:
 - **A list of each test's sets, kept by hand.** It would miss a set as soon as a test read a new one.
 - **A record of which tests run each file of `lib/`,** measured by running them. It finds more tests than names do, and someone or something has to measure it again as the tests change, and keep it in the repository.
 
-On 2026-12-26, on computers that ran nothing else, `bin/check`, setup included, took 25 to 42 seconds on x64 Windows 11 with 32 threads and 7 to 18 on x86_64 Linux under WSL2 with 16, for a change to one file of `lib/` or to a workflow, and finished every test it chose. It took longest for `lib/fledge.rb`, whose change calls for 191 test files. The longest step was Steep, at up to 29 seconds on Windows.
+On 2026-12-26, `bin/check` took 15 seconds on x86_64 Linux with 24 threads for a change to one line of `lib/fledge.rb`, and 19 for one to `test/test_helper.rb`, and finished every test it chose. On x64 Windows 11 with 32 threads, the change to `test/test_helper.rb` took 52 seconds, and the time ran out with 10 test files unfinished.
 
 For a file outside `lib/`, the rule of mentions follows `require_relative` and reads each test's text, so it misses a test that reaches the file another way: one that builds the path from parts, as `File.join` does, or one that reads a page or a data file through a program that knows where it is. The rule of constants misses a test that runs a file's code through another class. CI runs every test after the push.
 
-A file whose seconds on any system, as `test/durations.yml` records them, are over `ChosenTests::SLOW` is left to CI, and the check names it. The same files are left out on every system, so a push meets the same check everywhere. A slow file stays a unit test, so pym verifies with it ([Running pym](#running-pym)). The threshold is chosen so that every fast file together ends within the limit on x64 Windows, since a change to a file such as `test/test_helper.rb` calls for all of them. `tasks/test_durations.rb` writes the record from the logs of trunk's runs.
+A file whose seconds on any system, as `test/durations.yml` records them, are over `ChosenTests::SLOW` is left to CI, and the check names it. The same files are left out on every system, so a push meets the same check everywhere. A slow file stays a unit test, so pym verifies with it ([Running pym](#running-pym)). A change to a file such as `test/test_helper.rb` calls for every fast file, and on x64 Windows the time can run out before they all end. `tasks/test_durations.rb` writes the record from the logs of trunk's runs.
 
 The check starts the lints first and then each test file, each in a process of its own, as many at once as the computer has processors. The lints ran one after another until a change to a file of `lib/` on x64 Windows left Steep, the RBS checks, and RDoc's coverage waiting behind 24 seconds of other lints when the time ran out.
 
@@ -91,7 +91,7 @@ A setup or a reading of git that takes the whole time leaves every lint and test
 Rejected:
 
 - **A limit that fails the push:** a busy computer would then refuse a good one.
-- **A limit on the steps alone:** what comes before them took up to a minute on a busy Mac.
+- **A limit on the steps alone:** what comes before them takes longer the busier the computer is.
 
 ### What each lint reads
 

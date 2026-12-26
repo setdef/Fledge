@@ -5,6 +5,7 @@ require_relative "support/deb_reading"
 require_relative "support/build_from"
 require_relative "support/fledge_folder"
 require_relative "support/binaries"
+require_relative "support/stand_in_seal"
 require "open3"
 
 # fledge build --from APP, through real streams: an app built
@@ -292,6 +293,22 @@ class BuildFromTest < Minitest::Test
       assert_equal [0, ""], [status, err]
       assert_includes File.readlines(File.join(@dir, "dist/Game-arm64-darwin/fledge.cfg"), chomp: true), "macos_minimum = #{version}"
     end
+  end
+
+  def test_a_mac_app_built_from_another_has_the_projects_keys_in_its_info_plist
+    mac = "arm64-darwin-25"
+    windowed = "kind windowed\nidentifier \"com.example.App\"\ninstallers\n"
+
+    StandInSeal.with do
+      from = built_player(windowed, host: mac)
+      File.write(File.join(game("#{windowed}macos { info-plist \"Info.plist\" }\n"), "Info.plist"), Fledge::PropertyList.dump({ "LSUIElement" => true }))
+
+      _, err, status = build("--from", from, "game", host: mac)
+
+      assert_equal [0, ""], [status, err]
+    end
+    plist = File.join(@dir, "dist/Game-arm64-darwin/Game.app/Contents/Info.plist")
+    assert Fledge::PropertyList.read(File.binread(plist)).fetch("LSUIElement")
   end
 
   # program nodes, system-libraries, visual-c-runtime, libraries, opt-in-components,

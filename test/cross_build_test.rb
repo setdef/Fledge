@@ -8,6 +8,7 @@ require_relative "support/gem_app_build"
 require_relative "support/git_repos"
 require_relative "support/hidden_program"
 require_relative "support/stand_in_makensis"
+require_relative "support/stand_in_seal"
 require_relative "support/stand_in_signer"
 require "zip"
 
@@ -366,6 +367,19 @@ class CrossBuildTest < Minitest::Test
       "xattr -dr com.apple.quarantine on the app's folder.\n", err.lines.grep(/ad hoc/).join
     _, err, = cross(root, "x86_64-linux", host: WINDOWS)
     refute_includes err, "ad hoc"
+  end
+
+  def test_a_mac_app_built_on_another_computer_has_the_projects_keys_in_its_info_plist
+    root = windowed_project("installers\nmacos { info-plist \"Info.plist\" }\n")
+    File.write(File.join(root, "Info.plist"), Fledge::PropertyList.dump({ "LSUIElement" => true }))
+
+    ["x86_64-linux", WINDOWS].each do |computer|
+      _, err, status = StandInSeal.with { cross(root, "arm64-darwin", host: computer) }
+
+      assert_equal 0, status, err
+      plist = File.join(@dir, "dist/MyApp-arm64-darwin/MyApp.app/Contents/Info.plist")
+      assert Fledge::PropertyList.read(File.binread(plist)).fetch("LSUIElement"), computer
+    end
   end
 
   def test_a_windowed_mac_app_says_what_macos_says_of_it

@@ -37,7 +37,7 @@ A windowed Mac app with no `--sign` is still signed: macOS runs a bundle only wh
 
 `--exclude=**` leaves every file inside the bundle as it is, as `codesign` does without `--deep`; without it, rcodesign signs each of them again. rcodesign also reads signing keys from configuration files and `RCODESIGN_` variables, so `Rcodesign` gives it an empty configuration file and clears the variables: a build away from a Mac signs ad hoc, and reads no key.
 
-rcodesign 0.29.0 wrote the same `CodeResources`, byte for byte, as `codesign` did for a windowed app of 3,000 files, and for one with nested bundles and links (macOS 27.2). It differs for a link in a `.lproj` folder, which `codesign` marks optional. The program's signature differs, and `codesign --verify --deep --strict` accepts it.
+rcodesign 0.29.0 wrote the same `CodeResources`, byte for byte, as `codesign` did for a windowed app of 3,000 files, and for one with nested bundles and links (macOS 27.2). It differs for a link in a `.lproj` folder, which `codesign` marks optional. The program's signature differs, and `codesign --verify --deep --strict` accepts it. CI holds every build of rcodesign that Fledge runs to that ([Sealed Mac apps](project-tools.md#sealed-mac-apps)).
 
 A Windows disk keeps no link, and a bundle has them in `Contents/MacOS`, in the runtime, and wherever the project or a gem has one, each listed in `CodeResources`. So `Assembly` hands the seal the links the build recorded, `CodeResources` adds them, and rcodesign signs the program once more, with that list, since the signature holds its hash. The second signature gives the same bytes as the first would have.
 

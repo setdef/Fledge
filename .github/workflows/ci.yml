@@ -425,6 +425,45 @@ jobs:
         timeout-minutes: 10
         run: bundle exec ruby tasks/app_downloads.rb
 
+      # The pinned rcodesign that fledge build runs on this computer, and on
+      # its musl Linux platform, seals a windowed Mac app, which the macOS
+      # leg verifies and opens (tasks/sealed_app.rb, issue 598). The legs do
+      # it early, so that the macOS leg seldom waits for them. The download
+      # is a step of its own, so that the sealing reaches no server.
+      - name: Fetch rcodesign (${{ matrix.platform }})
+        if: matrix.system != 'macOS' && steps.plan.outputs.seal == 'true'
+        timeout-minutes: 5
+        run: bundle exec ruby tasks/sealed_app.rb fetch "$RUNNER_TEMP/rcodesign"
+
+      - name: Seal a Mac app with rcodesign (${{ matrix.platform }})
+        if: matrix.system != 'macOS' && steps.plan.outputs.seal == 'true'
+        timeout-minutes: 2
+        run: bundle exec ruby tasks/sealed_app.rb seal "$RUNNER_TEMP/rcodesign" "$RUNNER_TEMP/sealed/$PLATFORM.tar.gz"
+
+      # The same rcodesign, under musl: in the pinned Alpine image, with no
+      # network, and of the bundle only plist, which is Ruby alone.
+      - name: Seal a Mac app with rcodesign in Alpine (${{ matrix.musl }})
+        if: matrix.musl && steps.plan.outputs.seal == 'true'
+        timeout-minutes: 5
+        env:
+          MUSL: ${{ matrix.musl }}
+        run: |
+          plist=$(bundle show plist)
+          docker pull --quiet "$ALPINE_RUBY"
+          docker run --rm --network none -v "$PWD:/fledge:ro" -v "$plist:/plist:ro" \
+            -v "$RUNNER_TEMP/rcodesign:/rcodesign:ro" -v "$RUNNER_TEMP/sealed:/sealed" \
+            "$ALPINE_RUBY" ruby -I /plist/lib /fledge/tasks/sealed_app.rb seal /rcodesign "/sealed/$MUSL.tar.gz"
+
+      - if: matrix.system != 'macOS' && steps.plan.outputs.seal == 'true'
+        name: Give the run the sealed apps (${{ matrix.platform }})
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sealed-${{ matrix.platform }}
+          path: ${{ runner.temp }}/sealed/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
       # jdx/ruby, llvm-mingw, ruby/spec,
       # and the phones' pins: the newest set this leg saved, which a build
       # takes a file from only when its SHA-256 is the pin's, downloading
@@ -802,6 +841,45 @@ jobs:
         uses: ./.github/actions/passed
         with:
           marker: ${{ steps.plan.outputs[format('tests-{0}-marker', matrix.musl)] }}
+
+      # What every other leg's rcodesign sealed: codesign must accept each
+      # app, and open must start it. A release of rcodesign that seals
+      # otherwise turns the run red, and Cutter releases only from a run
+      # that passed.
+      - name: Wait for the apps the other legs sealed (arm64-darwin)
+        if: matrix.leg == 'macos' && steps.plan.outputs.seal == 'true'
+        timeout-minutes: 90
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for leg in "x86_64-linux:x86_64 Linux" "aarch64-linux:aarch64 Linux" \
+            "x64-mingw-ucrt:x64 Windows" "aarch64-mingw-ucrt:ARM64 Windows"; do
+            ruby tasks/ci_plan.rb wait "sealed-${leg%%:*}" 5400 "Check (${leg#*:})"
+          done
+
+      - if: matrix.leg == 'macos' && steps.plan.outputs.seal == 'true'
+        name: Take the sealed apps (arm64-darwin)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sealed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/sealed
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify and open each system's sealed app (arm64-darwin)
+        if: matrix.leg == 'macos' && steps.plan.outputs.seal == 'true'
+        timeout-minutes: 10
+        run: |
+          bundle exec ruby tasks/sealed_app.rb verify \
+            "$RUNNER_TEMP"/sealed/{x86_64,aarch64}-{linux,linux-musl}.tar.gz \
+            "$RUNNER_TEMP"/sealed/{x64,aarch64}-mingw-ucrt.tar.gz
+
+      - if: matrix.leg == 'macos' && steps.plan.outputs.seal == 'true'
+        name: Record that a Mac accepts what each system seals (arm64-darwin)
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs.seal-marker }}
 
       # The iOS runtime (ADR 110): Outfit's ruby for iOS and iPadOS, with
       # Fledge's library built beside it with the pinned Xcode, audited

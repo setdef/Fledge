@@ -267,6 +267,18 @@ class CIPlanTest < Minitest::Test
     assert_empty CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed)))
   end
 
+  # The macOS leg records that a Mac accepts what each system's rcodesign
+  # seals, so while it has yet to, every other leg seals an app for it.
+  def test_every_leg_seals_an_app_while_the_macs_check_of_them_is_due
+    assert(CIPlan.every_leg(**context(passed: every_check_passed)).values.none? { |outputs| outputs.fetch("seal") })
+    passed = every_check_passed
+    passed.delete("passed-seal-d-seal")
+    answers = CIPlan.every_leg(**context(passed:))
+
+    assert(answers.values.all? { |outputs| outputs.fetch("seal") && outputs.fetch("works") })
+    assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("seal") })
+  end
+
   def test_in_a_proven_run_every_leg_is_idle
     assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
   end

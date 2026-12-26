@@ -153,6 +153,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
+| `sealed_app.rb` | has this computer's rcodesign seal a Mac app, and on a Mac verifies and opens what each system sealed ([Sealed Mac apps](#sealed-mac-apps)) |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 
 musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `tests-` output for that platform says so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
@@ -219,6 +220,20 @@ Options that lost for the version:
 
 - **Building the app in the parent's run, with the version Cutter will write.** The app would hold files that no commit holds, and the release would publish an app that wasn't built from the released commit.
 - **Writing the version into an app the parent's run built.** It changes a built app's files after the build, which a signature would no longer cover, and `fledge.cfg` would name the version that built it.
+
+### Sealed Mac apps
+
+On Linux and Windows, rcodesign seals a windowed Mac app where no `codesign` can judge it, and the tests of `fledge build` there stand in for rcodesign. So CI seals an app with the pinned rcodesign on each system that runs it: x86_64 and aarch64 Linux, each with glibc and with musl, and x64 and ARM64 Windows. The macOS leg takes the apps, and `codesign --verify --deep --strict` has to accept each one and `open` has to start it (`tasks/sealed_app.rb`). This check runs when its files change, a move of rcodesign's pin among them, in a releasing run or not, and Cutter releases nothing from a run that fails it.
+
+The app is a bundle that the task lays out around `test/fixtures/sealed_app/program`, a committed arm64 Mach-O file, since none of those systems has a compiler for a Mac.
+
+Options that lost:
+
+- **rcodesign's macOS build on the Mac leg.** It shows what that build seals, and nothing of the builds that developers run.
+- **The hashes of a seal that a Mac once accepted,** compared on each system. A release of rcodesign can write other bytes that `codesign` accepts too, so someone with a Mac would record them again before the pin watch's move could pass.
+- **`fledge build --target arm64-darwin` on each system.** In Alpine it takes the whole bundle, whose `ferro-kdl` compiles with Rust and libclang, to reach the same two calls of rcodesign.
+- **A program compiled on the Mac leg** and handed to the others. They would wait for the Mac leg, which waits for them.
+- **A job of its own on a Mac,** which takes a second Mac runner in a run that gives each kind of runner one job.
 
 ### Traps
 

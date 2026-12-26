@@ -155,6 +155,21 @@ class StepInputs
     .github/scripts/app-ruby.ps1
   ].freeze
 
+  # What has a computer's rcodesign seal an app, and a Mac judge it: the
+  # task, the program it seals, and every file of lib/ it loads
+  # (test/sealed_app_test.rb holds the list to that). Not all of lib/,
+  # which would start a runner of each kind on almost every push.
+  SEAL = %w[
+    tasks/sealed_app.rb
+    test/fixtures/sealed_app/**/*
+    lib/fledge/{archive,command,config,download,entry,error,icon,identity,mac_bundle,nsis,platform,rcodesign}.rb
+    lib/fledge/{archive,config,download,identity,mac_bundle,nsis,runtime_join,runtimes,windows_resources}/**/*
+    lib/fledge/{code_resources,file_lock,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
+    lib/fledge/{runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
+    lib/fledge/assembly/record.rb
+    lib/fledge/rcodesign.yml
+  ].freeze
+
   # The globs of each kind of check, by the first word of its name.
   KINDS = {
     "runtime" => RUNTIME,
@@ -166,6 +181,7 @@ class StepInputs
     "deb-install" => DEB_INSTALL,
     "system-library-install" => SYSTEM_LIBRARY_INSTALL,
     "msix-install" => MSIX_INSTALL,
+    "seal" => SEAL,
   }.freeze
 
   # The workflow whose legs run the checks.
@@ -185,6 +201,7 @@ class StepInputs
     "deb-install" => "deb-install-",
     "system-library-install" => "system-library-install-",
     "msix-install" => "msix-install-",
+    "seal" => "outputs.seal",
   }.freeze
 
   # The kinds whose checks build or audit a runtime, and so read compiled

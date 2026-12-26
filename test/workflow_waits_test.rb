@@ -31,6 +31,19 @@ class WorkflowWaitsTest < Minitest::Test
     assert_equal expected, asks
   end
 
+  # Every system that runs rcodesign seals an app, and the macOS leg waits
+  # for each leg's and verifies one of each system, by name, so that none
+  # goes unjudged.
+  def test_the_macos_leg_verifies_an_app_from_each_system_that_runs_rcodesign
+    others = LEGS.reject { |leg| leg.fetch("system") == "macOS" }
+    wait = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Wait for the apps the other legs sealed") }
+    verify = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Verify and open each system's sealed app") }
+
+    assert_equal(others.map { |leg| ["sealed-#{leg.fetch('platform')}", leg_job(leg.fetch("platform"))] }, waits(wait.fetch("run"), ""))
+    platforms = others.flat_map { |leg| leg.values_at("platform", "musl") }.compact
+    assert_equal platforms.sort, verified(verify.fetch("run")).sort
+  end
+
   # A download that follows a wait reads the listing the wait read. Without
   # a token the action asks another service, keyed by the job's runtime
   # token, which may not find what a run's earlier attempt uploaded; with
@@ -39,7 +52,7 @@ class WorkflowWaitsTest < Minitest::Test
   def test_a_download_that_follows_a_wait_reads_the_listing_of_this_run
     downloads = [CHECK.fetch("steps"), FROM_LEG.dig("runs", "steps")].flat_map { |steps| downloads_after_a_wait(steps) }
 
-    assert_equal 2, downloads.size
+    assert_equal 3, downloads.size
     downloads.each do |download|
       assert_equal "${{ github.token }}", download.dig("with", "github-token"), "#{download.inspect} lacks the run's token"
       assert_equal "${{ github.run_id }}", download.dig("with", "run-id"), "#{download.inspect} lacks the current run's id"
@@ -62,6 +75,13 @@ class WorkflowWaitsTest < Minitest::Test
       _, _, artifact, _, job = line.split(" ", 5)
       [artifact, job]
     end
+  end
+
+  # The platforms of the archives the step's script hands to the task.
+  private def verified(script)
+    out, status = Open3.capture2({ "RUNNER_TEMP" => "/temp" }, "bash", "-c", "bundle() { printf '%s\\n' \"$@\"; }\n#{script}")
+    assert_predicate status, :success?
+    out.lines(chomp: true).grep(%r{\A/temp/}).map { |path| File.basename(path, ".tar.gz") }
   end
 
   private def leg_job(platform)

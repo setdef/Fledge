@@ -45,6 +45,10 @@ require_relative "unreleased_entries"
 #   every leg, and in any other releasing run on a leg that does
 #   something else.
 #
+# - an app sealed by rcodesign on every system that runs it, which the
+#   macOS leg verifies and opens, when the files of that check
+#   (StepInputs::SEAL) change, whether or not the run is releasing.
+#
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
 # runs on Linux instead of its own kind of runner (issue 307, requirement
@@ -60,7 +64,9 @@ require_relative "unreleased_entries"
 # and release, whether Cutter releases from the commit's run
 # (#publishes?). A leg's answers are, for each
 # check it may do, CHECK (true or false), CHECK-from (the run whose pass is reused), and
-# CHECK-marker (the artifact a pass uploads); the run's kind; gate,
+# CHECK-marker (the artifact a pass uploads); the run's kind; seal,
+# whether the macOS leg's check of the sealed apps is due, so that each
+# other leg seals one for it; gate,
 # whether the leg runs the lint gate; fledge-app, whether it builds
 # Fledge as an app; and works, whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
@@ -96,7 +102,7 @@ class CIPlan
       system-library-install-x86_64-linux
     ],
     "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux tests-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux],
-    "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin],
+    "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin seal],
     "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt],
     "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt],
   }.freeze
@@ -111,6 +117,12 @@ class CIPlan
 
   # The test suites that run only in a releasing run or one that moves Ruby.
   RELEASING_ONLY = %w[tests-aarch64-linux tests-x86_64-linux-musl tests-aarch64-linux-musl tests-aarch64-mingw-ucrt].freeze
+
+  # The check that a Mac accepts and opens what each system's rcodesign
+  # seals. The macOS leg records its pass, and every other leg seals an app
+  # for it, so it is one check: a record for each leg would let a later run
+  # reuse a seal no Mac had judged.
+  SEAL = "seal"
 
   # The leg that runs the lint gate on every push, whatever its checks.
   GATE = "linux-x64"
@@ -310,9 +322,15 @@ class CIPlan
       out["#{check}-from"] = answer.fetch(:from).to_s
       out["#{check}-marker"] = answer.fetch(:marker)
     end
-    checking = !proven && works?(plan.keys.any? { |check| answers.fetch(check) })
+    seal = !proven && seal?
+    checking = !proven && works?(seal || plan.keys.any? { |check| answers.fetch(check) })
     app = fledge_app?(checking)
-    answers.merge("gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
+    answers.merge("seal" => seal, "gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
+  end
+
+  # Whether no run has passed SEAL on its files.
+  private def seal?
+    runs?(SEAL, @passed.run_for(PassedSteps.marker(SEAL, @inputs.digest(SEAL))))
   end
 
   # Whether the leg builds Fledge as an app for its platforms and tests it

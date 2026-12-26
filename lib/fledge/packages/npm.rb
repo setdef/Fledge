@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
+require_relative "../repeatable_tar_gz"
 require_relative "linkless_folder"
 require_relative "node_starter"
 require_relative "npm/manifest"
 require_relative "npm/node_platform"
-require_relative "npm/tarball"
 require_relative "npm_version"
 require_relative "package"
 
@@ -52,7 +52,7 @@ module Fledge
         platform_files = [manifest.platform_package(node_platform), *app.map { |file| file.with(path: "app/#{file.path}") }]
         [platform_files, main_files].zip(file_patterns).map do |files, name|
           path = File.join(File.dirname(folder), name.to_s)
-          Tarball.new(path).write(files)
+          RepeatableTarGz.new(path, kind: "a package for npm").write(files.map { |file| file.with(path: "package/#{file.path}") })
           path
         end
       end

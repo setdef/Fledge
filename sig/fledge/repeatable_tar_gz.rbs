@@ -1,0 +1,29 @@
+module Fledge
+  # A gzipped tar that is the same bytes wherever it is written.
+  class RepeatableTarGz
+    # The time every entry records.
+    TIME: Integer
+
+    # A file that the archive holds.
+    interface _File
+      def path: () -> String
+
+      def mode: () -> Integer
+
+      def read: () -> String
+    end
+
+    @path: String
+    @kind: String
+
+    # The archive at +path+, which a message calls +kind+.
+    def initialize: (String path, kind: String) -> void
+
+    # Writes +files+ in their order.
+    def write: (Array[_File] files) -> void
+
+    private def add: (Zlib::GzipWriter io, _File file) -> void
+
+    private def split: (String path) -> [String, String]
+  end
+end

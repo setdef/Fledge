@@ -142,7 +142,7 @@ class NpmTest < Minitest::Test
 
       assert_equal 1, mains.uniq.size
       # Neither a time nor a system of the computer that wrote it.
-      assert_equal Fledge::Packages::Npm::Tarball::TIME, mains.first[4, 4].unpack1("V")
+      assert_equal Fledge::RepeatableTarGz::TIME, mains.first[4, 4].unpack1("V")
       assert_equal 255, mains.first.getbyte(9)
     end
   end
@@ -314,39 +314,6 @@ class NpmTest < Minitest::Test
       assert_equal({ "command" => "alibi", "file" => "Alibi" }, constants.except("packages").transform_values { |value| JSON.parse(value) })
       assert_equal packages, JSON.parse(constants.fetch("packages"))
       assert_includes script, "const name = packages[platform()]"
-    end
-  end
-
-  # The header of each entry of a package that holds +paths+ alone, by the
-  # entry's whole name.
-  def headers(dir, *paths)
-    path = File.join(dir, "held.tgz")
-    Fledge::Packages::Npm::Tarball.new(path).write(paths.map { |name| Fledge::Packages::PackedFile.of(name, "x") })
-    entries(path).transform_values(&:first)
-  end
-
-  # Every entry is under package/, 8 bytes.
-  def test_a_tar_header_holds_100_bytes_of_name_and_155_of_folders_before_it
-    Dir.mktmpdir do |dir|
-      whole = "a/#{'b' * 90}"
-      split = "#{'d' * 147}/f"
-
-      found = headers(dir, whole, split)
-
-      assert_equal ["package/#{whole}", "package/#{split}"], found.keys
-      assert_equal [["", "package/#{whole}"], ["package/#{'d' * 147}", "f"]], found.values.map { |header| [header.prefix, header.name] }
-      assert_raises(Fledge::Error) { headers(dir, "#{'d' * 148}/f") }
-    end
-  end
-
-  # The time npm pack records, and the two empty blocks that end a tar.
-  def test_a_package_records_npms_time_and_ends_as_a_tar_ends
-    Dir.mktmpdir do |dir|
-      header = headers(dir, "a").fetch("package/a")
-      tar = Zlib::GzipReader.open(File.join(dir, "held.tgz")) { |gzip| gzip.read.b }
-
-      assert_equal 499_162_500, header.mtime
-      assert_equal [0, "\0".b * 1024], [tar.bytesize % 512, tar.byteslice(-1024, 1024)]
     end
   end
 end

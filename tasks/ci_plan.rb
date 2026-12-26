@@ -501,8 +501,8 @@ if $PROGRAM_NAME == __FILE__
       suspects = Suspects.new(git:, github:)
       passes = Suspects::RecordedPasses.new(github:, released: released.commit, commits: suspects.shas(released.commit))
       report = Suspects::Report.new(suspects, passes:, inputs: StepInputs.new, checks: CIPlan.due(answers), base: base.commit).to_s
-    rescue GitHubAPI::Error, SystemCallError, Timeout::Error, RuntimeError => e
-      report = "The commits that could have broken each check can't be listed: #{e.message}"
+    rescue => e
+      report = "The commits that could have broken each check can't be listed: #{e.message} (#{e.class})"
     end
     puts report
     File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "\n#{report}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]

@@ -23,7 +23,7 @@
 # /fledge-app, with FLEDGE_APP_OUT=/fledge-app. ALPINE_BUNDLE, a folder
 # that CI caches, is mounted at /bundle, with BUNDLE_PATH=/bundle, so that
 # the gems installed in one run are there in the next. GITHUB_STEP_SUMMARY, when
-# set, is mounted at /summary.
+# set, is mounted at /summary, and GITHUB_OUTPUT at /output.
 #
 # It runs the image with docker, as CI's runners have it, or else with
 # rootless podman, as linux-runtime.sh does (runtimes.md, "Running the
@@ -98,6 +98,10 @@ fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   mounts+=(-v "$GITHUB_STEP_SUMMARY:/summary")
   variables+=(-e GITHUB_STEP_SUMMARY=/summary)
+fi
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  mounts+=(-v "$GITHUB_OUTPUT:/output")
+  variables+=(-e GITHUB_OUTPUT=/output)
 fi
 
 container_runner

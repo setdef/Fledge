@@ -138,13 +138,14 @@ class RunAlpineChecksScriptTest < Minitest::Test
     assert_equal %w[XDG_CACHE_HOME=/cache UNIT INTEGRATION RUBY_SPEC OPT_IN BUNDLE_FROZEN], values_of("-e").first(6)
   end
 
-  # ruby/spec's reports and Fledge's app go to folders the step gives, and
-  # the job's summary to /summary, when the step gives them.
+  # ruby/spec's reports and Fledge's app go to folders the step gives, the
+  # job's summary to /summary, and the step's outputs, which say what passed,
+  # to /output, when the step gives them.
   def test_folders_the_step_names_are_mounted_and_named_to_the_container
     docker
     reports = File.join(@dir, "reports")
     app = File.join(@dir, "app")
-    run_script("RUBY_SPEC_DIR" => reports, "FLEDGE_APP_DIR" => app, "GITHUB_STEP_SUMMARY" => File.join(@dir, "summary"))
+    run_script("RUBY_SPEC_DIR" => reports, "FLEDGE_APP_DIR" => app, "GITHUB_STEP_SUMMARY" => File.join(@dir, "summary"), "GITHUB_OUTPUT" => File.join(@dir, "output"))
 
     assert_includes values_of("-v"), "#{reports}:/ruby-spec"
     assert_includes values_of("-v"), "#{app}:/fledge-app"
@@ -152,6 +153,8 @@ class RunAlpineChecksScriptTest < Minitest::Test
     assert_includes values_of("-e"), "RUBY_SPEC_OUT=/ruby-spec"
     assert_includes values_of("-e"), "FLEDGE_APP_OUT=/fledge-app"
     assert_includes values_of("-e"), "GITHUB_STEP_SUMMARY=/summary"
+    assert_includes values_of("-v"), "#{@dir}/output:/output"
+    assert_includes values_of("-e"), "GITHUB_OUTPUT=/output"
     assert_path_exists reports
     assert_path_exists app
   end

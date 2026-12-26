@@ -16,6 +16,11 @@
 # folder, Fledge built as an app on the default runtime, and tested,
 # into that folder (test/integration/fledge_app_test.rb).
 #
+# When GITHUB_OUTPUT names a file, it writes unit=true there once the unit
+# tests have passed, and integration=true once the integration tests and the
+# parity check have, so that a check after them that fails costs neither its
+# pass.
+#
 # The checkout is mounted at /fledge, and the runner's download folder at
 # /cache/fledge/downloads, with XDG_CACHE_HOME=/cache. It installs what
 # the checks need (alpine-packages.sh tests), and mise's musl build,
@@ -36,6 +41,9 @@ unset BUNDLE_APP_CONFIG
 # Only the run of the Fledge app's test below keeps its app there.
 app_out=${FLEDGE_APP_OUT:-}
 unset FLEDGE_APP_OUT
+# No script that a test runs writes there.
+output=${GITHUB_OUTPUT:-/dev/null}
+unset GITHUB_OUTPUT
 git config --global --add safe.directory /fledge
 bundle install
 # The crates the app's build takes, which the integration tests and its own
@@ -58,6 +66,7 @@ typelibs=$(mktemp -d)
 export PATH GI_TYPELIB_PATH="$typelibs" FLEDGE_REQUIRE_TYPELIBS=1 FLEDGE_REQUIRE_MKSQUASHFS=1
 if [ "${UNIT:-}" = true ]; then
   bundle exec ruby tasks/parallel_runs.rb unit "$platform" -- --verbose
+  echo "unit=true" >> "$output"
 fi
 if [ "${INTEGRATION:-}" = true ]; then
   FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby tasks/parallel_runs.rb integration "$platform" -- --verbose
@@ -65,6 +74,7 @@ if [ "${INTEGRATION:-}" = true ]; then
   if [ "${OPT_IN:-}" = true ]; then
     bundle exec rake "parity[$platform,optin]"
   fi
+  echo "integration=true" >> "$output"
 fi
 if [ -n "$app_out" ]; then
   FLEDGE_APP_OUT="$app_out" FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose

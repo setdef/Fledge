@@ -1039,6 +1039,7 @@ jobs:
       # (.github/scripts/run-alpine-checks.sh, which rake runtime:prove
       # runs too).
       - name: Run the tests, check parity, and run ruby/spec in Alpine (${{ matrix.musl }})
+        id: alpine
         if: matrix.alpine && (steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
         timeout-minutes: 60
         env:
@@ -1063,13 +1064,15 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-      - if: matrix.musl && steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true'
+      # Each pass by itself, since one step runs every check in Alpine: when
+      # Fledge as an app or ruby/spec fails, the tests before it passed.
+      - if: ${{ !cancelled() && steps.alpine.outputs.unit == 'true' }}
         name: Record that the unit tests passed (${{ matrix.musl }})
         uses: ./.github/actions/passed
         with:
           marker: ${{ steps.plan.outputs[format('unit-{0}-marker', matrix.musl)] }}
 
-      - if: matrix.musl && steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true'
+      - if: ${{ !cancelled() && steps.alpine.outputs.integration == 'true' }}
         name: Record that the integration tests passed (${{ matrix.musl }})
         uses: ./.github/actions/passed
         with:

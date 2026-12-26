@@ -114,5 +114,6 @@ ADRs live in [`docs/contributors/adr`](../adr). Each records one decision that i
 - [ADR 110](../adr/110.md): a separate project builds CRuby for every platform from pinned source, and Fledge's launchers load the builds it publishes.
 - [ADR 111](../adr/111.md): Outfit's licensing rulings determine what Fledge ships in an app, and each platform has a default and an opt-in runtime, each tested whole.
 - [ADR 113](../adr/113.md): publish only what Fledge adds to Outfit's rubies with each release, and have `fledge build` join it with the ruby CI tested it with, or with one of Outfit's that the project chose.
+- [ADR 114](../adr/114.md): plan each run of CI first, then check a commit on at most one runner of each kind.
 
 Software design that refactoring can change cheaply belongs in these design documents, not in an ADR. Write an ADR only for a decision whose reversal would mean rebuilding a part, such as the shape of a runtime or what an app may call.

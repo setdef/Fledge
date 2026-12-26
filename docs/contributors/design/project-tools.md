@@ -145,7 +145,7 @@ Rejected:
 
 ## Planning a run of CI
 
-A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each of five kinds of runner, one matrix. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
+A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg) on each of five kinds of runner, one matrix. [ADR 114](../adr/114.md) says why a run holds so few runners, and who decides what CI may use: read it before you add a job, a runner, or a check. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
 
 | File | Role |
 | - | - |
@@ -166,7 +166,7 @@ Each platform's unit tests and its integration tests are two checks, each with a
 Options that lost:
 
 - **One check for each test file,** which would run only the files a commit calls for. A leg would record hundreds of passes, and each file would need a list of what it reads.
-- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own (issue 307 gives each kind of runner one job).
+- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own ([ADR 114](../adr/114.md) allows one runner of each kind).
 - **The tests on every push.** They add the Alpine tests' minutes to the leg every gate waits for, to check what a releasing run checks before any release.
 - **Alpine's packaged mise.** Alpine 3.24's is older than the `min_version` that `mise.toml` sets, and can't read its `depends`.
 

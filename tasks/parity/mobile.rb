@@ -16,10 +16,14 @@ class Parity
   DESKTOP_ARCH = "(?:arm64-darwin\\d+|x86_64-linux|aarch64-linux)"
   MOBILE_ARCH = "(?:arm64-darwin|x86_64-linux-android|aarch64-linux-android)"
 
-  # What starting a program raises on iOS: ENOENT in the Simulator,
-  # where the program RbConfig.ruby names is missing, and EPERM on a
-  # device, where iOS refuses to start any.
-  ERRNO_SPAWN = /\A"Errno::(?:ENOENT|EPERM): /
+  # What IO.popen answers on iOS, where Ruby has no fork and starts the
+  # program with the C library's popen, through a shell: nothing, and no
+  # error, when the program is missing.
+  POPEN_NOTHING = /\A""\z/
+
+  # What IO.popen raises instead in some runs in the Simulator, for a
+  # reason nobody knows (setdef/Fledge#616).
+  POPEN_ENOENT = /\A"Errno::ENOENT: /
 
   # What dlopen says it tried when it finds no library: each path it
   # tried, quoted, with why it failed, separated by commas.
@@ -47,21 +51,18 @@ class Parity
           "folder, as iOS gives every app one, so that Dir.home is a folder the app may write, as every desktop's " \
           "is; a Ruby the app starts, the Android runtime's ruby program, inherits it.")
     end,
-    Justification.new(fact: "child ENV", reference: [/\A"[^"]+"=/], app: [ERRNO_SPAWN], platforms: IOS,
+    Justification.new(fact: "child ENV", reference: [/\A"[^"]+"=/], app: [POPEN_NOTHING], platforms: IOS,
       reason: "An app on iOS starts no programs, since iOS lets no app run one, so the iOS runtime has no Ruby " \
-        "program to start, and spawning RbConfig.ruby fails as it does where Ruby is missing (ENOENT in the " \
-        "Simulator) or as iOS refuses it (EPERM on a device), and the child sees none of the environment."),
+        "program to start. The check starts RbConfig.ruby with IO.popen, which on iOS answers an empty string " \
+        "and raises nothing when the program is missing, so the child sees none of the environment."),
     Justification.new(fact: "RbConfig.ruby is a program", reference: [/\Atrue\z/], app: [/\Afalse\z/], platforms: IOS,
       reason: "As for child ENV: the iOS runtime is a library inside the app, with no bin/ruby, since nothing on " \
         "iOS could run it; RbConfig.ruby names where it would be."),
-    Justification.new(fact: "RbConfig.ruby runs", reference: [/\A"42"\z/], app: [ERRNO_SPAWN], platforms: IOS,
+    Justification.new(fact: "RbConfig.ruby runs", reference: [/\A"42"\z/], app: [POPEN_NOTHING], platforms: IOS,
       reason: "As for child ENV."),
     *["child ENV", "RbConfig.ruby runs"].map do |fact|
-      Justification.new(fact:, app: [/\A""\z/], platforms: ["arm64-ios-simulator"],
-        reason: "Quarantined (setdef/Fledge#619): on iOS, where Ruby has no fork, IO.popen starts a program with " \
-          "the C library's popen, through a shell, and raises nothing when the program is missing, so starting " \
-          "RbConfig.ruby can answer an empty string in place of raising, on a device as in the Simulator, where " \
-          "this check runs. Only the empty answer is allowed.")
+      Justification.new(fact:, app: [POPEN_ENOENT], platforms: ["arm64-ios-simulator"],
+        reason: "As for child ENV, in the runs in the Simulator in which IO.popen raises for the missing program.")
     end,
     Justification.new(fact: "requireable", reference: [WIN32_REGISTRY], app: [WIN32_REGISTRY], platforms: IOS,
       reason: "Requiring win32-registry, a bundled gem that only Windows can load, raises the same Fiddle::DLError " \

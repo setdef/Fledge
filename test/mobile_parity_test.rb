@@ -263,19 +263,21 @@ class MobileParityTest < Minitest::Test
     refute differences.call("arm64-ios-simulator", home).any?(&:justified?)
   end
 
-  # setdef/Fledge#619: on iOS, Ruby's IO.popen goes through a shell and
-  # raises nothing when the program is missing, so the answer is empty, on
-  # a device as in the Simulator. The check runs in the Simulator, so that
-  # answer alone is set aside, and there alone.
-  def test_an_empty_answer_from_a_missing_ruby_is_set_aside_in_the_ios_simulator_alone
+  # On iOS, Ruby's IO.popen goes through a shell and raises nothing when
+  # the program is missing, so the answer is empty, on a device as in the
+  # Simulator. In some runs in the Simulator it raises ENOENT instead.
+  def test_a_missing_ruby_on_ios_answers_nothing_or_in_the_simulator_raises_enoent
     reference = { "child ENV" => { "PATH" => "/bin" }, "RbConfig.ruby runs" => "42" }
     justified = lambda do |answer, platform|
       Parity::Reports.compare(reference, { "child ENV" => answer, "RbConfig.ruby runs" => answer }, platform:).map(&:justified?)
     end
 
+    assert_equal [true, true], justified.call("", "arm64-ios")
     assert_equal [true, true], justified.call("", "arm64-ios-simulator")
+    assert_equal [true, true], justified.call("Errno::ENOENT: No such file or directory - ruby", "arm64-ios-simulator")
+    assert_equal [false, false], justified.call("Errno::ENOENT: No such file or directory - ruby", "arm64-ios")
+    assert_equal [false, false], justified.call("Errno::EPERM: Operation not permitted - ruby", "arm64-ios")
     assert_equal [false, false], justified.call("42 and more", "arm64-ios-simulator")
-    assert_equal [false, false], justified.call("", "arm64-ios")
     assert_equal [false, false], justified.call("", "x86_64-linux-android")
   end
 

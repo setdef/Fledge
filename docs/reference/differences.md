@@ -28,7 +28,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [The AppUserModelID](#the-appusermodelid) | the process has the app's identifier as its AppUserModelID | Windows |
 | [Documents opened on macOS](#documents-opened-on-macos) | `ARGV` ends with the documents the app was opened with | macOS, windowed apps that open files |
 | [On both phones](#on-both-phones) | another `RUBY_PLATFORM`, `$stdout` writing each line as printed, and more | iOS, Android |
-| [On iOS](#on-ios) | no program starts, and Ruby has no JIT | iOS |
+| [On iOS](#on-ios) | no program starts, `IO.popen` and backquotes return `""` in place of raising, and Ruby has no JIT | iOS |
 | [On Android](#on-android) | `HOME` is set, and no file the app writes runs | Android |
 
 ## Every platform
@@ -216,7 +216,8 @@ Apple's [App Review Guidelines](https://developer.apple.com/app-store/review/gui
 
 | What differs | What your code sees | What to do |
 | - | - | - |
-| Starting a program | `Process.spawn`, backquotes, and `IO.popen` raise `Errno::EPERM` on a device and `Errno::ENOENT` in the Simulator, and `system` returns `nil`. | Do the work in the app's process, with a Ruby library or a gem's C extension. |
+| `Process.spawn` and `system` | `Process.spawn` raises `Errno::EPERM`, and `system` returns `nil`. | Do the work in the app's process, with a Ruby library or a gem's C extension. |
+| `IO.popen` and backquotes | On an iPhone or iPad, they return `""`, raise nothing, and leave `$?` as `#<Process::Status: uninitialized>`, whether or not the program exists. In the Simulator, they run a program that your Mac has, such as `echo`, and return `""` for one that's missing. Your app can't learn from `""` whether a program ran or exists. | Don't start programs with them, and don't rely on what they do in the Simulator. |
 | `RbConfig.ruby` | It returns where the runtime's `ruby` would be, and no file is there, since iOS's Ruby is a library inside the app. `exec RbConfig.ruby, $0` fails. | Call `load` or `require` in the same process. |
 | The JIT | Ruby is built without YJIT and ZJIT: `RubyVM::YJIT` and `RubyVM::ZJIT` aren't defined, and `RbConfig::CONFIG["YJIT_SUPPORT"]` and `["ZJIT_SUPPORT"]` are `"no"`. | Turn one on only where it's defined: `RubyVM::YJIT.enable if defined?(RubyVM::YJIT)`. |
 | The stack limit | The main thread, where Ruby runs, has a 64 MB stack, from a linker flag in Fledge's iOS project, and `Process.setrlimit(:STACK, ...)` raises `Errno::EINVAL`. | Leave the stack limit as it is. |

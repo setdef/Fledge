@@ -406,7 +406,7 @@
   reference:
   - \A"[^"]+"=
   app:
-  - '\A"Errno::(?:ENOENT|EPERM): '
+  - \A""\z
   platforms:
   - arm64-ios
   - arm64-ios-simulator
@@ -428,7 +428,7 @@
   reference:
   - \A"42"\z
   app:
-  - '\A"Errno::(?:ENOENT|EPERM): '
+  - \A""\z
   platforms:
   - arm64-ios
   - arm64-ios-simulator
@@ -596,7 +596,7 @@
 - fact: child ENV
   reference: []
   app:
-  - \A""\z
+  - '\A"Errno::ENOENT: '
   platforms:
   - arm64-ios-simulator
   checks:
@@ -605,7 +605,7 @@
 - fact: RbConfig.ruby runs
   reference: []
   app:
-  - \A""\z
+  - '\A"Errno::ENOENT: '
   platforms:
   - arm64-ios-simulator
   checks:

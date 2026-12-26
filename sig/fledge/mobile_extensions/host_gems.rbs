@@ -13,8 +13,6 @@ module Fledge
 
       def load_path: () -> Array[String]
 
-      private def needed: () -> Hash[locked_gem, package]
-
       private def write: (package package) -> Array[String]
     end
   end

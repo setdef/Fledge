@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../gem_dependencies"
 require_relative "../native_build"
 
 module Fledge
@@ -68,23 +69,8 @@ module Fledge
       # extension, written into the work folder once. Raises Fledge::Error
       # when one does not compile.
       def load_path
-        @load_path ||= @build.call(needed, build_args: BUILD_ARGS).values.flat_map { |package| write(package) }
-      end
-
-      # The packages among the dependencies that the gems of the
-      # Rakefiles depend on, at any depth.
-      private def needed
-        by_name = @dependencies.keys.to_h { |gem| [gem.name, gem] }
         names = @specs.flat_map { |spec| spec.runtime_dependencies.map(&:name) }
-        found = {} # : Hash[locked_gem, package]
-        until names.empty?
-          gem = by_name[names.shift.to_s]
-          next if gem.nil? || found.key?(gem)
-
-          found[gem] = @dependencies.fetch(gem)
-          names.concat(found.fetch(gem).spec.runtime_dependencies.map(&:name))
-        end
-        found
+        @load_path ||= @build.call(GemDependencies.of(names, @dependencies), build_args: BUILD_ARGS).values.flat_map { |package| write(package) }
       end
 
       # Writes +package+'s files, with what its build compiled, into a

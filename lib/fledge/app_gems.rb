@@ -7,6 +7,7 @@ require_relative "shipped_libraries"
 require_relative "shipped_libraries/app_files"
 require_relative "entry"
 require_relative "error"
+require_relative "gem_dependencies"
 require_relative "gem_executables"
 require_relative "gem_folder"
 require_relative "gem_package"
@@ -554,7 +555,7 @@ module Fledge
     # not marked, as a desktop's is not (#entries_for).
     private def mark_extensions(packages, platform, runtime)
       @extension_packages = packages.select { |_, package| package.extensions? }
-      @extension_dependencies = dependencies_of(@extension_packages, packages)
+      @extension_dependencies = GemDependencies.of(@extension_packages.values.flat_map { |package| package.spec.runtime_dependencies.map(&:name) }, packages)
       api = runtime.extension_api
       packages.to_h do |gem, package|
         root, folder = extension_folder(package, api)
@@ -596,23 +597,6 @@ module Fledge
     # rb_sys. Empty before #for, and for a desktop.
     def extension_dependencies
       @extension_dependencies ||= {} # : Hash[locked_gem, package]
-    end
-
-    # The packages among +packages+ that those of +wanted+ depend on, at
-    # any depth.
-    private def dependencies_of(wanted, packages)
-      by_name = packages.keys.to_h { |gem| [gem.name, gem] }
-      found = {} # : Hash[locked_gem, package]
-      names = wanted.values.flat_map { |package| package.spec.runtime_dependencies.map(&:name) }
-      until names.empty?
-        gem = by_name[names.shift.to_s]
-        next if gem.nil? || found.key?(gem)
-
-        package = packages.fetch(gem)
-        found[gem] = package
-        names.concat(package.spec.runtime_dependencies.map(&:name))
-      end
-      found
     end
 
     # The build options the app's Bundler settings give each of the

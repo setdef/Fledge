@@ -1,0 +1,8 @@
+module Fledge
+  # Which of an app's gems another needs.
+  module GemDependencies
+    # The packages of the gems called +names+ and of those they depend on
+    # when they run, at any depth.
+    def self.of: (Array[String] names, Hash[locked_gem, package] packages) -> Hash[locked_gem, package]
+  end
+end

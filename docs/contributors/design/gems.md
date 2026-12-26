@@ -18,6 +18,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `GemPackage`, `GitPackage`, `PathPackage` | one gem's files, in the layout `gem install` or Bundler gives it, and its problems |
 | `GemFolder`, `GemFiles` | a git or path gem's folder, walked once without `.git`, its build output, and which of its files are judged and ship |
 | `CompiledGem` | a package with what its build left: compiled files and extension files |
+| `GemDependencies` | the app's gems that others need when they run, at any depth, whose code a build may require |
 | `NativeBuild` | compiles packages with extensions, by running a script on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
 | `RunPaths` | takes every run path that isn't relative to the file out of the files an app's gems carry in its system's format (ELF or Mach-O), and out of the libraries a Mac app ships |

@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+# Which of an app's gems another needs (Fledge::GemDependencies).
+class GemDependenciesTest < Minitest::Test
+  Locked = Data.define(:name)
+  Package = Data.define(:spec)
+
+  # An app's packages, by gem, whose dependencies are +graph+'s.
+  def packages(graph)
+    graph.to_h do |name, needs|
+      spec = Gem::Specification.new { |each| [each.name = name, each.version = "1", needs.each { |need| each.add_dependency(need) }] }
+      [Locked.new(name:), Package.new(spec:)]
+    end
+  end
+
+  def test_the_gems_needed_at_any_depth_come_once_each
+    all = packages("rice" => ["core"], "core" => ["rice"], "other" => [])
+
+    assert_equal %w[rice core], Fledge::GemDependencies.of(%w[rice core], all).keys.map(&:name)
+  end
+
+  def test_a_gem_the_app_does_not_have_is_passed_over
+    assert_empty Fledge::GemDependencies.of(["rake"], packages("other" => []))
+  end
+end

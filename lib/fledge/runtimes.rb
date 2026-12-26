@@ -304,7 +304,8 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def choice(platform)
-      @chosen&.choice unless ruby(platform) == kit(platform).ruby
+      chosen = @chosen or return
+      chosen.choice unless ruby(platform) == kit(platform).ruby
     end
 
     # Raises Fledge::Error when the chosen release has no ruby for

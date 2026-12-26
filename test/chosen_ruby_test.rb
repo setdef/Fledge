@@ -191,6 +191,15 @@ class ChosenRubyTest < Minitest::Test
     assert_nil Fledge::Runtimes.new(folder: @folder, unchecked: true).choice(LINUX)
   end
 
+  # A gem for another platform compiles on this computer's ruby, which the
+  # tested release always has.
+  def test_a_computer_whose_ruby_the_release_has_compiles_for_another
+    windows = Fledge::Platform.find("x64-mingw-ucrt")
+
+    assert_nil runtimes(outfits).check_computer(LINUX, windows)
+    assert_nil Fledge::Runtimes.new(folder: @folder, unchecked: true).check_computer(windows, LINUX)
+  end
+
   def test_a_release_that_does_not_exist_is_refused
     host = server
 

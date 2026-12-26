@@ -501,7 +501,7 @@ The opt-in runtimes contain these components under such licenses:
 
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
-| Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
+| Linux with glibc, on x86-64 and ARM64 | libxcrypt | adds hash methods to `String#crypt`, such as yescrypt | LGPL-2.1-or-later | no |
 | Linux with glibc, on ARM64 | glibc's start code | starts the app's programs on glibc 2.28 and later | LGPL-2.1-or-later | no |
 | Linux, on x86-64 and ARM64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
 | Every platform, iOS and Android included | GMP | does Ruby's arithmetic on large `Integer`s | LGPL-3.0-or-later OR GPL-2.0-or-later | no |
@@ -514,7 +514,7 @@ On Linux, only a project that opts in gets an [AppImage](#appimage-and-fuse), si
 On ARM64 Linux, the runtime you choose also sets the oldest system your app runs on: glibc 2.39 on the default runtime, such as Debian 13's and Ubuntu 24.04's, and glibc 2.28 on the opt-in runtime. [The oldest Linux an app runs on](platforms.md#the-oldest-linux-an-app-runs-on) lists both.
 
 > [!WARNING]
-> On Linux with glibc, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux with glibc. On Linux with musl, both runtimes compute `String#crypt` with musl's C library, which computes DES, MD5's `$1$`, bcrypt's `$2b$`, SHA-256's `$5$`, and SHA-512's `$6$` hashes, and a DES hash for a yescrypt salt, so opting in changes nothing there.
+> On Linux with glibc, the default runtime doesn't contain libxcrypt. Its `String#crypt` computes traditional and extended DES, MD5 (`$1$`), bcrypt (`$2b$`), SHA-256 (`$5$`), and SHA-512 (`$6$`) hashes, and raises `Errno::EINVAL` for a salt of another method, such as yescrypt's `$y$`, which the opt-in runtime computes. Opt in if your app hashes or checks passwords with such a method. On Linux with musl, both runtimes compute `String#crypt` with musl's C library, which computes DES, MD5, bcrypt, SHA-256, and SHA-512 hashes, so opting in changes nothing there.
 
 fledge puts each component's license text and source in the app's `notices` folder. Read the license of each component your app's runtime contains, and comply with it. [What ships inside an app](licensing.md#components-that-only-an-opt-in-runtime-contains) lists each one's files in an app, its license, and the folder of its source, for each platform.
 

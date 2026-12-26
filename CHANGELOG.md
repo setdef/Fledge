@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- On Windows, `RubyVM::YJIT.enable` turns on YJIT, as on macOS and Linux.
 - `fledge build --target arm64-darwin` builds a Mac console app on Linux and on Windows, when every program is a console program and each gem is Ruby alone or has a build locked for that platform. Nothing there signs it with your identity or notarizes it ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
 - `fledge build --target` builds on Windows too: for the other Windows processor, where `--sign` and `--sign-command` sign the app, for Linux, and for a Mac console app. A macOS or Linux app built on Windows takes which of your files are executable or symbolic links from git, and Windows writes no packages for one.
 - `fledge ios project` runs on Linux and Windows, for an app whose gems have no extension to compile and whose host has no `project.yml`, and says to copy the folder to a Mac and open its `.xcodeproj` there ([Write the iOS project on Linux or Windows](docs/how-to/phones.md#write-the-ios-project-on-linux-or-windows)).
@@ -28,7 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `fledge build` reads the gems' macOS compiled files itself, as it reads their Linux and Windows ones, and names one that is damaged. It changes and signs them itself too, so a build on a Mac no longer runs `install_name_tool`, `lipo`, or `plutil`.
 - `fledge ios project` writes the Xcode project itself, so XcodeGen is needed only for an app whose host has a `project.yml`. A project written without one holds no `project.yml` or `fledge-spec.yml`, and builds with Xcode 16 or later ([ios](docs/reference/fledge-kdl.md#ios)).
-- Outfit's rubies 1.0.0, from 0.5.0.
+- **Breaking:** Outfit's rubies 1.0.0, from 0.5.0. Apps run on Ruby 4.1.0, from 4.1.0-preview2, with Bundler 4.1.4, from 4.1.1. A project locked for the preview needs these changes: in a `Gemfile` whose `ruby` asks for `4.1.0.preview2`, ask for `4.1.0`. If `Gemfile.lock` lists `stringio (3.2.1.dev)` or `strscan (3.1.9.dev)`, which no gem server has, run `fledge bundle update` with the names of those it lists, such as `fledge bundle update stringio strscan`. If `fledge build` says that `Gemfile.lock` has no checksum for Bundler 4.1.1, run `fledge bundle install`.
+- **Breaking:** On Windows and Android, `String#crypt` raises `NotImplementedError`, as Ruby's does there, where the preview's computed a traditional DES hash. An app that calls it has to hash another way, such as with a gem.
+- **Breaking:** On Linux with glibc, the default runtime's `String#crypt` computes extended DES, MD5, bcrypt, SHA-256, and SHA-512 hashes, and raises `Errno::EINVAL` for a salt of another method, such as yescrypt's `$y$`. The preview's computed a traditional DES hash for each of those salts. Such a hash begins with `$`, and `crypt` raises `Errno::EINVAL` when given it as a salt, on both runtimes, so a user whose stored password hash is one of these has to set a new password ([opt-in components](docs/reference/fledge-kdl.md#opt-in-components)).
+- On macOS, iOS, and Linux, Ruby warns, where deprecation warnings are on, that `String#crypt` is deprecated. Ruby 4.2 removes the method.
+- **Breaking:** On ARM64 Linux, the default runtime's `File.lchmod` raises `NotImplementedError`, as on x86-64 Linux.
 
 ## [0.33.0] - 2026-12-25
 

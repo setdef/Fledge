@@ -46,13 +46,19 @@ module Fledge
       end
     end
 
-    # The path of the program of the build for +computer+, unpacked into
-    # +work+.
-    private_class_method def self.unpack(computer, runtimes:, work:, pins:)
+    # The archive of rcodesign's build for +computer+, as +runtimes+ has it
+    # or downloads it.
+    def self.archive(computer, runtimes:, pins: PINS)
       pin = YAML.safe_load_file(pins).fetch("rcodesign")
       build = pin.fetch("hosts").fetch(build_for(computer))
       note = "rcodesign #{pin.fetch('version')} (#{format('%.1f MB', build.fetch('size') / 1_000_000.0)}), which seals a Mac app built without a Mac"
-      archive = runtimes.tool(build.fetch("url"), sha256: build.fetch("sha256"), note:)
+      runtimes.tool(build.fetch("url"), sha256: build.fetch("sha256"), note:)
+    end
+
+    # The path of the program of the build for +computer+, unpacked into
+    # +work+.
+    private_class_method def self.unpack(computer, runtimes:, work:, pins:)
+      archive = archive(computer, runtimes:, pins:)
       folder = Archive.unpack(archive, into: File.join(work, "rcodesign"))
       name = Dir.glob("*/#{computer.executable('rcodesign')}", base: folder).first or
         raise Error, "#{archive} holds no #{computer.executable('rcodesign')}"

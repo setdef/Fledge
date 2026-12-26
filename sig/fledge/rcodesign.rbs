@@ -20,6 +20,10 @@ module Fledge
     # into +work+.
     def self.fetch: (Platform computer, runtimes: Runtimes, work: String, ?env: _Env, ?pins: String) -> Rcodesign
 
+    # The archive of rcodesign's build for +computer+, as +runtimes+ has it
+    # or downloads it.
+    def self.archive: (Platform computer, runtimes: Runtimes, ?pins: String) -> String
+
     private def self.unpack: (Platform computer, runtimes: Runtimes, work: String, pins: String) -> String
 
     # What the block returns, or its Fledge::Error with what is left to do.

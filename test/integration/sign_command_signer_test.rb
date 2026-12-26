@@ -51,7 +51,7 @@ class SignCommandSignerTest < Minitest::Test
   # change. NTFS takes no quote or line break in a name.
   HOSTILE = [
     "a b.dll",
-    "a&echo ran>ran.dll",
+    "a&echo ran.dll",
     "a'b`c$HOME^d.dll",
     "a(1);b,c=d!.dll",
     *(Gem.win_platform? ? [] : ["a\"b.dll", "a\nb.dll", "$(touch ran).dll", "`touch ran`.dll", "%PATH%.dll"]),

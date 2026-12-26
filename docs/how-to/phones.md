@@ -66,7 +66,7 @@ Each prints the project's folder.
 
 ### Write the iOS project on Linux or Windows
 
-`fledge ios project` runs on Linux and Windows too, with nothing from Apple, for an app whose gems have no extension to compile. fledge says on standard error what to do next: copy the folder to a Mac, and open `NAME.xcodeproj` in Xcode there. A zip, or a disk that can't keep symbolic links or executable permissions, is enough to copy it: the project has neither, and the build doesn't need them. Your app's symbolic links are listed in the project, and the build on the Mac makes them again. A link that your host holds stays a link in the project, and a copy that can't keep links loses it.
+`fledge ios project` runs on Linux and Windows too, with nothing from Apple, for an app whose gems have no extension to compile. fledge says on standard error what to do next: copy the folder to a Mac, and open `NAME.xcodeproj` in Xcode there. A zip, or a disk that can't keep symbolic links or executable permissions, is enough to copy it, unless your host holds a link. The build needs no executable permissions, and the project lists your app's symbolic links, which the build on the Mac makes again. A link that your host holds stays a link in the project, and a copy that can't keep links loses it.
 
 On Windows, install [Git](https://git-scm.com) too for a project in a git repository: Windows keeps no symbolic link as a Mac does, so fledge takes your project's links, and those of a git or path gem, from git.
 

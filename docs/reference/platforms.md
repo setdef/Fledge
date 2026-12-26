@@ -32,6 +32,8 @@ The platform's name is the one RubyGems and Bundler use, and it ends every file 
 
 Fledge does not support Windows 10, whose support from Microsoft ended on October 14, 2025.
 
+<a id="build-for-windows-or-linux-on-macos-or-linux"></a>
+
 ## Build for another platform
 
 Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, one of the four Linux platforms of [the desktops](#desktops), or, for an app whose programs are all console programs, `arm64-darwin`. On Windows, `--sign` and `--sign-command` sign a Windows app for either processor. For Windows on x64:
@@ -122,7 +124,7 @@ A Mac with Apple silicon and Xcode 16 or later builds the app. Writing its proje
 - a gem has an extension to compile, which takes Xcode's compilers, and, for a Rust extension, Rust with the `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets; or
 - the app's host has a `project.yml`, which takes [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH`.
 
-An iOS project has no symbolic links, so copying it by a means that drops them loses nothing. Two files or folders of an app whose names differ only in case, or in the form of their Unicode, are refused, since a Mac's usual disk keeps one of them. A Windows computer keeps neither executable files nor, for most accounts, symbolic links, so for a project written there, fledge takes the links of your project, and of a git or path gem, from git, as for [another platform](#build-for-another-platform), and the files have no executable permissions. For a project in a git repository, that takes [Git](https://git-scm.com) on `PATH`.
+The project lists your app's symbolic links, and the build on the Mac makes them again. A link that your host holds stays a link in the project, and a copy that can't keep links loses it. Two files or folders of an app whose names differ only in case, or in the form of their Unicode, are refused, since a Mac's usual disk keeps one of them. A Windows computer keeps neither executable files nor, for most accounts, symbolic links, so for a project written there, fledge takes the links of your project, and of a git or path gem, from git, as for [another platform](#build-for-another-platform), and the files have no executable permissions. For a project in a git repository, that takes [Git](https://git-scm.com) on `PATH`.
 
 ### Android
 

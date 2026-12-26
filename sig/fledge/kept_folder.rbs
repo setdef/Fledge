@@ -1,0 +1,8 @@
+module Fledge
+  # Makes a folder of the cache once, and keeps it for every later build.
+  module KeptFolder
+    # Returns +path+, a folder that the block makes when there is none, whole
+    # or not at all.
+    def self.at: (String path, make: String, ?log: CLI::_Output?) { (String partial) -> String } -> String
+  end
+end

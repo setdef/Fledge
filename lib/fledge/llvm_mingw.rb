@@ -1,12 +1,11 @@
 # frozen_string_literal: true
 
 require "digest"
-require "fileutils"
 require "yaml"
 require_relative "archive"
 require_relative "command"
 require_relative "error"
-require_relative "file_lock"
+require_relative "kept_folder"
 require_relative "linux_floor"
 
 module Fledge
@@ -79,24 +78,18 @@ module Fledge
     def self.fetch(computer, runtimes:, log: nil, pins: PINS)
       pin = Pin.of(computer, pins)
       folder = File.join(runtimes.cache, "tools", pin.sha256, "unpacked-#{Digest::SHA256.hexdigest(LEFT_PACKED.join("\n"))[0, 8]}")
-      FileUtils.mkdir_p(File.dirname(folder))
-      FileLock.hold(folder, log:, waiting: "waiting for another build to unpack llvm-mingw") do
-        unpack(pin, folder, runtimes, log) unless File.directory?(folder)
-      end
+      KeptFolder.at(folder, make: "unpack llvm-mingw", log:) { |partial| unpack(pin, partial, runtimes, log) }
       new(folder, version: pin.version, computer:).tap(&:check)
     end
 
-    # Unpacks the archive +pin+ gives into +folder+, whole or not at all.
+    # Unpacks the archive +pin+ gives into +folder+, and returns the folder
+    # at its top.
     private_class_method def self.unpack(pin, folder, runtimes, log)
       archive = runtimes.tool(pin.url, sha256: pin.sha256, note: pin.note)
-      partial = "#{folder}.part"
-      FileUtils.rm_rf(partial)
       log&.puts "Unpacking #{File.basename(archive)} into #{File.dirname(folder)}, once for every later build"
-      Archive.unpack(archive, into: partial, except: LEFT_PACKED)
-      top = Dir.children(partial).first or raise Error, "#{archive} holds nothing"
-      File.rename(File.join(partial, top), folder)
-    ensure
-      FileUtils.rm_rf(partial) if partial
+      Archive.unpack(archive, into: folder, except: LEFT_PACKED)
+      top = Dir.children(folder).first or raise Error, "#{archive} holds nothing"
+      File.join(folder, top)
     end
 
     # The release of llvm-mingw, which is named for its day.

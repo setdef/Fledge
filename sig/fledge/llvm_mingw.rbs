@@ -17,7 +17,7 @@ module Fledge
     # unpacked into the cache, once.
     def self.fetch: (Platform computer, runtimes: Runtimes, ?log: CLI::_Output?, ?pins: String) -> LlvmMingw
 
-    private def self.unpack: (Pin pin, String folder, Runtimes runtimes, CLI::_Output? log) -> void
+    private def self.unpack: (Pin pin, String folder, Runtimes runtimes, CLI::_Output? log) -> String
 
     # What PINS has for one computer.
     class Pin < Data

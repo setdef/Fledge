@@ -6,6 +6,7 @@ require_relative "support/deb_reading"
 require_relative "support/fledge_folder"
 require_relative "support/gem_app_build"
 require_relative "support/git_repos"
+require_relative "support/hidden_program"
 require_relative "support/stand_in_makensis"
 require_relative "support/stand_in_signer"
 require "zip"
@@ -546,7 +547,7 @@ class CrossBuildTest < Minitest::Test
     root = compiled_project("fine" => {}, "ferrous" => { extensions: ["ext/Cargo.toml"], files: { "ext/Cargo.toml" => "[package]\n" } },
       "ffi-compiler" => { extensions: [], files: { "lib/ffi-compiler.rb" => "" } }, "library" => library)
 
-    out, err, status = without_rust { cross(root) }
+    out, err, status = HiddenProgram.hide("rustc") { cross(root) }
 
     assert_equal [1, ""], [status, out]
     assert_includes err, "fledge build: #{WINDOWS} apps with these gems can't be built on this computer:\n"
@@ -556,16 +557,6 @@ class CrossBuildTest < Minitest::Test
     assert_includes err, "or build the app on an #{WINDOWS} computer.\n"
     refute_includes err, "fine 1.0.0"
     refute_includes err, "llvm-mingw"
-  end
-
-  # Runs the block with a PATH that has no rustc.
-  def without_rust
-    path = ENV.fetch("PATH")
-    ENV["PATH"] = path.split(File::PATH_SEPARATOR).reject { |folder| %w[rustc rustc.exe].any? { |name| File.exist?(File.join(folder, name)) } }
-      .join(File::PATH_SEPARATOR)
-    yield
-  ensure
-    ENV["PATH"] = path
   end
 
   def test_a_computer_that_llvm_mingw_has_no_build_for_is_told_so

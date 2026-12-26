@@ -5,6 +5,7 @@ require_relative "support/gems"
 require_relative "support/binaries"
 require_relative "support/copies_asked"
 require_relative "support/fake_extensions"
+require_relative "support/hidden_program"
 require_relative "support/mobile_build"
 require "stringio"
 require "yaml"
@@ -300,7 +301,7 @@ class MobileBuildTest < Minitest::Test
       icon "icons/app"
     KDL
 
-    out, err, status = without_xcodegen { build("ios", root, host: "arm64-darwin-24") }
+    out, err, status = HiddenProgram.hide("xcodegen") { build("ios", root, host: "arm64-darwin-24") }
 
     project = File.join(@dir, "dist", "My App-ios")
     assert_equal [0, "#{absolute('dist/My App-ios')}\n", ""], [status, out, err]
@@ -414,16 +415,6 @@ class MobileBuildTest < Minitest::Test
   private def app_settings_of(project, target)
     xcode_settings(File.read(File.join(project, "Hello.xcodeproj/project.pbxproj")), target)
       .transform_values { |settings| settings.except("FRAMEWORK_SEARCH_PATHS") }
-  end
-
-  # Runs the block with no xcodegen on PATH.
-  private def without_xcodegen
-    path = ENV.fetch("PATH")
-    ENV["PATH"] = path.split(File::PATH_SEPARATOR).reject { |folder| File.executable?(File.join(folder, "xcodegen")) }
-      .join(File::PATH_SEPARATOR)
-    yield
-  ensure
-    ENV["PATH"] = path
   end
 
   def test_a_phones_gems_are_pure_ruby_set_up_by_bundler_with_force_ruby_platform

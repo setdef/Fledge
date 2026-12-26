@@ -1382,9 +1382,11 @@ class PinMoveTest < Minitest::Test
   # Android Gradle plugin or of Gradle regenerates
   # (tasks/gradle_dependencies.rb). The design document of the project's
   # tools names the releases its measurements and options were read at,
-  # which a move leaves true.
+  # which a move leaves true. ADR 112 names Fledge's 1.0.0 beside
+  # Outfit, whose release has that version too.
   RECORDS = Pins::FILES + %w[
     CHANGELOG.md
+    docs/contributors/adr/112.md
     docs/contributors/design/project-tools.md
     runtime/licenses.yml
     docs/reference/licensing.md
@@ -1416,7 +1418,7 @@ class PinMoveTest < Minitest::Test
   # could hold the lines that name one (releases_cited).
   def test_a_pin_may_move_to_a_version_the_checkout_names_for_itself
     entries = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
-    parts = { "llvm-readobj" => "23.1.6", "zlib" => "1.4", "ruby" => "4.1.0" }.map { |name, version| [name, entries.fetch(name), version] }
+    parts = { "llvm-readobj" => "23.1.6", "zlib" => "1.4", "ruby" => "4.1.0", "outfit" => "1.0.0" }.map { |name, version| [name, entries.fetch(name), version] }
 
     assert_empty named_where_a_move_leaves_them(parts)
   end

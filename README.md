@@ -89,7 +89,7 @@ Fledge has no runtime for an Intel Mac, for 32-bit Windows or Linux, and doesn't
 To build, you need:
 
 - `fledge`, from [Installation](#installation), which carries the Ruby it runs on.
-- For a project with a `Gemfile`, a `Gemfile.lock`, whose gems fledge ships. [`fledge bundle lock`](docs/how-to/gem-sources.md#run-bundler-with-fledge) writes it with Bundler 4.1.1, the Bundler in every runtime, with no Ruby installed.
+- For a project with a `Gemfile`, a `Gemfile.lock`, whose gems fledge ships. [`fledge bundle lock`](docs/how-to/gem-sources.md#run-bundler-with-fledge) writes it with Bundler 4.1.4, the Bundler in every runtime, with no Ruby installed.
 - A C compiler, for a gem with a C extension: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and MSYS2's toolchain on Windows, as [Ship gems with C extensions](docs/how-to/native-gems.md) says.
 - [Git](https://git-scm.com), for a gem from git, and for a project in a git repository, which fledge asks what to leave out.
 - The network, the first time you build for a platform, to download its runtime and your gems.

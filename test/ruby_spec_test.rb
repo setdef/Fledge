@@ -410,20 +410,23 @@ class RubySpecTest < Minitest::Test
   end
 
   # What an unpacked archive of the builder holds that the reader needs:
-  # tasks/ruby_spec.rb with the list, which ends as the real one does,
-  # requiring a file of a submodule the archive lacks.
-  def builder(folder, failing: '{ "ios" => { "core: A#a fails" => "why" }, "android" => {}, "x86_64-linux-musl" => { "library: C.c fails" => "why" }, "aarch64-linux-musl" => {} }')
-    FileUtils.mkdir_p(File.join(folder, "tasks"))
-    File.write(File.join(folder, "tasks", "ruby_spec.rb"), <<~RUBY)
+  # tasks/ruby_spec/exceptions.rb, which lists the examples of each
+  # platform it names.
+  def builder(folder, listed: { "ios" => ["core: A#a fails"], "android" => [], "x86_64-linux-musl" => ["library: C.c fails"], "aarch64-linux-musl" => [] })
+    FileUtils.mkdir_p(File.join(folder, "tasks", "ruby_spec"))
+    File.write(File.join(folder, "tasks", "ruby_spec", "exceptions.rb"), <<~RUBY)
       module RubySpec
-        FAILING = #{failing}
+        module Exceptions
+          LISTED = #{listed.inspect}
+          NAMES = LISTED.keys.to_h { |platform| [platform, platform] }
+          def self.examples(platform) = LISTED.fetch(platform).to_h { |example| [example, "why"] }
+        end
       end
-      require_relative "../patches/lib/series"
     RUBY
     folder
   end
 
-  def test_the_list_is_read_from_the_builders_own_file_in_a_ruby_of_its_own
+  def test_the_list_is_read_from_the_builders_own_code_in_a_ruby_of_its_own
     Dir.mktmpdir do |folder|
       may_fail = RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder))
 
@@ -431,23 +434,21 @@ class RubySpecTest < Minitest::Test
     end
   end
 
-  def test_a_platform_with_no_list_of_examples_that_may_fail_is_an_error
+  def test_a_platform_the_builder_does_not_name_is_an_error
     Dir.mktmpdir do |folder|
-      failing = '{ "ios" => {}, "android" => {}, "x86_64-linux-musl" => {} }'
-      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder, failing:)) }
+      listed = { "ios" => [], "android" => [], "x86_64-linux-musl" => [] }
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder, listed:)) }
 
       assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on aarch64-linux-musl", error.message
     end
   end
 
-  def test_a_builder_whose_file_defines_no_list_is_an_error_that_says_where_loading_stopped
+  def test_a_builder_without_the_file_that_lists_them_is_an_error_that_says_so
     Dir.mktmpdir do |folder|
-      FileUtils.mkdir_p(File.join(folder, "tasks"))
-      File.write(File.join(folder, "tasks", "ruby_spec.rb"), "require_relative '../patches/lib/series'\n")
       error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(folder) }
 
       assert_includes error.message, "reading Outfit's set at build-tools 5bd945b210c2 failed"
-      assert_includes error.message, "loading stopped at: cannot load such file"
+      assert_includes error.message, "cannot load such file"
     end
   end
 end

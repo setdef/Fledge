@@ -20,8 +20,8 @@ class RubySpec
   # with the release. Its code is under the AGPL, so none of it is copied
   # here and none of it loads into this process: OutfitSet#lists runs
   # outfit_set_reader.rb on the archive's files in a separate Ruby process,
-  # which loads the builder's task file, as the builder does, and prints
-  # the lists as JSON.
+  # which loads the builder's code that reads its list and prints the list
+  # as JSON.
   #
   # The set holds the lists of one release, at one commit of the builder:
   # +revision+ is that commit, and +url+ and +sha256+ are its archive's.

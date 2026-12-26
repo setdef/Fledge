@@ -251,7 +251,7 @@ Downloading rainbow-3.1.1.gem from https://rubygems.org/
 ```
 <!-- SPDX-SnippetEnd -->
 
-Bundler writes `Gemfile.lock`, which holds every gem's exact version, the platforms the lockfile covers, a checksum for each gem from a gem server, and the commit of each gem from git. It ends with `BUNDLED WITH 4.1.1`, the Bundler of every Fledge desktop runtime, and so of the app.
+Bundler writes `Gemfile.lock`, which holds every gem's exact version, the platforms the lockfile covers, a checksum for each gem from a gem server, and the commit of each gem from git. It ends with `BUNDLED WITH 4.1.4`, the Bundler of every Fledge desktop runtime, and so of the app.
 
 fledge ships the gems of the `Gemfile`'s default group, the ones outside every `group`, at the versions `Gemfile.lock` has. It downloaded Rainbow's `.gem` file, checked it against the SHA-256 in `Gemfile.lock`'s `CHECKSUMS` section, and installed it into the app as RubyGems would, and it keeps the file in `~/.cache/fledge` for later builds. It never copies the gem your Ruby installed: a gem with a C extension compiles for the app's Ruby, so fledge installs every gem from its `.gem` file. The app's `fledge.cfg` now has a `gemfile` line, so the launcher sets up the `Gemfile`'s gems as `bundle exec` sets them up, and the program prints its greeting in green, with no Ruby on the computer.
 

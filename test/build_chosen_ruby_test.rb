@@ -156,15 +156,21 @@ class BuildChosenRubyTest < Minitest::Test
     assert_includes err, message
   end
 
-  def build(*argv, api: nil, **)
-    return super(*argv, **) unless api
-
-    fledge = Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir), api:)
+  # Runs fledge build on a computer whose Ruby is of the line that every
+  # ruby here is, whichever runs the test. +api+ is the version for
+  # extensions that Fledge's gems were compiled for.
+  def build(*argv, host: LINUX, api: nil)
+    fledge = api ? Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir), api:) : Fledge::Assembly::FledgeTool.new
     out = StringIO.new
     err = StringIO.new
-    command = Fledge::CLI::Build.new(out:, err:, env: environment, host: Gem::Platform.new(LINUX), sums: FakeRuntime.sums(@runtimes), fledge:)
+    command = Fledge::CLI::Build.new(out:, err:, **computer(host), fledge:)
     status = Dir.chdir(@dir) { command.call(argv) }
     [out.string, err.string, status]
+  end
+
+  # What gives a command the computer +host+.
+  def computer(host)
+    { env: environment, host: Gem::Platform.new(host), ruby: "4.1.0", sums: FakeRuntime.sums(@runtimes), gemspec_loads: NO_GEMSPEC_LOADS }
   end
 
   def environment
@@ -220,8 +226,5 @@ class BuildChosenRubyTest < Minitest::Test
     end
   end
 
-  # What gives a command a Mac.
-  def mac
-    { env: environment, host: Gem::Platform.new("arm64-darwin-25"), sums: FakeRuntime.sums(@runtimes), gemspec_loads: NO_GEMSPEC_LOADS }
-  end
+  def mac = computer("arm64-darwin-25")
 end

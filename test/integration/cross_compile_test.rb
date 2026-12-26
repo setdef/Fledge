@@ -5,29 +5,35 @@ require_relative "../support/shared_builds"
 require "stringio"
 
 # fledge build --target compiling test/fixtures/cpp_extension, a path gem
-# with a C++ extension, for Windows on x64 and ARM64 with the real
-# llvm-mingw, on a computer of another platform.
+# with a C++ extension, for Windows and for Linux with the real llvm-mingw, on
+# a computer of another platform.
 #
-# It needs the runtimes of this computer and of both Windows platforms, and
-# llvm-mingw's archive beside them, in FLEDGE_RUNTIME_DIR or tmp/runtime
-# (rake runtime[x64-mingw-ucrt] writes a runtime there), and skips without
-# them.
+# It needs the runtimes of this computer and of each platform, and
+# llvm-mingw's archive and those of the Linuxes' system files beside them, in
+# FLEDGE_RUNTIME_DIR or tmp/runtime (rake runtime[x64-mingw-ucrt] writes a
+# runtime there), and skips the platforms it lacks them for.
 class CrossCompileTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
   FIXTURE = File.join(ROOT, "test/fixtures/cpp_extension")
 
-  # What the extension may load on each platform: Ruby's DLL and Windows',
-  # and on ARM64 the C++ library that the runtime contains.
-  CXX = { "x64-mingw-ucrt" => [], "aarch64-mingw-ucrt" => ["libc++.dll", "libunwind.dll"] }.freeze
+  # What the extension may load on each platform beside Ruby's library: the
+  # system's, on ARM64 Windows the C++ library that the runtime contains, and
+  # on a Linux with musl nothing of GCC's.
+  WINDOWS = /\A(?:KERNEL32\.dll|api-ms-win-.*|\w+-ucrt-ruby\d+\.dll)\z/i
+  GLIBC = /\A(?:libruby\.so\..*|lib(?:c|m|dl|rt|pthread|stdc\+\+|gcc_s)\.so\.\d+|ld-linux-.*)\z/
+  MUSL = /\A(?:libruby\.so\..*|libc\.so)\z/
+  LOADED = {
+    "x64-mingw-ucrt" => WINDOWS,
+    "aarch64-mingw-ucrt" => Regexp.union(WINDOWS, "libc++.dll", "libunwind.dll"),
+    "x86_64-linux" => GLIBC,
+    "aarch64-linux" => GLIBC,
+    "x86_64-linux-musl" => MUSL,
+    "aarch64-linux-musl" => MUSL,
+  }.freeze
 
   def setup
     @computer = Fledge::Platform.local
     @runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp/runtime"))
-    needed = [@computer, *CXX.keys].map(&:to_s).uniq.map { |platform| Fledge::Runtimes.kit_name(platform) }
-    needed << File.basename(Fledge::LlvmMingw::Pin.of(@computer, Fledge::LlvmMingw::PINS).url) unless @computer.musl?
-    lacking = needed.reject { |name| File.file?(File.join(@runtimes, name)) }
-    skip "#{@runtimes} has no #{lacking.join(' or ')}" unless lacking.empty?
-
     why = Fledge::LlvmMingw.problem(@computer)
     skip why if why
     @dir = File.realpath(Dir.mktmpdir)
@@ -35,6 +41,15 @@ class CrossCompileTest < Minitest::Test
 
   def teardown
     FileUtils.rm_rf(@dir) if @dir
+  end
+
+  # What a build for +target+ takes from FLEDGE_RUNTIME_DIR and isn't there.
+  def lacking(target)
+    platform = Fledge::Platform.find(target)
+    pins = [Fledge::LlvmMingw::Pin.of(@computer, Fledge::LlvmMingw::PINS)]
+    pins += Fledge::LinuxSystemFiles::Pin.of(platform, Fledge::LinuxSystemFiles::PINS) if platform.os == "linux"
+    [@computer, platform].map { |each| Fledge::Runtimes.kit_name(each) }.concat(pins.map { |pin| File.basename(pin.url) })
+      .reject { |name| File.file?(File.join(@runtimes, name)) }
   end
 
   # The extension that a build for +target+ puts in the app, and what the
@@ -53,13 +68,16 @@ class CrossCompileTest < Minitest::Test
   end
 
   def test_an_extension_compiles_for_another_platform_and_twice_alike
-    CXX.except(@computer.name).each do |target, libraries|
+    targets, without = (LOADED.keys - [@computer.name]).partition { |target| lacking(target).empty? }
+    skip "#{@runtimes} has no #{without.flat_map { |target| lacking(target) }.uniq.join(' or ')}" if targets.empty?
+
+    targets.each do |target|
       bytes, said = built(target, "first")
 
       binary = Fledge::Binary.parse("census.so" => bytes).fetch("census.so")
       assert binary.for?(Fledge::Platform.find(target).cpu), target
-      others = binary.needed.grep_v(/\A(?:KERNEL32\.dll|api-ms-win-.*|\w+-ucrt-ruby\d+\.dll)\z/i)
-      assert_empty others - libraries, target
+      assert_empty binary.needed.grep_v(LOADED.fetch(target)), target
+      assert_operator Gem::Version.new(binary.glibc_minimum || "0"), :<=, Gem::Version.new("2.28"), target
       assert_match(/^Compiling census \S+ for #{target} with llvm-mingw \d+$/, said)
       refute_includes bytes, @dir.b
       assert_equal bytes, built(target, "second").first, target

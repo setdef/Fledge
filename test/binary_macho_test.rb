@@ -2,12 +2,15 @@
 
 require_relative "test_helper"
 require_relative "support/binaries"
+require_relative "support/allocation_bound"
 require "macho"
 
 # What Fledge::Binary reads from a Mach-O file, the same on every computer,
 # and how it takes one that is damaged or made to mislead. A gem's files
 # are other people's, so every offset and count in one may be anything.
 class BinaryMachoTest < Minitest::Test
+  include AllocationBound
+
   LIBSYSTEM = "/usr/lib/libSystem.B.dylib"
   LIBXML2 = "/usr/local/opt/libxml2/lib/libxml2.2.dylib"
 
@@ -117,6 +120,7 @@ class BinaryMachoTest < Minitest::Test
   # A count the file can't hold would have a reader allocate or loop for as
   # long as it says.
   def test_a_count_the_file_cannot_hold_is_refused_at_once
+    read(library)
     many = 1 << 20
     {
       "load commands" => [0xFEEDFACF, 0x0100000C, 0, 6, many, 8 * many, 0, 0].pack("V8") + ([0x7fff, 8].pack("V2") * many),
@@ -124,10 +128,7 @@ class BinaryMachoTest < Minitest::Test
       "a part past the end" => [0xCAFEBABE, 1, 0x0100000C, 0, 4096, 2 ** 31, 12].pack("N7"),
       "one part listed many times" => ([0xCAFEBABE, 40].pack("N2") + ([0x0100000C, 0, 1024, library.bytesize, 0].pack("N5") * 40)).ljust(1024, "\0") + library,
     }.each do |what, damaged|
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-
-      refused(damaged.b)
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10, what
+      assert_allocates_at_most(100_000, what) { refused(damaged.b) }
     end
   end
 
@@ -136,21 +137,17 @@ class BinaryMachoTest < Minitest::Test
   def test_no_changed_byte_ends_in_anything_but_facts_or_a_message_that_names_the_file
     random = Random.new(598)
     [library, universal(library, intel)].each do |bytes|
-      slowest = 0.0
+      read(bytes)
       1500.times do
         damaged = bytes.dup
         offset = 4 + random.rand([bytes.bytesize, 4096].min - 4)
         damaged.setbyte(offset, random.rand(256))
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        begin
+        assert_allocates_at_most(100_000, "byte #{offset}") do
           read(damaged)
         rescue Fledge::Error => e
           assert_match(%r{\Alib/x\.bundle is a damaged Mach-O file: }, e.message, "byte #{offset}")
         end
-        slowest = [slowest, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started].max
       end
-
-      assert_operator slowest, :<, 10
     end
   end
 

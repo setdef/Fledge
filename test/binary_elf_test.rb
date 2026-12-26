@@ -2,11 +2,14 @@
 
 require_relative "test_helper"
 require_relative "support/binaries"
+require_relative "support/allocation_bound"
 
 # What Fledge::Binary reads from an ELF file in Ruby, and how it takes one
 # that is damaged or made to mislead. A gem's files are other people's, so
 # every offset and count in one may be anything.
 class BinaryElfTest < Minitest::Test
+  include AllocationBound
+
   # A file with every fact Binary takes of an ELF file.
   def library
     Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.2.5 GLIBC_2.34 GLIBC_2.17])
@@ -76,14 +79,12 @@ class BinaryElfTest < Minitest::Test
   # long as it says.
   def test_a_count_the_file_cannot_hold_is_refused_at_once
     bytes = library
+    read(bytes)
     {
       "program headers" => patch(bytes, 56, 0xfffe, "v"),
       "version requirements" => patch(bytes, dynamic_entry(bytes, 0x6fffffff) + 8, 2 ** 62, "Q<"),
     }.each do |what, damaged|
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-
-      assert_includes refused(damaged), "damaged ELF file", what
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10, what
+      assert_allocates_at_most(100_000, what) { assert_includes refused(damaged), "damaged ELF file", what }
     end
   end
 
@@ -105,21 +106,19 @@ class BinaryElfTest < Minitest::Test
   # error that names the file.
   def test_no_changed_byte_ends_in_anything_but_facts_or_a_message_that_names_the_file
     bytes = library
+    read(bytes)
     random = Random.new(598)
-    slowest = 0.0
     1500.times do
       damaged = bytes.dup
       offset = 4 + random.rand([bytes.bytesize, 4096].min - 4)
       damaged.setbyte(offset, random.rand(256))
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      begin
+      # The most a changed byte costs is a loop of tables, which
+      # Bounded::READS ends after some 2.4 million objects.
+      assert_allocates_at_most(5_000_000, "byte #{offset}") do
         read(damaged)
       rescue Fledge::Error => e
         assert_match(%r{\Alib/x\.so is a damaged ELF file: }, e.message, "byte #{offset}")
       end
-      slowest = [slowest, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started].max
     end
-
-    assert_operator slowest, :<, 10
   end
 end

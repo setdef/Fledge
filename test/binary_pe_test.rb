@@ -2,11 +2,14 @@
 
 require_relative "test_helper"
 require_relative "support/binaries"
+require_relative "support/allocation_bound"
 
 # What Fledge::Binary reads from a PE file in Ruby, and how it takes one
 # that is damaged or made to mislead. A gem's files are other people's, so
 # every offset, count, and name in one may be anything.
 class BinaryPeTest < Minitest::Test
+  include AllocationBound
+
   # Where the synthetic program keeps things: its headers, then one
   # section of import data, at RVA and in the file.
   PE = 0x80
@@ -99,6 +102,7 @@ class BinaryPeTest < Minitest::Test
 
   def test_a_damaged_file_is_refused_by_name
     bytes = dll
+    read(bytes)
     directories = OPTIONAL + 112
     {
       "cut short in its headers" => bytes.byteslice(0, OPTIONAL + 10),
@@ -111,10 +115,7 @@ class BinaryPeTest < Minitest::Test
       "a name with no end" => patch(bytes, RAW + 12, RVA + 0x3f0, "V").tap { |copy| copy[RAW + 0x3f0, 16] = "x" * 16 },
       "a table with no end" => bytes.dup.tap { |copy| copy[RAW, 0x400] = ([RVA, 0, 0, RVA, RVA].pack("V5") * 51) + ("\x01".b * 4) },
     }.each do |what, damaged|
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-
-      assert_match(%r{\Alib/x\.so is a damaged PE file: }, refused(damaged), what)
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10, what
+      assert_allocates_at_most(100_000, what) { assert_match(%r{\Alib/x\.so is a damaged PE file: }, refused(damaged), what) }
     end
   end
 

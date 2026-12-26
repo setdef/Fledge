@@ -2,7 +2,7 @@
 
 # What Ships Inside an App Built with Fledge, and Under Which Licenses
 
-This page lists, for Fledge 0.33.0, every third-party component of the runtime that `fledge build` copies into an app on each platform, with its license, how it ships, and where its license text and its source are. Read the license of each component in your app, and comply with it. This page is not legal advice: for advice, ask your own lawyer.
+This page lists, for Fledge 0.33.1, every third-party component of the runtime that `fledge build` copies into an app on each platform, with its license, how it ships, and where its license text and its source are. Read the license of each component in your app, and comply with it. This page is not legal advice: for advice, ask your own lawyer.
 
 Where a version or a file's name on this page says VERSION, it is that version of Fledge. Your app's gems are yours, not Fledge's, and [their section](#your-apps-own-gems) says what Fledge does with them. Fledge's CI writes this page from the license audit that every runtime must pass before it is published.
 

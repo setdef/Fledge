@@ -23,7 +23,7 @@ When a gem's extension fails to compile, fledge prints the compiler's output and
 > [!WARNING]
 > Some gems' `extconf.rb` skips the build and exits successfully when a library it needs is missing. The app would then carry the gem without its extension, and fail when the program requires it. fledge warns when a gem that lists an extension leaves no shared library: read the build's output above the warning, and install what it names.
 
-A gem's extension compiles only on the platform the app is for. To build a Mac app, or write an iOS app's project, on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md).
+Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app, `fledge build` also [compiles them on another computer](#compile-for-windows-on-another-computer).
 
 ## Compile for Windows on another computer
 

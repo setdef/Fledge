@@ -43,12 +43,12 @@ module ProcessTree
   # answers.
   def self.stop(pids, windows: Gem.win_platform?, grace: GRACE)
     pids = pids.reject { |pid| finished?(pid) && !alive?(pid, windows:) }
-    pids.each { |pid| end_tree(pid, windows:, signal: "TERM") }
+    end_trees(pids, windows:, signal: "TERM")
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + grace
     while pids.any? { |pid| !gone?(pid, windows:) } && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
       sleep 0.05
     end
-    pids.reject { |pid| gone?(pid, windows:) }.each { |pid| end_tree(pid, windows:, signal: "KILL") }
+    end_trees(pids.reject { |pid| gone?(pid, windows:) }, windows:, signal: "KILL")
   end
 
   # Whether the command of +pid+ has ended, reaping it if it has.
@@ -81,14 +81,22 @@ module ProcessTree
     finished?(pid) && !alive?(pid, windows:)
   end
 
-  # Sends +signal+ to the group of +pid+, or on Windows has taskkill end
-  # the tree, which has no TERM, and force it.
-  def self.end_tree(pid, windows:, signal:)
+  # Sends +signal+ to the group of each of +pids+, or on Windows has one
+  # taskkill end all their trees, which has no TERM, and force them: one
+  # taskkill for each tree would take as many times as long.
+  def self.end_trees(pids, windows:, signal:)
+    return if pids.empty?
+
     if windows
-      system("taskkill", "/T", "/F", "/PID", pid.to_s, %i[out err] => File::NULL)
+      system("taskkill", "/T", "/F", *pids.flat_map { |pid| ["/PID", pid.to_s] }, %i[out err] => File::NULL)
     else
-      Process.kill(signal, -pid)
+      pids.each { |pid| signal_group(pid, signal) }
     end
+  end
+
+  # Sends +signal+ to the group of +pid+, if it still has a member.
+  private_class_method def self.signal_group(pid, signal)
+    Process.kill(signal, -pid)
   rescue Errno::ESRCH
     nil
   end

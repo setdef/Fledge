@@ -124,7 +124,7 @@ Rejected:
 
 Each step is a command of its own and not a rake task run in the check's process, so that its output goes to a file and is printed whole when it ends, never among another's, and so that stopping the check can end it. A step that fails leaves the rest to run, and the check names the failed steps last. A test file prints its output only when it fails.
 
-- **A stopped check ends what it started.** Each step starts in a process group of its own. A terminal sends Ctrl-C only to its foreground group, so the check's process ends the groups itself, with TERM and then, five seconds later, KILL; on Windows a group takes no signal, and `taskkill /T /F` ends the tree. A process that leaves its group, and SIGKILL of the check itself, leave what they started running.
+- **A stopped check ends what it started.** Each step starts in a process group of its own. A terminal sends Ctrl-C only to its foreground group, so the check's process ends the groups itself, with TERM and then, five seconds later, KILL; on Windows a group takes no signal, and one `taskkill /T /F` ends every tree, since 32 of them one after another took 28 seconds. A process that leaves its group, and SIGKILL of the check itself, leave what they started running.
 
 ### The check before every push
 

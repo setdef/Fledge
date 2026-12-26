@@ -21,7 +21,7 @@ require_relative "gem_notices"
 # the gems' source has none of, and the licenses of the gems whose
 # packages hold none (tasks/gem_notices.rb).
 #
-#   ruby tasks/fledge_app.rb OUT
+#   bundle exec ruby tasks/fledge_app.rb OUT
 #
 # builds the app into the folder OUT and prints the paths fledge build
 # prints, on the runtime fledge build finds (FLEDGE_RUNTIME_DIR, or the

@@ -2,7 +2,6 @@ module Fledge
   module Deb
     ARCHITECTURES: Hash[String, String]
     INSTALL: String
-    SHLIBDEPS: String
 
     def self.write: (identity: Identity, folder: String, platform: Platform, to: String, glibc: String, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?deb_depends: Array[String], ?license: String?, ?changelog: String?) -> String
 
@@ -19,14 +18,6 @@ module Fledge
     def self.extended: (String? text) -> String
 
     private def self.control_file: (Identity identity, String package, String architecture, Integer size, Array[String] depends) -> String
-
-    private def self.compiled: (String root, String cpu) -> Hash[String, Binary]
-
-    private def self.dependencies: (String work, String root, String cpu, Array[String] libraries) -> Array[String]
-
-    private def self.shipped_libraries: (Array[Binary] binaries, Array[String] libraries) -> String
-
-    private def self.elf?: (String path) -> bool
 
     private def self.line: (String text) -> String
 

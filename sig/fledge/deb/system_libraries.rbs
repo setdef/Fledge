@@ -1,0 +1,28 @@
+module Fledge
+  module Deb
+    class SystemLibraries
+      SHLIBDEPS: String
+
+      @folder: String
+      @package: String
+      @cpu: String
+      @listed: Array[String]
+      @needing: Hash[String, Binary]
+      @binaries: Hash[String, Binary]
+
+      def initialize: (folder: String, package: String, cpu: String, listed: Array[String]) -> void
+
+      def packages: (String work) -> Array[String]
+
+      private def needing: () -> Hash[String, Binary]
+
+      private def binaries: () -> Hash[String, Binary]
+
+      private def elf?: (String path) -> bool
+
+      private def lay_out: (String work) -> String
+
+      private def shipped: () -> String
+    end
+  end
+end

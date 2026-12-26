@@ -8,6 +8,7 @@ require_relative "command"
 require_relative "desktop_entry"
 require_relative "error"
 require_relative "platform"
+require_relative "deb/system_libraries"
 
 module Fledge
   # A Linux app as a package Debian and Ubuntu install with +apt+ and
@@ -45,9 +46,6 @@ module Fledge
 
     # What to do when this computer has no dpkg-deb.
     INSTALL = "Install dpkg, which has it, such as with sudo apt install dpkg (Debian and Ubuntu have it already) or sudo dnf install dpkg."
-
-    # What to do when this computer has no dpkg-shlibdeps.
-    SHLIBDEPS = "Install dpkg-dev, which has it, such as with sudo apt install dpkg-dev (build-essential brings it)."
 
     # Writes the <tt>.deb</tt> of the app whose Fledge::Identity is
     # +identity+ and whose built folder is +folder+, for +platform+, to
@@ -88,7 +86,7 @@ module Fledge
         documents(root, package, license:, changelog:)
         control = File.join(root, "DEBIAN")
         FileUtils.mkdir_p(control, mode: 0o755)
-        libraries = dependencies(work, root, platform.cpu, system_libraries)
+        libraries = SystemLibraries.new(folder:, package:, cpu: platform.cpu, listed: system_libraries).packages(File.join(work, "libraries"))
         depends = ["libc6 (>= #{glibc})", *libraries, *typelib_packages(system_typelibs), *deb_depends].uniq
         File.write(File.join(control, "control"), control_file(identity, package, ARCHITECTURES.fetch(platform.name), installed_size(root), depends))
         Command.run("dpkg-deb", "--build", "--root-owner-group", root, to, install: INSTALL)
@@ -227,62 +225,6 @@ module Fledge
       text.strip.lines(chomp: true).map { |each| each.strip.empty? ? " .\n" : " #{each.rstrip.tr("\t", ' ')}\n" }.join
     end
 
-    # Each compiled file in the tree at +root+ for +cpu+'s processor, by
-    # its path. A file for another processor (Binary#for?), which a gem
-    # for every platform carries beside its own, never loads in the app,
-    # so it asks nothing of the system.
-    private_class_method def self.compiled(root, cpu)
-      files = Dir.glob("usr/lib/**/*", base: root).map { |path| File.join(root, path) }.select { |path| elf?(path) }
-      Binary.read(files).select { |_, binary| binary.for?(cpu) }
-    end
-
-    # The packages that provide +libraries+, as dpkg-shlibdeps finds
-    # them for the compiled files in the tree at +root+ for +cpu+'s
-    # processor (#compiled) that need one: each with
-    # the oldest version whose symbols the files use, from the package's
-    # own symbols or shlibs file (Debian Policy 8.6), and any other
-    # package those files need, but not glibc's, which +Depends+ names
-    # already. None when +libraries+ is empty, and then no file is read,
-    # so a <tt>.deb</tt> whose gems load no library of the
-    # distribution's reads none. A file for
-    # another processor is not among them: for it dpkg-shlibdeps would
-    # look for that processor's packages of the libraries.
-    # dpkg-shlibdeps reads <tt>debian/control</tt> in the folder it runs
-    # in, so +work+ gets an empty one; the tree's <tt>DEBIAN</tt> folder
-    # tells it the files are a package's. A library the app ships is the
-    # package's, so it depends on nothing (#shipped_libraries).
-    private_class_method def self.dependencies(work, root, cpu, libraries)
-      return [] if libraries.empty?
-
-      binaries = compiled(root, cpu)
-      needing = binaries.select { |_, binary| binary.needed.intersect?(libraries) }.keys
-      return [] if needing.empty?
-
-      FileUtils.mkdir_p(File.join(work, "debian"))
-      File.write(File.join(work, "debian", "control"), "")
-      File.write(File.join(work, "debian", "shlibs.local"), shipped_libraries(binaries.values, libraries))
-      folders = binaries.keys.map { |path| "-l#{File.dirname(path)}" }.uniq
-      output = Command.read("dpkg-shlibdeps", "-O", "-xlibc6", *folders, *needing.map { |path| "-e#{path}" }, chdir: work, install: SHLIBDEPS)
-      output[/^shlibs:Depends=(.*)$/, 1].to_s.split(",").map(&:strip).reject(&:empty?)
-    end
-
-    # The lines of a <tt>debian/shlibs.local</tt> (deb-shlibs(5)) that
-    # give each library among +binaries+ that has a SONAME, other than
-    # those of +libraries+, an empty list of dependencies. No package
-    # provides such a library, so dpkg-shlibdeps would stop for want of
-    # its dependency information wherever a file's RUNPATH led it to a
-    # copy outside the package, such as the folder where the build
-    # unpacked the runtime; it reads this file first. deb-shlibs(5) splits
-    # a name into the library and its version as <tt>NAME.so.VERSION</tt>
-    # or <tt>NAME-VERSION.so</tt>; dpkg-shlibdeps never asks for the
-    # information of a library whose name has neither form.
-    private_class_method def self.shipped_libraries(binaries, libraries)
-      (binaries.filter_map(&:soname).uniq - libraries).filter_map do |soname|
-        name, version = soname.match(/\A(.+)\.so\.(.+)\z/)&.captures || soname.match(/\A(.+)-(\d.*)\.so\z/)&.captures
-        "#{name} #{version}\n" if name
-      end.join
-    end
-
     # The packages of +typelibs+, each a namespace and its version as
     # libgirepository names it (Config::Linux::TYPELIB), as Debian's
     # GObject introspection mini-policy names them: +gir1.2-+, the
@@ -305,13 +247,6 @@ module Fledge
     #++
     def self.typelib_packages(typelibs)
       typelibs.map { |typelib| "gir1.2-#{typelib.downcase.tr('_', '-')}" }.uniq
-    end
-
-    # Whether the file at +path+ is an ELF file, which alone Linux loads:
-    # a gem for every platform carries its Mach-O and PE files too, and
-    # this computer may have nothing that reads a Mach-O file.
-    private_class_method def self.elf?(path)
-      File.file?(path) && !File.symlink?(path) && Binary.format_of(File.binread(path, 8).to_s) == :elf
     end
 
     # +text+ on one line, as a control field holds it.

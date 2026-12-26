@@ -789,17 +789,17 @@ class AssemblyTest < Minitest::Test
     end
   end
 
-  # The build gives the bundle the keys it read from the project's list.
+  # The build gives the bundle the keys it read from the project's list. A
+  # disk that keeps no links, and a seal and installers of none, so that
+  # every computer assembles the same bundle.
   def test_a_windowed_mac_apps_info_plist_has_the_projects_keys
-    unix!
     Dir.mktmpdir do |dir|
-      app = FakeApp.write(dir)
-      File.write(File.join(app, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.Hello\"\n")
+      app = WindowedApp.write(dir)
       seal = -> (_bundle, unwritten:) {}
 
-      assemble(dir, app, platform: MACOS, seal:, project_keys: { "LSUIElement" => true })
+      assemble(dir, app, platform: MACOS, seal:, disk: Fledge::Disk::FromGit.new, project_keys: { "LSUIElement" => true })
 
-      plist = File.join(dir, "dist/Hello-arm64-darwin/Hello.app/Contents/Info.plist")
+      plist = File.join(dir, "dist/Hello Window-arm64-darwin/Hello Window.app/Contents/Info.plist")
       assert Fledge::PropertyList.read(File.binread(plist)).fetch("LSUIElement")
     end
   end

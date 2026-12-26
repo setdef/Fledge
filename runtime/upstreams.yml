@@ -385,6 +385,13 @@ watched:
     licenses: [compiler-rt]
     also:
       mise.toml: ['\[tools\."http:llvm-mingw"\]\nversion = "(?<version>[^"]+)"']
+  # What a gem for Linux with musl compiles against on another computer: musl
+  # and GCC's libraries, of which a link puts some into an app
+  # (lib/fledge/linux_system_files.yml).
+  musl-toolchain:
+    pins: [musl-for-gems]
+    github: bazel-contrib/musl-toolchain
+    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
   llvm-readobj:
     pins: [llvm-readobj]
     github: llvm/llvm-project

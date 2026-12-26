@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/debian_package"
+require_relative "support/musl_toolchain"
 require "fledge/linux_system_files"
 require "fledge/llvm_mingw"
 require "yaml"
@@ -23,9 +24,9 @@ class LinuxSystemFilesTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  def fetch(pins, platform = @platform)
+  def fetch(pins, platform = @platform, triple: "#{platform.cpu}-linux-gnu")
     runtimes = Fledge::Runtimes.new(folder: @folder, cache_home: File.join(@dir, "cache"))
-    Fledge::LinuxSystemFiles.fetch(platform, llvm_mingw: @llvm_mingw, runtimes:, pins:)
+    Fledge::LinuxSystemFiles.fetch(platform, triple:, llvm_mingw: @llvm_mingw, runtimes:, pins:)
   end
 
   def test_the_packages_are_unpacked_once_into_the_cache
@@ -33,9 +34,9 @@ class LinuxSystemFilesTest < Minitest::Test
     first = fetch(pins)
     FileUtils.rm(File.join(@folder, "one.deb"))
 
-    assert_equal "int one;\n", File.read(File.join(first.folder, "usr", "include", "one.h"))
-    assert_equal first.folder, fetch(pins).folder
-    assert first.folder.start_with?(File.join(@dir, "cache", "fledge", "runtimes", "tools"))
+    assert_equal "int one;\n", File.read(File.join(first.root, "usr", "include", "one.h"))
+    assert_equal [first.root, ["--sysroot=#{first.root}"]], [fetch(pins).root, fetch(pins).options]
+    assert first.root.start_with?(File.join(@dir, "cache", "fledge", "runtimes", "tools"))
   end
 
   # A program that a gem's build leaves for ARM64 starts by Fledge's code, as
@@ -45,11 +46,27 @@ class LinuxSystemFilesTest < Minitest::Test
     StandInProgram.write(@llvm_mingw.program("clang"), clang)
     arm64 = Fledge::Platform.find("aarch64-linux")
 
-    folder = File.join(fetch(DebianPackage.write(@folder, arm64), arm64).folder, "usr", "lib", "aarch64-linux-gnu")
+    folder = File.join(fetch(DebianPackage.write(@folder, arm64), arm64).root, "usr", "lib", "aarch64-linux-gnu")
 
     %w[crt1.o Scrt1.o].each do |name|
       assert_match(%r{\A--target=aarch64-linux-gnu .*-c \S+/linux_system_files/start\.c -o }, File.read(File.join(folder, name)))
     end
+  end
+
+  # rustc and Clang ask for the shared unwinder by name, which a Linux with
+  # musl need not have.
+  def test_musls_files_are_one_archive_in_which_the_static_unwinder_has_the_shared_ones_name
+    musl = Fledge::Platform.find("x86_64-linux-musl")
+    pins = MuslToolchain.write(@folder, musl)
+
+    found = fetch(pins, musl, triple: "x86_64-linux-musl")
+
+    assert_equal "static", File.read(File.join(found.root, "lib", "libstdc++.a"))
+    assert_equal "GROUP ( -lgcc_eh -lgcc )\n", File.read(File.join(found.root, "lib", "libgcc_s.a"))
+    assert_equal ["--sysroot=#{found.root}", "--gcc-toolchain=#{File.dirname(found.root)}"], found.options
+    FileUtils.rm_rf([File.join(@folder, "musl.tar.gz"), File.join(@dir, "cache")])
+    error = assert_raises(Fledge::Error) { fetch(pins, musl, triple: "x86_64-linux-musl") }
+    assert_includes error.message, "It is 86.1 MB of musl and GCC's libraries that gems for x86_64-linux-musl compile against."
   end
 
   # A person copies them all at once.

@@ -23,7 +23,7 @@ When a gem's extension fails to compile, fledge prints the compiler's output and
 > [!WARNING]
 > Some gems' `extconf.rb` skips the build and exits successfully when a library it needs is missing. The app would then carry the gem without its extension, and fail when the program requires it. fledge warns when a gem that lists an extension leaves no shared library: read the build's output above the warning, and install what it names.
 
-Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app, and a Linux app with glibc, `fledge build` also [compiles them on another computer](#compile-for-another-platform).
+Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app and a Linux app, `fledge build` also [compiles them on another computer](#compile-for-another-platform).
 
 <a id="compile-for-windows-on-another-computer"></a>
 
@@ -35,6 +35,7 @@ Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux o
 | - | - |
 | `x64-mingw-ucrt`, `aarch64-mingw-ucrt` | a Mac, Linux with glibc, and Windows with the other processor |
 | `x86_64-linux`, `aarch64-linux` | a Mac, and Linux with glibc on the other processor |
+| `x86_64-linux-musl`, `aarch64-linux-musl` | a Mac, and Linux with glibc |
 
 For Windows on x64:
 
@@ -67,8 +68,10 @@ For a Linux app, the first build also downloads the system's files that a gem co
 | - | - | - | - |
 | `x86_64-linux` | seven packages of Debian 10, from `archive.debian.org` | 11 MB | 50 MB |
 | `aarch64-linux` | six of the same for ARM64, and one of Debian 11 | 9 MB | 41 MB |
+| `x86_64-linux-musl` | musl 1.2.3 and GCC's libraries, from the release of [musl-toolchain](https://github.com/bazel-contrib/musl-toolchain) | 86 MB | 62 MB |
+| `aarch64-linux-musl` | the same for ARM64 | 79 MB | 74 MB |
 
-A gem compiled with them needs glibc 2.28 at most, so it runs wherever the app's runtime does.
+A gem compiled with them for Linux with glibc needs glibc 2.28 at most, so it runs wherever the app's runtime does. One for Linux with musl needs neither `libstdc++` nor `libgcc_s` on the computer that runs the app.
 
 fledge keeps the downloads and what it unpacks in its cache, in `~/.cache/fledge/runtimes/tools`, or below `XDG_CACHE_HOME` when that is set. You can delete the folder: the next build that needs one downloads it again. A computer that can't reach the internet takes them [from a folder, a mirror, or a copied cache](runtimes.md#llvm-mingw-for-gems-compiled-for-another-platform).
 
@@ -96,7 +99,7 @@ $ rustup target add x86_64-pc-windows-gnullvm
 ```
 <!-- SPDX-SnippetEnd -->
 
-For Windows on ARM64, add `aarch64-pc-windows-gnullvm`, for Linux on x86-64, `x86_64-unknown-linux-gnu`, and for Linux on ARM64, `aarch64-unknown-linux-gnu`. A gem that uses `rb_sys` also needs `libclang`, as it does when it compiles for your computer.
+For Windows on ARM64, add `aarch64-pc-windows-gnullvm`, and for Linux on x86-64 `x86_64-unknown-linux-gnu` or, with musl, `x86_64-unknown-linux-musl`. For Linux on ARM64, the names start with `aarch64`. A gem that uses `rb_sys` also needs `libclang`, as it does when it compiles for your computer.
 
 ### Libraries
 
@@ -113,7 +116,7 @@ The message has the last lines of the build's output, and the path of a file in 
 
 - On x64 Windows, a C++ exception that one gem's extension throws and another's catches is caught by its type when both were compiled this way, or both on Windows. Between a gem compiled this way and one that arrived compiled with GCC, only `catch (...)` catches the other's exception.
 - An `extconf.rb` that asks what the compiler can do can get another answer from llvm-mingw's Clang than from the platform's GCC, and compile another version of a function.
-- For Linux, a C++ extension is compiled with the C++ library of GCC 8. A gem that needs a newer one, such as for C++20's `<span>`, doesn't compile.
+- For Linux with glibc, a C++ extension is compiled with the C++ library of GCC 8, and with musl, of GCC 11. A gem that needs a newer one, as `<span>` of C++20 does with GCC 8's, doesn't compile.
 
 ## Use a precompiled build
 
@@ -231,7 +234,7 @@ The same goes for GObject introspection data that a gem such as `gtk4` reads whi
 
 ## Linux with musl
 
-Build an `x86_64-linux-musl` or `aarch64-linux-musl` app on a Linux with musl on that processor, such as an Alpine container. fledge counts on a Linux with musl for musl's C library and zlib alone, as Python's musllinux wheels do, so a gem's compiled file may need only those two and the libraries `system-libraries` lists.
+Build an `x86_64-linux-musl` or `aarch64-linux-musl` app on a Linux with musl on that processor, such as an Alpine container, or [on a Mac or a Linux with glibc](#compile-for-another-platform). fledge counts on a Linux with musl for musl's C library and zlib alone, as Python's musllinux wheels do, so a gem's compiled file may need only those two and the libraries `system-libraries` lists.
 
 A gem published compiled for `x86_64-linux` or `aarch64-linux` was built for glibc. RubyGems installs it on musl when the gem has no build for musl, and fledge refuses it, naming the library of glibc it needs. Use the gem's build for musl Linux, or have Bundler compile the gem from its source, with `force_ruby_platform: true` on its line in the `Gemfile`.
 

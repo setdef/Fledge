@@ -40,28 +40,47 @@ module Fledge
       # The variables a build runs with, given the folder of the target's Ruby,
       # +ruby+, and its +path+ (PATH).
       def environment(ruby, path)
-        write_tools
+        scripts = ToolScripts.new(folder, triple:)
+        write_tools(scripts, @platform.musl? ? File.join(ruby, "lib") : "")
         cmake = write_toolchain(system: { "CMAKE_SYSTEM_NAME" => "Linux", "CMAKE_SYSTEM_PROCESSOR" => @platform.cpu },
-          compilers: { "C" => "cc", "CXX" => "c++" }, roots: [ruby, system_files.folder])
-        variables(path, cmake:, bindgen: "--target=#{triple} --sysroot=#{system_files.folder.shellescape}")
+          compilers: { "C" => "cc", "CXX" => "c++" }, roots: [ruby, system_files.root])
+        variables(path, cmake:, bindgen: "--target=#{triple} --sysroot=#{system_files.root.shellescape}").merge(rust_for_musl(scripts))
+      end
+
+      # Rust links musl statically unless it is told not to, and then makes no
+      # shared library. This tells it, in a program that Cargo starts in rustc's
+      # place, since a gem's Makefile may export RUSTFLAGS, for which Cargo
+      # passes over the flags it has for the target. Cargo compiles a build
+      # script, which runs here, without naming a target.
+      private def rust_for_musl(scripts)
+        return {} unless @platform.musl?
+
+        scripts.script(["fledge-rustc"], <<~SH)
+          case " $* " in
+          *" --target #{RUST.fetch(@platform.name)} "*) set -- "$@" -C target-feature=-crt-static ;;
+          esac
+          exec "$@"
+        SH
+        { "RUSTC_WRAPPER" => File.join(folder, "fledge-rustc") }
       end
 
       private def system_files
-        @system_files ||= LinuxSystemFiles.fetch(@platform, llvm_mingw:, runtimes: @runtimes, log: @log, pins: @files)
+        @system_files ||= LinuxSystemFiles.fetch(@platform, triple:, llvm_mingw:, runtimes: @runtimes, log: @log, pins: @files)
       end
 
-      private def write_tools
-        scripts = ToolScripts.new(folder, triple:)
-        COMPILERS.each { |name, names| scripts.compiler(names, compiler(name), unwanted: UNWANTED) }
+      # A link searches +libraries+ last: for musl, the runtime's, as a build on
+      # musl has it do (NativeBuild::GccRuntime).
+      private def write_tools(scripts, libraries)
+        COMPILERS.each { |name, names| scripts.compiler(names, compiler(name), libraries:, unwanted: UNWANTED) }
         TOOLS.each { |name| scripts.tool([name, "llvm-#{name}", "gcc-#{name}"], [llvm_mingw.program("llvm-#{name}")]) }
-        scripts.linking_tool("ld", [llvm_mingw.program("ld.lld"), "-m", FORMATS.fetch(@platform.cpu), "--sysroot=#{system_files.folder}"])
+        scripts.linking_tool("ld", [llvm_mingw.program("ld.lld"), "-m", FORMATS.fetch(@platform.cpu), "--sysroot=#{system_files.root}"])
         scripts.linking_tool("as", [*compiler("clang"), "-Wno-unused-command-line-argument", "-c", "-x", "assembler"])
       end
 
       # The command that starts llvm-mingw's +name+, clang or clang++, for the
       # platform.
       private def compiler(name)
-        [llvm_mingw.program(name), "--target=#{triple}", "--sysroot=#{system_files.folder}", *GCC, *OPTIONS.fetch(@platform.name, []), *same_paths]
+        [llvm_mingw.program(name), "--target=#{triple}", *system_files.options, *GCC, *OPTIONS.fetch(@platform.name, []), *same_paths]
       end
     end
   end

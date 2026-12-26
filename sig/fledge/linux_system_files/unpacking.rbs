@@ -3,19 +3,12 @@ module Fledge
     # Writes what a compiler and a linker read of a system's archives into a
     # folder, the same files on every computer.
     class Unpacking
-      STATIC: Array[String]
-      ARM64_START: Regexp
-      LIBGCC: String
-      GCC: String
-      FOLDERS: Regexp
-      GCC_HEADERS: Regexp
-      LIBM: Regexp
-
       @folder: String
+      @source: _Source
       @links: Hash[String, String]
       @written: Hash[String, String]
 
-      def initialize: (String folder) -> void
+      def initialize: (String folder, _Source source) -> void
 
       # Writes the files of the tar that +tar+ gives, which a message calls
       # +name+, and notes its links.
@@ -24,7 +17,7 @@ module Fledge
       # Copies what each link leads to into its place.
       def finish: () -> void
 
-      private def wanted?: (String path) -> bool
+      private def link: (String path, String target) -> void
 
       private def file: (String path, Gem::Package::TarReader::Entry block) -> void
 

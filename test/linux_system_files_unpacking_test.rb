@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "fledge/linux_system_files/unpacking"
+require "fledge/linux_system_files"
 require "rubygems/package"
 
 # Fledge::LinuxSystemFiles::Unpacking, which writes the same files on every
@@ -12,6 +12,7 @@ class LinuxSystemFilesUnpackingTest < Minitest::Test
 
   def setup
     @dir = File.realpath(Dir.mktmpdir)
+    @source = Fledge::LinuxSystemFiles::Debian.new("x86_64-linux-gnu", nil)
   end
 
   def teardown
@@ -21,7 +22,7 @@ class LinuxSystemFilesUnpackingTest < Minitest::Test
   # Unpacks a tar for each of +tars+, whose +files+ are by path and whose
   # +links+ lead from a path to another, and returns the paths written.
   def unpack(*tars)
-    unpacking = Fledge::LinuxSystemFiles::Unpacking.new(@dir)
+    unpacking = Fledge::LinuxSystemFiles::Unpacking.new(@dir, @source)
     tars.each { |tar| unpacking.add(tar_of(**tar), "a.deb") }
     unpacking.finish
     Dir.glob("**/*", base: @dir).select { |path| File.file?(File.join(@dir, path)) }.sort
@@ -113,6 +114,40 @@ links: { "lib/x86_64-linux-gnu/libm.so.6" => "libm-2.28.so" },
     assert_equal "m", read("#{LIBRARIES}/libm.so")
   end
 
+  # A Linux with musl need not have GCC's shared libraries, so a link has to
+  # find the static ones alone. libquadmath is under the LGPL.
+  def test_a_link_for_musl_finds_musl_and_gccs_static_libraries
+    @source = Fledge::LinuxSystemFiles::Musl.new("x86_64-linux-musl")
+    gcc = "lib/gcc/x86_64-linux-musl/11.3.0"
+    top = "x86_64-linux-musl"
+    kept = [
+      "#{gcc}/crtbeginS.o",
+      "#{gcc}/libgcc.a",
+      "#{top}/include/c++/11.3.0/vector",
+      "#{top}/include/stdio.h",
+      "#{top}/lib/Scrt1.o",
+      "#{top}/lib/libc.a",
+      "#{top}/lib/libc.so",
+      "#{top}/lib/libm.a",
+      "#{top}/lib/libstdc++.a",
+    ]
+    left = [
+      "#{gcc}/include/stddef.h",
+      "#{gcc}/libgcov.a",
+      "#{top}/bin/ld",
+      "#{top}/lib/ldscripts/elf_x86_64.x",
+      "#{top}/lib/libgcc_s.so.1",
+      "#{top}/lib/libquadmath.a",
+      "#{top}/lib/libstdc++.so.6.0.29",
+      "bin/x86_64-linux-musl-gcc",
+      "libexec/gcc/x86_64-linux-musl/11.3.0/cc1",
+    ]
+
+    written = unpack({ files: [*kept, *left].to_h { |path| [path, ""] }, links: { "#{top}/lib/libstdc++.so" => "libstdc++.so.6.0.29" } })
+
+    assert_equal kept.sort, written
+  end
+
   def test_a_file_that_would_be_written_outside_the_folder_is_refused
     error = assert_raises(Fledge::Error) { unpack({ files: { "lib/../../escaped.h" => "" } }) }
 
@@ -125,6 +160,7 @@ links: { "lib/x86_64-linux-gnu/libm.so.6" => "libm-2.28.so" },
     licenses = {
       "GCC's start files, libgcc, libatomic, and libstdc++" => "GPL-3.0-or-later WITH GCC-exception-3.1",
       "glibc's crti.o, crtn.o, and libc_nonshared.a, and x86-64's crt1.o" => "LGPL-2.1-or-later WITH GCC-exception-2.0-note",
+      "musl" => "MIT",
     }
 
     assert_equal [:both], licenses.values.map { |license| Fledge::LicensePolicy.ruling(license) }.uniq

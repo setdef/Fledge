@@ -18,7 +18,9 @@ module Fledge
 
       private def system_files: () -> LinuxSystemFiles
 
-      private def write_tools: () -> void
+      private def rust_for_musl: (ToolScripts scripts) -> Hash[String, String]
+
+      private def write_tools: (ToolScripts scripts, String libraries) -> void
 
       private def compiler: (String name) -> Array[String]
     end

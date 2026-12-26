@@ -8,7 +8,8 @@ require_relative "../error"
 module Fledge
   class LinuxSystemFiles
     # Writes what a compiler and a linker read of a system's archives into a
-    # +folder+, the same files on every computer.
+    # +folder+, the same files on every computer. +source+, a Debian or a
+    # Musl, says which files, and where each goes.
     #
     # A link becomes a copy of the file it leads to in the +folder+, since a
     # Windows account may not make links, and since some lead from the top of
@@ -17,54 +18,10 @@ module Fledge
     # names differ only by case (headers of the kernel's packet filter): most
     # disks of macOS and Windows keep one of them, and a gem would be compiled
     # with the other's text, where the compiler now says that there is none.
-    #
-    # Of static libraries and object files, which a link would put into an
-    # app, it writes only those in STATIC, whose licenses let any app hold them
-    # (ADR 111). glibc's <tt>libm.a</tt> and GCC's <tt>libquadmath.a</tt>,
-    # among others, are under the LGPL with no exception for linking.
     class Unpacking # :nodoc:
-      # What a link may put into an extension, from glibc and from GCC.
-      STATIC = %w[
-        crt1.o
-        crtbegin.o
-        crtbeginS.o
-        crtbeginT.o
-        crtend.o
-        crtendS.o
-        crtfastmath.o
-        crti.o
-        crtn.o
-        libatomic.a
-        libc_nonshared.a
-        libgcc.a
-        libgcc_eh.a
-        libstdc++.a
-        libstdc++fs.a
-        libsupc++.a
-        Scrt1.o
-      ].freeze
-
-      # ARM64's start files, which are under the LGPL with no exception for
-      # linking before glibc 2.37, and whose place START takes.
-      ARM64_START = %r{\Ausr/lib/aarch64-linux-gnu/S?crt1\.o\z}
-
-      # Where ARM64's libgcc is, of a newer GCC than its C++ library, and the
-      # folder of that library's GCC, in which Clang looks for both.
-      LIBGCC = "usr/lib/gcc/aarch64-linux-gnu/10/"
-      GCC = "usr/lib/gcc/aarch64-linux-gnu/8/"
-
-      # The folders of headers and libraries. Clang has headers of its own in
-      # place of GCC's.
-      FOLDERS = %r{\A(?:usr/include|(?:usr/)?lib)/}
-      GCC_HEADERS = %r{\Ausr/lib/gcc/.*/include(?:-fixed)?/}
-
-      # glibc's <tt>libm.so</tt> for x86-64 is a text that has the linker read
-      # a static library under the LGPL beside the shared one, for functions
-      # that only GCC's vectorizer calls. ARM64's is a link, as it is here.
-      LIBM = %r{\Ausr/(lib/[^/]+)/libm\.so\z}
-
-      def initialize(folder)
+      def initialize(folder, source)
         @folder = folder
+        @source = source
         @links = {} # : Hash[String, String]
         @written = {} # : Hash[String, String]
       end
@@ -72,14 +29,13 @@ module Fledge
       # Writes the files of the tar that +tar+ (an IO) gives, which a message
       # calls +name+, and notes its links.
       def add(tar, name)
-        Archive::TarEntries.new(tar, name).each do |path, link, block|
-          next unless wanted?(path)
-          raise Error, "#{name} holds #{path}, which is not a safe path" unless Entry.safe_path?(path)
+        Archive::TarEntries.new(tar, name).each do |given, link, block|
+          path = @source.place(given) or next
+          raise Error, "#{name} holds #{given}, which is not a safe path" unless Entry.safe_path?(path)
 
-          path = path.sub(LIBGCC, GCC)
           case block.header.typeflag
           when "0" then file(path, block)
-          when "2" then @links[path] = link.start_with?("/") ? link.delete_prefix("/") : File.join(File.dirname(path), link)
+          when "2" then link(path, link)
           end
         end
       end
@@ -92,13 +48,13 @@ module Fledge
         end
       end
 
-      private def wanted?(path)
-        path.match?(FOLDERS) && !path.match?(GCC_HEADERS) && !path.match?(ARM64_START) && (!path.end_with?(".a", ".o") || STATIC.include?(File.basename(path)))
+      private def link(path, target)
+        @links[path] = target.start_with?("/") ? target.delete_prefix("/") : File.join(File.dirname(path), target)
       end
 
       private def file(path, block)
-        library = path[LIBM, 1]
-        return @links[path] = "#{library}/libm.so.6" if library
+        target = @source.link(path)
+        return link(path, target) if target
 
         same = @written[path.downcase]
         return FileUtils.rm_f(File.join(@folder, same)) if same && same != path

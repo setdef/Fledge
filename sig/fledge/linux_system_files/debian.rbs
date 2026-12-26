@@ -1,0 +1,43 @@
+module Fledge
+  class LinuxSystemFiles
+    # The packages of Debian's that a gem for a Linux with glibc compiles
+    # against.
+    class Debian
+      DATA: String
+      STATIC: Array[String]
+      ARM64_START: Regexp
+      START: String
+      LIBGCC: String
+      GCC: String
+      FOLDERS: Regexp
+      GCC_HEADERS: Regexp
+      LIBM: Regexp
+
+      @triple: String
+      @llvm_mingw: LlvmMingw
+
+      def initialize: (String triple, LlvmMingw llvm_mingw) -> void
+
+      # What a person is told of whose files they are.
+      def name: () -> String
+
+      # Yields the tar of each of +archives+, and its name.
+      def each_tar: (Array[String] archives) { (IO | StringIO | Zlib::GzipReader tar, String name) -> void } -> void
+
+      # Where the file at +path+ in an archive is written, or +nil+.
+      def place: (String path) -> String?
+
+      # The path that the file at +path+ is written as a link to, or +nil+.
+      def link: (String path) -> String?
+
+      # Writes what no archive has into +folder+.
+      def finish: (String folder) -> void
+
+      # The folder that has the system's headers and libraries.
+      def root: (String folder) -> String
+
+      # The options by which Clang finds GCC's files.
+      def options: (String _folder) -> Array[String]
+    end
+  end
+end

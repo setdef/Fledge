@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/debian_package"
 require_relative "support/llvm_mingw_release"
+require_relative "support/musl_toolchain"
 require "fledge/native_build/linux_tools"
 require "json"
 require "open3"
@@ -76,6 +77,23 @@ class NativeBuildLinuxToolsTest < Minitest::Test
     assert_equal "--target=aarch64-linux-gnu", arguments.first
     assert_includes arguments, "-Wl,--allow-shlib-undefined"
     assert_equal ["ld.lld", ["-m", "aarch64linux", "--sysroot=#{system_files}"]], started("aarch64-linux-gnu-ld")
+  end
+
+  # Rust makes no shared library for musl unless it is told to, and a build on
+  # musl has each link search the runtime's libraries.
+  def test_a_build_for_musl_searches_the_runtimes_libraries_and_has_rust_make_a_shared_one
+    @platform = Fledge::Platform.find("aarch64-linux-musl")
+    @files = MuslToolchain.write(@folder, @platform)
+
+    _, arguments = started("cc", "a.o")
+
+    assert_equal "--target=aarch64-linux-musl", arguments.first
+    assert_includes arguments, "--gcc-toolchain=#{system_files}"
+    assert_equal "-L#{File.join(@ruby, 'lib')}", arguments.last
+    wrapper = environment.fetch("RUSTC_WRAPPER")
+    commands = [["--target", "aarch64-unknown-linux-musl"], ["--crate-name", "build_script_build"]]
+    options = commands.map { |arguments| Open3.capture2("sh", wrapper, "echo", *arguments).first.split }
+    assert_equal [[*commands.first, "-C", "target-feature=-crt-static"], commands.last], options
   end
 
   # rbconfig.rb records gcc-ar, gcc-nm, and gcc-ranlib.

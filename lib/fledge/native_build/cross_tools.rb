@@ -36,6 +36,8 @@ module Fledge
       TRIPLES = {
         "x86_64-linux" => "x86_64-linux-gnu",
         "aarch64-linux" => "aarch64-linux-gnu",
+        "x86_64-linux-musl" => "x86_64-linux-musl",
+        "aarch64-linux-musl" => "aarch64-linux-musl",
         "x64-mingw-ucrt" => "x86_64-w64-mingw32",
         "aarch64-mingw-ucrt" => "aarch64-w64-mingw32",
       }.freeze

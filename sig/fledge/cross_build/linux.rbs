@@ -6,8 +6,6 @@ module Fledge
 
       def environment_problem: () -> String
 
-      COMPILED: Array[String]
-
       def package_problem: (package package, ?reason: String?, ?args: Array[String]) -> String?
     end
   end

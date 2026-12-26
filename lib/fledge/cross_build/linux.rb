@@ -21,12 +21,8 @@ module Fledge
           "would sign nothing. Unset it to build the app."
       end
 
-      # The platforms that gems are compiled for on macOS and another Linux.
-      COMPILED = %w[x86_64-linux aarch64-linux].freeze
-
       # Why the gem in +package+ can't be compiled for the platform here.
       def package_problem(package, reason: nil, args: [])
-        return super unless COMPILED.include?(platform.name)
         return compiling_problem(package, args) unless @host.windows?
 
         "has an extension to compile, which fledge build does for #{platform} on Linux and macOS, and not on Windows." if package.extensions?

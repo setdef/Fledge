@@ -2,10 +2,36 @@ module Fledge
   # The system's files that a gem's extension for Linux is compiled and
   # linked against on another computer.
   class LinuxSystemFiles
+    # Whose archives the files are in, how each is read, and what of it is
+    # written where.
+    interface _Source
+      # What a person is told of whose files they are.
+      def name: () -> String
+
+      # Yields the tar of each of +archives+, and its name.
+      def each_tar: (Array[String] archives) { (IO | StringIO | Zlib::GzipReader tar, String name) -> void } -> void
+
+      # Where the file at +path+ in an archive is written, or +nil+.
+      def place: (String path) -> String?
+
+      # The path that the file at +path+ is written as a link to, or +nil+.
+      def link: (String path) -> String?
+
+      # Writes what no archive has into +folder+.
+      def finish: (String folder) -> void
+
+      # The folder that has the system's headers and libraries.
+      def root: (String folder) -> String
+
+      # The options by which Clang finds GCC's files.
+      def options: (String folder) -> Array[String]
+    end
+
     PINS: String
     FORMAT: Integer
-    DATA: String
-    START: String
+
+    @folder: String
+    @source: Debian | Musl
 
     # One archive of a platform's.
     class Pin < Data
@@ -21,19 +47,20 @@ module Fledge
 
     # The files for +platform+, downloaded through +runtimes+ and unpacked
     # into the cache, once.
-    def self.fetch: (Platform platform, llvm_mingw: LlvmMingw, runtimes: Runtimes, ?log: CLI::_Output?, ?pins: String) -> LinuxSystemFiles
+    def self.fetch: (Platform platform, triple: String, llvm_mingw: LlvmMingw, runtimes: Runtimes, ?log: CLI::_Output?, ?pins: String) -> LinuxSystemFiles
 
-    private def self.archives: (Array[Pin] files, Platform platform, Runtimes runtimes) -> Array[String]
+    private def self.archives: (Array[Pin] files, Platform platform, Debian | Musl source, Runtimes runtimes) -> Array[String]
 
     private def self.megabytes: (Integer bytes) -> String
 
-    private def self.unpack: (Array[String] archives, String folder, LlvmMingw llvm_mingw) -> void
+    private def self.unpack: (Array[String] archives, String folder, Debian | Musl source) -> void
 
-    private def self.write_start: (String folder, LlvmMingw llvm_mingw) -> void
+    def initialize: (String folder, Debian | Musl source) -> void
 
-    # The folder they are unpacked in, which is laid out as the system's top.
-    attr_reader folder: String
+    # The folder that has the system's headers and libraries.
+    def root: () -> String
 
-    def initialize: (String folder) -> void
+    # The options by which Clang finds them, and GCC's files.
+    def options: () -> Array[String]
   end
 end

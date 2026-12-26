@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.34.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them](../how-to/native-gems.md#compile-for-another-platform) for Windows and for Linux with glibc, and for a Mac app, a Mac [compiles them once](../how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
+Fledge 0.34.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them](../how-to/native-gems.md#compile-for-another-platform) for Windows and for Linux, and for a Mac app, a Mac [compiles them once](../how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -76,7 +76,7 @@ A Mac app built on Linux or Windows is signed ad hoc, and the person who downloa
 - **A windowed app:** macOS says that Apple could not verify it is free of malware, and opens it only after they choose **Open Anyway** in System Settings, under Privacy & Security.
 - **A console app downloaded in a web browser:** macOS ends the program before it prints anything, until they run `xattr -dr com.apple.quarantine` on the app's folder.
 
-A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and `fledge build` [compiles a gem's extension](../how-to/native-gems.md#compile-for-another-platform) for a Windows app, and on macOS and Linux for a Linux app with glibc. The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
+A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and `fledge build` [compiles a gem's extension](../how-to/native-gems.md#compile-for-another-platform) for a Windows app, and on macOS and Linux for a Linux app. The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
 
 - `--from` and `--notarize`;
 - `--sign`, unless a Windows computer builds a Windows app;

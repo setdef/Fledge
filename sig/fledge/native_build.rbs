@@ -14,9 +14,13 @@ module Fledge
 
     attr_reader platform: Platform
 
+    # The CompiledGem of +package+, whose build left +built+ and
+    # +extensions+, judged for +platform+.
+    def self.compiled: (locked_gem gem, GemPackage | GitPackage | PathPackage package, built: Array[Entry], extensions: Array[Entry], extension_dir: String, build_args: Array[String], platform: Platform, floor: LinuxFloor?) -> CompiledGem
+
     def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?env: Runtimes::_Env, ?hidden: HiddenFolders) -> void
 
-    def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
+    def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], ?only: Array[locked_gem]) -> Hash[locked_gem, package]
 
 
     private def install_order: (Hash[locked_gem, package] packages, Hash[locked_gem, package] wanted) -> Array[locked_gem]

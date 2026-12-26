@@ -23,6 +23,7 @@ module Fledge
     @waits: Array[Integer]
     @opt_in: bool
     @archives: Hash[String, String]
+    @kits: Hash[String, RuntimeJoin::Kit]
     @release: Release?
     @parts_folder: Folder?
 
@@ -37,6 +38,9 @@ module Fledge
     def linux_floor: (Platform platform) -> LinuxFloor?
 
     def archive: (target platform) -> String
+
+    # The kit of the runtime for +platform+.
+    def kit: (target platform) -> RuntimeJoin::Kit
 
     # The path of the file at +url+ with that SHA-256, a program a build
     # needs beyond its runtime, which +note+ describes.

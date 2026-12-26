@@ -61,6 +61,11 @@ module Fledge
         outside + (loaded(outside + inside, folders) & inside)
       end
 
+      # +entries+ without the files a build writes for its own use (OWN_USE).
+      def self.shipping(entries)
+        entries.reject { |entry| entry.path.match?(OWN_USE) }
+      end
+
       # Those of +entries+, from ::of, that Ruby may load: each in one of
       # +folders+, the gem's require paths, and each shared library
       # elsewhere, but a build tree's copy of one the build installed in a

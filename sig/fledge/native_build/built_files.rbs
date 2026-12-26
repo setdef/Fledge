@@ -7,6 +7,9 @@ module Fledge
 
       def self.of: (package package, String gem_dir, ?whole: bool) -> Array[Entry]
 
+      # +entries+ without the files a build writes for its own use.
+      def self.shipping: (Array[Entry] entries) -> Array[Entry]
+
       def self.loaded: (Array[Entry] entries, Array[String] folders) -> Array[Entry]
     end
   end

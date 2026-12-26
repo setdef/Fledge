@@ -164,6 +164,7 @@ module Fledge
       @sums = sums
       @waits = waits
       @archives = {} # : Hash[String, String]
+      @kits = {} # : Hash[String, RuntimeJoin::Kit]
     end
 
     # A finder like this one, that finds each platform's opt-in runtime
@@ -224,10 +225,25 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def archive(platform)
-      @archives[platform.to_s] ||= begin
-        kit = @folder.empty? ? released_kit(platform) : folder.kit(kit_name(platform), file_name(platform))
-        join(platform, kit, source.outfit(RuntimeJoin::Kit.read(kit)))
-      end
+      @archives[platform.to_s] ||= kit(platform).then { |kit| join(platform, kit.path, source.outfit(kit)) }
+    end
+
+    # The kit of the runtime #archive gives for +platform+, which says which
+    # archive of Outfit's holds its ruby.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.kit(Fledge::Platform.local).name # => "ruby-4.1.0.macos.tar.gz"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def kit(platform)
+      @kits[platform.to_s] ||= RuntimeJoin::Kit.read(@folder.empty? ? released_kit(platform) : folder.kit(kit_name(platform), file_name(platform)))
     end
 
     # The path of the file at +url+, whose SHA-256 is +sha256+: a program

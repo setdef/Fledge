@@ -139,6 +139,29 @@ module Fledge
       File.write(plan.fetch("result"), JSON.generate(results))
     RUBY
 
+    # The Fledge::CompiledGem of +package+, whose build with +build_args+ left
+    # +built+ in the gem's folder and +extensions+ in its extensions folder,
+    # +extension_dir+ (entries, with paths relative to each), judged for
+    # +platform+ and its +floor+ (Fledge::LinuxFloor, or +nil+).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::NativeBuild.compiled(gem, package, built:, extensions: [], extension_dir: "extensions/arm64-darwin-23/4.1.0/greet-1.0.0",
+    #     build_args: [], platform:, floor: nil).warnings # => []
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.compiled(gem, package, built:, extensions:, extension_dir:, build_args:, platform:, floor:)
+      loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions
+      warnings = Floors.warnings(gem, loaded, platform, floor:) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded)
+      CompiledGem.new(package:, built:, extensions:, extension_dir:, build_args:, problems: Floors.problems(gem, loaded, platform), warnings:)
+    end
+
     # The platform this build compiles for, which is the one Fledge runs
     # on.
     attr_reader :platform
@@ -163,7 +186,8 @@ module Fledge
     # Compiles each of +packages+ (Fledge::GemPackage, Fledge::GitPackage, or
     # Fledge::PathPackage, by gem) with an extension, and returns +packages+ with each compiled
     # one as a Fledge::CompiledGem. +build_args+ holds each gem's build
-    # options by its name. Raises Fledge::Error when a gem does not
+    # options by its name, and +only+ the gems whose result is wanted
+    # (default: every one), which may need others compiled first. Raises Fledge::Error when a gem does not
     # compile, saying which; the compiler's output is in the log.
     #
     # === Example
@@ -177,8 +201,8 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def call(packages, build_args:)
-      wanted = packages.select { |_, package| package.extensions? }
+    def call(packages, build_args:, only: packages.keys)
+      wanted = packages.select { |gem, package| package.extensions? && only.include?(gem) }
       return packages if wanted.empty?
 
       jobs = install_order(packages, wanted).map { |gem| job(gem, packages.fetch(gem), build_args.fetch(gem.name, [])) }
@@ -240,12 +264,8 @@ module Fledge
       gem_dir = result.fetch("gem_dir").to_s
       extension_dir = result.fetch("extension_dir").to_s
       built = @hidden.hide_in(BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside))
-      extensions = @hidden.hide_in(files_in(extension_dir).reject { |entry| entry.path.match?(BuiltFiles::OWN_USE) })
-      loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions
-      CompiledGem.new(
-        package:, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args,
-        problems: Floors.problems(gem, loaded, platform), warnings: Floors.warnings(gem, loaded, platform, floor: @floor) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded),
-      )
+      extensions = @hidden.hide_in(BuiltFiles.shipping(files_in(extension_dir)))
+      NativeBuild.compiled(gem, package, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args, platform:, floor: @floor)
     end
 
     # The entries under +folder+, with paths relative to it.

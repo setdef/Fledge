@@ -1,9 +1,7 @@
 module Fledge
   class SignCommand
-    PLACEHOLDER: Regexp
-    CMD: String
-
     @command: String
+    @shell: Cmd
 
     def initialize: (String command) -> void
 
@@ -16,5 +14,9 @@ module Fledge
     def command_line: () -> String
 
     private def expand: (String quoted) -> String
+
+    private def buried_placeholder?: () -> bool
+
+    private def refuse_unfit: (String path) -> void
   end
 end

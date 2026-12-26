@@ -125,7 +125,7 @@ For a signing service, a hardware token, or a cloud key that `signtool` alone ca
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge runs the command, through `cmd.exe`, once for each file, with the file's path, in quotes, in place of `%1`, or after the command when it has no `%1`. A command that exits with a status other than 0 fails the build, which names the file. A command that holds all three of `'`, `"`, and `` ` `` can't be quoted for the setup program's compiler; put it in a `.cmd` file, as here. To sign every build on a computer without typing it, set `FLEDGE_SIGN_COMMAND` to the command instead.
+fledge runs the command, through `cmd.exe`, once for each file, with the file's path, in quotes, in place of `%1`, or after the command when it has no `%1`. Write `%1` as a word of its own, or with quotes around it alone. fledge refuses a `%1` inside a longer quoted string, such as `cmd /c "sign.cmd %1"`, where a `&` in a file's name could run what follows it. It also refuses, before it signs any file, a file whose path holds a `%`, which `cmd.exe` would expand. A command that exits with a status other than 0 fails the build, which names the file. A command that holds all three of `'`, `"`, and `` ` `` can't be quoted for the setup program's compiler; put it in a `.cmd` file, as here. To sign every build on a computer without typing it, set `FLEDGE_SIGN_COMMAND` to the command instead.
 
 ## Windows: sign with Azure Artifact Signing
 

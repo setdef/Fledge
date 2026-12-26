@@ -3,6 +3,7 @@
 require "open3"
 require_relative "error"
 require_relative "nsis"
+require_relative "sign_command/cmd"
 require_relative "windows_signing"
 
 module Fledge
@@ -24,8 +25,11 @@ module Fledge
   # the same command for the uninstaller and the setup program, which
   # NSIS's <tt>!uninstfinalize</tt> and <tt>!finalize</tt> run on each as
   # makensis writes it. The command runs as makensis runs it, through
-  # Windows' <tt>cmd.exe</tt>, so it behaves the same for every file. Exit
-  # status 0 means signed; anything else fails the build, naming the
+  # Windows' <tt>cmd.exe</tt>, so it behaves the same for every file. A
+  # file whose name the shell would not pass as it is fails the build
+  # before any file is signed, as does a <tt>%1</tt> inside a longer quoted
+  # string, where the quotes around the path would end the developer's.
+  # Exit status 0 means signed; anything else fails the build, naming the
   # file and saying what the command printed, but never the command
   # itself, which may hold a secret.
   #
@@ -47,28 +51,22 @@ module Fledge
   # SPDX-SnippetEnd
   #++
   class SignCommand
-    # What stands for the file's path in the command, as in NSIS's
-    # !finalize and Tauri's signCommand; written bare or in double quotes.
-    PLACEHOLDER = /"?%1"?/
-
-    # The text before the command that has Windows' cmd.exe run it, as
-    # makensis runs a !finalize command (its sane_system, in NSIS's
-    # Source/util.cpp): Ruby gives cmd.exe a command line that begins
-    # with an internal command (win32/win32.c, is_internal_cmd), and
-    # "IF 1==1" keeps cmd.exe from taking the quotes off a command that
-    # begins with one.
-    CMD = "IF 1==1 "
-
     # Creates the signer that runs +command+. Raises Fledge::Error when
-    # +command+ is blank.
+    # +command+ is blank, or has a %1 inside a longer quoted string.
     def initialize(command)
       raise Error, "--sign-command needs a command to run, such as: signtool sign /fd sha256 ... %1" if command.strip.empty?
 
       @command = command.strip
+      @shell = Cmd.new
+      return unless buried_placeholder?
+
+      raise Error, "--sign-command has %1 inside a longer quoted string, where the quotes around a file's path would end yours; " \
+        "write %1 as a word of its own, or quoted by itself"
     end
 
     # The command line that signs the file at +path+: the command, with
-    # the path in double quotes in place of each %1, or after it.
+    # the path in double quotes in place of each %1, or after it. Raises
+    # Fledge::Error when the shell would not pass the path as it is.
     #
     # === Example
     #
@@ -82,19 +80,23 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def line(path)
-      expand("\"#{Nsis.host_path(path)}\"")
+      refuse_unfit(path)
+      expand(@shell.quoted(Nsis.host_path(path)))
     end
 
     # Signs every PE file under +folder+ (WindowsSigning.files), one at a
     # time.
     def sign_folder(folder)
-      WindowsSigning.files(folder).each { |path| sign(path) }
+      files = WindowsSigning.files(folder)
+      files.each { |path| refuse_unfit(path) }
+      files.each { |path| sign(path) }
     end
 
     # Runs the command on the file at +path+. Raises Fledge::Error, naming
     # the file, when it does not exit 0.
     def sign(path)
-      output, status = Open3.capture2e(Gem.win_platform? ? "#{CMD}#{line(path)}" : line(path))
+      script = line(path)
+      output, status = Open3.capture2e(*(Gem.win_platform? ? @shell.argv(script, Nsis.host_path(path)) : [script]))
       return if status.success?
 
       said = output.dup.force_encoding(Encoding::UTF_8).scrub.strip
@@ -107,12 +109,25 @@ module Fledge
     # The command makensis runs to sign the uninstaller and the installer
     # it writes, with "%1", which makensis fills in, for the file.
     def command_line
-      expand('"%1"')
+      expand(@shell.quoted("%1"))
     end
 
     # The command with +quoted+ in place of each %1, or after it.
     private def expand(quoted)
-      @command.match?(PLACEHOLDER) ? @command.gsub(PLACEHOLDER) { quoted } : "#{@command} #{quoted}"
+      placeholder = @shell.placeholder
+      @command.match?(placeholder) ? @command.gsub(placeholder) { quoted } : "#{@command} #{quoted}"
+    end
+
+    # Whether a %1 sits inside a quoted string that holds more than it.
+    private def buried_placeholder?
+      whole = /\A(?:#{@shell.placeholder.source})\z/
+      @command.scan(@shell.spans).map(&:to_s).any? { |span| span.include?("%1") && !span.match?(whole) }
+    end
+
+    private def refuse_unfit(path)
+      why = @shell.unfit(path) or return
+
+      raise Error, "the signing command can't be given #{path}: #{why}. Rename it, or what it is in."
     end
   end
 end

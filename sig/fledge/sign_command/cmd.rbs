@@ -1,0 +1,19 @@
+module Fledge
+  class SignCommand
+    class Cmd
+      PREFIX: String
+      PLACEHOLDER: Regexp
+      SPANS: Regexp
+
+      def placeholder: () -> Regexp
+
+      def spans: () -> Regexp
+
+      def quoted: (String path) -> String
+
+      def unfit: (String path) -> String?
+
+      def argv: (String script, String _path) -> Array[String]
+    end
+  end
+end

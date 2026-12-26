@@ -9,6 +9,12 @@ module Fledge
       def config_problem: (Config config) -> String?
 
       THUMBPRINT: String
+      RUST: String
+      FFI_COMPILER: String
+
+      def package_problem: (package package, ?reason: String?, ?args: Array[String]) -> String?
+
+      private def language_problem: (package package) -> String?
     end
   end
 end

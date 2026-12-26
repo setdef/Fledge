@@ -26,9 +26,9 @@ module Fledge
     # is listed with the rest.
     def check: (App app, CLI::Build::Options options, sign_command: String?) { () -> void } -> void
 
-    # What compiles the app's gems: +native+ for this computer's
-    # platform, and for another, a Compiler that refuses.
-    def compiler: (NativeBuild native, ?kept: VendoredGems::_Desktop) -> (VendoredGems::Compiler | Compiler)
+    # What compiles the app's gems: +build+, by way of a Compiler when the
+    # target isn't the computer's platform.
+    def compiler: (NativeBuild build, ?kept: VendoredGems::_Desktop) -> (VendoredGems::Compiler | Compiler)
 
     # What seals +app+'s bundle ad hoc: codesign on a Mac, and elsewhere
     # rcodesign.
@@ -50,21 +50,24 @@ module Fledge
 
     private def config_problems: (Config config) -> Array[String?]
 
-    # Takes a NativeBuild's place in a build for another platform, where no
-    # Ruby of the target's runs: it hands back gems that need nothing
-    # compiled, and refuses the rest.
+    # Takes a NativeBuild's place in a build for another platform: it
+    # refuses the gems that can't be compiled there from this computer, and
+    # has the +build+ compile the rest.
     class Compiler < Data
       attr_reader system: system_target
       attr_reader kept: VendoredGems::_Desktop
+      attr_reader build: NativeBuild
 
-      def self.new: (system_target system, VendoredGems::_Desktop kept) -> instance
+      def self.new: (system_target system, VendoredGems::_Desktop kept, NativeBuild build) -> instance
 
       # The Fledge::Platform the app is for.
       def platform: () -> Platform
 
-      # +packages+ as they are. Raises Fledge::GemError naming every gem
-      # that can't be in the app.
+      # +packages+, each that has an extension compiled. Raises
+      # Fledge::GemError naming every gem that can't be in the app.
       def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
+
+      private def refuse: (Array[[locked_gem, String]] problems) -> bot
     end
   end
 end

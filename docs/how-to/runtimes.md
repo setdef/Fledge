@@ -77,6 +77,18 @@ To seal a windowed Mac app [built on Linux or Windows](../reference/platforms.md
 
 A build that makes no windowed Mac app, or runs on a Mac, never looks for it.
 
+## llvm-mingw, for gems compiled for Windows
+
+To [compile a gem for Windows on macOS or Linux](native-gems.md#compile-for-windows-on-macos-or-linux), fledge takes llvm-mingw from the same places as a runtime's files, and checks it against the SHA-256 it pins:
+
+- **In `FLEDGE_RUNTIME_DIR`,** when that is set, under the name its release gives it. When the folder lacks it, fledge says the file's name and the address to copy it from.
+- **In the cache,** in `fledge/runtimes/tools`, where fledge also unpacks it. To fill it for an offline computer, build an app once on an online computer with the same system and processor, and copy the cache.
+- **On `FLEDGE_RUNTIME_MIRROR`,** as `MIRROR/vVERSION/NAME`, beside the runtime's files.
+
+Such a build also needs the runtime's files for the computer it runs on, whose Ruby compiles the gem, beside those for Windows.
+
+A build that compiles nothing for another platform never looks for it.
+
 ## A runtime you built yourself
 
 A kit built from Fledge's source has a SHA-256 no release lists. `bundle exec rake runtime` writes it to `tmp/runtime`, with the archive of Outfit's it takes. Point `FLEDGE_RUNTIME_DIR` there, and tell fledge to use the kit unchecked:

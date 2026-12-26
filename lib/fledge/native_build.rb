@@ -16,16 +16,13 @@ require_relative "native_build/skipped"
 require_relative "native_build/sought"
 
 module Fledge
-  # Compiles an app's native gems for the platform Fledge runs on, against
-  # the runtime's own Ruby.
+  # Compiles an app's native gems for a desktop platform, against the
+  # runtime's own Ruby.
   #
   # A gem that publishes only its source, or that comes from git, has an
   # extension to compile before it can load. The compiled file must suit
   # the Ruby that loads it, which in a built app is the runtime's, not the
-  # developer's: its headers, its RbConfig, its ABI. And a compiler builds
-  # for the computer it runs on, so Fledge compiles a gem only for the
-  # platform it runs on, as <tt>gem install</tt> does, and cross-compiles
-  # no desktop gem.
+  # developer's: its headers, its RbConfig, its ABI.
   #
   # This class unpacks the runtime, which holds Ruby's headers and the
   # library mkmf links against, into the build's work folder,
@@ -44,8 +41,10 @@ module Fledge
   # compiled that needs a newer macOS than the runtime's oldest as a
   # problem, and a newer glibc as a warning (NativeBuild::Floors).
   #
-  # Use it in <tt>fledge build</tt> when a target is the platform Fledge
-  # runs on.
+  # Given a NativeBuild::CrossRuby, it compiles them for another platform
+  # than the one Fledge runs on, with that platform's compilers.
+  #
+  # Use it in <tt>fledge build</tt>.
   #
   # === Example
   #

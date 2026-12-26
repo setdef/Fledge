@@ -37,8 +37,9 @@ module Fledge
       # The gems of +app+, compiled with +compiler+.
       def gems: (App app, project: ProjectFiles, runtimes: Runtimes, work: String, compiler: compiler, disk: Disk, ?kept: VendoredGems::_Phone) -> AppGems
 
-      # What compiles the gems of +app+ for this computer.
-      def compiler: (App app, Runtimes runtimes, String work) -> NativeBuild
+      # What compiles the gems of +app+ for +platform+ (default: this
+      # computer's).
+      def compiler: (App app, Runtimes runtimes, String work, ?platform: Platform) -> NativeBuild
 
       # The gems that the project of +app+ keeps compiled for +platform+.
       def vendored: (App app, target platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems
@@ -52,8 +53,11 @@ module Fledge
       # Yields the work folder and the names with no space in them.
       def folders: [T] () { (String work, MobileExtensions::SpacelessNames names) -> T } -> T
 
-      # This Mac's folders, which no file it compiles for +app+ may tell of.
+      # This computer's folders, which no file it compiles for +app+ may tell
+      # of.
       def hidden: (App app, String work) -> HiddenFolders
+
+      private def cross_compiler: (App app, Platform platform, Runtimes runtimes, String work) -> NativeBuild
 
       private def minor: (String version) -> String
     end

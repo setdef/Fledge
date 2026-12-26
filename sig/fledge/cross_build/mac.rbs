@@ -11,7 +11,7 @@ module Fledge
 
       def environment_problem: () -> String
 
-      def package_problem: (package package, ?String? reason) -> String?
+      def package_problem: (package package, ?reason: String?, ?args: Array[String]) -> String?
 
       def remedy: () -> String
 

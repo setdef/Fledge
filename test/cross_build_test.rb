@@ -344,24 +344,78 @@ class CrossBuildTest < Minitest::Test
     end
   end
 
-  # Fledge compiles only with the runtime's Ruby, which runs only on its
-  # own platform, so the build stops and names every gem that needs it.
-  def test_the_gems_that_need_compiling_are_named_at_once
-    sources = %w[one two].map do |name|
-      FakeGem.build(@gems, name, "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise 'compiled'\n" })
+  # A project whose lockfile locks each of +gems+ for +target+ as source with
+  # an extension: its name, with FakeGem.build's options.
+  def compiled_project(gems)
+    sources = gems.map do |name, options|
+      FakeGem.build(@gems, name, "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise 'compiled'\n" }, **options)
     end
-    root = project(dependencies: { "one" => ">= 0", "two" => ">= 0" }, locked: sources)
+    project(dependencies: gems.keys.to_h { |name| [name, ">= 0"] }, locked: sources)
+  end
+
+  # Nothing here compiles for Linux on another computer, so the build stops
+  # and names every gem that needs it.
+  def test_the_gems_that_need_compiling_for_linux_are_named_at_once
+    root = compiled_project("one" => {}, "two" => {})
+
+    out, err, status = cross(root, "x86_64-linux", host: "arm64-darwin-25")
+
+    assert_equal [1, ""], [status, out]
+    assert_includes err, "fledge build: x86_64-linux apps with these gems can't be built on this computer:\n"
+    %w[one two].each do |name|
+      assert_includes err, "  #{name} 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
+    end
+    assert_includes err, "Lock a build of each for x86_64-linux if it publishes one (fledge bundle lock --add-platform x86_64-linux), " \
+      "or build the app on an x86_64-linux computer.\n"
+    refute_includes err, "Compiling"
+  end
+
+  # What llvm-mingw can't compile is known from the gem alone, so every
+  # such gem is named before any gem compiles, or llvm-mingw is looked for.
+  def test_the_gems_that_do_not_compile_for_windows_from_another_computer_are_named_at_once
+    root = compiled_project("fine" => {}, "ferrous" => { extensions: ["ext/Cargo.toml"], files: { "ext/Cargo.toml" => "[package]\n" } })
 
     out, err, status = cross(root)
 
     assert_equal [1, ""], [status, out]
     assert_includes err, "fledge build: #{WINDOWS} apps with these gems can't be built on this computer:\n"
-    %w[one two].each do |name|
-      assert_includes err, "  #{name} 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
-    end
-    assert_includes err, "Lock a build of each for #{WINDOWS} if it publishes one (fledge bundle lock --add-platform #{WINDOWS}), " \
-      "or build the app on an #{WINDOWS} computer.\n"
-    refute_includes err, "Compiling native gems"
+    assert_includes err, "  ferrous 1.0.0 has an extension written in Rust, which fledge build compiles only for the computer it runs on.\n"
+    assert_includes err, "or build the app on an #{WINDOWS} computer.\n"
+    refute_includes err, "fine 1.0.0"
+    refute_includes err, "llvm-mingw"
+  end
+
+  def test_a_computer_that_llvm_mingw_has_no_build_for_is_told_so
+    root = compiled_project("one" => {})
+
+    _, err, status = cross(root, WINDOWS, host: "x86_64-linux-musl")
+
+    assert_equal 1, status
+    assert_includes err, "  one 1.0.0 has an extension to compile. llvm-mingw, which compiles for Windows, has no build that runs on Linux with musl.\n"
+  end
+
+  # A gem would link that folder's libraries, which are this computer's.
+  def test_a_build_option_that_leads_to_a_folder_of_this_computer_is_refused
+    root = compiled_project("one" => {})
+    FileUtils.mkdir_p(File.join(root, ".bundle"))
+    File.write(File.join(root, ".bundle/config"), "---\nBUNDLE_BUILD__ONE: \"--with-xml2-dir=#{@dir}\"\n")
+
+    _, err, status = cross(root)
+
+    assert_equal 1, status
+    assert_includes err, "  one 1.0.0 has the build option --with-xml2-dir=#{@dir}, which leads to a folder of this computer, whose libraries can't " \
+      "load on #{WINDOWS}. Take the option out of Bundler's settings to compile the gem without it (fledge bundle config unset build.one).\n"
+  end
+
+  # llvm-mingw is one download for each computer, which a person who
+  # compiles without the internet puts beside the runtimes.
+  def test_a_folder_of_runtimes_that_lacks_llvm_mingw_says_what_to_copy_there
+    root = compiled_project("one" => {})
+
+    _, err, status = cross(root, host: "arm64-darwin-25")
+
+    assert_equal 1, status
+    assert_match(/has no llvm-mingw-\d+-ucrt-macos-universal\.tar\.xz: copy it there from https:\S+\. It is llvm-mingw \d+ \(\d+\.\d MB\)/, err)
   end
 
   # A build a gem publishes for the target ships as it does there, judged

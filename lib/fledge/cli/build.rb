@@ -205,7 +205,7 @@ module Fledge
           contents = @workshop.contents(runtime, platform)
           store = store_for(app, platform, runtimes, contents)
           kept = store ? VendoredGems::Desktop.new(store, platform) : VendoredGems::Desktop::None.new
-          gems = gems_for(app, project, runtimes, work, @cross.compiler(@workshop.compiler(app, runtimes, work), kept:))
+          gems = gems_for(app, project, runtimes, work, @cross.compiler(@workshop.compiler(app, runtimes, work, platform:), kept:))
           files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
           gems&.notes&.each { |note| @err.puts note }
           store&.notes&.each { |note| @err.puts note }

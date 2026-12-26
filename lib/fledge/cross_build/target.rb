@@ -61,10 +61,10 @@ module Fledge
         nil
       end
 
-      # Why the gem in +package+ can't be in the app, or +nil+. +reason+ says
-      # why none of the project's compiled gems is of use for it
-      # (VendoredGems#reason), or is +nil+.
-      def package_problem(package, reason = nil)
+      # Why the gem in +package+, with its build options +args+, can't be in
+      # the app, or +nil+. +reason+ says why none of the project's compiled
+      # gems is of use for it (VendoredGems#reason), or is +nil+.
+      def package_problem(package, reason: nil, args: [])
         "has an extension to compile, and fledge build compiles only for the computer it runs on." if package.extensions?
       end
 
@@ -72,6 +72,19 @@ module Fledge
       def remedy
         "Lock a build of each for #{platform} if it publishes one (fledge bundle lock --add-platform #{platform}), " \
           "or build the app on #{computer}."
+      end
+
+      # A folder in a build option, such as <tt>--with-xml2-dir=/opt/xml2</tt>
+      # or <tt>--with-ldflags=-L/opt/lib</tt>.
+      FOLDER = %r{(?:=|-[IL]|[\s:;,])((?:/|[A-Za-z]:[/\\])[^\s:;,]*)}
+
+      # Why +package+ can't be compiled here with its build options +args+:
+      # one leads to a folder of this computer, or +nil+.
+      private def option_problem(package, args)
+        option = args.find { |arg| arg.scan(FOLDER).flatten.any? { |path| File.directory?(path) } } or return
+
+        "has the build option #{option}, which leads to a folder of this computer, whose libraries can't load on #{platform}. " \
+          "Take the option out of Bundler's settings to compile the gem without it (fledge bundle config unset build.#{package.spec.name})."
       end
 
       private def packages_problem

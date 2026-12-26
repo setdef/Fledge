@@ -20,6 +20,8 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `CompiledGem` | a package with what its build left: compiled files and extension files |
 | `GemDependencies` | the app's gems that others need when they run, at any depth, whose code a build may require |
 | `NativeBuild` | compiles packages with extensions, by running a script on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
+| `NativeBuild::CrossRuby`, `::TargetRuby`, `::WindowsTools`, `::Sought` | the same script on the same Ruby, for another platform: the environment it runs in, what each Ruby loads first, the compilers, and what is said of the libraries a gem looked for ([Compiling for another platform](#compiling-for-another-platform)) |
+| `LlvmMingw` | downloads and unpacks llvm-mingw, once for a cache |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
 | `VendoredGems` | the compiled gems a project keeps in `vendor/fledge`, a file for each ([Compiled gems kept in a project](#compiled-gems-kept-in-a-project)) |
 | `VendoredGems::Origin`, `VendoredGems::Record` | what a gem was compiled from and for, and one gem's file |
@@ -96,7 +98,7 @@ Fledge can't tell which file a gem's Ruby reads, and an app that has everything 
 
 ### The folders of the computer that compiles
 
-What a build leaves for the app also tells of the computer it ran on. Xcode's linker lists each object file it read by its path, for a debugger. A C file's `__FILE__` is the path the compiler was given, which CMake makes absolute. Rust puts the path of each source file that can panic into the library, under `~/.cargo`, so an app told everyone the name of its developer's account. For macOS and iOS, `HiddenFolders` writes underscores over the home folder, the project's, the build's, and Cargo's, as many bytes as each had, so nothing in a file moves, and `MachoEdit` signs the file again.
+What a build leaves for the app also tells of the computer it ran on. Xcode's linker lists each object file it read by its path, for a debugger. A C file's `__FILE__` is the path the compiler was given, which CMake makes absolute. Rust puts the path of each source file that can panic into the library, under `~/.cargo`, so an app told everyone the name of its developer's account. For macOS and iOS, and for every platform another computer compiles for, `HiddenFolders` writes underscores over the home folder, the project's, the build's, and Cargo's, as many bytes as each had, so nothing in a file moves, and `MachoEdit` signs the file again.
 
 It runs where a gem is compiled (`NativeBuild` and `MobileExtensions`), so every later step, and every file Fledge writes of a compiled gem, has the same bytes. In a desktop's Mach-O file it leaves the load commands that list libraries and run paths, by which `ShippedLibraries` searches this computer, and which `RunPaths` and `Linkage` then judge. On iOS, where nothing searches, the absolute run paths go in the same step.
 
@@ -105,6 +107,28 @@ Options that lost:
 - **Compilers' flags** (`-ffile-prefix-map`, `--remap-path-prefix`, and the linker's `-oso_prefix`). Each covers one tool, the flags in a gem's `extconf.rb` can replace them, and `RUSTFLAGS` makes Cargo ignore the flags in a gem's `.cargo/config.toml`.
 - **`strip -S`.** It takes out the linker's list of object files, and neither `__FILE__` nor Rust's paths.
 - **Refusing a file that holds such a path.** Nearly every gem with a Rust extension would be refused, and its author could do nothing about it.
+
+### Compiling for another platform
+
+On another computer, a gem is compiled for its platform by the script that compiles it at home, on the Ruby of this computer's runtime. RubyGems still unpacks, builds, and installs the gem, so `BuiltFiles`, `Floors`, and `Linkage` see what they see of any build, and a kind of extension that RubyGems learns to build needs nothing here. `CrossRuby` changes what the build finds:
+
+- **RbConfig.** `RUBYOPT` has each Ruby of the build, those a gem's own scripts start among them, load `TargetRuby`, which loads the target runtime's `rbconfig.rb` in place of its own before RubyGems loads. So an `extconf.rb` asks its questions and gets the target's answers.
+- **Headers and libraries** are the target runtime's. The variables by which a compiler or pkg-config would find this computer's are cleared, since a gem that links one of its libraries can't load on the target.
+- **Compilers** come from an object the target's system has, `WindowsTools`, which answers a name for messages and an environment. Another system needs an object like it, and an answer from its `CrossBuild::Target` to which gems it can't compile.
+
+`WindowsTools` puts scripts on `PATH` under the names MSYS2's tools have, and each starts llvm-mingw's. The compiler's script (`windows_driver.sh`) puts right what differs between Clang here and the compiler on Windows; its comments say what each line is for. A script does so for every tool that starts a compiler (mkmf, CMake, a `configure`, make), where a value in RbConfig reaches mkmf alone.
+
+An extension must not need a DLL that the app lacks. A link takes a DLL from the runtime's `bin` when it is there, as LLVM's C++ library is for ARM64, and otherwise a static library, because `LlvmMingw` leaves the link files of llvm-mingw's DLLs packed. `-static` lost: it reaches only a link whose command line holds it. MSYS2's libstdc++ in place of libc++ would let a gem catch what one compiled by GCC throws, but it takes 60 MB more, from a server that removes old versions.
+
+What the script can't know, it is told, or it tells: a gem that was compiled without a library its `extconf.rb` looked for gets a warning, because at home a developer may have installed that library, and the gem would lose a feature in silence.
+
+The shapes weighed, against a gem doing what it does when it is compiled at home, and Linux as the next target:
+
+- **RubyGems' build on this computer's Ruby, made to answer for the target,** chosen. One script compiles for every platform, and what a target adds is its tools.
+- **`MobileExtensions` with desktops among its targets.** It builds each kind of extension itself, since a phone's files go elsewhere than RubyGems puts them. A desktop's go where RubyGems puts them, so Fledge would write again, and keep in step, what RubyGems does. It also can't build a gem that has CMake or `configure` without an `extconf.rb`.
+- **RubyGems' `--target-rbconfig`** (RubyGems 4.1). mkmf reads the target's values, but a gem's `extconf.rb` reads this computer's RbConfig, builders for Rake, CMake, and `configure` ignore the option, and RubyGems leaves the extension out of the gem's `lib`, where it puts it at home.
+- **A class of its own beside `NativeBuild`.** It would repeat the order of the gems, the plan, and the judging.
+- **The target's Ruby in an emulator.** Wine or QEMU would be another program for a developer to install, and slower.
 
 ### GCC's runtime on x64 Windows and musl Linux
 

@@ -44,7 +44,7 @@ module Fledge
 
       # Why the gem in +package+ can't be in the app: only a Mac compiles for
       # macOS, and the project keeps no file for it.
-      def package_problem(package, reason = nil)
+      def package_problem(package, reason: nil, args: [])
         "has an extension, which only a Mac compiles, and #{reason}." if package.extensions?
       end
 

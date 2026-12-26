@@ -37,11 +37,16 @@ module Fledge
       # +nil+.
       def config_problem: (Config config) -> String?
 
-      # Why the gem in +package+ can't be in the app, or +nil+.
-      def package_problem: (package package, ?String? reason) -> String?
+      # Why the gem in +package+, with its build options +args+, can't be in
+      # the app, or +nil+.
+      def package_problem: (package package, ?reason: String?, ?args: Array[String]) -> String?
 
       # What to do about gems that have a #package_problem.
       def remedy: () -> String
+
+      FOLDER: Regexp
+
+      private def option_problem: (package package, Array[String] args) -> String?
 
       private def packages_problem: () -> String
     end

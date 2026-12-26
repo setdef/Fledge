@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `fledge build --target` compiles gems for Windows, on x64 and ARM64, on macOS and on Linux with glibc 2.34 or later: C and C++ extensions, and the C libraries that gems such as `nokogiri` and `sqlite3` build. The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) (78 to 125 MB), and checks it by SHA-256. A gem written in Rust still has to be compiled on Windows ([Compile for Windows on macOS or Linux](docs/how-to/native-gems.md#compile-for-windows-on-macos-or-linux)).
 - `fledge build --target` writes a Linux app's `.deb` on macOS, Windows, and another Linux, when `installers` asks for one ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
 - `--sign-command` and `FLEDGE_SIGN_COMMAND` sign a Windows app built on macOS or Linux with `--target`, with a command for `sh`, which gets each file's path whole, whatever characters are in its name ([Sign with your own command](docs/how-to/signing.md#windows-apps-sign-with-your-own-command)).
 - On Windows, `RubyVM::YJIT.enable` turns on YJIT, as on macOS and Linux.

@@ -10,10 +10,10 @@ require_relative "vendored_gems"
 module Fledge
   # A build on one Fledge::Platform, +computer+, of an app for another or
   # the same, +target+. When they differ, the build does what copying files
-  # does, seals a Mac app's bundle with rcodesign, writes the installers that
-  # any computer can (ANYWHERE), and does nothing that takes the target's
-  # tools: this class holds what
-  # differs, so that the rest of a build is given the target and never asks
+  # does, compiles gems for a target whose compilers run elsewhere, seals a
+  # Mac app's bundle with rcodesign, writes the installers that any computer
+  # can (ANYWHERE), and does nothing else that takes the target's tools: this
+  # class holds what differs, so that the rest of a build is given the target and never asks
   # which computer it is on. When they are the same, every answer is a
   # plain build's.
   #
@@ -72,12 +72,12 @@ module Fledge
       raise Error, problems.join("\n") unless problems.empty?
     end
 
-    # What compiles the app's gems: +native+, a Fledge::NativeBuild, for
-    # the computer's platform, and for another, a Compiler that refuses.
+    # What compiles the app's gems: +build+, a Fledge::NativeBuild for the
+    # target, by way of a Compiler when that isn't the computer's platform.
     # Each first takes the gems that the project keeps compiled from +kept+
     # (VendoredGems::Desktop).
-    def compiler(native, kept: VendoredGems::Desktop::None.new)
-      cross? ? Compiler.new(system, kept) : VendoredGems::Compiler.new(kept, native)
+    def compiler(build, kept: VendoredGems::Desktop::None.new)
+      cross? ? Compiler.new(system, kept, build) : VendoredGems::Compiler.new(kept, build)
     end
 
     # What seals +app+'s bundle ad hoc, for an app that has one: codesign
@@ -137,11 +137,12 @@ module Fledge
       ]
     end
 
-    # Takes a Fledge::NativeBuild's place in a build for another platform,
-    # where no Ruby of the target's runs: it hands back gems that need
-    # nothing compiled, those the project keeps compiled among them, and
-    # refuses the rest.
-    class Compiler < Data.define(:system, :kept)
+    # Takes a Fledge::NativeBuild's place in a build for another platform:
+    # it hands back gems that need nothing compiled, those the project keeps
+    # compiled among them, refuses, all at once and before anything compiles,
+    # those that can't be compiled there from this computer, and has the
+    # +build+ compile the rest.
+    class Compiler < Data.define(:system, :kept, :build)
       ##
       # :attr_reader: system
       # The CrossBuild::Target of the platform the app is for.
@@ -150,19 +151,34 @@ module Fledge
       # :attr_reader: kept
       # The VendoredGems::Desktop that holds the project's compiled gems.
 
+      ##
+      # :attr_reader: build
+      # The Fledge::NativeBuild that compiles for that platform.
+
       # The Fledge::Platform the app is for.
       def platform
         system.platform
       end
 
-      # +packages+ as they are, but for each that the project keeps
-      # compiled. Raises Fledge::GemError naming every gem that can't be in
-      # the app.
+      # +packages+, each that has an extension compiled, now or earlier
+      # (Fledge::NativeBuild#call). Raises Fledge::GemError naming every gem
+      # that can't be in the app, or the one that didn't compile, with what
+      # is left to do.
       def call(packages, build_args:)
         packages = packages.merge(kept.compiled(packages, build_args:))
-        problems = packages.filter_map { |gem, package| (why = system.package_problem(package, kept.reason(gem))) && [gem, why] } # : Array[[locked_gem, String]]
-        return packages if problems.empty?
+        problems = packages.filter_map do |gem, package|
+          (why = system.package_problem(package, reason: kept.reason(gem), args: build_args.fetch(gem.name, []))) && [gem, why]
+        end # : Array[[locked_gem, String]]
+        refuse(problems) unless problems.empty?
 
+        begin
+          build.call(packages, build_args:)
+        rescue GemError => e
+          raise GemError.new("#{e.message}\n#{system.remedy}", gems: e.gems)
+        end
+      end
+
+      private def refuse(problems)
         lines = problems.map { |gem, why| "  #{gem} #{why}" }
         raise GemError.new("#{platform} apps with these gems can't be built on this computer:\n#{lines.join("\n")}\n#{system.remedy}",
           gems: problems.map { |gem, _| gem.name })

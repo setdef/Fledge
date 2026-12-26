@@ -25,6 +25,59 @@ When a gem's extension fails to compile, fledge prints the compiler's output and
 
 A gem's extension compiles only on the platform the app is for. To build a Mac app, or write an iOS app's project, on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md).
 
+## Compile for Windows on macOS or Linux
+
+`fledge build --target x64-mingw-ucrt` and `fledge build --target aarch64-mingw-ucrt` compile each gem that has a C or C++ extension and no build locked for the platform:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge build --target x64-mingw-ucrt
+/Users/you/greet/dist/Greet-x64-mingw-ucrt.zip
+```
+<!-- SPDX-SnippetEnd -->
+
+You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves both Windows platforms:
+
+| Computer | Download | Once unpacked |
+| - | - | - |
+| Mac | 125 MB | 580 MB |
+| Linux on x86-64 | 84 MB | 460 MB |
+| Linux on ARM64 | 78 MB | 460 MB |
+
+A Linux computer needs glibc 2.34 or later. llvm-mingw has no build that runs on Linux with musl.
+
+fledge keeps the download and what it unpacks in its cache, in `~/.cache/fledge/runtimes/tools`, or below `XDG_CACHE_HOME` when that is set. You can delete the folder: the next build that needs it downloads it again. A computer that can't reach GitHub takes it [from a folder, a mirror, or a copied cache](runtimes.md#llvm-mingw-for-gems-compiled-for-windows).
+
+### What compiles
+
+A gem compiles whether an `extconf.rb`, a Rakefile, CMake, or a `configure` script builds it, and so does a C library that the gem builds with `mini_portile2`, as `nokogiri` and `sqlite3` do. The build stops before it compiles anything, naming each such gem, when a gem:
+
+- is written in Rust;
+- has a library that the `ffi-compiler` gem builds;
+- has a build option in Bundler's settings that leads to a folder of your computer, such as `--with-xml2-dir=/opt/homebrew/opt/libxml2`. The libraries there are for your computer. Other build options hold as they do on Windows.
+
+For such a gem, lock a build for the platform when the gem publishes one, or build the app on Windows.
+
+### Libraries
+
+A gem compiled this way never links a library of your computer's. It finds the ones that the app's Ruby is built with (OpenSSL and libyaml), Windows' own, and whatever the gem builds. When its `extconf.rb` looks for another, one of two things happens:
+
+- The gem doesn't compile. fledge says which library it looked for.
+- The gem compiles without it. fledge prints a warning that names the gem and the library, since the gem may lack a feature that it has when it is compiled on a Windows computer where that library is installed.
+
+### When a gem doesn't compile
+
+The message has the last lines of the build's output, and the path of a file in `~/.cache/fledge/logs` that has all of it, with the log of mkmf's checks. You can delete that folder too.
+
+### How such a gem differs
+
+- On x64, a C++ exception that one gem's extension throws and another's catches is caught by its type when both were compiled this way, or both on Windows. Between a gem compiled this way and one that arrived compiled with GCC, only `catch (...)` catches the other's exception.
+- An `extconf.rb` that asks what the compiler can do can get another answer from llvm-mingw's Clang than from the GCC of MSYS2, and compile another version of a function.
+
 ## Use a precompiled build
 
 A gem's precompiled builds are locked only for the platforms in `Gemfile.lock`'s `PLATFORMS`. When the lockfile has no build for the platform you're building on, fledge says so and names the command to add it:

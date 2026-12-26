@@ -13,6 +13,8 @@ require_relative "../hidden_folders"
 require_relative "../long_path"
 require_relative "../mobile_extensions"
 require_relative "../native_build"
+require_relative "../native_build/cross_ruby"
+require_relative "../native_build/windows_tools"
 require_relative "../platform"
 require_relative "../runtime_contents"
 require_relative "../runtimes"
@@ -95,9 +97,12 @@ module Fledge
         AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(@env), project:, disk:, kept:)
       end
 
-      # What compiles the gems of +app+ for this computer.
-      def compiler(app, runtimes, work)
-        NativeBuild.new(platform: computer, runtimes:, work:, log: @err, env: @env,
+      # What compiles the gems of +app+ for +platform+ (default: this
+      # computer's).
+      def compiler(app, runtimes, work, platform: computer)
+        return cross_compiler(app, platform, runtimes, work) if platform != computer && platform.windows?
+
+        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env,
           hidden: (computer.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
       end
 
@@ -154,6 +159,16 @@ module Fledge
         folder do |work|
           MobileExtensions::SpacelessNames.open(host: computer) { |names| yield work, names }
         end
+      end
+
+      # What compiles the gems of +app+ for +platform+, which is another one
+      # than this computer's.
+      private def cross_compiler(app, platform, runtimes, work)
+        folder = File.join(work, "cross-#{platform}")
+        tools = NativeBuild::WindowsTools.new(platform:, computer:, runtimes:, work: folder, log: @err)
+        ruby = NativeBuild::CrossRuby.new(target: platform, computer:, tools:, runtimes:, work: folder, log: @err, env: @env,
+          logs: File.join(File.dirname(runtimes.cache), "logs"))
+        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, hidden: hidden(app, work).with(runtimes.cache), ruby:)
       end
 
       # This computer's folders, which no file it compiles for +app+ in

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - When a gem doesn't compile for iOS because it calls a function that iOS doesn't have, such as `system()`, fledge names the function and says what you can do ([A gem that calls what iOS doesn't have](docs/how-to/phones.md#a-gem-that-calls-what-ios-doesnt-have)).
+- Outfit's rubies 1.0.2, from 1.0.1.
 
 ## [0.34.0] - 2026-12-26
 

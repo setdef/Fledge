@@ -18,7 +18,7 @@ class RubySpec
   # The builder's archive at the commit that made the release is a pin
   # (outfit-build-tools in runtime/sources.yml), which the pin watch moves
   # with the release. Its code is under the AGPL, so none of it is copied
-  # here and none of it loads into this process: OutfitSet#lists runs
+  # here and none of it loads into this process: OutfitSet#may_fail runs
   # outfit_set_reader.rb on the archive's files in a separate Ruby process,
   # which loads the builder's code that reads its list and prints the list
   # as JSON.

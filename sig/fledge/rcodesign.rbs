@@ -27,6 +27,6 @@ module Fledge
     # the disk lacks.
     def call: (MacBundle bundle, ?unwritten: Hash[String, String]) -> void
 
-    private def sign: (*String arguments) -> String
+    private def sign: (*String arguments, ?from: String) -> String
   end
 end

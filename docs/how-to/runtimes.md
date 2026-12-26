@@ -67,6 +67,16 @@ Downloading fledge-kit-0.33.0-x86_64-linux.tar.gz from https://artifacts.example
 
 A mirror that lacks a file, or serves other bytes, fails the build. fledge never falls back to GitHub for either file when a mirror is set, so a build that passes got both from the mirror.
 
+## rcodesign, for a Mac app
+
+To seal a windowed Mac app [built on Linux or Windows](../reference/platforms.md#a-mac-app-built-on-linux-or-windows), fledge runs rcodesign, which it takes from the same places as a runtime's files, and checks against the SHA-256 it pins:
+
+- **In `FLEDGE_RUNTIME_DIR`,** when that is set, under the name its release gives it. A build that lacks it there names the file and the address to copy it from.
+- **In the cache,** in `fledge/runtimes/tools`. To fill it for an offline computer, build a windowed Mac app once on an online computer with the same system and processor, and copy the cache.
+- **On `FLEDGE_RUNTIME_MIRROR`,** as `MIRROR/vVERSION/NAME`, beside the runtime's files.
+
+A build that makes no windowed Mac app, or runs on a Mac, never looks for it.
+
 ## A runtime you built yourself
 
 A kit built from Fledge's source has a SHA-256 no release lists. `bundle exec rake runtime` writes it to `tmp/runtime`, with the archive of Outfit's it takes. Point `FLEDGE_RUNTIME_DIR` there, and tell fledge to use the kit unchecked:

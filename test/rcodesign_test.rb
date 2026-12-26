@@ -14,15 +14,16 @@ class RcodesignTest < Minitest::Test
   LINUX = Fledge::Platform.find("x86_64-linux")
 
   # Writes each run's arguments, folder, and RCODESIGN_ variables to
-  # runs.json in the folder it runs in, and, when it signs a bundle, the
+  # runs.json beside its configuration file, and, when it signs a bundle, the
   # list of the files it sealed, which here is none.
   STAND_IN = <<~'RUBY'
     require "fileutils"
     require "json"
-    runs = File.exist?("runs.json") ? JSON.parse(File.read("runs.json")) : []
     config = ARGV[ARGV.index("--config-file") + 1]
+    log = File.join(File.dirname(config), "runs.json")
+    runs = File.exist?(log) ? JSON.parse(File.read(log)) : []
     runs << { "arguments" => ARGV, "folder" => Dir.pwd, "variables" => ENV.keys.grep(/\ARCODESIGN_/i), "config" => File.read(config) }
-    File.write("runs.json", JSON.generate(runs))
+    File.write(log, JSON.generate(runs))
     if ARGV.last.end_with?(".app")
       signature = File.join(ARGV.last, "Contents", "_CodeSignature")
       FileUtils.mkdir_p(signature)
@@ -103,8 +104,9 @@ class RcodesignTest < Minitest::Test
     resources = File.join(contents, "_CodeSignature", "CodeResources")
     assert_includes File.binread(resources), "<key>MacOS/app</key>"
     identifier = %w[--binary-identifier com.example.HelloWindow]
-    lists = ["--info-plist-file", File.join(contents, "Info.plist"), "--code-resources-file", resources]
-    assert_equal [*identifier, *lists, File.join(contents, "MacOS", "Hello Window")], runs.last["arguments"].drop(5)
+    lists = %w[--info-plist-file Info.plist --code-resources-file _CodeSignature/CodeResources]
+    assert_equal [*identifier, *lists, "MacOS/Hello Window"], runs.last["arguments"].drop(5)
+    assert_equal contents, runs.last["folder"]
   end
 
   def test_an_archive_without_the_program_is_refused

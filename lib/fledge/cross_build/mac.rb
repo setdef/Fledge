@@ -6,16 +6,8 @@ require_relative "../signing"
 module Fledge
   class CrossBuild
     # A Mac app is built elsewhere only where no tool of Apple's takes part:
-    # a console app, with nothing to compile and no identity to sign with.
+    # with nothing to compile and no identity to sign with.
     class Mac < Target # :nodoc:
-      # A windowed Mac app is a bundle, which Apple's tools write and sign.
-      def app_problem(app)
-        return unless app.main.identity.windowed?
-
-        "fledge build can't build a windowed app for #{platform} on #{@host} yet, since it makes a Mac app's bundle with " \
-          "Apple's tools. Build it on #{computer}."
-      end
-
       # Why what +options+ asks of signing can't be done: Apple's codesign
       # and notary service's tool run on a Mac.
       def signing_problems(options)

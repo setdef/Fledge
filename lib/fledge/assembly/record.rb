@@ -25,6 +25,13 @@ module Fledge
         end
       end
 
+      # Where each symbolic link noted under +root+ leads, by its path
+      # relative to +root+.
+      def links(root)
+        under = "#{root.delete_prefix(@folder).delete_prefix('/')}/"
+        @entries.filter_map { |path, entry| [path.delete_prefix(under), entry.link] if entry.type == :symlink && path.start_with?(under) }.to_h
+      end
+
       # The entries noted, by their paths relative to the app's folder.
       def to_h
         @entries.dup

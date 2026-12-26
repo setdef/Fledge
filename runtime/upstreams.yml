@@ -441,6 +441,7 @@ watched:
     github: indygreg/apple-platform-rs
     tag: '\Aapple-codesign/(?<version>\d+\.\d+\.\d+)\z'
     names: [rcodesign]
+    named: [docs/contributors/design/signing.md]
   # The files SourceForge lists in the NSIS 3 folder, as an RSS feed.
   nsis:
     pins: [nsis]

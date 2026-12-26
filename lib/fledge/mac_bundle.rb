@@ -37,7 +37,7 @@ module Fledge
   # <tt>$0</tt>, <tt>__FILE__</tt>, and <tt>__dir__</tt> name the folder
   # Ruby's prefix is in. Then it writes <tt>Info.plist</tt> with the plist
   # gem and has the bundle signed ad hoc, which seals every file, by
-  # +codesign+, which comes with macOS.
+  # +codesign+ on a Mac, and elsewhere by rcodesign (Fledge::Rcodesign).
   #
   # Use it through Fledge::Assembly.
   #
@@ -287,8 +287,10 @@ module Fledge
     # told otherwise, or with +signing+'s identity
     # (Fledge::MacSigning#sign_bundle), which signs each of +helpers+, the
     # console programs already in #executables, first. Comes last: the
-    # signature seals everything else. Raises Fledge::Error when the
-    # signing fails.
+    # signature seals everything else. +unwritten+ is the links the bundle
+    # has that this computer's disk doesn't keep, as a Hash of where each
+    # leads by its path in <tt>Contents</tt>: they are left unwritten, and
+    # +seal+ lists them. Raises Fledge::Error when the signing fails.
     #
     # === Example
     #
@@ -301,17 +303,17 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def finish(launcher, helpers: [], signing: nil, seal: Codesign)
+    def finish(launcher, helpers: [], signing: nil, seal: Codesign, unwritten: {})
       macos = executables
       FileUtils.mkdir_p(macos)
-      links.each { |link| link.write_into(path) }
+      links.reject { |link| unwritten.key?(link.path.delete_prefix("Contents/")) }.each { |link| link.write_into(path) }
       FileUtils.mv(launcher, program)
       write_info_plist
       icon = @identity.icon
       FileUtils.cp(icon.file("icns"), File.join(resources, icon_file)) if icon
       return signing.sign_bundle(path, identifier:, helpers:) if signing
 
-      seal.call(self)
+      seal.call(self, unwritten:)
     end
 
     # Writes the keys as XML.

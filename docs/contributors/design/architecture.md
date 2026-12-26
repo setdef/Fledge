@@ -21,7 +21,7 @@ When two parts of the design pull apart, these settle it:
 | Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `license_expression.rb`, `app*`, `project_files*`, `ignored_files.rb`, `identity.rb`, `platform.rb`, `cross_build*`, `disk*`, `linux_floor.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
 | Gems | turns `Gemfile.lock` into the files an app's gems are, compiled for the runtime, and judges whether each compiled file can load | `bundle*`, `app_gems.rb`, `carried_versions.rb`, `gem_*`, `git_*`, `path_*`, `locked_gem.rb`, `compiled_gem.rb`, `native_build*`, `linkage*`, `binary*`, `shipped_libraries*`, `visual_c_runtime.rb` | [gems.md](gems.md) |
 | Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, packages, and archive | `assembly*`, `packages*`, `mac_bundle.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources*`, `installers.rb`, `dmg.rb`, `nsis*`, `app_image.rb`, `deb.rb`, `msix.rb`, `built_app.rb`, `archive*`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
-| Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb` | [signing.md](signing.md) |
+| Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb`, `mac_bundle/codesign.rb`, `rcodesign*`, `code_resources.rb` | [signing.md](signing.md) |
 | Runtimes | finds, downloads, and checks a runtime's two parts and joins them; builds runtimes from pinned inputs | `runtimes*`, `runtime_join*`, `file_lock.rb`, `runtime_contents.rb`, `download*`, `tasks/runtime_builder*`, `runtime/sources.yml`, `runtime/rubygems` | [runtimes.md](runtimes.md) |
 | Launcher | the C program a person runs, which starts Ruby on the app's program | `runtime/launcher` | [launcher.md](launcher.md) |
 | Phone projects | writes an Xcode or Gradle project, compiles gems' extensions for phones, and runs a program on a Simulator or emulator | `mobile_project*`, `mobile_extensions*`, `phone_run*`, `lib/fledge/templates` | [phone-projects.md](phone-projects.md) |
@@ -98,7 +98,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 
 ## What Fledge deliberately doesn't do
 
-- Compile for another desktop platform. `--target` builds a Windows, Linux, or Mac console app on another system from gems that need no compiler, and refuses a windowed Mac app off a Mac.
+- Compile for another desktop platform. `--target` builds a Windows, Linux, or Mac app on another system from gems that need no compiler.
 - Give an app's Ruby a module, method, bridge, or screen of Fledge's, on a desktop or a phone.
 - Make the app a single file that unpacks itself or mounts a file system to start (ADR 001). The app is a folder that runs as it is. An AppImage wraps that folder for people who want one file, and AppImage's runtime, not Fledge's launcher, mounts it.
 - Judge an app's gems by their licenses.

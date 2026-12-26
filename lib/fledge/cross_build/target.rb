@@ -32,11 +32,6 @@ module Fledge
         "an #{platform} computer"
       end
 
-      # Why +app+, a Fledge::App, can't be built on the host, or +nil+.
-      def app_problem(app)
-        nil
-      end
-
       # The disk the build reads the app's files from: a Windows computer's
       # keeps neither an executable bit nor a link, which the app has.
       def disk

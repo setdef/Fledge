@@ -25,6 +25,32 @@ Signing seals files, so it comes after everything that changes them, and before 
 
 Because every app's specifics are in `fledge.cfg`, the launcher compiles nothing of one app in (ADR 001): what signing seals is the runtime's launcher, renamed, with, on Windows, the version resources and icon `fledge build` wrote.
 
+## Sealing a Mac bundle ad hoc
+
+A windowed Mac app with no `--sign` is still signed: macOS runs a bundle only when its program's signature seals `Info.plist` and every other file, in `_CodeSignature/CodeResources`. `MacBundle` is given what seals it:
+
+| Piece | Role |
+| - | - |
+| `MacBundle::Codesign` | on a Mac, runs `codesign --force --sign -` on the bundle |
+| `Rcodesign` | elsewhere, fetches the pinned rcodesign (`rcodesign.yml`) through `Runtimes`, and runs `rcodesign sign --exclude=**` |
+| `CodeResources` | adds to rcodesign's list the links a Windows disk lacks |
+
+`--exclude=**` leaves every file inside the bundle as it is, as `codesign` does without `--deep`; without it, rcodesign signs each of them again. rcodesign also reads signing keys from configuration files and `RCODESIGN_` variables, so `Rcodesign` gives it an empty configuration file and clears the variables: a build away from a Mac signs ad hoc, and reads no key.
+
+rcodesign 0.29.0 wrote the same `CodeResources`, byte for byte, as `codesign` did for a windowed app of 3,000 files, and for one with nested bundles and links (macOS 27.2). It differs for a link in a `.lproj` folder, which `codesign` marks optional. The program's signature differs, and `codesign --verify --deep --strict` accepts it.
+
+A Windows disk keeps no link, and a bundle has them in `Contents/MacOS`, in the runtime, and wherever the project or a gem has one, each listed in `CodeResources`. So `Assembly` hands the seal the links the build recorded, `CodeResources` adds them, and rcodesign signs the program once more, with that list, since the signature holds its hash. The second signature gives the same bytes as the first would have.
+
+The second run takes its paths relative to the bundle's `Contents`, from that folder. rcodesign reads `SCOPE:VALUE` in `--info-plist-file` and `--code-resources-file`, so it takes a Windows drive's letter for the scope, signs without the file, and exits with 0: `codesign` then says that the bundle's code has no resources.
+
+Options that lost:
+
+- **A seal of Fledge's own,** with ruby-macho, which signs a file and writes no `CodeResources`: the list and its rules are Apple's format, and Fledge would carry them for good.
+- **Refusing a windowed Mac app away from a Mac,** which leaves a developer without a Mac unable to ship one.
+- **Publishing rcodesign with each release,** or in a runtime's kit: Fledge would distribute a program under the MPL-2.0 and the licenses of what it links, for a build on one kind of computer.
+- **Pinning it in `runtime/sources.yml`,** which every runtime's key reads, so that a move of rcodesign would build every runtime again. No runtime holds it, and the code that runs it is what CI tests it with, so the pin stands beside that code, in `lib/`.
+- **Making the links on Windows,** which fails for an account that may not make them. A junction, which every account can make, leads only to a folder, and the runtime has links to files.
+
 ## Retries
 
 Apple's timestamp service and `hdiutil` fail now and then for reasons outside the build. `MacSigning` retries `codesign` after 5, 10, 20, and 40 seconds when its output reports a timestamp failure, and nothing else. Every other failure fails the build at once, with the tool's words.

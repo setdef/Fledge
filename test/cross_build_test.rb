@@ -175,18 +175,20 @@ class CrossBuildTest < Minitest::Test
     refute_includes err, "installer"
   end
 
-  # A windowed Mac app is a bundle, which Apple's tools write and sign.
-  def test_a_windowed_mac_app_is_refused_on_linux_before_anything_is_downloaded
+  # A stand-in for the pinned rcodesign in the folder of runtimes, which
+  # the build takes as it takes a runtime: what it is asked to do is
+  # RcodesignTest's.
+  def test_a_windowed_mac_app_needs_rcodesign_on_another_computer
     root = pure_project
     File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n")
-    remove_runtimes
 
-    _, err, status = cross(root, "arm64-darwin")
+    %w[x86_64-linux x64-mingw-ucrt].each do |computer|
+      _, err, status = cross(root, "arm64-darwin", host: computer)
 
-    assert_equal 1, status
-    assert_equal "fledge build: fledge build can't build a windowed app for arm64-darwin on x86_64-linux yet, since it makes " \
-      "a Mac app's bundle with Apple's tools. Build it on an arm64-darwin computer.\n", err
-    assert_empty @server.requests
+      assert_equal 1, status, computer
+      assert_match(/FLEDGE_RUNTIME_DIR is .*, which has no apple-codesign-.*: copy it there from https:/, err, computer)
+      assert_empty Dir.glob("dist/*", base: @dir).grep_v("dist/CACHEDIR.TAG"), computer
+    end
   end
 
   def test_what_only_a_mac_can_do_is_refused_for_a_mac_app_built_on_linux

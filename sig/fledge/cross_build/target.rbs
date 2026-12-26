@@ -20,9 +20,6 @@ module Fledge
       # What a refusal calls a computer of the platform.
       def computer: () -> String
 
-      # Why +app+ can't be built on the host, or +nil+.
-      def app_problem: (App app) -> String?
-
       # The disk the build reads the app's files from.
       def disk: () -> Disk
 

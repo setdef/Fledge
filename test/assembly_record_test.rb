@@ -14,6 +14,14 @@ class AssemblyRecordTest < Minitest::Test
       record.to_h.map { |path, entry| [path, entry.path, entry.type, entry.mode, entry.content] }
   end
 
+  def test_the_links_under_a_folder_are_listed_by_their_paths_in_it
+    record = Fledge::Assembly::Record.new("/dist/App")
+    record.note("/dist/App", [Fledge::Entry.symlink("tool", "App.app/Contents/MacOS/tool")])
+    record.note("/dist/App/App.app/Contents", [Fledge::Entry.symlink("MacOS/lib", "../Resources/lib"), Fledge::Entry.file("Info.plist", "")])
+
+    assert_equal({ "MacOS/lib" => "../Resources/lib" }, record.links("/dist/App/App.app/Contents"))
+  end
+
   def test_what_it_hands_out_is_the_callers_to_change
     record = Fledge::Assembly::Record.new("/dist/App")
     record.note("/dist/App", [Fledge::Entry.directory("app")])

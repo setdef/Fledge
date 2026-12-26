@@ -28,6 +28,10 @@ module Fledge
     # platform, and for another, a Compiler that refuses.
     def compiler: (NativeBuild native) -> (NativeBuild | Compiler)
 
+    # What seals +app+'s bundle ad hoc: codesign on a Mac, and elsewhere
+    # rcodesign.
+    def seal: (App app, runtimes: Runtimes, work: String) -> MacBundle::_Seal
+
     # Whether the build writes the installers fledge.kdl's +installers+
     # asks for.
     def installers?: () -> bool

@@ -3,11 +3,14 @@
 require_relative "config"
 require_relative "error"
 require_relative "installers"
+require_relative "mac_bundle"
+require_relative "rcodesign"
 
 module Fledge
   # A build on one Fledge::Platform, +computer+, of an app for another or
   # the same, +target+. When they differ, the build does what copying files
-  # does and nothing that takes the target's tools: this class holds what
+  # does, seals a Mac app's bundle with rcodesign, and does nothing that
+  # takes the target's tools: this class holds what
   # differs, so that the rest of a build is given the target and never asks
   # which computer it is on. When they are the same, every answer is a
   # plain build's.
@@ -55,7 +58,7 @@ module Fledge
     def check(app, options, sign_command:)
       return unless cross?
 
-      problems = [system.app_problem(app), *option_problems(options, sign_command), *config_problems(app.config)].compact
+      problems = [*option_problems(options, sign_command), *config_problems(app.config)].compact
       begin
         yield
       rescue Error => e
@@ -68,6 +71,15 @@ module Fledge
     # the computer's platform, and for another, a Compiler that refuses.
     def compiler(native)
       cross? ? Compiler.new(system) : native
+    end
+
+    # What seals +app+'s bundle ad hoc, for an app that has one: codesign
+    # on a Mac, and elsewhere the Fledge::Rcodesign it fetches through
+    # +runtimes+ into +work+. Raises Fledge::Error when that can't be had.
+    def seal(app, runtimes:, work:)
+      return MacBundle::Codesign unless computer.os != "darwin" && target.os == "darwin" && app.main.identity.windowed?
+
+      Rcodesign.fetch(computer, runtimes:, work:)
     end
 
     # Whether the build writes the installers fledge.kdl's +installers+

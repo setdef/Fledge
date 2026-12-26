@@ -36,7 +36,7 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 
 ## Build for another platform
 
-Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, one of the four Linux platforms of [the desktops](#desktops), or, for an app whose programs are all console programs, `arm64-darwin`. On Windows, `--sign` and `--sign-command` sign a Windows app for either processor. For Windows on x64:
+Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, one of the four Linux platforms of [the desktops](#desktops), or `arm64-darwin`. On Windows, `--sign` and `--sign-command` sign a Windows app for either processor. For Windows on x64:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -51,13 +51,17 @@ $ fledge build --target x64-mingw-ucrt
 
 The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
 
-The build can't write an installer here (a setup program, an MSIX package, a `.deb`, or an AppImage), and says which ones it left out. To get those, build on a computer of the app's platform.
+The build can't write an installer here (a setup program, an MSIX package, a `.deb`, an AppImage, or a disk image), and says which ones it left out. To get those, build on a computer of the app's platform.
+
+<a id="a-mac-app-built-on-linux-or-windows"></a>
+
+A windowed Mac app is a bundle that macOS opens only when it is sealed: signed with a list of the hash of each of its files. On Linux or Windows, fledge seals it ad hoc with [rcodesign](https://github.com/indygreg/apple-platform-rs), and neither runs nor needs any of Apple's software. The first such build downloads rcodesign from its project's release, about 11 MB, saying what it downloads and from where, checks its SHA-256, and keeps it in the cache. A computer that can't reach GitHub takes it from [the folder or mirror that holds its runtimes](../how-to/runtimes.md#rcodesign-for-a-mac-app). rcodesign has no build for ARM64 Windows, where fledge runs the x64 one, which Windows 11 emulates.
 
 A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. The build stops, before it compiles anything, when a gem has an extension to compile. It also stops for each of these:
 
 - `--from` and `--notarize`;
 - `--sign` and `--sign-command`, unless a Windows computer builds a Windows app;
-- for a Mac app, a windowed program, and macOS `libraries` in `accept-additional-license-obligations`;
+- for a Mac app, macOS `libraries` in `accept-additional-license-obligations`;
 - `FLEDGE_SIGN_COMMAND`, unless a Windows computer builds a Windows app: unset it to build an unsigned app;
 - [`packages`](fledge-kdl.md#packages), when a Windows computer builds a macOS or Linux app;
 - [`build-tools`](fledge-kdl.md#build-tools);
@@ -66,7 +70,7 @@ A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the 
 The app holds the same files, by path, bytes, and mode, as one built on its own platform, but for these:
 
 - Your `Gemfile` and gemspecs are evaluated on the computer that builds. A condition such as `Gem.win_platform?` in one of them answers for that computer. Use Bundler's `platforms:` for a gem only one system needs, which `fledge build` judges by the app's platform.
-- A Mac app built on Linux or Windows can't be signed with your identity or notarized there.
+- A Mac app built on Linux or Windows is signed ad hoc, and can't be signed with your identity or notarized there. In a windowed one, rcodesign writes the signature of the program in `Contents/MacOS`, so that file's bytes differ from those `codesign` writes on a Mac. `_CodeSignature/CodeResources` differs too when a symbolic link of yours is in a `.lproj` folder, which `codesign` marks as one the app can lack.
 - A Windows computer keeps neither executable files nor, for most accounts, symbolic links. In a macOS or Linux app it builds, a file of your project, or of a git or path gem, is executable or a link when git records it so, and a file git doesn't track is neither. To mark a script executable, run `git update-index --chmod=+x FILE`. Hand people the archive, which holds the links and the executable files: the folder on Windows lacks them.
 - Your project's files ship as your checkout has them, line endings included.
 - A Mac's disk usually can't keep two files whose names differ only by case, which a Linux app can hold.

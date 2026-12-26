@@ -154,8 +154,11 @@ module Fledge
     #         them (Fledge::AppGems#needs).
     # [fledge] The Fledge an app that sets +build-tools+ gets
     #          (Fledge::Assembly::FledgeTool).
+    # [seal] What signs a Mac bundle ad hoc when +signing+ is +nil+
+    #        (Fledge::MacBundle#finish).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: true, disk: Disk.new
+      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: true, disk: Disk.new,
+      seal: MacBundle::Codesign
     )
       @app = app
       @bundler = bundler
@@ -165,6 +168,7 @@ module Fledge
       @timestamped = timestamped
       @installers = installers
       @disk = disk
+      @seal = seal
       @platform = platform
       @runtime = runtime
       @out = out
@@ -568,7 +572,8 @@ module Fledge
       helpers = helpers.map { |program| place_launcher(runtime, program, into: macos) }
       note_launcher(macos, main.name, runtime, LAUNCHER)
       @record.note(bundle.path, bundle.links)
-      bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)
+      unwritten = @disk.keeps_links? ? {} : @record.links(File.join(bundle.path, "Contents")) # : Hash[String, String]
+      bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing, seal: @seal, unwritten:)
       helpers.each do |helper|
         name = File.basename(helper)
         add(folder, Entry.symlink(name, File.join(File.basename(bundle.path), "Contents", "MacOS", name)))

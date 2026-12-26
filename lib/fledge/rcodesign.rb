@@ -10,8 +10,8 @@ module Fledge
   # Seals a Mac app's bundle ad hoc on a computer that isn't a Mac, with
   # rcodesign (indygreg/apple-platform-rs), the one class that knows that
   # program. It is pinned in PINS, fetched only by a build that needs it,
-  # and run from the build's work folder, so that nothing of it goes into
-  # an app.
+  # and unpacked in the build's work folder, so that nothing of it goes
+  # into an app.
   #
   # rcodesign reads signing keys from configuration files and from
   # variables of the environment, so it is given an empty file in place of
@@ -72,17 +72,20 @@ module Fledge
       contents = File.join(bundle.path, "Contents")
       resources = File.join(contents, "_CodeSignature", "CodeResources")
       File.binwrite(resources, CodeResources.with_links(File.binread(resources), unwritten))
-      sign("--binary-identifier", bundle.identifier, "--info-plist-file", File.join(contents, "Info.plist"),
-        "--code-resources-file", resources, bundle.program)
+      # Paths from Contents: rcodesign reads what stands before a colon in
+      # these options' values, such as a Windows drive's letter, as the
+      # file the value is for, and signs without it.
+      sign("--binary-identifier", bundle.identifier, "--info-plist-file", "Info.plist",
+        "--code-resources-file", "_CodeSignature/CodeResources", bundle.program.delete_prefix("#{contents}/"), from: contents)
     end
 
     # Runs <tt>rcodesign sign</tt> with +arguments+, and with no time stamp,
     # which only a certificate's signature takes and Apple's server gives.
-    private def sign(*)
+    private def sign(*, from: @work)
       config = File.join(@work, "rcodesign.toml")
       File.write(config, "")
       cleared = @env.keys.grep(VARIABLES).to_h { |name| [name, nil] } # : Hash[String, String?]
-      Command.run(@program, "sign", "--config-file", config, "--timestamp-url", "none", *, env: cleared, chdir: @work, install: INSTALL)
+      Command.run(@program, "sign", "--config-file", config, "--timestamp-url", "none", *, env: cleared, chdir: from, install: INSTALL)
     end
   end
 end

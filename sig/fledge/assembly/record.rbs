@@ -8,6 +8,8 @@ module Fledge
 
       def note: (String root, Array[Entry] entries) -> void
 
+      def links: (String root) -> Hash[String, String]
+
       def to_h: () -> Hash[String, Entry]
     end
   end

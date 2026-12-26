@@ -513,7 +513,7 @@ The build says on standard error which value it took from the profile in place o
 
 ### Info.plist keys
 
-macOS reads much of what it allows an app from the app's `Info.plist`, which fledge writes in the bundle of a windowed app. The `info-plist` file adds keys to it. It is a property list in XML: a dictionary of [keys](https://developer.apple.com/documentation/bundleresources/information-property-list), each with any value a property list holds. An app that uses the microphone takes this one:
+macOS reads much of what it allows an app from the app's `Info.plist`, which fledge writes in the bundle of a windowed app. The `info-plist` file adds keys to it. It is a property list in XML: a dictionary of [keys](https://developer.apple.com/documentation/bundleresources/information-property-list), each with any value a property list holds. An app that uses the microphone takes this one, as [Record sound in a Mac app](../how-to/microphone.md) does:
 
 <!-- SPDX-SnippetBegin -->
 <!--

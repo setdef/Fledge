@@ -11,6 +11,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 - [Make a windowed app](windowed-app.md): make an app that opens windows, with an identifier, an icon, and installers for each desktop.
 - [Open files and folders](file-associations.md): let people open your app's documents from their file manager, and read their paths in `ARGV`.
 - [Ship several programs in one app](several-programs.md): put a windowed app and its command line, or a game and its server, in one folder.
+- [Record sound in a Mac app](microphone.md): ask macOS for the microphone, with an entitlement and a key of `Info.plist`.
 
 ## Gems
 

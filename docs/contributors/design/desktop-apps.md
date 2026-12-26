@@ -131,13 +131,19 @@ Options that lost:
 
 Every computer writes a setup program (`CrossBuild::ANYWHERE`). A setup program is NSIS's stub, which runs on Windows, with the script and the files that makensis compiled and packed. The stubs, plug-ins, headers, and Modern UI come from NSIS's release for Windows, in the Windows runtime, on every computer. Only `makensis` has to run where the app is built, and NSIS releases it for Windows alone. `Makensis` fetches the one that Fledge builds for the computer ([Runtimes](runtimes.md#makensis-for-macos-and-linux)) before the build writes the app, and hands `Nsis` its path.
 
-With the same files at the same times, every makensis writes the same bytes, so what installs from Windows' build installs from the others. CI holds them to that ([Project tools](project-tools.md#setup-programs)). One order differs: a file name with a character past U+FFFF, such as an emoji, sorts before U+FF21 on Windows and after it elsewhere, so an app with both gets other bytes, and installs the same files.
+From the same files, every makensis writes the same bytes, so what installs from Windows' build installs from the others. CI holds them to that ([Project tools](project-tools.md#setup-programs)). One order differs: a file name with a character past U+FFFF, such as an emoji, sorts before U+FF21 on Windows and after it elsewhere, so an app with both gets other bytes, and installs the same files.
+
+The script has makensis leave file times out of the setup program (`SetDateSave off`). makensis would otherwise record when the build wrote each file, and it doesn't read `SOURCE_DATE_EPOCH`. An installed file is therefore dated when the setup program installs it. A `.deb` and an MSIX package record the build's one time because their formats have a time for each file.
+
+Options that lost:
+
+- **Dating each file by the build's one time before makensis reads it,** as a `.deb` and an MSIX package are dated. Every version's files would be dated October 26, 1985 unless `SOURCE_DATE_EPOCH` is set, so a program that compares a file's size and time, to back it up or to reuse what it cached, would take a changed file of the same size for the old one. It also takes a second copy of the app's folder, or changes the times in the folder the developer gets.
+- **Dating them only when `SOURCE_DATE_EPOCH` is set.** It takes that copy too, for a setup program that has the same bytes without it.
 
 Traps:
 
 - **makensis crashes in the C locale** on a file name outside ASCII, so `Nsis` runs it with `LC_CTYPE=C.UTF-8` and no `LC_ALL`.
 - **A path that makensis opens is quoted otherwise than a string it compiles.** It reads `$$` as one dollar sign in a string, and as two in a path (`Quoting#host_file`).
-- **A setup program holds each file's time,** the sidebar's and the plug-ins' among them, so `Nsis` keeps the times of the runtime's files and gives the sidebar a fixed one.
 
 ### A library the app ships, in a `.deb`
 

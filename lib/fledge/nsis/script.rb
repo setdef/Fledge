@@ -142,6 +142,9 @@ module Fledge
           "Unicode true",
           "ManifestDPIAware true",
           "SetCompressor #{@compressor}",
+          # A file's time is when a build wrote it, so makensis leaves it
+          # out, and each installed file is dated as it is written.
+          "SetDateSave off",
           "RequestExecutionLevel user",
           "",
           "!include MUI2.nsh",

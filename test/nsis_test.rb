@@ -485,23 +485,13 @@ class NsisTest < Minitest::Test
       prog_ids(identifier: "ab.cd", file_associations: [entry("A", "one")])
   end
 
-  # Writes, in place of a setup program, the time of each file it would
-  # hold that is not the app's: the bitmap, and NSIS's plug-in.
-  TIMES = <<~RUBY
-    held = [File.join(File.dirname(ARGV.last), "sidebar.bmp"), File.join(ENV["NSISDIR"], "System.dll")]
-    File.write(File.binread(ARGV.last)[/^OutFile "(.+?)"/, 1].force_encoding("UTF-8"), held.map { |path| File.mtime(path).to_i }.join(" "))
-  RUBY
+  # makensis keeps each file's time unless the script says otherwise, and a
+  # build writes the app's files anew, so the same app would give other bytes
+  # with each build.
+  def test_a_setup_program_holds_no_file_time
+    lines = script.lines(chomp: true)
 
-  # A setup program holds the time of each file it takes, so one that took
-  # a file the build had just written would have other bytes each time.
-  def test_a_setup_program_holds_no_time_of_the_build
-    tools = File.join(@dist, "tools")
-    StandInProgram.write(File.join(tools, "nsis/Bin/makensis.exe"), TIMES)
-    plugin = File.join(tools, "nsis/System.dll")
-    File.write(plugin, "MZ")
-    File.utime(Time.at(1_700_000_000), Time.at(1_700_000_000), plugin)
-
-    assert_equal "#{Time.utc(2026).to_i} 1700000000", File.read(setup_program.write(tools))
+    assert_operator lines.index("SetDateSave off"), :<, lines.index { |line| line.start_with?("  File ") }
   end
 
   def test_a_runtime_without_nsis_is_refused

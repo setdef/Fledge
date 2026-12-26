@@ -35,6 +35,19 @@
 
 Rejected: a step of the check that runs `bundle install` frozen, or compares the file with what `bundle lock --print` writes. Both would run after setup had rewritten it.
 
+### Tool downloads
+
+The settings for a server that fails are under `[settings]` in `mise.toml`, with their reasons. They are in that file because every mise that installs from it reads them: a contributor's, a workflow's, and the ones `.github/scripts/alpine-checks.sh` and `glibc-app.sh` start in a container.
+
+mise installs usage from a signed [packslip](https://mise.jdx.dev/dev-tools/packslip-resources.html), and fetches its completion scripts and CLI spec with it. No job reads them, and mise has no setting that leaves them out. One that it can't fetch is a warning, not a failed install.
+
+Rejected:
+
+- **`MISE_HTTP_RETRIES` in each workflow.** Every workflow and container script would repeat it, and a contributor's mise would keep three retries.
+- **A cache of the installed tools.** It holds only what an earlier run downloaded, so a moved pin downloads as before.
+- **A longer `http_timeout`.** Each try would wait longer on a connection that sends nothing, where the next try opens another.
+- **mise's aqua backend for usage,** which fetches the archive alone. It checks the archive against the digest GitHub reports for it, where the packslip is signed by usage's release workflow.
+
 ### Which unit tests the check runs
 
 The check ends in under a minute, setup included, so it runs only the unit tests that the change calls for (`chosen_tests.rb`): the unit test files changed, then the ones named for a changed file, then those that list the repository's files, then those that require a changed file, or mention its path or that of a Ruby file that requires it, and for a file of `lib/` those that name its constant.

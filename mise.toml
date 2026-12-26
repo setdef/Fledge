@@ -11,15 +11,30 @@
 # trust, or at a key it does not know.
 min_version = "2026.11.10"
 
+# http_retries is how often mise tries a failed request again, waiting
+# about 0.2, 1, 4, and then 15 seconds, give or take half. Three, mise's
+# default, wait about 5 seconds in all, which was too little in trunk's
+# runs 51228681837 and 51884646610. A server that stays down fails a
+# download in under a minute, and one that accepts and then says nothing
+# in about five, at http_timeout's 30 seconds a try. mise names the tool
+# and the failure.
+#
+# skills.fetch is whether mise also fetches the agent skill a tool's
+# release declares, as usage's does, from raw.githubusercontent.com. No
+# job reads one, and mise fails the tool's install without it.
+#
 # fetch_remote_versions_timeout is how long mise waits to list a tool's
 # versions, 20 seconds unless set, and it ends an install of Ruby with
 # "timed out after 20.00s" when the list is slow: mise-versions.jdx.dev
 # took 80 seconds to resolve Rust in the macOS job of
-# ci.yml run 45791643212, whose Ruby install then failed at 20. The
-# download is limited by http_download_timeout (30 minutes), and a
-# job's timeout-minutes bounds the whole.
+# ci.yml run 45791643212, whose Ruby install then failed at 20. mise
+# retries a lookup too, so a wait much past 80 seconds would outlast a
+# job. The download is limited by http_download_timeout (30 minutes),
+# and a job's timeout-minutes bounds the whole.
 [settings]
-fetch_remote_versions_timeout = "5m"
+http_retries = 6
+skills.fetch = false
+fetch_remote_versions_timeout = "2m"
 
 # Setup installs the gems Gemfile.lock locks. mise run installs the tools
 # this file pins before it runs a task, so bin/setup is mise run setup.

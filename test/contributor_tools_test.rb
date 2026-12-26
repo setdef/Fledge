@@ -184,6 +184,20 @@ class ContributorToolsTest < Minitest::Test
     refute_includes android_toml, "http:cmake"
   end
 
+  # mise's own three retries end within seconds of a server's first
+  # failure, too soon for a burst of them (issue 589).
+  def test_mise_retries_a_download_past_a_burst_of_failures
+    assert_match(/^http_retries = 6$/, settings)
+  end
+
+  # No job reads a tool's agent skill, and mise fails the tool's install
+  # when it can't fetch one.
+  def test_mise_fetches_no_agent_skill
+    assert_match(/^skills\.fetch = false$/, settings)
+  end
+
+  private def settings = mise_toml[/^\[settings\]\n.*?(?=^\[)/m]
+
   # mise.toml's min_version names the oldest mise that reads it, the one
   # whose mise install and mise exec trust it on a computer that has
   # never run mise in this folder. Every mise CI pins satisfies it, or

@@ -1473,7 +1473,7 @@ class PinMoveTest < Minitest::Test
   def test_the_fetch_hashes_a_download_without_keeping_it
     server = LoopbackServer.new("/file" => [200, {}, "bytes of a release"])
 
-    assert_equal Digest::SHA256.hexdigest("bytes of a release"), PinWatch::Fetch.new(timeout: 5).sha256(server.url("/file"))
+    assert_equal Digest::SHA256.hexdigest("bytes of a release"), PinWatch::Fetch.new.sha256(server.url("/file"))
   ensure
     server&.stop
   end

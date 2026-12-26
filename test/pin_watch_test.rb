@@ -372,7 +372,7 @@ class PinWatchTest < Minitest::Test
 
   def test_the_fetch_follows_a_redirect_and_refuses_a_failure
     server = LoopbackServer.new("/moved" => [302, { "Location" => "/here" }, ""], "/here" => [200, {}, "listing"], "/gone" => [404, {}, "no"])
-    fetch = PinWatch::Fetch.new(timeout: 5)
+    fetch = PinWatch::Fetch.new
 
     assert_equal "listing", fetch.call(server.url("/moved"))
     error = assert_raises(PinWatch::Error) { fetch.call(server.url("/gone")) }
@@ -383,7 +383,7 @@ class PinWatchTest < Minitest::Test
 
   def test_the_fetch_posts_json_and_refuses_a_failure
     server = LoopbackServer.new("/query" => [200, {}, '{"vulns":[]}'], "/wrong" => [400, {}, "no"])
-    fetch = PinWatch::Fetch.new(timeout: 5)
+    fetch = PinWatch::Fetch.new
 
     assert_equal '{"vulns":[]}', fetch.post(server.url("/query"), '{"version":"1.4"}')
     assert_equal ["POST /query"], server.calls
@@ -402,7 +402,7 @@ class PinWatchTest < Minitest::Test
       "/list?after=a" => page.("[2]", ["/list?after=b", "next"], ["/list", "prev"]),
       "/list?after=b" => page.("[3]", ["/list?after=a", "prev"]),
       "/loop" => page.("[]", ["/loop", "next"]))
-    fetch = PinWatch::Fetch.new(timeout: 5)
+    fetch = PinWatch::Fetch.new
 
     assert_equal ["[1]", "[2]", "[3]"], fetch.pages(server.url("/list"))
     error = assert_raises(PinWatch::Error) { fetch.pages(server.url("/loop")) }
@@ -418,8 +418,8 @@ class PinWatchTest < Minitest::Test
   def test_the_fetch_says_when_a_rate_limit_is_spent
     spent = { "x-ratelimit-remaining" => "0", "x-ratelimit-reset" => "1795368308" }
     server = LoopbackServer.new("/spent" => [403, spent, "{}"], "/slow" => [429, spent, "{}"], "/denied" => [403, {}, "no"])
-    anonymous = PinWatch::Fetch.new(timeout: 5)
-    with_token = PinWatch::Fetch.new(token: "t", timeout: 5)
+    anonymous = PinWatch::Fetch.new
+    with_token = PinWatch::Fetch.new(token: "t")
 
     error = assert_raises(PinWatch::Error) { anonymous.call(server.url("/spent")) }
     assert_equal "#{server.url('/spent')} answered 403: its rate limit for this caller is spent until 2026-11-22T17:25:08Z, " \
@@ -651,7 +651,7 @@ end,
   def test_the_fetch_dates_a_file_by_a_head_request_for_its_last_modified
     server = LoopbackServer.new("/moved" => [302, { "Location" => "/file" }, ""], "/file" => [200, { "Last-Modified" => "Mon, 02 Nov 2026 10:00:00 GMT" }, "bytes"],
       "/bare" => [200, {}, "bytes"], "/gone" => [404, {}, "no"])
-    fetch = PinWatch::Fetch.new(timeout: 5)
+    fetch = PinWatch::Fetch.new
 
     assert_equal "Mon, 02 Nov 2026 10:00:00 GMT", fetch.last_modified(server.url("/moved"))
     assert_equal ["HEAD /moved", "HEAD /file"], server.calls

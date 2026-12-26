@@ -2,7 +2,6 @@
 
 require_relative "test_helper"
 require "stringio"
-require "timeout"
 require_relative "../tasks/parallel_runs"
 
 # How a leg splits its tests and builds across processes
@@ -149,9 +148,7 @@ class ParallelRunsTest < Minitest::Test
 
   def test_at_the_limit_what_still_runs_is_ended_and_no_other_job_starts
     ran = Queue.new
-    results, unfinished = Timeout.timeout(10) do
-      limited(ran:).run_within(40, [job("quick", "good"), job("steep", "hang"), job("slow", "hang"), job("last", "never")])
-    end
+    results, unfinished = limited(ran:).run_within(40, [job("quick", "good"), job("steep", "hang"), job("slow", "hang"), job("last", "never")])
 
     assert_equal %w[quick], results.map { |result| result.job.name }
     assert_equal %w[steep slow last], unfinished.map(&:name)

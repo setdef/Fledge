@@ -92,7 +92,7 @@ class IOSFrameworksScriptTest < Minitest::Test
     started = started_by { run_script }
 
     assert_equal %w[md5], started.uniq - %w[awk cat cut ditto mkdir rm tr mv xargs]
-    assert_operator started.count("md5"), :<=, 4
+    assert_operator started.count("md5"), :<=, 6
   end
 
   def test_a_library_whose_bytes_changed_has_its_framework_alone_made_again
@@ -227,6 +227,66 @@ class IOSFrameworksScriptTest < Minitest::Test
     refute_predicate status, :success?, out
   end
 
+  # Xcode signs the app again when its signature is gone, and knows of
+  # nothing this phase writes, so the phase removes the signature whenever
+  # what it put in the app differs from the last time.
+  def test_the_first_build_removes_the_apps_signature
+    assert removes_signature?({ "TARGET_TEMP_DIR" => File.join(@dir, "another") }) { nil }
+  end
+
+  def test_an_unchanged_build_keeps_the_apps_signature
+    refute removes_signature? { nil }
+  end
+
+  CHANGES = {
+    "a file's bytes changed" => -> (test) { test.write_app("main.rb", "puts 2\n") },
+    "a file was added" => -> (test) { test.write_app("added.rb", "") },
+    "a file was deleted" => -> (test) { test.delete_app("main.rb") },
+    "a file's mode changed" => -> (test) { test.chmod_app("main.rb", 0o755) },
+    "a link changed" => -> (test) { test.write_links("app/current\t../other.rb\n") },
+    "a library's bytes changed" => -> (test) { test.change_library("fledgelib.SDL3") },
+    "a gem's library left" => -> (test) { test.list_gem_libraries("fledgelib.SDL3\t\n") },
+  }.freeze
+
+  CHANGES.each do |name, change|
+    define_method("test_a_build_after_#{name.tr(' ', '_').delete("'")}_removes_the_apps_signature") do
+      assert removes_signature? { change.call(self) }
+    end
+  end
+
+  # A build that stops between the removal and the note of what the app
+  # holds removes the signature again, and so does one whose note is gone.
+  def test_a_build_with_no_note_of_the_last_one_removes_the_apps_signature
+    assert removes_signature? { File.delete(File.join(@dir, "temp", "fledge-app.md5")) }
+  end
+
+  def write_app(path, content) = File.write(File.join(@project, "fledge", path), content)
+
+  def delete_app(path) = File.delete(File.join(@project, "fledge", path))
+
+  def chmod_app(path, mode) = File.chmod(mode, File.join(@project, "fledge", path))
+
+  def write_links(lines) = File.write(File.join(@project, "fledge.symlinks"), lines)
+
+  def change_library(name) = dylib(File.join(@project, "Libraries", SLICE, name), "int changed(void) { return 2; }")
+
+  def list_gem_libraries(lines) = File.write(File.join(@project, "Libraries", SLICE, "fledge.links"), lines)
+
+  # Whether a build after another, the block run between the two and +env+
+  # beside the second's environment, removes the signature Xcode left on
+  # the app.
+  private def removes_signature?(env = {})
+    out, status = run_script
+    assert_predicate status, :success?, out
+    signature = File.join(@app, "_CodeSignature")
+    FileUtils.mkdir_p(signature)
+    File.write(File.join(signature, "CodeResources"), "a seal\n")
+    yield
+    out, status = run_script(env)
+    assert_predicate status, :success?, out
+    !File.exist?(signature)
+  end
+
   # The names of the programs the block's build started by name, of those
   # that make, sign, link, or digest a file, noted by stand-ins first on
   # its PATH.
@@ -282,6 +342,7 @@ class IOSFrameworksScriptTest < Minitest::Test
       "PLATFORM_NAME" => "iphonesimulator",
       "TARGET_BUILD_DIR" => File.dirname(@app),
       "UNLOCALIZED_RESOURCES_FOLDER_PATH" => File.basename(@app),
+      "WRAPPER_NAME" => File.basename(@app),
       "FRAMEWORKS_FOLDER_PATH" => "#{File.basename(@app)}/Frameworks",
       "TARGET_TEMP_DIR" => File.join(@dir, "temp"),
       "PRODUCT_BUNDLE_IDENTIFIER" => "com.example.App",

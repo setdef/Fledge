@@ -145,6 +145,14 @@ The options weighed:
 - **The script inline in the project file:** no test or lint could read it apart from the project, and `fledge-spec.yml` would repeat it.
 - **An XCFramework of each library, written into the project,** as the runtime's extensions once were: the project then needs `install_name_tool` and `xcodebuild` to write, and an index of each XCFramework that only Xcode makes.
 
+The build phase also has to get the app signed again after a change, which Xcode doesn't do for what a script writes (#601). The options weighed, against a valid signature after every build that signs, a build stopped partway included, and no signature made again in an unchanged build:
+
+- **A digest of what the phase put in the app, and the app's `_CodeSignature` removed when it differs,** chosen: an unchanged build pays for the digest alone, and no file changes that Xcode doesn't write anyway.
+- **The app's `Info.plist` touched** when the digest differs: Xcode signs, and also writes `Info.plist` again.
+- **The signature removed in every build:** every unchanged build would sign the app again, 5 to 7 seconds for 3,200 files on a busy Mac.
+- **`fledge/` declared as the phase's output,** which is how Xcode learns what a script writes: Xcode 27.3 then signed in every build, since the phase writes the folder again each time. The project file also can't name the frameworks, which the lists decide while Xcode builds.
+- **The phase signing the app:** it would sign before Xcode's later phases, without the entitlements Xcode gives.
+
 A library the app links as well as embeds, so that its host can call it, is linked by the path of its file in `Libraries/$(FLEDGE_SLICE)/`, an entry of `OTHER_LDFLAGS`: its install name is its framework's, so the app loads the framework the build phase makes of it, and Xcode needs to know nothing of the framework when it links. The options weighed:
 
 - **The library's path among the linker's flags,** chosen: a build setting is all a project needs, with or without XcodeGen, and the build phase makes this framework as it makes every other.

@@ -13,7 +13,8 @@
 #   copy Fledge's fledge/ folder over Ruby's, to make the gems' libraries'
 #   frameworks from a second list, to give each library its framework's
 #   install name, to make again only the frameworks whose inputs changed,
-#   and to remove those an earlier build made of libraries since gone.
+#   to remove those an earlier build made of libraries since gone, and to
+#   have Xcode sign the app again when what the phase put in it changed.
 set -eu
 ruby="$PROJECT_DIR/OutfittedRuby.xcframework/$FLEDGE_SLICE"
 gems="$PROJECT_DIR/Libraries/$FLEDGE_SLICE"
@@ -33,6 +34,8 @@ made="$TARGET_TEMP_DIR/fledge-frameworks.txt"
 stamps="$TARGET_TEMP_DIR/fledge-stamps.txt"
 # The links of the lists, as a tree to copy over the app's fledge/ folder.
 links="$TARGET_TEMP_DIR/fledge-links"
+# The digest of all that the phase put in the app the last time.
+put="$TARGET_TEMP_DIR/fledge-app.md5"
 # Each framework and its library, and each link.
 wanted="$TARGET_TEMP_DIR/fledge-wanted.txt"
 linked="$TARGET_TEMP_DIR/fledge-linked.txt"
@@ -201,4 +204,23 @@ if [ ! -d "$links" ] || [ "$key" != "$(cat "$links.key" 2>/dev/null)" ]; then
   printf '%s\n' "$key" > "$links.key"
 fi
 ditto "$links" "$root"
+
+# Xcode signs the app again only when a file it follows changed, such as
+# Info.plist, and it follows none that this phase writes. It does sign an app
+# that has no signature, so when what the phase put in the app differs from
+# the last time, the phase removes the signature: before it writes the
+# digest, so that a build stopped between the two removes it again. The
+# digest is of every entry's type, mode, and link target, every file's
+# bytes, and the stamps of the frameworks.
+(cd "$root" && find . -print0) > "$put.files"
+(cd "$root" && xargs -0 stat -f '%p %N %Y' < "$put.files") > "$put.list"
+(cd "$root" && find . -type f -print0) > "$put.files"
+(cd "$root" && xargs -0 md5 -r < "$put.files") >> "$put.list"
+cat "$stamps" >> "$put.list"
+LC_ALL=C sort -o "$put.list" "$put.list"
+now="$(md5 -q "$put.list")"
+if [ "$now" != "$(cat "$put" 2>/dev/null)" ]; then
+  rm -rf "${TARGET_BUILD_DIR:?}/${WRAPPER_NAME:?}/_CodeSignature"
+  printf '%s\n' "$now" > "$put"
+fi
 # SPDX-SnippetEnd

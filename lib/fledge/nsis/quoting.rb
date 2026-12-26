@@ -14,6 +14,14 @@ module Fledge
       private def quote(text)
         "\"#{nsis(text)}\""
       end
+
+      # The path +path+ of a file on the computer that builds, which
+      # makensis opens as it compiles, in double quotes. It expands no
+      # variable there, so a dollar sign stands for itself, and two would be
+      # two.
+      private def host_file(path)
+        "\"#{Nsis.host_path(path).gsub('"', '$\\"')}\""
+      end
     end
   end
 end

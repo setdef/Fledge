@@ -59,6 +59,11 @@ module Fledge
   # SPDX-SnippetEnd
   #++
   class Nsis
+    # The time of the bitmap that Nsis.sidebar_bitmap draws. A setup program
+    # holds the time of each file it takes, so one app's setup program would
+    # otherwise have other bytes with each build.
+    DRAWN = Time.utc(2026)
+
     # The registry key, under HKCU, whose subkeys list installed apps.
     UNINSTALL_KEY = 'Software\Microsoft\Windows\CurrentVersion\Uninstall'
 
@@ -258,12 +263,13 @@ module Fledge
       work = Dir.mktmpdir("fledge-nsis")
       begin
         copy = File.join(work, "nsis")
-        FileUtils.cp_r(nsis, copy)
+        FileUtils.cp_r(nsis, copy, preserve: true)
         script_path = File.join(work, "setup.nsi")
         license = @license && File.join(work, "license.txt")
         File.binwrite(license, Nsis.license_text(@license.to_s)) if license
         sidebar = File.join(work, "sidebar.bmp")
         File.binwrite(sidebar, Nsis.sidebar_bitmap)
+        File.utime(DRAWN, DRAWN, sidebar)
         File.binwrite(script_path, "\uFEFF#{script(icon: @identity.icon&.file('ico'), license:, sidebar:)}")
         compile(script_path, copy)
       ensure

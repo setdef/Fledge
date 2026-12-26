@@ -1,5 +1,6 @@
 module Fledge
   class Nsis
+    DRAWN: Time
     UNINSTALL_KEY: String
     UNINSTALLER: String
     COMPRESSOR: String

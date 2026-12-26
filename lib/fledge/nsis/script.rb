@@ -87,7 +87,7 @@ module Fledge
           "  ExecWait '\"$INSTDIR\\#{UNINSTALLER}\" /S _?=$INSTDIR'",
           "  Delete \"$INSTDIR\\#{UNINSTALLER}\"",
           "  SetOutPath $INSTDIR",
-          "  File /r #{quote(Nsis.host_path(File.join(@folder, '*')))}",
+          "  File /r #{host_file(File.join(@folder, '*'))}",
           "  WriteUninstaller \"$INSTDIR\\#{UNINSTALLER}\"",
           "  CreateShortcut \"$SMPROGRAMS\\#{nsis(@identity.name)}.lnk\" \"$INSTDIR\\#{nsis(program)}\"",
           "  !insertmacro FledgeSetAppUserModelId \"$SMPROGRAMS\\#{nsis(@identity.name)}.lnk\"",
@@ -151,7 +151,7 @@ module Fledge
           "!include Win\\Propkey.nsh",
           "",
           "Name #{quote(@identity.name)}",
-          "OutFile #{quote(Nsis.host_path(@to))}",
+          "OutFile #{host_file(@to)}",
           *finalize,
           "InstallDir \"$LOCALAPPDATA\\Programs\\#{nsis(@identity.name)}\"",
           "BrandingText #{quote(@identity.copyright || @identity.name)}",
@@ -165,8 +165,8 @@ module Fledge
         ]
         lines << "VIAddVersionKey CompanyName #{quote(@identity.publisher.to_s)}" if @identity.publisher
         lines << "VIAddVersionKey LegalCopyright #{quote(@identity.copyright.to_s)}" if @identity.copyright
-        lines.push("!define MUI_ICON #{quote(Nsis.host_path(icon))}", "!define MUI_UNICON #{quote(Nsis.host_path(icon))}") if icon
-        lines << "!define MUI_WELCOMEFINISHPAGE_BITMAP #{quote(Nsis.host_path(sidebar))}" if sidebar
+        lines.push("!define MUI_ICON #{host_file(icon)}", "!define MUI_UNICON #{host_file(icon)}") if icon
+        lines << "!define MUI_WELCOMEFINISHPAGE_BITMAP #{host_file(sidebar)}" if sidebar
         lines + ["", *aumid_macro, ""]
       end
 
@@ -207,7 +207,7 @@ module Fledge
       # installer.nsi shows it; then the folder, the files, and the last
       # page. A silent install (/S) shows none of them.
       private def pages(license)
-        first = license ? ["!insertmacro MUI_PAGE_LICENSE #{quote(Nsis.host_path(license))}"] : [] # : Array[String]
+        first = license ? ["!insertmacro MUI_PAGE_LICENSE #{host_file(license)}"] : [] # : Array[String]
         [
           *first,
           "!insertmacro MUI_PAGE_DIRECTORY",

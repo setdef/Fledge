@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/stand_in_program"
 
 # Fledge::Nsis: the script it writes. test/integration/makensis_test.rb
 # has the Windows runtime's makensis compile one, and installed.yml installs
@@ -32,6 +33,25 @@ class NsisTest < Minitest::Test
   end
 
   def script(**) = setup_program(**).script(icon: nil)
+
+  # makensis opens these as it compiles, and expands no variable in them,
+  # so a dollar sign that was doubled would name another file.
+  def test_the_paths_of_this_computers_files_keep_a_dollar_sign_as_it_is
+    dist = File.join(@dist, "a$b")
+    FileUtils.mkdir_p(File.join(dist, "app"))
+    text = Fledge::Nsis.new(identity:, folder: File.join(dist, "app"), platform: Fledge::Platform.new("x64-mingw-ucrt"), to: File.join(dist, "setup.exe"))
+      .script(icon: File.join(dist, "icon.ico"), license: File.join(dist, "license.txt"), sidebar: File.join(dist, "sidebar.bmp"))
+
+    held = {
+"  File /r" => "app/*",
+"OutFile" => "setup.exe",
+"!define MUI_ICON" => "icon.ico",
+"!define MUI_UNICON" => "icon.ico",
+"!define MUI_WELCOMEFINISHPAGE_BITMAP" => "sidebar.bmp",
+"!insertmacro MUI_PAGE_LICENSE" => "license.txt",
+}
+    held.each { |command, file| assert_includes text.lines(chomp: true), "#{command} \"#{Fledge::Nsis.host_path(File.join(dist, file))}\"" }
+  end
 
   def test_a_build_on_an_opt_in_runtime_compresses_with_lzma
     text = Fledge::Nsis.new(identity:, folder: @folder, platform: Fledge::Platform.new("x64-mingw-ucrt"), to: "#{@folder}-setup.exe",
@@ -412,6 +432,25 @@ class NsisTest < Minitest::Test
     end
     refute_equal prog_ids(identifier: "a-b.c-d", file_associations: [entry("A", "one")]),
       prog_ids(identifier: "ab.cd", file_associations: [entry("A", "one")])
+  end
+
+  # Writes, in place of a setup program, the time of each file it would
+  # hold that is not the app's: the bitmap, and NSIS's plug-in.
+  TIMES = <<~RUBY
+    held = [File.join(File.dirname(ARGV.last), "sidebar.bmp"), File.join(ENV["NSISDIR"], "System.dll")]
+    File.write(File.binread(ARGV.last)[/^OutFile "(.+?)"/, 1].force_encoding("UTF-8"), held.map { |path| File.mtime(path).to_i }.join(" "))
+  RUBY
+
+  # A setup program holds the time of each file it takes, so one that took
+  # a file the build had just written would have other bytes each time.
+  def test_a_setup_program_holds_no_time_of_the_build
+    tools = File.join(@dist, "tools")
+    StandInProgram.write(File.join(tools, "nsis/Bin/makensis.exe"), TIMES)
+    plugin = File.join(tools, "nsis/System.dll")
+    File.write(plugin, "MZ")
+    File.utime(Time.at(1_700_000_000), Time.at(1_700_000_000), plugin)
+
+    assert_equal "#{Time.utc(2026).to_i} 1700000000", File.read(setup_program.write(tools))
   end
 
   def test_a_runtime_without_nsis_is_refused

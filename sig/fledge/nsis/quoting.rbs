@@ -4,6 +4,8 @@ module Fledge
       private def nsis: (String text) -> String
 
       private def quote: (String text) -> String
+
+      private def host_file: (String path) -> String
     end
   end
 end

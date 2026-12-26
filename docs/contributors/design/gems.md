@@ -91,6 +91,8 @@ That is the runtime's (`Platform::MACOS_MINIMUM`), or the newer one the project'
 - **The version as an argument of each of those parts.** Each would take it beside the platform, and a part that was missed would hold the app to the runtime's macOS with no sign of it.
 - **Each part reading `Config`.** `NativeBuild` and `Floors` know nothing of a project, and the phones' builds share them.
 
+A `Platform` equals any other of its name, whatever macOS an app needs, since the build compares platforms to learn whether it is for this computer. Two apps whose macOS may differ are told apart by `macos_minimum`, as `BuiltApp` does.
+
 `NativeBuild.compiled` judges what a build compiled, a kept gem's files among them, and `AppGems` the files a gem came with and the libraries `Linkage` took from its folder, so that each problem can say what the developer can do about a file of that kind. It judges the files in the system's format for its processor, as `Linkage` does, since no other loads there. The project's compiled files outside a gem aren't judged, since a program may open one only where it can load.
 
 `Platform#macos_required` is the newer version alone, `nil` otherwise, so that what a build writes for an app that says nothing, `fledge.cfg` and a kept gem's origin, is what it wrote before.

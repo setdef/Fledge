@@ -46,6 +46,23 @@ module Fledge
       super
     end
 
+    # Whether +other+ is the platform of the same name, whichever macOS an
+    # app needs on either (#needing_macos).
+    def ==(other)
+      case other
+      when Platform then name == other.name
+      else false
+      end
+    end
+
+    # As #==, so that a platform finds itself in a Hash.
+    alias_method :eql?, :==
+
+    # The same for every platform that is #== to this one.
+    def hash
+      name.hash
+    end
+
     # The names of the platforms Fledge has runtimes for, in the order
     # it lists them.
     NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].freeze

@@ -18,6 +18,15 @@ module Fledge
 
     def initialize: (name: String, ?macos_required: String?) -> void
 
+    # Whether +other+ is the platform of the same name. A build is for this
+    # computer when their platforms are equal, and the macOS an app needs
+    # doesn't change that; compare #macos_minimum to tell two apps apart.
+    def ==: (top other) -> bool
+
+    def eql?: (top other) -> bool
+
+    def hash: () -> Integer
+
     def needing_macos: (String? version) -> Platform
 
     def self.names: () -> Array[String]

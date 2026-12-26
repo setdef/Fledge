@@ -170,10 +170,23 @@ class PlatformTest < Minitest::Test
 
     assert_equal ["27.2", "27.2", "arm64-darwin"], [needing.macos_minimum, needing.macos_required, needing.to_s]
     [mac.needing_macos(nil), mac.needing_macos(Fledge::Platform::MACOS_MINIMUM), mac.needing_macos("15.0")].each do |same|
-      assert_equal mac, same
+      assert_nil same.macos_required
     end
     linux = Fledge::Platform.find("x86_64-linux")
-    assert_equal linux, linux.needing_macos("27.0")
+    assert_nil linux.needing_macos("27.0").macos_required
     assert_equal %w[27.0 27.0.1 27.0], %w[27.0.0 27.0.1 27.0].map { |version| mac.needing_macos(version).macos_minimum }
+  end
+
+  # Whether a build is for this computer is asked by comparing platforms,
+  # and the macOS an app needs doesn't change the answer.
+  def test_a_platform_is_the_one_of_its_name_whatever_macos_an_app_needs
+    mac = Fledge::Platform.find("arm64-darwin")
+    needing = mac.needing_macos("27.0")
+
+    assert_equal mac, needing
+    assert_operator mac, :eql?, needing
+    assert_equal 1, { mac => 1 }[needing]
+    refute_equal mac, Fledge::Platform.find("aarch64-linux")
+    refute_equal mac, "arm64-darwin"
   end
 end

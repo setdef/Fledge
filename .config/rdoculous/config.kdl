@@ -1,0 +1,33 @@
+// The settings of Fledge's documentation site at
+// https://fledge.setdef.com/docs/, and of its copy at
+// https://setdef.github.io/Fledge/. RDoculous builds both. This file, as
+// trunk has it, applies to every version.
+name "Fledge"
+theme "folio"
+
+// A reader arrives at the newest release's README, not at a list of versions.
+// Before the first release with pages, trunk's are at the root.
+root "latest"
+versions "minor"
+// Links in the documents of 0.34.0 and older releases lead nowhere, and a
+// release can't change.
+oldest-version "0.34.1"
+
+canonical-root "https://fledge.setdef.com/docs/"
+
+// AGENTS.md and CLAUDE.md are instructions for AI agents, and README.rdoc
+// repeats the README. Fledge ships as an app, so nobody who uses it calls its
+// Ruby.
+exclude "AGENTS.md" "CLAUDE.md" "README.rdoc" "lib" "sig"
+
+// Hidden rather than excluded, because pages link to them, and a link to an
+// excluded page fails the build.
+hide "CONTRIBUTING.md" "docs/contributors"
+
+// Folders sort by name, which would put the explanations first.
+call "docs/**/README.md" "Overview"
+section "Where to start" path="docs/*.md"
+section "How-to guides" path="docs/how-to/**"
+section "Reference" path="docs/reference/**"
+section "Explanation" path="docs/explanation/**"
+section "The project"

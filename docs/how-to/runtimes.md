@@ -145,6 +145,8 @@ On a Mac, that task also writes [makensis](#makensis-for-a-windows-app) for the 
 
 fledge says on standard error, each time, that it used a kit unchecked. It still checks Outfit's archive against the kit. A Fledge whose version has no release downloads no kit, and builds only from a folder.
 
+<a id="when-the-release-no-longer-has-the-runtime"></a>
+
 ## When a release no longer has a file
 
 A release, of Fledge's or of Outfit's, may have to be withdrawn, or a file in it. When GitHub answers 404, 410, or 451 (the status for a file withheld for legal reasons) for a file your Fledge needs, the build fails and tells you to upgrade:

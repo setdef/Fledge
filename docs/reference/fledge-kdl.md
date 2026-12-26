@@ -597,6 +597,8 @@ The node takes no value: fledge refuses one, as it refuses a property it doesn't
 
 Set `allow-unsigned=#false` for a package you sign after the build, or that the Microsoft Store signs, so that its publisher stays exactly `publisher`. A package that `fledge build --sign` or `--sign-command` signs never carries the attribute. A `dependency` of the name fledge would write for the Visual C++ runtime replaces fledge's.
 
+<a id="copyleft-runtimes"></a>
+
 ## accept-additional-license-obligations
 
 One node holds every choice that adds to what you owe. Of what fledge puts in an app, whatever is under a license that [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) don't let every app hold is there only because your project chose it here, and you answer for it: read its license, and comply with it. The node takes its choices in braces. None implies another, and a project writes only the ones it accepts:

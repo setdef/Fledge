@@ -61,7 +61,6 @@ It warns when a gem's compiled file needs a newer glibc than the runtime's, sinc
 - **Hide your code.** The app holds your project's Ruby files as they are; anyone can read them.
 - **Make one file.** An app is a folder, packed as an archive; a windowed app gets installers too, and a project that opts in gets an AppImage, one file that runs the app.
 - **Update an app.** A new version is a new build; how people get it is up to you or your installer's platform.
-- **Build for other platforms.** See [Each platform's app is built on that platform](#each-platforms-app-is-built-on-that-platform).
 - **Publish to a store.** For the Microsoft Store, Fledge builds an MSIX package, which you submit. For an iPhone or Android app, it writes the Xcode or Gradle project, which you build, sign, and submit. It builds nothing for the Mac App Store.
 
 ## Where Fledge comes from

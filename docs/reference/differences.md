@@ -24,7 +24,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [The gemspec](#the-gemspec) | the project's gemspec is the evaluated one, and none of its code runs | apps with a gemspec |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
 | [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
-| [Ruby built from source on Windows](#ruby-built-from-source-on-windows) | `RubyInstaller` is not defined, nor `Integer::GMP_VERSION` without GMP, and `require "openssl"` sets `SSL_CERT_FILE` | Windows |
+| [Ruby built from source on Windows](#ruby-built-from-source-on-windows) | `RubyInstaller` is not defined, nor `RubyVM::ZJIT`, nor `Integer::GMP_VERSION` without GMP, and `require "openssl"` sets `SSL_CERT_FILE` | Windows |
 | [The AppUserModelID](#the-appusermodelid) | the process has the app's identifier as its AppUserModelID | Windows |
 | [Documents opened on macOS](#documents-opened-on-macos) | `ARGV` ends with the documents the app was opened with | macOS, windowed apps that open files |
 | [On both phones](#on-both-phones) | another `RUBY_PLATFORM`, `$stdout` writing each line as printed, and more | iOS, Android |
@@ -174,10 +174,11 @@ What to do: carry in the app every DLL your program loads, and load one with Fid
 On Windows, the app's Ruby is built from Ruby's source with MinGW, not RubyInstaller's build:
 
 - `RubyInstaller` and `Win32::DllDirectory` are not defined.
+- The app has YJIT, off until your program turns it on, and no ZJIT: `RubyVM::ZJIT` isn't defined, and `RbConfig::CONFIG["ZJIT_SUPPORT"]` is `"no"`.
 - Ruby does Integer arithmetic without GMP, so `Integer::GMP_VERSION` is not defined, except in an app whose project chooses [`opt-in-components`](fledge-kdl.md#opt-in-components), whose Ruby uses GMP.
 - After `require "openssl"`, `ENV["SSL_CERT_FILE"]` holds the path of the certificates the runtime contains, unless `SSL_CERT_FILE` or `SSL_CERT_DIR` is set. Every program your app starts afterwards receives it.
 
-What to do: check for `RubyInstaller` with `defined?` before you call it. `fledge build` compiles your gems' extensions against the app's Ruby.
+What to do: check for `RubyInstaller` with `defined?` before you call it. Turn on YJIT with `RubyVM::YJIT.enable`. Where the same code turns on ZJIT on another platform, write `RubyVM::ZJIT.enable if defined?(RubyVM::ZJIT)`. `fledge build` compiles your gems' extensions against the app's Ruby.
 
 ### The AppUserModelID
 

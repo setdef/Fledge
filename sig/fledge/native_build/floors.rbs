@@ -1,7 +1,7 @@
 module Fledge
   class NativeBuild
     module Floors
-      def self.problems: (locked_gem gem, Array[Entry] entries, Platform platform) -> Array[String]
+      def self.problems: (locked_gem gem, Array[Entry] entries, Platform platform, ?came_with: bool) -> Array[String]
 
       def self.warnings: (locked_gem gem, Array[Entry] entries, Platform platform, floor: LinuxFloor?, ?precompiled: bool) -> Array[String]
 
@@ -10,6 +10,10 @@ module Fledge
       private def self.glibc_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, bool precompiled) -> Array[String]
 
       private def self.libstdcxx_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, bool precompiled) -> Array[String]
+
+      private def self.compiled_macos_advice: (String floor) -> String
+
+      private def self.came_with_macos_advice: (String floor) -> String
 
       private def self.compiled_advice: (LinuxFloor floor) -> String
 

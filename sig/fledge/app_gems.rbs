@@ -80,6 +80,8 @@ module Fledge
 
     private def warnings_for: (locked_gem gem, package package, Platform platform) -> Array[String]
 
+    private def macos_problems: (locked_gem gem, package package, Platform platform) -> Array[String]
+
     private def shipped: (Hash[String, String] files) -> Hash[String, String]
 
     private def removed_from: (Hash[String, String] files) -> Hash[String, Array[String]]

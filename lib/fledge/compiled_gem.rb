@@ -185,6 +185,24 @@ module Fledge
       with_built(package.contents, @built)
     end
 
+    # Of the files the gem came with, and +others+ of its folder, by path,
+    # those that its build did not write.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   compiled.came_with({}).keys.grep(/\.bundle\z/) # => []
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def came_with(others)
+      package.gem_files.merge(others).except(*@built.map(&:path))
+    end
+
     # What the linkage check reads: the package's own (its #gem_files),
     # with what of the build's files Ruby may load (those in the gem's
     # require paths, and its shared libraries: NativeBuild::BuiltFiles.loaded)

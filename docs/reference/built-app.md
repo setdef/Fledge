@@ -83,6 +83,8 @@ These ship though git ignores them:
 - each program, the `Gemfile`, and its lockfile, which many projects ignore;
 - for a gem inside the project, what fledge compiled of it, and the libraries in its folder that its compiled files load.
 
+A compiled file of the project's that no gem holds, such as a `.dylib` your program opens with Fiddle, ships as you have it. fledge doesn't read what it needs, since a program may open such a file only on a computer that can load it, so you answer for it: in a Mac app, for the macOS it runs on. A gem inside the project is a gem, and its compiled files are checked as any gem's are.
+
 A build says on standard error what it left out because git ignores it, and what it shipped, unasked, because the app can't run without it. It prints nothing about them when there are none. It lists a folder by its name alone, the files nearest the project's top first, and after ten names only how many more there are; `git status --ignored` lists them all.
 
 <!-- SPDX-SnippetBegin -->

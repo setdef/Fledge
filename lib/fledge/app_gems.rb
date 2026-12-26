@@ -480,13 +480,24 @@ module Fledge
         problems = linkage.problems(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files),
           compiled: package.is_a?(CompiledGem))
         @libraries[gem] = linkage.libraries(gem.to_s)
-        refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *problems])
+        refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *macos_problems(gem, package, platform), *problems])
       end
       redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32)
       @visual_c_entries = redistributable.entries(runtime.bin_dir)
       @shipped_dlls = redistributable.sources
       @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
       [*found, *linkage.unused, *redistributable.problems]
+    end
+
+    # The problems of the files that +gem+ came with, and of the libraries
+    # of its folder that the app carries (#beside), that need a newer macOS
+    # than the app's. What its build compiled is judged as it was compiled
+    # (NativeBuild.compiled), so it is not judged here again.
+    private def macos_problems(gem, package, platform)
+      found = beside(package)
+      taken = @libraries.fetch(gem, []).to_h { |path| [path, found.fetch(path).call] }
+      files = package.is_a?(CompiledGem) ? package.came_with(taken) : package.gem_files.merge(taken)
+      NativeBuild::Floors.problems(gem, files.map { |path, content| Entry.file(path, content) }, platform, came_with: true)
     end
 
     # +files+ (bytes by path) as the app ships them: with the run paths of

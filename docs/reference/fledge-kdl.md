@@ -442,6 +442,8 @@ macos {
 | - | - | - |
 | `minimum-version` | the oldest macOS the app runs on, quoted, such as `"27.0"` or `"27.0.1"`: 26.0, the oldest Fledge's runtime runs on, or newer | `"26.0"` |
 
+`fledge build` holds to the app's macOS every compiled file of its gems that the app could load on a Mac, whether fledge compiled it, the gem came with it, or `vendor/fledge` keeps it, and every library it puts in the app. A compiled file of the project's that no gem holds is yours to check ([The project's files](built-app.md#the-projects-files)).
+
 Write `minimum-version` when a gem, or a library the app ships, needs a newer macOS than Fledge's runtime does. It holds for every program of the project, since they share one set of gems. With it:
 
 - `fledge build` and `fledge vendor` compile gems for that version, and take a compiled file that needs up to it. A compiled gem that `vendor/fledge` keeps for another version isn't used: the build says so, and compiles it again on a Mac.

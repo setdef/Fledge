@@ -200,6 +200,55 @@ class GemAppBuildTest < Minitest::Test
     assert_empty Dir.glob(File.join(@dir, "dist", "*"))
   end
 
+  # A file that came compiled is held to the app's macOS as one the build
+  # compiled is, since the app promises that macOS. A file for another
+  # system never loads in the app.
+  def test_a_mac_apps_precompiled_gem_that_needs_a_newer_macos_than_the_app_is_refused
+    newer = FakeGem.build(@gems, "newer", "1.0.0", platform: "arm64-darwin", files: {
+      "lib/newer.bundle" => Binaries.macho(minos: "27.0"),
+      "lib/older.bundle" => Binaries.macho(minos: "15.0"),
+      "lib/linux.so" => Binaries.elf(needed: ["libc.so.6"]),
+      "lib/newer.rb" => "# newer\n",
+    })
+    root = project(dependencies: { "newer" => ">= 0" }, locked: [newer], platforms: %w[arm64-darwin])
+
+    out, err, status = build(root, host: "arm64-darwin-23")
+
+    assert_equal [1, ""], [status, out], err
+    assert_equal [
+      "fledge build: MyApp can't ship for arm64-darwin:",
+      "fledge build:   newer 1.0.0 (arm64-darwin)'s lib/newer.bundle needs macOS 27.0, and the app for arm64-darwin runs on macOS 26.0 and later. " \
+        "To have the app need macOS 27.0, write macos { minimum-version \"27.0\" } in fledge.kdl. Otherwise, since the gem came with this " \
+        "file, use a version of the gem whose file runs on macOS 26.0, or, for a gem published compiled, have Bundler compile it from its " \
+        "source, with force_ruby_platform: true on its line in the Gemfile.",
+    ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
+
+    File.write(File.join(root, "fledge.kdl"), "macos { minimum-version \"27.0\" }\n", mode: "a")
+    _, err, status = build(root, host: "arm64-darwin-23")
+
+    assert_equal 0, status, err
+  end
+
+  # A library that a gem's folder holds beside its gemspec's files, which a
+  # compiled file of the gem loads, ships with the app, so it is held to the
+  # app's macOS too.
+  def test_a_mac_apps_library_in_a_gems_folder_that_needs_a_newer_macos_than_the_app_is_refused
+    root = path_gem_project("raylib")
+    gem_folder = File.join(@dir, "raylib")
+    FileUtils.mkdir_p([File.join(gem_folder, "vendor"), File.join(gem_folder, "lib")])
+    File.binwrite(File.join(gem_folder, "vendor", "raylib.bundle"),
+      Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @loader_path/libraylib.600.dylib]))
+    File.binwrite(File.join(gem_folder, "vendor", "libraylib.600.dylib"), Binaries.macho(minos: "27.0"))
+    File.write(File.join(gem_folder, "lib", "raylib.rb"), "")
+    File.write(File.join(gem_folder, "raylib.gemspec"),
+      "Gem::Specification.new { |s| s.name = 'raylib'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = ['lib/raylib.rb', 'vendor/raylib.bundle'] }\n")
+
+    _, err, status = build(root, host: "arm64-darwin-23")
+
+    assert_equal 1, status, err
+    assert_includes err, "raylib 1.0's vendor/libraylib.600.dylib needs macOS 27.0, and the app for arm64-darwin runs on macOS 26.0 and later."
+  end
+
   # A Mac gem's bundle that a Rakefile or cargo linked can list the run
   # paths of its builder's computer, and @executable_path, which leads
   # from whichever program loads it. The app ships the bundle with only

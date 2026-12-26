@@ -97,7 +97,9 @@ module Fledge
       private def unpack(platform, name)
         folder = File.join(@work, name)
         FileUtils.rm_rf(folder)
-        Archive.unpack(@runtimes.archive(platform), into: folder)
+        archive = @runtimes.archive(platform)
+        # Of the runtimes, a Windows one alone holds no link.
+        (@platform.windows? && !platform.windows?) ? Archive.unpack_without_links(archive, into: folder) : Archive.unpack(archive, into: folder)
         platform.runtime_ruby(File.join(folder, Dir.children(folder).first.to_s))
       end
 

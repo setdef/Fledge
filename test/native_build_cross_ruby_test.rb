@@ -25,9 +25,14 @@ class NativeBuildCrossRubyTest < Minitest::Test
     @dir = File.realpath(Dir.mktmpdir)
     @computer = Fledge::Platform.local
     @target = Fledge::Platform.find(@computer.windows? ? "x86_64-linux" : "x64-mingw-ucrt")
-    files = { @computer => "computer", @target => "target" }.to_h { |platform, name| [platform.name, runtime(platform, name)] }
     @work = File.join(@dir, "work")
-    @ruby = Fledge::NativeBuild::CrossRuby.new(target: @target, computer: @computer, tools: StandInTools.new, logs: File.join(@dir, "logs"),
+    @ruby = cross_ruby
+  end
+
+  # What compiles on @computer for @target, whose runtime holds +links+.
+  def cross_ruby(links: nil)
+    files = { @computer => ["computer", nil], @target => ["target", links] }.to_h { |platform, (name, known)| [platform.name, runtime(platform, name, known)] }
+    Fledge::NativeBuild::CrossRuby.new(target: @target, computer: @computer, tools: StandInTools.new, logs: File.join(@dir, "logs"),
       runtimes: StandInRuntimes.new(files), work: @work, log: StringIO.new, env: developers)
   end
 
@@ -44,7 +49,7 @@ class NativeBuildCrossRubyTest < Minitest::Test
 
   # The archive of a runtime whose rbconfig.rb is this Ruby's, for
   # +platform+.
-  def runtime(platform, name)
+  def runtime(platform, name, links)
     top = File.join(@dir, name, "fledge-runtime")
     prefix = prefix(platform, top)
     StandInProgram.write(File.join(prefix, "bin", platform.executable("ruby")), "$0 = ARGV.shift\nload $0\n") if platform == @computer
@@ -58,7 +63,7 @@ class NativeBuildCrossRubyTest < Minitest::Test
         def self.expand(value, _config = CONFIG) = value
       end
     RUBY
-    Fledge::Archive.pack(top, to: File.join(@dir, "#{name}.tar.gz"))
+    Fledge::Archive.pack(top, to: File.join(@dir, "#{name}.tar.gz"), known: links)
   end
 
   def prefix(platform, top)
@@ -101,6 +106,21 @@ class NativeBuildCrossRubyTest < Minitest::Test
     env, = @ruby.run([], source: ANSWER)
 
     assert_equal "315619200", env.fetch("SOURCE_DATE_EPOCH")
+  end
+
+  # A Linux runtime's libruby.so is a link, which the linker reads, and a
+  # Windows account may not make one.
+  def test_a_windows_computer_unpacks_a_linux_runtime_with_a_copy_in_the_place_of_each_link
+    @computer = Fledge::Platform.find("x64-mingw-ucrt")
+    @target = Fledge::Platform.find("x86_64-linux")
+    lib = File.join(@dir, "target", "fledge-runtime", "lib")
+    FileUtils.mkdir_p(lib)
+    File.write(File.join(lib, "libruby.so.4.1"), "ruby")
+    link = { "lib/libruby.so" => Fledge::Entry.symlink("lib/libruby.so", "libruby.so.4.1") }
+
+    cross_ruby(links: link).run([], source: ANSWER)
+
+    assert_equal ["file", "ruby"], [File.ftype(File.join(targets, "lib", "libruby.so")), File.read(File.join(targets, "lib", "libruby.so"))]
   end
 
   # Compiles a gem whose extconf.rb prints 30 lines, looks for a library

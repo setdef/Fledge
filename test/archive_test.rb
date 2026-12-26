@@ -28,6 +28,23 @@ class ArchiveTest < Minitest::Test
     end
   end
 
+  # A Linux runtime's libruby.so is a link, which the linker reads on Windows
+  # too. One link may lead to another, and one to nothing that is there.
+  def test_an_archive_unpacks_with_a_copy_in_the_place_of_each_link
+    Dir.mktmpdir do |dir|
+      folder = File.join(dir, "runtime")
+      FileUtils.mkdir_p(File.join(folder, "lib"))
+      File.binwrite(File.join(folder, "lib", "libruby.so.4.1.0"), "ruby")
+      links = { "lib/libruby.so" => "libruby.so.4.1", "lib/libruby.so.4.1" => "libruby.so.4.1.0", "lib/absent" => "nowhere" }.to_h { |path, link| [path, Fledge::Entry.symlink(path, link)] }
+      archive = Fledge::Archive.pack(folder, to: File.join(dir, "runtime.tar.gz"), known: links)
+
+      into = File.join(Fledge::Archive.unpack_without_links(archive, into: File.join(dir, "out")), "runtime", "lib")
+
+      assert_equal %w[libruby.so libruby.so.4.1 libruby.so.4.1.0], Dir.children(into).sort
+      Dir.children(into).each { |name| assert_equal ["file", "ruby"], [File.ftype(File.join(into, name)), File.binread(File.join(into, name))] }
+    end
+  end
+
   # A runtime's launchers and tools alone, which is what fledge build
   # --from on Windows needs of one.
   def test_only_the_paths_asked_for_are_unpacked_with_what_they_hold

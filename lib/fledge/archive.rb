@@ -113,6 +113,34 @@ module Fledge
       into
     end
 
+    # Unpacks the <tt>.tar.gz</tt> +archive+ into the folder +into+ as .unpack
+    # does, with a copy of the file it leads to in the place of each symbolic
+    # link, for a compiler on Windows, where an account may not make links. A
+    # link that leads to no file is left out.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Archive.unpack_without_links("fledge-runtime-0.0.1-x86_64-linux.tar.gz", into: "C:/tmp/runtime")
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.unpack_without_links(archive, into:)
+      links = Headers.read(archive).select { |entry| entry.type == :symlink }.to_h { |entry| [entry.path, File.join(File.dirname(entry.path), entry.link)] }
+      unpack(archive, into:, except: links.keys)
+      links.each_key do |path|
+        target = path
+        links.size.times { target = links.fetch(target, target) }
+        found = File.join(into, target)
+        FileUtils.cp(found, File.join(into, path)) if File.file?(found)
+      end
+      into
+    end
+
     # The path of every entry in +archive+, as tar lists them, a folder's
     # with a slash at its end, one per line as tar prints them (with
     # Windows' line endings on Windows).

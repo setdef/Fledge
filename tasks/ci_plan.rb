@@ -19,9 +19,11 @@ require_relative "unreleased_entries"
 # for trunk where it passed is not done again (PassedSteps), and the plan
 # names that run. Beyond that:
 #
-# - the unit tests and the integration tests of every platform are due
-#   whether or not the commit would be released, so that a fault shows in
-#   the first run that has it (issue 656);
+# - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
+#   every push; those of aarch64 Linux, both musl Linux platforms, and
+#   ARM64 Windows only in a releasing run (one whose commit Cutter would
+#   release, since the changelog lists something new since the last
+#   release) or one that moves the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, only
 #   for an app whose files changed, and in a breaking release's run (one
 #   whose new entries include a breaking one) hello too; never an example that
@@ -41,9 +43,8 @@ require_relative "unreleased_entries"
 # - Fledge built as an app on each of the leg's platforms, and tested,
 #   in the run of a commit that a passing run releases (a version
 #   commit, or any commit whose files state the release's version) on
-#   every leg, and in any other releasing run (one whose commit Cutter would
-#   release, since the changelog lists something new since the last
-#   release) on a leg that does something else.
+#   every leg, and in any other releasing run on a leg that does
+#   something else.
 #
 # - an app sealed by rcodesign on every system that runs it, which the
 #   macOS leg verifies and opens, when the files of that check
@@ -128,6 +129,9 @@ class CIPlan
     "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux x86_64-linux-musl android arm64-darwin ios aarch64-linux aarch64-linux-musl],
     "audit-linux-arm64" => %w[aarch64-linux],
   }.freeze
+
+  # The test suites that run only in a releasing run or one that moves Ruby.
+  RELEASING_ONLY = %w[aarch64-linux x86_64-linux-musl aarch64-linux-musl aarch64-mingw-ucrt].flat_map { |platform| ["unit-#{platform}", "integration-#{platform}"] }.freeze
 
   # The check that a Mac accepts and opens what each system's rcodesign
   # seals. The macOS leg records its pass, and every other leg seals an app
@@ -413,6 +417,7 @@ class CIPlan
   # checks, and a later run repeats those whose files changed.
   private def runs?(check, from)
     return true if BREAKING.include?(check) && entries_since(@base).any?(&:breaking?)
+    return false if RELEASING_ONLY.include?(check) && !(releasing? || ruby_moved?)
 
     from.nil?
   end

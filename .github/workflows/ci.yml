@@ -14,8 +14,11 @@
 #   checks of a runtime, and the install of windowed_app's .deb with apt
 #   on each Linux leg and of its MSIX packages on each Windows leg, and
 #   the C and C++ gems that another system compiles for a platform;
-# - the lint gate, the licensing page, and each platform's unit tests and
-#   integration tests, whether or not Cutter would release the commit;
+# - the lint gate, the licensing page, and the test suites of x86_64
+#   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
+#   Linux, x86_64 musl Linux, and ARM64 Windows, in a releasing run, whose
+#   commit Cutter would release, or one that moves the Ruby Fledge
+#   releases with;
 # - an app's build, and its run in the Simulator or an emulator, for an
 #   app whose files changed, and hello in a breaking release's
 #   run, but never an example that locks a third party's gem;

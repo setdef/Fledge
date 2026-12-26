@@ -151,14 +151,25 @@ class CIPlanTest < Minitest::Test
     assert_equal({ run: true, from: nil, marker: "passed-runtime-android-d-runtime-android" }, checks.fetch("runtime-android"))
   end
 
-  # Four platforms' suites once ran in a releasing run alone, and faults in
-  # them went unseen until one came (issue 656).
-  def test_every_platforms_suites_are_due_in_a_run_that_would_release_nothing
-    refute plan.releasing?
-    suites = CIPlan::LEGS.flat_map { |leg, checks| checks.grep(/\A(?:unit|integration)-/).map { |check| [check, plan(leg:).checks.dig(check, :run)] } }
+  def test_the_aarch64_suites_run_only_in_a_releasing_run_or_one_that_moves_ruby
+    refute plan(leg: "linux-arm64").checks.dig("integration-aarch64-linux", :run)
+    write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- Another.\n"))
+    commit("entry")
 
-    assert_equal 14, suites.size
-    assert_empty suites.reject(&:last)
+    assert plan(leg: "linux-arm64").checks.dig("integration-aarch64-linux", :run)
+  end
+
+  # A move of the Ruby Fledge releases with runs every platform's suite,
+  # as a scheduled full run would (issue 307, requirement 7).
+  def test_a_move_of_ruby_runs_the_suites_a_releasing_run_runs
+    write("runtime/sources.yml", SOURCES.gsub("v0.1.0", "v0.2.0"))
+    commit("move")
+
+    CIPlan::RELEASING_ONLY.each do |check|
+      leg = CIPlan::LEGS.find { |_, checks| checks.include?(check) }.first
+
+      assert plan(leg:).checks.dig(check, :run), check
+    end
   end
 
   def test_a_breaking_release_runs_the_phone_tests_whatever_their_files

@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "archive"
+require_relative "entry"
 require_relative "error"
 require_relative "ignored_files"
 require_relative "vendored_gems/origin"
@@ -74,6 +75,7 @@ module Fledge
     # +libraries+ (Record), in which +hidden+, a Fledge::HiddenFolders, finds
     # no folder of this computer's. Raises Fledge::Error when it does.
     def keep(gem, entries:, hidden:, libraries: {})
+      check_folder
       telling = entries.values.flatten.find { |entry| hidden.held?(entry.content.to_s) || hidden.held?(entry.link.to_s) }
       if telling
         raise Error, "#{gem}'s #{telling.path} loads a file from a folder of this Mac, so it works on no other computer. " \
@@ -117,6 +119,20 @@ module Fledge
 
       ignored = IgnoredFiles.new(@root)
       files.filter_map { |file| ignored.holder(file.delete_prefix("#{@root}/")) }.first
+    end
+
+    # Raises Fledge::Error when a link is on the way to the files, which would
+    # have them written and deleted in another folder.
+    def check_folder
+      link = Entry.link_at(@root, folder) or return
+      raise Error, "#{link} is a symbolic link, and fledge writes and deletes compiled gems only in the project's own folders. " \
+        "Put a folder in its place, then run it again."
+    end
+
+    # Deletes the files of #unused, and returns their paths.
+    def prune
+      check_folder
+      unused.each { |file| File.delete(File.join(@root, file)) }
     end
 
     private def read(gem)

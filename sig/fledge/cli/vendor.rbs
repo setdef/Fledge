@@ -44,7 +44,7 @@ module Fledge
 
       private def say_nothing_to_compile: (App app) -> void
 
-      private def remove: (App app, Array[String] unused, Options options) -> void
+      private def remove: (VendoredGems store, Options options) -> void
     end
   end
 end

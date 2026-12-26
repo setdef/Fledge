@@ -109,6 +109,33 @@ class VendorCommandTest < Minitest::Test
     assert_equal ["greet-1.0.0.tar.gz"], Dir.children(File.join(root, FOLDER))
   end
 
+  # A project can hold a link where the files go, to a folder of the
+  # developer's that has files of such names.
+  def test_a_link_on_the_way_to_the_files_is_refused_and_nothing_is_written_or_deleted_there
+    greet = source("greet")
+    %w[vendor vendor/fledge vendor/fledge/arm64-darwin].each do |link|
+      root = app(greet)
+      FileUtils.rm_rf(File.join(root, "vendor"))
+      outside = Dir.mktmpdir("outside", @dir)
+      FileUtils.mkdir_p(File.join(root, File.dirname(link)))
+      File.symlink(outside, File.join(root, link))
+      theirs = File.join(outside, "#{FOLDER.delete_prefix(link)}/theirs-1.0.0.tar.gz")
+      FileUtils.mkdir_p(File.dirname(theirs))
+      File.write(theirs, "theirs")
+
+      [false, true].each do |prune|
+        out, err, status = vendor(root, prune:)
+
+        assert_equal [1, ""], [status, out], link
+        assert_equal "fledge vendor: #{link} is a symbolic link, and fledge writes and deletes compiled gems only in the project's own folders. " \
+          "Put a folder in its place, then run it again.\n", err.lines.last, link
+      end
+      assert_equal ["theirs"], files(outside).values, link
+      assert_raises(Fledge::Error, link) { keep(root, greet) }
+      assert_equal ["theirs"], files(outside).values, link
+    end
+  end
+
   def test_a_project_whose_git_ignores_the_folder_is_told
     greet = source("greet")
     root = app(greet)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "fileutils"
 require "json"
 require "rubygems/package"
 require "stringio"
@@ -31,6 +32,12 @@ module Fledge
 
       MANIFEST = "fledge-compiled-gem.json"
 
+      # How many bytes a file may unpack to: UNPACKED, or RATIO for each of its
+      # own where that is more. Compiled code packs to a third or so, and a
+      # file made to fill a computer's memory to a thousandth.
+      UNPACKED = 128 * 1024 * 1024
+      RATIO = 100
+
       # A file in the tar.
       Member = Data.define(:path, :mode, :read)
 
@@ -42,7 +49,7 @@ module Fledge
       # Fledge doesn't read.
       def self.read(path)
         members = {} # : Hash[String, String]
-        Gem::Package::TarReader.new(StringIO.new(Zlib.gunzip(File.binread(path)))).each { |entry| members[entry.full_name] = entry.read.to_s }
+        Gem::Package::TarReader.new(StringIO.new(unpacked(File.binread(path)))).each { |entry| members[entry.full_name] = entry.read.to_s }
         said = JSON.parse(members.fetch(MANIFEST))
         format = said.fetch("format")
         raise Unusable, "was written by another version of Fledge, in a form that Fledge #{VERSION} doesn't read" unless format == FORMAT
@@ -56,6 +63,16 @@ module Fledge
         raise
       rescue Zlib::Error, Gem::Package::Error, JSON::ParserError, KeyError, TypeError, ArgumentError, NoMethodError, Error
         raise Unusable, "is damaged"
+      end
+
+      # The bytes that +packed+ unpacks to. Raises Unusable once there are
+      # more than a file may have.
+      def self.unpacked(packed, reader: Zlib::GzipReader)
+        limit = [UNPACKED, packed.bytesize * RATIO].max
+        bytes = reader.new(StringIO.new(packed)).read(limit + 1).to_s
+        raise Unusable, "unpacks to far more than a compiled gem holds" if bytes.bytesize > limit
+
+        bytes
       end
 
       # The Fledge::Entry that +said+ describes, with its bytes from
@@ -79,6 +96,7 @@ module Fledge
         contents = entries.values.flatten.select { |entry| entry.type == :file }.to_h { |entry| [Digest::SHA256.hexdigest(entry.content.to_s), entry.content.to_s] }
         members = [Member.new(MANIFEST, 0o644, manifest), *contents.sort.map { |sha256, content| Member.new(sha256, 0o644, content) }]
         part = "#{path}.#{Process.pid}.part"
+        FileUtils.rm_f(part)
         RepeatableTarGz.new(part, kind: "a compiled gem").write(members)
         File.rename(part, path)
       ensure

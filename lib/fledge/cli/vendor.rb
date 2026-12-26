@@ -111,6 +111,7 @@ module Fledge
         @workshop.folders do |work, names|
           contents = @workshop.contents(runtimes.archive(platform), platform, under: @phone ? MobileProject::IOS.ruby_under : "")
           store = @workshop.vendored(app, platform, runtimes, contents)
+          store.check_folder
           if (phone = @phone) then keep_for_phone(app, project, phone, runtimes, contents, store, work, names)
           else keep_for_mac(app, project, runtimes, contents, store, work)
           end
@@ -147,7 +148,7 @@ module Fledge
       private def report(app, store, options)
         say_nothing_to_compile(app) if store.files.empty?
         store.files.each { |file| @out.puts file }
-        remove(app, store.unused, options)
+        remove(store, options)
         ignored = store.ignored or return
         @err.puts "#{@name}: warning: git ignores #{ignored}, so a commit leaves these files out. Take the pattern that matches it out of " \
           ".gitignore, or hand the files on another way."
@@ -158,12 +159,12 @@ module Fledge
       end
 
       # Says which files nothing uses, and deletes them if +options+ ask.
-      private def remove(app, unused, options)
+      private def remove(store, options)
+        unused = store.unused
         return if unused.empty?
         return @err.puts("#{@name}: Nothing uses #{unused.join(', ')} any longer. To delete such files, run #{@name} --prune.") unless options.prune
 
-        unused.each { |file| File.delete(File.join(app.root, file)) }
-        @err.puts "#{@name}: Deleted #{unused.join(', ')}, which nothing used."
+        @err.puts "#{@name}: Deleted #{store.prune.join(', ')}, which nothing used."
       end
     end
   end

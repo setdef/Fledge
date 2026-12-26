@@ -230,6 +230,25 @@ module Fledge
       path.split("/", -1).none? { |name| name.empty? || name == "." || name == ".." || name.end_with?(":") }
     end
 
+    # The first symlink among the folders on the way to +path+ under +root+
+    # and what is there, relative to +root+, or +nil+ for none.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Entry.link_at("project", "vendor/fledge") # => "vendor", when that leads elsewhere
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.link_at(root, path)
+      names = path.split("/")
+      (1..(names.size)).map { |count| names.first(count).join("/") }.find { |step| File.symlink?(File.join(root, step)) }
+    end
+
     # Writes the entry under the folder +root+. Raises Fledge::Error
     # when a symlink is at its path or on the way there, so an archive
     # cannot write through a link it planted earlier: a file's bytes and
@@ -259,11 +278,8 @@ module Fledge
     end
 
     private def refuse_symlinks(root)
-      names = path.split("/")
-      names.each_index do |index|
-        step = File.join(root, *names.first(index + 1))
-        raise Error, "#{path.inspect} would be written through the symlink #{step}" if File.symlink?(step)
-      end
+      link = Entry.link_at(root, path) or return
+      raise Error, "#{path.inspect} would be written through the symlink #{File.join(root, link)}"
     end
   end
 end

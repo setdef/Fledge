@@ -44,6 +44,12 @@ module Fledge
     # What of the files git ignores, or +nil+.
     def ignored: () -> String?
 
+    # Raises Fledge::Error when a link is on the way to the files.
+    def check_folder: () -> void
+
+    # Deletes the files of #unused, and returns their paths.
+    def prune: () -> Array[String]
+
     private def read: (locked_gem gem) -> Record?
 
     private def path: (locked_gem gem) -> String

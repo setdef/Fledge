@@ -132,6 +132,23 @@ class VendoredGemsTest < Minitest::Test
     end
   end
 
+  # Somebody could make a file of a megabyte that unpacks to a gigabyte. The
+  # process that reads one here has the memory for what a gem holds.
+  def test_a_file_that_unpacks_to_far_more_than_a_gem_holds_is_passed_over_before_it_is_unpacked
+    keep(gem)
+    limit = Fledge::VendoredGems::Record::UNPACKED
+    unpacked = 0
+    Zlib::GzipWriter.open(file) { |gzip| ((limit / 0x100000) + 64).times { gzip.write("\0" * 0x100000) } }
+    counting = Module.new { define_method(:read) { |*size| super(*size).tap { |bytes| unpacked += bytes.to_s.bytesize } } }
+    reader = Class.new(Zlib::GzipReader) { prepend counting }
+
+    assert_operator File.size(file) * Fledge::VendoredGems::Record::RATIO, :<, limit
+    error = assert_raises(Fledge::VendoredGems::Record::Unusable) { Fledge::VendoredGems::Record.unpacked(File.binread(file), reader:) }
+    assert_equal "unpacks to far more than a compiled gem holds", error.message
+    assert_operator unpacked, :<=, limit + 1
+    assert_equal [[], "#{PATH} unpacks to far more than a compiled gem holds"], found(gem)
+  end
+
   def test_a_file_in_a_form_this_fledge_does_not_know_is_passed_over
     keep(gem)
     File.binwrite(file, rewritten { |members| members[Fledge::VendoredGems::Record::MANIFEST].sub!('"format": 1', '"format": 2') })

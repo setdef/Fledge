@@ -2,6 +2,13 @@
 
 require "bundler/gem_tasks"
 
+# The tasks' subprocesses build with Fledge and test it, and only Bundler
+# puts Gemfile's gems from git on the load path, so each sets up the bundle,
+# as under bundle exec. Rake itself has loaded default gems by now, so it
+# can't set up the bundle in its own process.
+ENV["BUNDLE_GEMFILE"] ||= File.expand_path("Gemfile", __dir__)
+ENV["RUBYOPT"] = "-rbundler/setup #{ENV.fetch('RUBYOPT', nil)}".strip unless ENV["RUBYOPT"].to_s.include?("bundler/setup")
+
 require "rdoc/task"
 require_relative "tasks/lint_files"
 RDoc::Task.new do |rdoc|

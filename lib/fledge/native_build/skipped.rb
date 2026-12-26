@@ -21,7 +21,7 @@ module Fledge
       # is a shared library (BuiltFiles::LIBRARY).
       def self.warnings(gem, extensions, entries)
         return [] if extensions.empty?
-        return [] if entries.any? { |entry| entry.type == :file && entry.path.match?(BuiltFiles::LIBRARY) && !entry.path.match?(BuiltFiles::DEBUG) }
+        return [] if entries.any? { |entry| entry.type == :file && entry.path.match?(BuiltFiles::LIBRARY) }
 
         message = "#{gem} lists #{extensions.join(', ')} as its extensions, and its build left no shared library, so the app carries " \
           "the gem without its extension and Ruby will fail to load it, as under bundle exec on this computer. Its extconf.rb may " \

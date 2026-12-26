@@ -26,10 +26,6 @@ class NativeBuildSkippedTest < Minitest::Test
     assert_empty warnings(["ext/x/extconf.rb"], ["ext/x86_64-linux/libx.so.1"])
   end
 
-  def test_debug_symbols_are_not_a_library
-    refute_empty warnings(["ext/x/extconf.rb"], ["lib/x.bundle.dSYM/Contents/Resources/DWARF/x.bundle"])
-  end
-
   def test_a_gem_with_no_extensions_is_no_warning
     assert_empty warnings([], ["lib/x.rb"])
   end

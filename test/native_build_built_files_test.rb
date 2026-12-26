@@ -75,6 +75,25 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     assert_empty Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir, whole: true).map(&:path) & files
   end
 
+  # dsymutil, which a runtime's Makefile runs after a link on a Mac and for
+  # iOS, writes a folder of debug symbols beside the library. Only a
+  # debugger reads it, so none of it ships, the Info.plist included,
+  # though a .dSYM folder the gem's package holds is the gem's.
+  def test_nothing_the_build_made_for_a_debugger_ships
+    ["lib/greet/greet.bundle.dSYM", "ext/greet/greet.bundle.dSYM", "greet.dSYM"].each do |folder|
+      write("#{folder}/Contents/Info.plist", "a property list")
+      write("#{folder}/Contents/Resources/DWARF/greet.bundle", "debug symbols")
+      write("#{folder}/Contents/Resources/Relocations/aarch64/greet.bundle.yml", "relocations of /home/builder")
+    end
+    write("data/notes.dSYM.txt", "data")
+    entries = Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir)
+    # A file of debug symbols bears its library's name, and is not one.
+    assert_equal 1, Fledge::NativeBuild::Skipped.warnings("greet 1.0.0", ["ext/Rakefile"], entries).size
+
+    assert_equal({ "data/notes.dSYM.txt" => "data" }, built)
+    assert_equal ["data/notes.dSYM.txt"], Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir, whole: true).map(&:path)
+  end
+
   # The linkage and floors checks read what Ruby may load of it: every
   # file in the require paths, and each shared library elsewhere, which
   # ffi_lib, Fiddle.dlopen, and require open by path. A program or an
@@ -87,7 +106,6 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     write("ext/x86_64-linux/greet/greet.o", "an object")
     write("ports/bin/xmllint", "a build tree's program")
     write("ext/librdkafka.so.1", "a versioned library")
-    write("ext/greet.bundle.dSYM/Contents/Resources/DWARF/greet.bundle", "debug symbols")
     write("ext/greet.dylib", "a Mac library")
     write("ext/greet.dll", "a Windows library")
     entries = Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir)

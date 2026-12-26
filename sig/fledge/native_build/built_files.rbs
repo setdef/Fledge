@@ -3,8 +3,6 @@ module Fledge
     module BuiltFiles
       LIBRARY: Regexp
 
-      DEBUG: Regexp
-
       OWN_USE: Regexp
 
       def self.of: (package package, String gem_dir, ?whole: bool) -> Array[Entry]

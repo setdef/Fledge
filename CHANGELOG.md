@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A Windows app's setup program and MSIX package take their version numbers as its program does, from the numbers the version begins with: `3.4rc1` is 3.4.0.0 in them, where it was 3.0.0.0, and `2.10.3-beta.1` is 2.10.3.0, where it was 2.10.0.0.
+- An app no longer holds what a gem's build left of a `.dSYM` folder of debug symbols, as an iOS app did of each extension an `extconf.rb` builds.
 - `fledge ios run` returns the program's status for an app whose name has a letter outside ASCII, such as `é`, where it said the app ended without one, since Xcode writes such a letter as a letter and its mark.
 
 ### Changed

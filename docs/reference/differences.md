@@ -20,7 +20,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [bootsnap and msgpack](#bootsnap-and-msgpack) | neither gem is installed | macOS, Linux |
 | [Bundler's settings](#bundlers-settings) | `Bundler.reset!` brings back the app's frozen settings, and `bundler/feature_flag.rb` never loads | apps with a `Gemfile` |
 | [Gem groups](#gem-groups) | a gem of a group other than the default raises `LoadError` | apps with a `Gemfile` |
-| [What a gem's build writes for itself](#what-a-gems-build-writes-for-itself) | a compiled gem's folder has no `Makefile`, logs, objects, or static archives of its build | apps with a `Gemfile` |
+| [What a gem's build writes for itself](#what-a-gems-build-writes-for-itself) | a compiled gem's folder has no `Makefile`, logs, objects, static archives, or debug symbols of its build | apps with a `Gemfile` |
 | [The gemspec](#the-gemspec) | the project's gemspec is the evaluated one, and none of its code runs | apps with a gemspec |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
 | [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
@@ -132,7 +132,7 @@ What to do: move a gem your program requires into the default group, or list its
 
 ### What a gem's build writes for itself
 
-A gem that fledge compiles has no `Makefile`, `mkmf.log`, `gem_make.out`, `config.log`, `config.status`, object file (`.o`), or static archive (`.a`) that the build wrote. The installed gem on your computer, which your program loads under `bundle exec`, has these files, the `Makefile` at least. They hold folders of the computer that built the gem. A file with one of these names that the gem itself holds ships, and so does the rest of what the build wrote, such as data an `extconf.rb` generates. The app has no `build_info` file either, so `Gem::Specification#build_args` returns `[]` for a gem you built with options.
+A gem that fledge compiles has no `Makefile`, `mkmf.log`, `gem_make.out`, `config.log`, `config.status`, object file (`.o`), static archive (`.a`), or `.dSYM` folder of debug symbols that the build wrote. The installed gem on your computer, which your program loads under `bundle exec`, has these files, the `Makefile` at least. Many of them hold folders of the computer that built the gem. A file with one of these names that the gem itself holds ships, and so does the rest of what the build wrote, such as data an `extconf.rb` generates. The app has no `build_info` file either, so `Gem::Specification#build_args` returns `[]` for a gem you built with options.
 
 What to do: if your program reads one of these files, have the gem's `extconf.rb` write what it needs under another name.
 

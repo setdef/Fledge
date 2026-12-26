@@ -27,17 +27,14 @@ module Fledge
       # the version numbers a library's file name may carry.
       LIBRARY = /\.(?:so(?:\.\d+)*|bundle|dylib|dll)\z/
 
-      # The debug symbols Apple's linker writes beside a library
-      # (<tt>NAME.bundle.dSYM/Contents/Resources/DWARF/NAME.bundle</tt>),
-      # which bear its name and are not one.
-      DEBUG = %r{\.dSYM/}
-
       # The files a build writes for its own use, which no app loads:
       # mkmf's Makefile and log, RubyGems' log, an autotools build's log
-      # and status script, and the objects and static archives a link
-      # reads. Many hold the folders of the computer that ran the build,
-      # some of which differ with each build.
-      OWN_USE = %r{(?:\A|/)(?:Makefile|mkmf\.log|gem_make\.out|config\.log|config\.status)\z|\.(?:o|a)\z}
+      # and status script, the objects and static archives a link reads,
+      # and the folder of debug symbols dsymutil writes beside a library
+      # (<tt>NAME.bundle.dSYM</tt>), which only a debugger reads. Many
+      # hold the folders of the computer that ran the build, some of which
+      # differ with each build.
+      OWN_USE = %r{(?:\A|/)(?:Makefile|mkmf\.log|gem_make\.out|config\.log|config\.status)\z|\.(?:o|a)\z|\.dSYM/}
 
       # The entries of what the build wrote into +gem_dir+, the folder it
       # built +package+ in, with paths relative to it: each file or link
@@ -73,7 +70,7 @@ module Fledge
         installed = inside.map { |entry| entry.content.to_s }
         entries.select do |entry|
           inside.include?(entry) ||
-            (entry.path.match?(LIBRARY) && !entry.path.match?(DEBUG) && !installed.include?(entry.content.to_s))
+            (entry.path.match?(LIBRARY) && !installed.include?(entry.content.to_s))
         end
       end
     end

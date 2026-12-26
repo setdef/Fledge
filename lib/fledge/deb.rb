@@ -67,7 +67,10 @@ module Fledge
     # Windows keeps neither. When a gem needs a listed library and this
     # computer has no dpkg-shlibdeps, the package lacks the library's
     # package in +Depends+, and +log+ is told which libraries, and what to
-    # write. Raises Fledge::Error when dpkg-shlibdeps fails.
+    # write. When the computer is of another platform than +platform+,
+    # +cross+, dpkg-shlibdeps may lack that platform's libraries, so one
+    # that fails is told to +log+ too. Raises Fledge::Error when it fails
+    # otherwise.
     #
     # === Example
     #
@@ -81,7 +84,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.write(identity:, folder:, platform:, to:, glibc:, system_libraries: [], system_typelibs: [], deb_depends: [], license: nil, changelog: nil, known: nil,
-      log: nil
+      log: nil, cross: false
     )
       package = package_name(identity)
       Dir.mktmpdir("fledge-deb") do |work|
@@ -89,7 +92,7 @@ module Fledge
         lay_out(data, folder, known, identity, package)
         documents(data, package, license:, changelog:)
         libraries = SystemLibraries.new(folder:, package:, cpu: platform.cpu, listed: system_libraries)
-        found = packages_of(libraries, File.join(work, "libraries"), log)
+        found = packages_of(libraries, File.join(work, "libraries"), log, cross:)
         depends = ["libc6 (>= #{glibc})", *found, *typelib_packages(system_typelibs), *deb_depends].uniq
         control = Tree.new(work)
         control.file("control", control_file(identity, package, ARCHITECTURES.fetch(platform.name), data.kibibytes, depends))
@@ -100,13 +103,23 @@ module Fledge
 
     # The packages +libraries+ (SystemLibraries) come from, or none, having
     # told +log+ which libraries they are, when this computer has no
-    # dpkg-shlibdeps to say.
-    private_class_method def self.packages_of(libraries, work, log)
+    # dpkg-shlibdeps to say, or, with +cross+, one that can't.
+    private_class_method def self.packages_of(libraries, work, log, cross:)
       libraries.packages(work)
     rescue Command::Missing
-      log&.puts "fledge build: warning: the .deb's Depends lacks the packages of #{libraries.unresolved.join(', ')}, since this computer " \
-        "has no dpkg-shlibdeps to work them out. Name each one's package in deb-depends, in fledge.kdl's linux node, such as " \
-        "linux { deb-depends \"libgtk-3-0\" }, or build on Debian or Ubuntu with dpkg-dev installed."
+      unresolved(libraries, log, "this computer has no dpkg-shlibdeps to work them out.")
+    rescue Error => e
+      raise unless cross
+
+      unresolved(libraries, log, "dpkg-shlibdeps couldn't work them out on this computer: #{e.message}\n")
+    end
+
+    # Tells +log+ that +libraries+' packages are missing from +Depends+,
+    # +why+, and what to write, and returns none.
+    private_class_method def self.unresolved(libraries, log, why)
+      log&.puts "fledge build: warning: the .deb's Depends lacks the packages of #{libraries.unresolved.join(', ')}, since #{why} " \
+        "Name each one's package in deb-depends, in fledge.kdl's linux node, such as linux { deb-depends \"libgtk-3-0\" }, " \
+        "or build on Debian or Ubuntu with dpkg-dev installed."
       [] # : Array[String]
     end
 

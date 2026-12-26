@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `fledge build --target` writes a Linux app's `.deb` on macOS, Windows, and another Linux, when `installers` asks for one ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
 - `--sign-command` and `FLEDGE_SIGN_COMMAND` sign a Windows app built on macOS or Linux with `--target`, with a command for `sh`, which gets each file's path whole, whatever characters are in its name ([Sign with your own command](docs/how-to/signing.md#windows-apps-sign-with-your-own-command)).
 - On Windows, `RubyVM::YJIT.enable` turns on YJIT, as on macOS and Linux.
 - `fledge build --target arm64-darwin` builds a Mac app on Linux and on Windows, when each gem is Ruby alone or has a build locked for that platform. A windowed app there is sealed ad hoc with [rcodesign](https://github.com/indygreg/apple-platform-rs), which fledge downloads the first time (about 11 MB) and checks by SHA-256. For a computer that can't reach GitHub, add rcodesign to your folder or mirror of runtimes, and on Windows, install Microsoft's Visual C++ Redistributable for x64 where it is missing. Nothing there signs the app with your identity or notarizes it, and the build says what a person who downloads it sees ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).

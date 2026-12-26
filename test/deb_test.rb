@@ -236,6 +236,29 @@ class DebTest < Minitest::Test
     end
   end
 
+  # On a computer of the app's platform, dpkg-shlibdeps's answer is the
+  # package's, and its failure the build's. A computer of another platform
+  # may lack the app's libraries, so there the build goes on, and says so.
+  def test_a_dpkg_shlibdeps_that_fails_fails_a_build_and_is_reported_by_one_for_another_platform
+    Dir.mktmpdir do |dir|
+      build_with = lambda do |exit_status, cross:, log: nil|
+        bin = shlibdeps(dir, exit_status)
+        with_path(bin) do
+          build(File.join(dir, "#{exit_status}-#{cross}"), files: { "wrapper.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) },
+            system_libraries: ["libxml2.so.2"], cross:, log:)
+        end
+      end
+
+      assert_equal "libc6 (>= 2.28), libxml2 (>= 2.9)", field(build_with.call(0, cross: false), "Depends")
+      error = assert_raises(Fledge::Error) { build_with.call(3, cross: false) }
+      assert_includes error.message, "dpkg-shlibdeps failed"
+
+      log = StringIO.new
+      assert_equal "libc6 (>= 2.28)", field(build_with.call(3, cross: true, log:), "Depends")
+      assert_includes log.string, "lacks the packages of libxml2.so.2, since dpkg-shlibdeps couldn't work them out on this computer: dpkg-shlibdeps failed"
+    end
+  end
+
   # With no gem that needs a listed library, there is nothing to work out.
   def test_a_listed_library_that_no_file_of_the_apps_processor_needs_asks_nothing
     Dir.mktmpdir do |dir|
@@ -244,6 +267,21 @@ class DebTest < Minitest::Test
 
       assert_equal ["libc6 (>= 2.28)", ""], [field(deb, "Depends"), log.string]
     end
+  end
+
+  # A folder that holds a stand-in for dpkg-shlibdeps, which finds one
+  # package and exits with +exit_status+.
+  private def shlibdeps(dir, exit_status)
+    bin = File.join(dir, "bin-#{exit_status}")
+    FileUtils.mkdir_p(bin)
+    name, text = if Gem.win_platform?
+      ["dpkg-shlibdeps.cmd", "@echo shlibs:Depends=libxml2 (^>= 2.9)\r\n@exit /b #{exit_status}\r\n"]
+    else
+      ["dpkg-shlibdeps", "#!/bin/sh\necho 'shlibs:Depends=libxml2 (>= 2.9)'\nexit #{exit_status}\n"]
+    end
+    File.binwrite(File.join(bin, name), text)
+    File.chmod(0o755, File.join(bin, name))
+    bin
   end
 
   private def with_path(path)

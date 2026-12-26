@@ -82,7 +82,7 @@ Options that lost:
 
 ### Writing a `.deb`
 
-Fledge writes a `.deb` as [deb(5)](https://manpages.debian.org/trixie/dpkg-dev/deb.5.en.html) describes it, on every system, Linux included, so that an app's package has the same bytes wherever it is built. `Deb::Tree` takes each file's mode and each link from what the build knows ([Archives](#archives)), since a Windows disk keeps neither, and `Deb::Tar` writes the two tars.
+Every computer writes a `.deb`, so a build for another platform does too (`CrossBuild::ANYWHERE`). Fledge writes it as [deb(5)](https://manpages.debian.org/trixie/dpkg-dev/deb.5.en.html) describes it, on every system, Linux included, so that an app's package has the same bytes wherever it is built. `Deb::Tree` takes each file's mode and each link from what the build knows ([Archives](#archives)), since a Windows disk keeps neither, and `Deb::Tar` writes the two tars.
 
 Traps:
 
@@ -103,7 +103,7 @@ An app can ship a shared library that a gem's compiled file needs: a runtime on 
 
 `Deb::SystemLibraries` writes a `debian/shlibs.local` in the folder where it runs `dpkg-shlibdeps`, with a line for each library in the app that has a SONAME, other than those `fledge.kdl` lists, giving it an empty list of dependencies. `dpkg-shlibdeps` reads that file before any other source, wherever it found the library, so a shipped library adds nothing to `Depends`, which lists packages only for the libraries listed in `fledge.kdl`. The file stays in the work folder and never ships in the package.
 
-Without `dpkg-shlibdeps`, the package's `Depends` lacks those libraries' packages, and the build names the libraries, which the developer lists by package in `deb-depends`. Reading Debian's indexes for them lost: an answer is for one release and one processor, and the oldest version that will do is only in each library's own package.
+Without `dpkg-shlibdeps`, the package's `Depends` lacks those libraries' packages, and the build names the libraries, which the developer lists by package in `deb-depends`. A `dpkg-shlibdeps` that fails stops a build on a computer of the app's platform, whose libraries it reads. A build for another platform, whose computer may lack them, goes on and says why it failed. Reading Debian's indexes for them lost: an answer is for one release and one processor, and the oldest version that will do is only in each library's own package.
 
 Options that lost:
 

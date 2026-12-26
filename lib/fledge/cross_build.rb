@@ -10,8 +10,9 @@ require_relative "vendored_gems"
 module Fledge
   # A build on one Fledge::Platform, +computer+, of an app for another or
   # the same, +target+. When they differ, the build does what copying files
-  # does, seals a Mac app's bundle with rcodesign, and does nothing that
-  # takes the target's tools: this class holds what
+  # does, seals a Mac app's bundle with rcodesign, writes the installers that
+  # any computer can (ANYWHERE), and does nothing that takes the target's
+  # tools: this class holds what
   # differs, so that the rest of a build is given the target and never asks
   # which computer it is on. When they are the same, every answer is a
   # plain build's.
@@ -26,12 +27,15 @@ module Fledge
   #   linux = Fledge::Platform.find("x86_64-linux")
   #   windows = Fledge::Platform.find("x64-mingw-ucrt")
   #   build = Fledge::CrossBuild.new(computer: linux, target: windows)
-  #   build.cross?      # => true
-  #   build.installers? # => false
+  #   build.cross? # => true
   #--
   # SPDX-SnippetEnd
   #++
   class CrossBuild < Data.define(:computer, :target)
+    # The installers fledge build writes on every computer, whatever
+    # system they are for.
+    ANYWHERE = %w[deb].freeze
+
     ##
     # :attr_reader: computer
     # The Fledge::Platform of the computer that builds.
@@ -85,18 +89,17 @@ module Fledge
       Rcodesign.fetch(computer, runtimes:, work:)
     end
 
-    # Whether the build writes the installers fledge.kdl's +installers+
-    # asks for.
-    def installers?
-      !cross?
+    # Which of the installers +app+ gets for the target (Installers.formats)
+    # the build writes.
+    def installers(app)
+      formats = Installers.formats(app, target)
+      cross? ? formats & ANYWHERE : formats
     end
 
     # The line that names the installers +app+ would have and this build
     # leaves out, or +nil+ when it leaves out none.
     def left_out(app)
-      return unless cross?
-
-      formats = Installers.formats(app, target)
+      formats = Installers.formats(app, target) - installers(app)
       return if formats.empty?
 
       noun = (formats.size == 1) ? "installer" : "installers"

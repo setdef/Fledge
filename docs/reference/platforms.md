@@ -51,7 +51,7 @@ $ fledge build --target x64-mingw-ucrt
 
 The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
 
-The build can't write an installer here (a setup program, an MSIX package, a `.deb`, an AppImage, or a disk image), and says which ones it left out. To get those, build on a computer of the app's platform.
+The build writes a `.deb` for a Linux app, when `fledge.kdl` asks for one. It can't write a setup program, an MSIX package, an AppImage, or a disk image here, and says which of them it left out. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
 
 <a id="a-mac-app-built-on-linux-or-windows"></a>
 
@@ -80,6 +80,22 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 - A Windows computer keeps neither executable files nor, for most accounts, symbolic links. In a macOS or Linux app it builds, a file of your project, or of a git or path gem, is executable or a link when git records it so, and a file git doesn't track is neither. To mark a script executable, run `git update-index --chmod=+x FILE`. Hand people the archive, which holds the links and the executable files: the folder on Windows lacks them.
 - Your project's files ship as your checkout has them, line endings included.
 - A Mac's disk usually can't keep two files whose names differ only by case, which a Linux app can hold.
+
+## What each installer and signature takes
+
+| Installer or signature | The computer that builds | What it takes there |
+| - | - | - |
+| `.deb` | any | nothing to install; `dpkg-shlibdeps`, from dpkg-dev, for the packages of `system-libraries` |
+| setup program (`nsis`) | Windows | nothing to install |
+| `.msix` | Windows | the Windows SDK's `makeappx` |
+| AppImage | Linux | `mksquashfs`, from squashfs-tools |
+| `.dmg` | a Mac | nothing to install, since macOS has `hdiutil` |
+| `--sign` for a Mac app | a Mac | Xcode's command line tools, and your certificate |
+| `--notarize` | a Mac | Xcode's command line tools, and your Apple credentials |
+| `--sign` for a Windows app | Windows | the Windows SDK's `signtool`, and your certificate |
+| `--sign-command` for a Windows app | any | your command, and what it runs |
+
+A Linux app takes no signature. Only Apple's software is known to write a `.dmg` that every Mac opens, so a Mac app built elsewhere comes as its archive.
 
 ## Phones
 

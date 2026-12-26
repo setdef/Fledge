@@ -215,7 +215,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.appimage, fledge: @fledge, installers: @cross.installers?, disk: @cross.disk,
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.appimage, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk,
             seal: @cross.seal(app, runtimes:, work:)), out_dir, app)
         end
       end

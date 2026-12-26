@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/binaries"
+require_relative "support/deb_reading"
 require_relative "support/fledge_folder"
 require_relative "support/gem_app_build"
 require_relative "support/git_repos"
@@ -10,6 +11,7 @@ require_relative "support/stand_in_signer"
 # fledge build --target, through real streams: an app for another platform
 # than the computer's, from real gems served over HTTP into fake runtimes.
 class CrossBuildTest < Minitest::Test
+  include DebReading
   include GemAppBuild
 
   WINDOWS = "x64-mingw-ucrt"
@@ -406,16 +408,60 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     end
   end
 
-  def test_a_deb_is_left_out_of_a_linux_app_built_on_another_computer
+  # Fledge writes a .deb itself, so the same app's package has the same
+  # bytes wherever it is built, and only what no computer but the app's can
+  # write is left out.
+  def test_a_deb_is_written_for_a_linux_app_on_every_computer_with_the_same_bytes
     root = pure_project
     File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"deb\"\n")
 
-    _, err, status = cross(root, "x86_64-linux", host: "arm64-darwin-25")
+    built = %w[x86_64-linux arm64-darwin-25].map do |computer|
+      out, err, status = cross(root, "x86_64-linux", host: computer)
+
+      assert_equal 0, status, err
+      refute_includes err, "installer"
+      deb = File.join(@dir, "dist/MyApp-x86_64-linux.deb")
+      assert_equal absolute("dist/MyApp-x86_64-linux.deb"), out.lines.last.chomp
+      assert_path_exists "#{deb}.sha256"
+      File.binread(deb)
+    end
+
+    assert_equal(*built)
+  end
+
+  # A Windows disk keeps no executable bit and no link, so the package takes
+  # the runtime's from the runtime, and the project's from git.
+  def test_a_deb_made_on_windows_keeps_executable_files_and_links
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"deb\"\n")
+    File.write(File.join(root, "start.sh"), "#!/bin/sh\n")
+    File.write(File.join(root, "latest"), "start.sh")
+    FakeRepo.git(root, "init", "--quiet")
+    FakeRepo.git(root, "add", ".")
+    FakeRepo.git(root, "update-index", "--chmod=+x", "start.sh")
+    blob = FakeRepo.git(root, "hash-object", "-w", "latest").strip
+    FakeRepo.git(root, "update-index", "--cacheinfo", "120000,#{blob},latest")
+
+    _, err, status = cross(root, "x86_64-linux", host: WINDOWS)
 
     assert_equal 0, status, err
-    assert_equal "fledge build: Left out the deb installer, which fledge build writes for x86_64-linux only on an x86_64-linux computer.\n",
-      err.lines.last
-    assert_path_exists File.join(@dir, "dist/MyApp-x86_64-linux/com.example.MyApp.desktop")
+    deb = File.join(@dir, "dist/MyApp-x86_64-linux.deb")
+    app = "./usr/lib/com.example.myapp"
+    assert_equal 0o755, installed(deb, "#{app}/app/start.sh").mode
+    assert_equal 0o755, installed(deb, "#{app}/MyApp").mode
+    assert_equal ["2", "start.sh"], [installed(deb, "#{app}/app/latest").type, installed(deb, "#{app}/app/latest").link]
+  end
+
+  # What this computer can't write, and the .deb beside it.
+  def test_an_installer_left_out_of_a_linux_app_is_named_beside_the_deb
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"deb\" \"appimage\"\n" \
+      "accept-additional-license-obligations { opt-in-components }\n")
+    target = Fledge::CrossBuild.new(computer: Fledge::Platform.find("arm64-darwin"), target: Fledge::Platform.find("x86_64-linux"))
+    app = Fledge::App.at(File.join(root, "exe/my_app"))
+
+    assert_equal ["deb"], target.installers(app)
+    assert_equal "Left out the appimage installer, which fledge build writes for x86_64-linux only on an x86_64-linux computer.", target.left_out(app)
   end
 
   def test_a_signature_asked_for_a_linux_app_is_refused_not_left_out

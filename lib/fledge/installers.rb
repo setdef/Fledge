@@ -134,10 +134,11 @@ module Fledge
       "#{base}#{SUFFIX.fetch(format)}"
     end
 
-    # Writes every installer +app+ gets on +platform+ (Installers.formats)
-    # from its built folder +folder+, and returns their paths.
-    def self.write_all(app, platform, folder:, tools:, signing: nil, glibc: nil, timestamped:, known: nil, log: nil)
-      formats(app, platform).map { |format| write(format, app:, folder:, platform:, tools:, signing:, glibc:, timestamped:, known:, log:) }
+    # Writes each installer of +formats+, by default every installer +app+
+    # gets on +platform+ (Installers.formats), from its built folder
+    # +folder+, and returns their paths.
+    def self.write_all(app, platform, folder:, tools:, formats: self.formats(app, platform), signing: nil, glibc: nil, timestamped:, known: nil, log: nil, cross: false)
+      formats.map { |format| write(format, app:, folder:, platform:, tools:, signing:, glibc:, timestamped:, known:, log:, cross:) }
     end
 
     # Writes +app+'s +format+ installer from its built folder +folder+,
@@ -152,6 +153,7 @@ module Fledge
     # [known] What the build knows of each file's mode and each link
     #         (Fledge::Deb.write), or +nil+ to ask the disk.
     # [log] Where warnings go, or +nil+ for nowhere.
+    # [cross] Whether the computer is of another platform than +platform+.
     #
     # === Example
     #
@@ -165,13 +167,13 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.write(format, app:, folder:, platform:, tools:, signing: nil, glibc: nil, timestamped:, known: nil, log: nil)
+    def self.write(format, app:, folder:, platform:, tools:, signing: nil, glibc: nil, timestamped:, known: nil, log: nil, cross: false)
       to = file_name(format, folder)
       identity = app.identity
       case format
       when "dmg" then Dmg.write(File.join(folder, "#{identity.name}.app"), name: identity.name, to:, signing: (signing if signing.is_a?(MacSigning)))
       when "appimage" then AppImage.write(identity:, folder:, tools:, to:, timestamped:)
-      when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s, known:, log:)
+      when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s, known:, log:, cross:)
       when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing)).write
       else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools)
       end
@@ -191,11 +193,11 @@ module Fledge
     end
 
     # Writes +app+'s <tt>.deb</tt>, with its license text and changelog.
-    private_class_method def self.deb(app, folder:, platform:, to:, glibc:, known:, log:)
+    private_class_method def self.deb(app, folder:, platform:, to:, glibc:, known:, log:, cross:)
       changelog = app.config.linux&.deb_changelog
       Deb.write(identity: app.identity, folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.os),
         system_typelibs: app.config.system_typelibs(platform.os), deb_depends: app.config.deb_depends(platform.os), license: license(app), changelog: changelog && project_file(app, changelog, "linux: deb-changelog"),
-        known:, log:)
+        known:, log:, cross:)
     end
 
     # The text of +app+'s <tt>license-file</tt>, or +nil+ when it names

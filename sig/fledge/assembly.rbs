@@ -41,14 +41,15 @@ module Fledge
     @visual_c_runtime: Array[String]
     @log: CLI::_Output?
     @timestamped: bool
-    @installers: bool
+    @installers: Array[String]
+    @cross: bool
 
     @disk: Disk
     @fledge: FledgeTool | FledgeTool::Absent
 
     attr_reader beside_archive: Array[String]
 
-    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool, ?fledge: FledgeTool, ?installers: bool, ?disk: Disk, ?seal: MacBundle::_Seal) -> void
+    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool, ?fledge: FledgeTool, ?installers: Array[String], ?cross: bool, ?disk: Disk, ?seal: MacBundle::_Seal) -> void
 
     def base_name: () -> String
 

@@ -184,17 +184,17 @@ module Fledge
       # configure with no compiler of its own on Android
       # (<tt>ext/ffi_c/libffi.mk</tt> at 1.17.4), as a cross build's
       # environment names the target's compiler for rake-compiler-dock and
-      # crossenv. And no pkg-config, as the runtime's own configure is
-      # given none (PKG_CONFIG=false): pkg-config finds this computer's
-      # libraries, not the phone's, and mkmf runs it, where the phone's
-      # rbconfig.rb names none, as the environment's PKG_CONFIG names it
-      # (<tt>lib/mkmf.rb</tt>, line 1969 at Ruby 4.1.0-preview1). It found
-      # a Mac's libffi for the ffi gem, whose extconf.rb then linked the
-      # Simulator's with <tt>-lffi</tt>. A gem's
-      # <tt>--with-pkg-config</tt> option still names one.
+      # crossenv. And a pkg-config that finds no library of this computer's,
+      # which isn't the phone's: one it found, a Mac's libffi, had the ffi
+      # gem's extconf.rb link the Simulator's extension with <tt>-lffi</tt>.
+      # It looks in no folder (<tt>PKG_CONFIG_LIBDIR</tt>, in place of those
+      # it was built with; MobileExtensions::FOREIGN takes out the
+      # developer's), and still reads the file of a library that the gem
+      # built, by its path or in a folder the gem names, as sqlite3's
+      # extconf.rb has it do.
       private def with_tools(environment)
         tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment["FLEDGE_#{name}"]] }.compact
-        environment.merge(tools, "PKG_CONFIG" => "false")
+        environment.merge(tools, "PKG_CONFIG_LIBDIR" => File.join(@work, "no-pkgconfig"))
       end
 
       # A folder in the build's, first on the +PATH+ of an Android build,

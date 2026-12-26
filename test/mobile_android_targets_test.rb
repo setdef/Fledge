@@ -29,6 +29,16 @@ class MobileAndroidTargetsTest < Minitest::Test
     assert_equal "", environment.fetch("FLEDGE_EXEEXT")
   end
 
+  # A gem's build may run pkg-config on what it built, and must find none of
+  # this computer's libraries with it.
+  def test_pkg_config_looks_in_no_folder_of_this_computers
+    environment = android_targets(stand_in_ndk("x86_64-linux")).fetch("x86_64").environment
+
+    refute_path_exists environment.fetch("PKG_CONFIG_LIBDIR")
+    refute environment.key?("PKG_CONFIG")
+    assert_equal %w[PKG_CONFIG_PATH PKG_CONFIG_SYSROOT_DIR], Fledge::MobileExtensions::FOREIGN.grep(/PKG_CONFIG/)
+  end
+
   # Windows' NDK has, for each target, a shell script and a batch file,
   # which make can run only with a shell, so the compiler is clang.exe
   # itself, told its target.

@@ -73,9 +73,10 @@ module Fledge
   #++
   class MobileExtensions
     # The environment variables of the developer's own toolchain that
-    # must not reach a cross compile: those mkmf and make read, and those
+    # must not reach a cross compile: those mkmf and make read, those
     # CMake reads besides (cmake-env-variables(7)) that would aim a CMake
-    # build an extconf.rb runs at this computer.
+    # build an extconf.rb runs at this computer, and those that have
+    # pkg-config find this computer's libraries.
     FOREIGN = %w[
       CC
       CXX
@@ -93,6 +94,8 @@ module Fledge
       OBJCXX
       OBJCFLAGS
       OBJCXXFLAGS
+      PKG_CONFIG_PATH
+      PKG_CONFIG_SYSROOT_DIR
     ].freeze
 
     # What the runtime's Ruby loads before an <tt>extconf.rb</tt> or a

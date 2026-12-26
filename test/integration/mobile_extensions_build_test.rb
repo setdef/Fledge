@@ -235,6 +235,44 @@ class MobileExtensionsBuildTest < Minitest::Test
     end
   end
 
+  # pkg-config finds this computer's libraries, which no phone has, and a
+  # library that a gem builds, such as sqlite3's SQLite, has a file for it
+  # too, which its extconf.rb reads by its path and by its name.
+  PKG_CONFIG_EXTCONF = <<~'RUBY'
+    require "mkmf"
+    found = %w[theirs libffi openssl zlib].select { |name| pkg_config(name) }
+    abort "pkg-config found #{found.join(' and ')}, a library of this computer's" unless found.empty?
+    File.write("own.pc", "Name: own\nDescription: the gem's\nVersion: 1\nCflags: -DOWN=7\nLibs:\n")
+    abort "pkg-config can't read the gem's own.pc" unless pkg_config(File.expand_path("own.pc"))
+    ENV["PKG_CONFIG_PATH"] = Dir.pwd
+    abort "pkg-config can't find the gem's own.pc" unless pkg_config("own")
+    create_makefile("packaged/packaged")
+  RUBY
+
+  def assert_pkg_config_finds_only_what_a_gem_built(phone)
+    runtimes = real_runtimes(phone.name)
+    missing(phone.name, "no pkg-config on the PATH") unless system("pkg-config", "--version", out: File::NULL, err: File::NULL)
+    File.write(File.join(@dir, "theirs.pc"), "Name: theirs\nDescription: the developer's\nVersion: 1\nCflags:\nLibs:\n")
+    gem = extconf_gem("packaged", PKG_CONFIG_EXTCONF, { "packaged.c" => "#include <ruby.h>\n_Static_assert(OWN == 7, \"own.pc's\");\nvoid Init_packaged(void) {}\n" })
+    kept = ENV.fetch("PKG_CONFIG_PATH", nil)
+    ENV["PKG_CONFIG_PATH"] = @dir
+
+    built = compile(runtimes, phone, { gem => Fledge::PathPackage.new(gem) })
+
+    assert_equal 2, built.targets.values.count { |target| target.libraries.size == 1 }
+  ensure
+    ENV["PKG_CONFIG_PATH"] = kept
+  end
+
+  def test_pkg_config_finds_only_what_a_gem_built_for_ios
+    assert_pkg_config_finds_only_what_a_gem_built(ios)
+  end
+
+  def test_pkg_config_finds_only_what_a_gem_built_for_android
+    android_ndk
+    assert_pkg_config_finds_only_what_a_gem_built(android)
+  end
+
   # The ffi gem's extconf.rb appends a makefile to the one mkmf wrote,
   # which builds its own libffi with configure, given the compiler only
   # in the environment, and adds the library to LOCAL_LIBS. This gem's

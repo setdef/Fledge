@@ -101,22 +101,23 @@ module Fledge
         Fledge::NativeBuild::Toolchain.missing(compiler: RbConfig::CONFIG.fetch("CC"), make: ENV["MAKE"] || ENV["make"] || "make")
       end
       cross = plan.fetch("cross")
-      if RUBY_PLATFORM.end_with?("-mingw-ucrt")
+      computer = CROSS_COMPILING || RUBY_PLATFORM
+      if computer.end_with?("-mingw-ucrt")
         begin
           tools = ENV["PATH"].to_s.split(File::PATH_SEPARATOR).first
-          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: RbConfig::CONFIG.fetch("bindir"),
+          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: computer, ruby_bin: RbConfig::CONFIG.fetch("bindir"),
             topdir: plan.fetch("developers_ruby")))
           if cross
             ENV.update("PATH" => [tools, ENV.fetch("PATH")].join(File::PATH_SEPARATOR), "PKG_CONFIG_PATH" => nil)
           else
-            Fledge::NativeBuild::GccRuntime.copy(ENV.fetch("RI_DEVKIT"), platform: RUBY_PLATFORM, lib: RbConfig::CONFIG.fetch("libdir"))
+            Fledge::NativeBuild::GccRuntime.copy(ENV.fetch("RI_DEVKIT"), platform: computer, lib: RbConfig::CONFIG.fetch("libdir"))
           end
         rescue RuntimeError => e
           warn e.message
           File.write(plan.fetch("result"), JSON.generate("missing" => missing.call))
           exit 1
         end
-      elsif !cross && RUBY_PLATFORM.end_with?("-linux-musl")
+      elsif !cross && computer.end_with?("-linux-musl")
         lib = RbConfig::CONFIG.fetch("libdir")
         Fledge::NativeBuild::GccRuntime.copy_compilers(RbConfig::CONFIG.fetch("CXX", "g++").split, lib:)
         Fledge::NativeBuild::GccRuntime.write_unwinder(RbConfig::CONFIG.fetch("CC", "gcc").split, lib:)

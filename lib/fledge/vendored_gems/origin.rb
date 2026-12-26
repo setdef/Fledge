@@ -27,7 +27,14 @@ module Fledge
     # [macos] The macOS it was compiled for that is newer than the
     #         runtime's (Platform#macos_required), or +nil+. A file's
     #         origin then says nothing of macOS.
-    class Origin < Data.define(:name, :version, :platform, :ruby, :archive, :source, :options, :dependencies, :macos) # :nodoc:
+    # [ruby_platform] The RUBY_PLATFORM its build read where that is not the
+    #                 compiling computer's (RUBY_PLATFORMS), or +nil+.
+    class Origin < Data.define(:name, :version, :platform, :ruby, :archive, :source, :options, :dependencies, :macos, :ruby_platform) # :nodoc:
+      # By platform, the RUBY_PLATFORM of a build for another one than the
+      # computer's (NativeBuild::TargetPlatform): an iOS runtime's arch. A
+      # Mac compiles its own app's gems with its own.
+      RUBY_PLATFORMS = { "ios" => "arm64-darwin" }.freeze
+
       # The Ruby of a platform's runtime: its version, and the SHA-256 of
       # the archive that holds it.
       Ruby = Data.define(:version, :archive)
@@ -39,7 +46,7 @@ module Fledge
         needed = GemDependencies.of(package.spec.dependencies.map(&:name), packages).except(gem)
         new(name: gem.name, version: gem.version, platform: platform.to_s, ruby: ruby.version, archive: ruby.archive, source: package.origin,
           options: Digest::SHA256.hexdigest(JSON.generate(args)), dependencies: needed.to_h { |other, held| [other.to_s, held.origin] },
-          macos: platform.macos_required)
+          macos: platform.macos_required, ruby_platform: RUBY_PLATFORMS[platform.to_s])
       end
 
       # The origin that +said+, what #to_h gives read back from JSON, holds.
@@ -47,7 +54,7 @@ module Fledge
       def self.from(said)
         new(name: said.fetch("name"), version: said.fetch("version"), platform: said.fetch("platform"), ruby: said.fetch("ruby"),
           archive: said.fetch("archive"), source: said.fetch("source"), options: said.fetch("options"), dependencies: said.fetch("dependencies"),
-          macos: said["macos"])
+          macos: said["macos"], ruby_platform: said["ruby_platform"])
       end
 
       # What a file says of it.
@@ -68,6 +75,7 @@ module Fledge
         return "was compiled for Ruby #{ruby}, and the app's is Ruby #{wanted.ruby}" unless ruby == wanted.ruby
         return "was compiled for another build of Ruby #{ruby} than the app's" unless archive == wanted.archive
         return "was compiled for macOS #{macos || Platform::MACOS_MINIMUM}, and the app needs macOS #{wanted.macos || Platform::MACOS_MINIMUM}" unless macos == wanted.macos
+        return "was compiled when RUBY_PLATFORM was not #{wanted.ruby_platform}, which its build may read" unless ruby_platform == wanted.ruby_platform
         return "was compiled from other files than #{gem} has now" unless source == wanted.source
         return "was compiled with other build options than Bundler's settings have for #{name} (build.#{name})" unless options == wanted.options
 

@@ -127,6 +127,7 @@ Options that lost:
 On another computer, a gem is compiled for its platform by the script that compiles it at home, on the Ruby of this computer's runtime. RubyGems still unpacks, builds, and installs the gem, so `BuiltFiles`, `Floors`, and `Linkage` see what they see of any build, and a kind of extension that RubyGems learns to build needs nothing here. `CrossRuby` changes what the build finds:
 
 - **RbConfig.** `RUBYOPT` has each Ruby of the build, those a gem's own scripts start among them, load `TargetRuby`, which loads the target runtime's `rbconfig.rb` in place of its own before RubyGems loads. So an `extconf.rb` asks its questions and gets the target's answers.
+- **The platform constants** are the target's, for the whole process, as `CROSS_COMPILING` is this computer's (`TargetPlatform`, which a phone's build loads too). A gem that reads `RUBY_PLATFORM` otherwise compiles wrongly, some in silence: digest-blake3 1.8.9 for Android from an ARM Mac lacked 11 functions, and curses 1.7.0 didn't compile for Windows.
 - **Headers and libraries** are the target runtime's. The variables by which a compiler or pkg-config would find this computer's are cleared, since a gem that links one of its libraries can't load on the target.
 - **Compilers** come from a `CrossTools`, which answers a name for messages and an environment. Each target's system has a subclass, such as `WindowsTools`, which knows what starts each tool for it, and its `CrossBuild::Target` answers which gems can't be compiled.
 
@@ -152,6 +153,14 @@ The options that lost for the system's files:
 - **Bootlin's toolchains, or cross-tools' musl-cross,** for musl. Neither promises that a release stays as it is.
 - **Alpine's packages,** for musl. Alpine keeps only the newest build of each.
 - **Every static library of a package, and a check of what a link took.** The check would refuse a gem for a file that needn't have been there. With the ones an app may not hold left out, a link that asks for one fails, or takes the shared library.
+
+The options weighed for `RUBY_PLATFORM`, against a gem doing what it does when it is compiled on the target:
+
+- **The constant replaced for the whole process,** chosen, as Ruby's cross build and rake-compiler do.
+- **An answer by which file asks** (`const_missing`): `defined?(RUBY_PLATFORM)` becomes `nil`, and a gem that starts a script on Windows still fails.
+- **This computer's value inside mini_portile2 alone:** pg and others choose the target's flags in classes that inherit from it.
+
+With the constant replaced, a gem no longer puts `sh` before a script for a Windows computer, as mini_portile2 does by that constant, so sqlite3 2.12.0 for Linux would not compile on Windows. `ShellScripts` puts it there where Ruby starts a program, for a file whose first line gives a shell, since a script for another interpreter would fail under `sh`.
 
 The shapes weighed, against a gem doing what it does when it is compiled at home:
 

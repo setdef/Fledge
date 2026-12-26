@@ -100,6 +100,26 @@ class VendoredGemsTest < Minitest::Test
     assert_equal "27.0", JSON.parse(manifest).dig("origin", "macos")
   end
 
+  # A gem's extconf.rb reads RUBY_PLATFORM to choose what to compile, and a
+  # file compiled for iOS while it read the Mac's records none.
+  def test_a_file_for_a_phone_that_was_compiled_with_the_macs_ruby_platform_is_passed_over
+    FakeRuntime.write(@dir, IOS)
+    packages = Vendored.package(gem)
+    path = "vendor/fledge/ios/greet-1.0.0.tar.gz"
+    keep_for_phone(packages)
+    assert_equal "arm64-darwin", Fledge::VendoredGems::Record.read(File.join(@root, path)).origin.ruby_platform
+
+    tampered(File.join(@root, path)) { |said| said["origin"].delete("ruby_platform") }
+
+    assert_equal [[], "#{path} was compiled when RUBY_PLATFORM was not arm64-darwin, which its build may read"], found(gem, platform: IOS)
+  end
+
+  def test_a_file_for_a_mac_records_no_ruby_platform
+    keep(gem)
+
+    refute Fledge::VendoredGems::Record.read(file).origin.to_h.key?(:ruby_platform)
+  end
+
   private def manifest
     bytes = Zlib.gunzip(File.binread(file))
     Gem::Package::TarReader.new(StringIO.new(bytes)).find { |entry| entry.full_name == Fledge::VendoredGems::Record::MANIFEST }.read

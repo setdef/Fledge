@@ -1,0 +1,9 @@
+module Fledge
+  class NativeBuild
+    # What a Ruby of a build for another platform loads once its RbConfig is
+    # that platform's.
+    module TargetPlatform
+      SOURCE: String
+    end
+  end
+end

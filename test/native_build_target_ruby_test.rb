@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require "json"
 require "open3"
+require "fledge/native_build"
 require "fledge/native_build/target_ruby"
 
 # What a Ruby of a build for another platform answers once it has loaded
@@ -33,11 +34,11 @@ class NativeBuildTargetRubyTest < Minitest::Test
   end
 
   # What +source+ prints as JSON, run by a Ruby that a build starts.
-  def answer(source, options: "")
+  def answer(source, options: "", env: {}, arguments: [])
     scrubbed = ENV.keys.grep(Fledge::NativeBuild::SCRUBBED).to_h { |name| [name, nil] }
     env = scrubbed.merge("RUBYLIB" => @dir, "RUBYOPT" => "--disable-gems #{options}-rfledge_target_ruby", "FLEDGE_RBCONFIG" => File.join(@dir, "target.rb"),
-      "FLEDGE_SOUGHT" => File.join(@dir, "sought"), "LD" => "target-ld", "AS" => "target-as", "FLEDGE_TRIPLE" => "target-triple")
-    out, err, status = Open3.capture3(env, RbConfig.ruby, "-rjson", "-e", source)
+      "FLEDGE_SOUGHT" => File.join(@dir, "sought"), "LD" => "target-ld", "AS" => "target-as", "FLEDGE_TRIPLE" => "target-triple", **env)
+    out, err, status = Open3.capture3(env, RbConfig.ruby, "-rjson", "-e", source, *arguments)
     assert_predicate status, :success?, err
     JSON.parse(out)
   end
@@ -60,17 +61,28 @@ class NativeBuildTargetRubyTest < Minitest::Test
     assert_equal [%w[target-triple target-triple], %w[of-its-own of-its-own]], names
   end
 
+  # A gem chooses its sources and flags by these, as it does when it is
+  # compiled on the target, where CROSS_COMPILING is nil, and
+  # CROSS_COMPILING || RUBY_PLATFORM is the computer's in every build.
+  def test_the_platform_constants_are_the_targets_and_cross_compiling_is_the_computers
+    source = "puts JSON.generate([RUBY_PLATFORM, Ruby::PLATFORM, CROSS_COMPILING, CROSS_COMPILING || RUBY_PLATFORM, RUBY_DESCRIPTION, File::ALT_SEPARATOR])"
+
+    assert_equal ["x64-mingw-ucrt", "x64-mingw-ucrt", RUBY_PLATFORM, RUBY_PLATFORM, RUBY_DESCRIPTION, File::ALT_SEPARATOR], answer(source)
+  end
+
   # A gem's build starts Ruby again, by these, and its Rakefile or
   # extconf.rb may ask what computer it is on.
   def test_the_ruby_that_runs_is_this_computers
-    found = answer("puts JSON.generate([RbConfig.ruby, Gem.ruby, RbConfig::CONFIG['bindir'], RbConfig::CONFIG['EXECUTABLE_EXTS'], RUBY_PLATFORM])")
+    found = answer("puts JSON.generate([RbConfig.ruby, Gem.ruby, RbConfig::CONFIG['bindir'], RbConfig::CONFIG['EXECUTABLE_EXTS']])")
 
-    assert_equal [RbConfig.ruby, RbConfig.ruby, RbConfig::CONFIG["bindir"], RbConfig::CONFIG["EXECUTABLE_EXTS"].to_s, RUBY_PLATFORM], found
+    assert_equal [RbConfig.ruby, RbConfig.ruby, RbConfig::CONFIG["bindir"], RbConfig::CONFIG["EXECUTABLE_EXTS"].to_s], found
   end
 
   # The build of a build: a Ruby started by one that loaded it.
   def test_a_ruby_it_starts_answers_for_the_target_too
-    assert_equal "x64-mingw-ucrt", answer("system(RbConfig.ruby, '-rjson', '-e', 'puts JSON.generate(RbConfig::CONFIG[%q(arch)])')")
+    found = answer("system(RbConfig.ruby, '-rjson', '-e', 'puts JSON.generate([RbConfig::CONFIG[%q(arch)], RUBY_PLATFORM, CROSS_COMPILING])')")
+
+    assert_equal ["x64-mingw-ucrt", "x64-mingw-ucrt", RUBY_PLATFORM], found
   end
 
   # sqlite3's mini_portile2 puts sh before configure only for a RUBY_PLATFORM
@@ -117,12 +129,27 @@ class NativeBuildTargetRubyTest < Minitest::Test
     assert_equal [true, false, false, false], found
   end
 
-  # mkmf sets $mingw on a Windows computer, and a gem reads it to learn
-  # whether it is compiled for Windows, as puma does.
-  def test_mkmfs_sign_of_windows_is_off_for_a_target_that_is_not_windows
-    found = answer("$mingw = 0\nwindows = $mingw\nRbConfig::CONFIG['host_os'] = 'linux'\n$mingw = 0\nputs JSON.generate([windows, $mingw])")
+  # A gem reads $mingw to learn whether it is compiled for Windows, as puma
+  # does, and mkmf sets it from RUBY_PLATFORM.
+  def test_mkmf_reads_the_targets_platform
+    assert_equal true, answer("require 'mkmf'\nputs JSON.generate(!!$mingw)")
+  end
 
-    assert_equal [0, nil], found
+  # NativeBuild's script puts MSYS2's tools on PATH for a Windows computer,
+  # whatever the gems are compiled for.
+  def test_the_build_script_on_a_windows_computer_finds_msys2_for_another_platform
+    File.open(File.join(@dir, "target.rb"), "a") { |file| file.puts "RbConfig::CONFIG['arch'] = 'x86_64-linux'" }
+    windows = File.join(@dir, "windows.rb")
+    File.write(windows, "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = 'x64-mingw-ucrt'\n")
+    msys2 = File.join(@dir, "msys64")
+    Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
+    plan = File.join(@dir, "plan.json")
+    File.write(plan, JSON.generate("home" => @dir, "cross" => true, "jobs" => [], "developers_ruby" => @dir, "result" => File.join(@dir, "result.json")))
+
+    found = answer("#{Fledge::NativeBuild::SCRIPT}\nputs JSON.generate(ENV['RI_DEVKIT'])", options: "-r#{windows} ", env: { "MSYS2_PATH" => msys2 },
+      arguments: [plan])
+
+    assert_equal msys2.tr("/", "\\"), found
   end
 
   # mkmf defines these after this is loaded, in a module it reopens.

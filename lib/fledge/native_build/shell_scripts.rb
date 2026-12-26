@@ -4,7 +4,8 @@ module Fledge
   class NativeBuild
     # What a Ruby of a build for another platform loads so that, on a Windows
     # computer, it starts a shell script by its path, such as a library's
-    # <tt>configure</tt> (NativeBuild::TargetRuby, MobileExtensions::TOOLS).
+    # <tt>configure</tt> (NativeBuild::TargetPlatform). CROSS_COMPILING is
+    # that computer's platform.
     #
     # Windows reads no <tt>#!</tt> line, so whatever starts such a script
     # there has to put <tt>sh</tt> before it. A gem does that for a Windows
@@ -12,7 +13,7 @@ module Fledge
     # for another platform that constant is the other platform's.
     module ShellScripts # :nodoc:
       SOURCE = <<~'RUBY'
-        if RUBY_PLATFORM.match?(/mingw|mswin/)
+        if CROSS_COMPILING.match?(/mingw|mswin/)
           module FledgeShellScripts
             SHELL_LINE = /\A#!\s*(?:\S*\/)?(?:env\s+)?(?:ba|da)?sh\b/
 

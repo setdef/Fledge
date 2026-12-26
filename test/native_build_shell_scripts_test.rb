@@ -7,13 +7,13 @@ require "fledge/native_build/shell_scripts"
 
 # How a Ruby of a build on a Windows computer starts a shell script by its
 # path, once it has loaded Fledge::NativeBuild::ShellScripts, run with this
-# process's Ruby, which says that it is mingw's. The scripts have no
+# process's Ruby, whose CROSS_COMPILING says that the computer is Windows. The scripts have no
 # executable bit, so that no system starts one without sh.
 class NativeBuildShellScriptsTest < Minitest::Test
   def setup
     @dir = File.realpath(Dir.mktmpdir)
     { "windows" => "x64-mingw-ucrt", "linux" => "x86_64-linux" }.each do |name, platform|
-      File.write(File.join(@dir, "#{name}.rb"), "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = '#{platform}'\n")
+      File.write(File.join(@dir, "#{name}.rb"), "CROSS_COMPILING = '#{platform}'\n")
     end
     File.write(File.join(@dir, "scripts.rb"), Fledge::NativeBuild::ShellScripts::SOURCE)
     script("configure", "#!/bin/sh\necho ran $*\n")
@@ -44,8 +44,12 @@ class NativeBuildShellScriptsTest < Minitest::Test
   end
 
   def test_spawn_starts_a_script_by_its_path
-    ["spawn('./configure', 'a', out: 'out')", "spawn('./configure a', out: 'out')", "Process.spawn('./configure', 'a', out: 'out')",
-      "Kernel.spawn('./configure', 'a', out: 'out')"].each do |start|
+    [
+      "spawn('./configure', 'a', out: 'out')",
+      "spawn('./configure a', out: 'out')",
+      "Process.spawn('./configure', 'a', out: 'out')",
+      "Kernel.spawn('./configure', 'a', out: 'out')",
+].each do |start|
       assert_equal ["ran a"], printed("Process.wait(#{start})"), start
     end
   end

@@ -85,6 +85,32 @@ A gem compiles whether an `extconf.rb`, a Rakefile, CMake, or a `configure` scri
 
 For such a gem, lock a build for the platform when the gem publishes one, or build the app on that platform.
 
+### What a gem's build reads of the platform
+
+A gem's `extconf.rb`, its Rakefile, and what they load choose sources and flags for the platform as they do when the gem compiles there. These are true too while a gem [compiles for a phone](phones.md#gems-with-extensions):
+
+| In the gem's build | What it is |
+| - | - |
+| `RUBY_PLATFORM`, `Ruby::PLATFORM`, `RbConfig::CONFIG["arch"]` | the platform that the gem compiles for |
+| `CROSS_COMPILING` | your computer's platform. It is `nil` when a gem compiles for your computer's platform. |
+| `RUBY_DESCRIPTION`, `File::ALT_SEPARATOR` | your computer's |
+
+The programs that the build starts run on your computer. If you write such a gem, choose how to start one by your computer's platform, which `CROSS_COMPILING || RUBY_PLATFORM` is in every build:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+computer = CROSS_COMPILING || RUBY_PLATFORM
+script = computer.match?(/mingw|mswin/) ? ["cmd", "/c", "generate.bat"] : ["sh", "generate.sh"]
+system(*script, exception: true)
+```
+<!-- SPDX-SnippetEnd -->
+
+Windows can't start a script such as a library's `configure` by its path. When Ruby in a build on Windows starts a file that way, and its first line has `sh`, `bash`, or `dash` as its interpreter, fledge starts it with `sh`.
+
 ### Gems written in Rust
 
 A gem written in Rust compiles with your Rust, given Rust's standard library for the platform. For Windows on x64:

@@ -9,7 +9,7 @@ module Fledge
       # The libraries by slice and then by kind.
       type libraries = Hash[String, Hash[String, Array[library]]]
 
-      type said_origin = { "name" => String, "version" => String, "platform" => String, "ruby" => String, "archive" => String, "source" => String, "options" => String, "dependencies" => Hash[String, String], "macos" => String? }
+      type said_origin = { "name" => String, "version" => String, "platform" => String, "ruby" => String, "archive" => String, "source" => String, "options" => String, "dependencies" => Hash[String, String], "macos" => String?, "ruby_platform" => String? }
 
       type said_entry = { "path" => String, "type" => String, "mode" => Integer, "sha256" => String?, "link" => String? }
 

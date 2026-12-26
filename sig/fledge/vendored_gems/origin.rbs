@@ -19,8 +19,11 @@ module Fledge
       attr_reader options: String
       attr_reader dependencies: Hash[String, String]
       attr_reader macos: String?
+      attr_reader ruby_platform: String?
 
-      def self.new: (name: String, version: String, platform: String, ruby: String, archive: String, source: String, options: String, dependencies: Hash[String, String], macos: String?) -> instance
+      RUBY_PLATFORMS: Hash[String, String]
+
+      def self.new: (name: String, version: String, platform: String, ruby: String, archive: String, source: String, options: String, dependencies: Hash[String, String], macos: String?, ruby_platform: String?) -> instance
 
       # The origin that +gem+ has when it is compiled now.
       def self.of: (locked_gem gem, Hash[locked_gem, package] packages, args: Array[String], platform: target, ruby: Ruby) -> Origin

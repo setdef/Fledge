@@ -20,7 +20,7 @@ require_relative "mobile_extensions/runner"
 require_relative "mobile_extensions/sources"
 require_relative "mobile_extensions/spaceless_names"
 require_relative "mobile_extensions/targets"
-require_relative "native_build/shell_scripts"
+require_relative "native_build/target_platform"
 require_relative "xcode"
 
 module Fledge
@@ -101,12 +101,12 @@ module Fledge
 
     # What the runtime's Ruby loads before an <tt>extconf.rb</tt> or a
     # Rakefile runs. It loads the phone's <tt>rbconfig.rb</tt> and makes
-    # the build a cross build: +CROSS_COMPILING+ names the phone's
-    # architecture, so mkmf finds a value by compiling alone and refuses
+    # the build a cross build (NativeBuild::TargetPlatform): the platform
+    # constants are the phone's, and +CROSS_COMPILING+ is this computer's
+    # platform, so mkmf finds a value by compiling alone and refuses
     # +try_run+, where it would otherwise run the phone's program on this
-    # computer. <tt>rbconfig.rb</tt> sets the constant to +nil+ unless it
-    # is already set, and RubyGems has loaded that file before a
-    # Rakefile's Ruby loads this, so the constant is set again.
+    # computer. RubyGems has loaded <tt>rbconfig.rb</tt> before a
+    # Rakefile's Ruby loads this, so the constants are set here.
     #
     # It puts the phone's tools in place of the ones <tt>rbconfig.rb</tt>
     # records (a build machine's paths), and, when +FLEDGE_RUBY+ names it,
@@ -119,9 +119,6 @@ module Fledge
     # machine's compiler already written in, so it is set again, or mkmf's
     # +egrep_cpp+ would start a program this computer lacks, and find
     # nothing.
-    #
-    # A Windows computer starts no shell script by its path, so it starts
-    # one with sh (NativeBuild::ShellScripts).
     #
     # On a computer whose programs' names end in .exe, the phone's
     # +EXEEXT+ is that computer's (+FLEDGE_EXEEXT+), since mkmf's checks
@@ -145,11 +142,8 @@ module Fledge
     # (<tt>unable to find library -lffi</tt>); everywhere else they name
     # nothing. A folder in the runtime itself is kept, and so are the
     # developer's own options for a gem, which reach mkmf as arguments.
-    TOOLS = NativeBuild::ShellScripts::SOURCE + <<~'RUBY'
-      require "rbconfig"
+    TOOLS = NativeBuild::TargetPlatform::SOURCE + <<~'RUBY'
       require "shellwords"
-      Object.send(:remove_const, :CROSS_COMPILING) if defined?(CROSS_COMPILING)
-      CROSS_COMPILING = RbConfig::CONFIG["arch"]
       top = RbConfig::TOPDIR
       outside = ->(path) { path.start_with?("/") && !(top && path.start_with?("#{top}/")) }
       [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each do |config|
@@ -208,9 +202,6 @@ module Fledge
       module FledgeSharedLink
         CXX_RUNTIME = /(?:\A|\s)-l(?:c\+\+|stdc\+\+)(?=\s|\z)/
         def create_makefile(target, *rest, &block)
-          # mkmf takes the Ruby it runs on for the one it builds for, and
-          # for a mingw Ruby has every object depend on ruby/win32.h.
-          $mingw = nil
           $LIBRUBYARG = ENV.fetch("FLEDGE_LIBRUBYARG").dup
           $DLDFLAGS << " #{ENV.fetch('FLEDGE_DLDFLAGS', '')}"
           if ENV.key?("FLEDGE_LDSHAREDXX") && $libs.match?(CXX_RUNTIME)

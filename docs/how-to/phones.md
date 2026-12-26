@@ -187,7 +187,7 @@ Your gem's C code can tell as it compiles, which is all that many gems need. And
 
 An `extconf.rb` needs to know when it chooses between libraries compiled for each phone, for example. fledge runs it once for each:
 
-| Compiling for | `RbConfig::CONFIG["arch"]` |
+| Compiling for | `RbConfig::CONFIG["arch"]` and `RUBY_PLATFORM` |
 | - | - |
 | Android's `arm64-v8a` | `aarch64-linux-android` |
 | Android's `x86_64` | `x86_64-linux-android` |
@@ -219,7 +219,7 @@ phone =
 ```
 <!-- SPDX-SnippetEnd -->
 
-`phone` is `nil` on a desktop. Don't look for the phone in the compiler's command, `RbConfig::CONFIG["CC"]`: its options can change from one version of Fledge to the next.
+`phone` is `nil` on a desktop. [What a gem's build reads of the platform](native-gems.md#what-a-gems-build-reads-of-the-platform) lists the constants that differ on your computer, and says how to start a program from a build. Don't look for the phone in the compiler's command, `RbConfig::CONFIG["CC"]`: its options can change from one version of Fledge to the next.
 
 ### A gem that calls what iOS doesn't have
 

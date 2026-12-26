@@ -5,6 +5,7 @@ require_relative "support/stand_in_android"
 require_relative "support/stand_in_program"
 require "stringio"
 require_relative "support/gems"
+require "fledge/native_build"
 
 # Native gems on phones: which extensions Fledge compiles, how the
 # link flags are written, and where an Android NDK is found. test/integration/mobile_extensions_build_test.rb
@@ -52,37 +53,53 @@ class MobileExtensionsTest < Minitest::Test
     path
   end
 
-  # Runs +extconf+ in @dir with +shim+ on this computer's Ruby.
-  def shimmed(shim, extconf, env = {})
+  # Runs +extconf+ in @dir with +shim+ on this computer's Ruby, which reads
+  # an rbconfig.rb of its own with the arch of a phone, and first loads
+  # +computer+, what stands in for another computer.
+  def shimmed(shim, extconf, env = {}, computer: nil)
     path = write_shim(shim)
     File.write(File.join(@dir, "extconf.rb"), extconf)
-    base = { "RUBYOPT" => nil, "RUBYLIB" => nil, "FLEDGE_REPORT" => File.join(@dir, "report.json"), "FLEDGE_LIBRUBYARG" => "-lruby" }
-    output, status = Open3.capture2e(base.merge(env), RbConfig.ruby, "--disable-gems", "-r", path, "extconf.rb", chdir: @dir)
+    phone = FileUtils.mkdir_p(File.join(@dir, "phone")).first
+    File.write(File.join(phone, "rbconfig.rb"),
+      "load #{RbConfig.method(:ruby).source_location.first.dump}\nRbConfig::CONFIG[\"arch\"] = \"aarch64-linux-android\"\n")
+    first = ["-I", phone]
+    if computer
+      File.write(File.join(@dir, "computer.rb"), "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = #{computer.dump}\n")
+      first += ["-r", File.join(@dir, "computer.rb")]
+    end
+    base = { **ENV.keys.grep(Fledge::NativeBuild::SCRUBBED).to_h { |name| [name, nil] }, "FLEDGE_REPORT" => File.join(@dir, "report.json"), "FLEDGE_LIBRUBYARG" => "-lruby" }
+    output, status = Open3.capture2e(base.merge(env), RbConfig.ruby, "--disable-gems", *first, "-r", path, "extconf.rb", chdir: @dir)
     assert status.success?, output
     output
   end
 
-  # A Windows computer's Ruby is mingw's, whose mkmf has every object
+  # What a gem reads of the platform while it compiles for a phone, and
+  # that CROSS_COMPILING || RUBY_PLATFORM is the computer's.
+  def test_an_extconf_rb_reads_the_phones_platform_and_cross_compiling_the_computers
+    shimmed(Fledge::MobileExtensions::SHIM, "File.write(\"said\", [RbConfig::CONFIG[\"arch\"], RUBY_PLATFORM, Ruby::PLATFORM, CROSS_COMPILING, " \
+      "RUBY_DESCRIPTION, File::ALT_SEPARATOR.inspect].join(\"\\n\"))\ncreate_makefile(\"probe\")\n")
+
+    assert_equal [*["aarch64-linux-android"] * 3, RUBY_PLATFORM, RUBY_DESCRIPTION, File::ALT_SEPARATOR.inspect],
+      File.readlines(File.join(@dir, "said"), chomp: true)
+  end
+
+  # A Windows computer's Ruby is mingw's, whose mkmf would have every object
   # depend on a win32.h, which a phone's headers lack.
-  def test_the_makefile_of_a_mingw_ruby_depends_on_no_header_of_windows
+  def test_the_makefile_of_a_mingw_computer_depends_on_no_header_of_windows
     File.write(File.join(@dir, "probe.c"), "void Init_probe(void) {}\n")
     File.write(File.join(@dir, "depend"), "probe.o: probe.c\n")
 
-    shimmed(Fledge::MobileExtensions::SHIM, "$mingw = 0\ncreate_header\ncreate_makefile(\"probe\")\n")
+    shimmed(Fledge::MobileExtensions::SHIM, "create_header\ncreate_makefile(\"probe\")\n", computer: "x64-mingw-ucrt")
 
     refute_includes File.read(File.join(@dir, "Makefile")), "win32.h"
   end
 
   # A library's configure starts by its path, which Windows can't do.
   def test_a_windows_computer_starts_a_script_by_its_path
-    File.write(File.join(@dir, "windows.rb"), "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = 'x64-mingw-ucrt'\n")
     File.binwrite(File.join(@dir, "configure"), "#!/bin/sh\necho ran > said\n")
-    File.write(File.join(@dir, "extconf.rb"), "system('./configure') or abort('configure did not start')\n")
 
-    output, status = Open3.capture2e({ "RUBYOPT" => nil, "RUBYLIB" => nil }, RbConfig.ruby, "--disable-gems", "-r", File.join(@dir, "windows.rb"),
-      "-r", write_shim(Fledge::MobileExtensions::TOOLS), "extconf.rb", chdir: @dir)
+    shimmed(Fledge::MobileExtensions::TOOLS, "system('./configure') or abort('configure did not start')\n", computer: "x64-mingw-ucrt")
 
-    assert status.success?, output
     assert_equal "ran\n", File.read(File.join(@dir, "said"))
   end
 

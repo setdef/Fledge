@@ -3,6 +3,7 @@ module Fledge
     type signer = MacSigning | WindowsSigning | SignCommand
 
     NOT_APPLE: String
+    NO_PROFILE: String
 
     def self.for: (Platform platform, String? identity, ?command: String?, ?notarize: String?, ?env: Runtimes::_Env, ?log: CLI::_Output?, ?grant: Entitlements::Grant?) -> signer?
 

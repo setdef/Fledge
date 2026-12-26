@@ -38,6 +38,7 @@ module Fledge
         [
           (THUMBPRINT if options.sign && !@host.windows?),
           (Signing::NOT_APPLE if options.notarize),
+          (Signing::NO_PROFILE if options.provisioning_profile),
         ]
       end
 

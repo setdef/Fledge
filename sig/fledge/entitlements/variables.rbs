@@ -1,0 +1,30 @@
+module Fledge
+  class Entitlements
+    # The variables of Xcode's in an entitlements file, and what each stands
+    # for in one build.
+    class Variables
+      VARIABLE: Regexp
+
+      @app: App
+      @entitlements: Entitlements
+      @prefixes: Hash[String, ^() -> String?]
+
+      # +team+ and +prefix+ answer the identifier of the team and the prefix of
+      # the app's identifier when a value asks for one, since the answer can
+      # take a signature.
+      def initialize: (App app, Entitlements entitlements, team: ^() -> String?, prefix: ^() -> String?) -> void
+
+      # +values+ with each variable filled in. Raises Fledge::Error for one
+      # that can't be.
+      def fill: (Entitlements::values values) -> Entitlements::values
+
+      private def filled: (PropertyList::value value, String name) -> PropertyList::value
+
+      private def variable: (String word, String name) -> String
+
+      private def identifier: (String name) -> String
+
+      private def shown: (String name) -> String
+    end
+  end
+end

@@ -124,7 +124,7 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
 
     flag "--sign <identity>" available_if="macos windows" help="Sign the app's code" {
         long_help #"""
-            Signs the app's code. macOS takes a keychain identity, such as "Developer ID Application", or - for ad hoc; Windows takes a certificate's SHA-1 thumbprint, 40 hex digits.
+            Signs the app's code. macOS takes a keychain identity, or - for ad hoc; Windows takes a certificate's SHA-1 thumbprint, 40 hex digits.
             """#
     }
 
@@ -136,13 +136,19 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
 
     flag "--notarize <profile>" available_if="macos" requires="--sign" help="Have Apple notarize the app, and staple its ticket to a disk image or bundle" {
         long_help """
-            Has Apple notarize the app, signed with a Developer ID. Give the name of a profile saved by xcrun notarytool store-credentials.
+            Has Apple notarize a Developer ID app. Takes a profile of xcrun notarytool store-credentials.
+            """
+    }
+
+    flag "--provisioning-profile <file>" available_if="macos" requires="--sign" help="Give a windowed Mac app a provisioning profile" {
+        long_help """
+            A .provisionprofile file of Apple's, which goes in a windowed Mac app.
             """
     }
 
     flag "--from <app>" help="Build from an app fledge built, with its runtime and gems" {
         long_help """
-            Takes the runtime and gems of an app this fledge built for this computer. The new project can't have a Gemfile or gemspec.
+            Reuses an app this fledge built here. The project can't have a Gemfile or gemspec.
             """
     }
 

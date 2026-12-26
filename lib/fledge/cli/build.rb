@@ -198,14 +198,17 @@ module Fledge
       # signs, or +nil+ where there is nothing to grant, after telling the
       # developer what the app goes without.
       private def grant(app, options, platform)
+        path = options.provisioning_profile
+        raise Error, Signing::NO_PROFILE if path && platform.os != "darwin"
         return unless platform.os == "darwin"
 
         entitlements = Entitlements.of(app)
         @unsigned = entitlements.unsigned unless options.sign
         identity = options.sign
-        return if entitlements.none? || identity.nil?
+        return if identity.nil? || (entitlements.none? && path.nil?)
 
-        grant = Entitlements::Grant.new(app, entitlements, certificate: MacSigning::Certificate.new(identity), notarized: !options.notarize.nil?).check
+        grant = Entitlements::Grant.new(app, entitlements, certificate: MacSigning::Certificate.new(identity),
+          profile: path ? ProvisioningProfile.at(path) : ProvisioningProfile::None.new, notarized: !options.notarize.nil?).check
         grant.notes.each { |note| @err.puts "#{@name}: #{note}" }
         grant
       end

@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/entitled_app"
+require_relative "support/made_profile"
 
 # Fledge::Entitlements and its Grant: what a project's entitlements file
 # comes to in the app that a build signs.
@@ -12,7 +13,7 @@ class EntitlementsTest < Minitest::Test
   GROUPS = "com.apple.security.application-groups"
 
   # A certificate, by the team it says it is of.
-  Certificate = Struct.new(:team)
+  Certificate = Struct.new(:team, :der)
 
   def setup
     @dir = File.realpath(Dir.mktmpdir)
@@ -24,7 +25,13 @@ class EntitlementsTest < Minitest::Test
 
   def grant(values, team: "ABCDE12345", kdl: EntitledApp::WINDOWED, **)
     app = EntitledApp.write(@dir, values, kdl:)
-    Fledge::Entitlements::Grant.new(app, Fledge::Entitlements.of(app), certificate: Certificate.new(team), **).check
+    Fledge::Entitlements::Grant.new(app, Fledge::Entitlements.of(app), certificate: Certificate.new(team, "mine"), **).check
+  end
+
+  # The provisioning profile of a build that signs with this test's
+  # certificate, allowing +entitlements+.
+  def profile(entitlements = {}, **)
+    Fledge::ProvisioningProfile.of(MadeProfile.bytes(entitlements, certificates: ["mine"], **))
   end
 
   def refusal(...)
@@ -67,16 +74,94 @@ GROUPS => ["$(TeamIdentifierPrefix)com.example.shared", "$(AppIdentifierPrefix)$
 
   def test_a_variable_that_cannot_be_filled_in_stops_the_build
     assert_includes refusal({ GROUPS => ["$(TeamIdentifierPrefix)a"] }, team: nil),
-      "app.entitlements has $(TeamIdentifierPrefix) in #{GROUPS} ([\"$(TeamIdentifierPrefix)a\"]), and the identity in --sign has no team at Apple to fill it in with."
-    assert_includes refusal({ GROUPS => ["$(PRODUCT_NAME)"] }), "app.entitlements has a variable in #{GROUPS} ([\"$(PRODUCT_NAME)\"]) that fledge build doesn't fill in."
+      "app.entitlements has #{GROUPS} ([\"$(TeamIdentifierPrefix)a\"]), and the identity in --sign has no team at Apple to fill $(TeamIdentifierPrefix) in with."
+    assert_includes refusal({ GROUPS => ["$(PRODUCT_NAME)"] }), "app.entitlements has #{GROUPS} ([\"$(PRODUCT_NAME)\"]), which has a variable that fledge build doesn't fill in."
     assert_includes refusal({ GROUPS => ["$(CFBundleIdentifier)"] }, kdl: "kind \"console\"\n"), "the app has no identifier. Give it one in fledge.kdl"
   end
 
   def test_an_entitlement_that_needs_a_provisioning_profile_stops_the_build
     message = refusal({ "keychain-access-groups" => ["$(AppIdentifierPrefix)a", "ABCDE12345.b"], "com.apple.developer.healthkit" => true, CAMERA => true })
 
+    assert_includes message, "Give the build one, with --provisioning-profile FILE, or take them out of the file."
     assert_includes message, "app.entitlements has com.apple.developer.healthkit, keychain-access-groups ([\"$(AppIdentifierPrefix)a\", \"TEAM.b\"]), which macOS allows only an app with a provisioning profile"
     assert grant({ "com.apple.developer.healthkit" => false, "com.apple.application-identifier" => "$(AppIdentifierPrefix)$(CFBundleIdentifier)" })
+  end
+
+  def test_a_console_app_has_no_place_for_a_provisioning_profile
+    console = "kind \"console\"\nidentifier \"com.example.CoolApp\"\n"
+
+    assert_includes refusal({ "com.apple.developer.healthkit" => true }, kdl: console),
+      "Only a windowed app has a place for one: make the app windowed, or take it out of the file."
+    assert_includes refusal({}, kdl: console, profile:), "--provisioning-profile is for a windowed app, whose bundle holds the profile"
+  end
+
+  def test_an_app_with_a_profile_gets_the_team_and_the_identifier_the_profile_gives
+    values = { "keychain-access-groups" => ["$(AppIdentifierPrefix)shared"], GROUPS => ["$(TeamIdentifierPrefix)shared"] }
+    allowing = profile({ "keychain-access-groups" => ["PREFIX1234.*"] }, application: "PREFIX1234.com.example.*")
+    granted = grant(values, team: nil, profile: allowing)
+
+    assert_equal ["PREFIX1234.com.example.CoolApp", "ABCDE12345", ["PREFIX1234.shared"], ["ABCDE12345.shared"]],
+      granted.program.values_at("com.apple.application-identifier", "com.apple.developer.team-identifier", "keychain-access-groups", GROUPS)
+    assert_equal [MEMORY, LIBRARIES], granted.code.keys
+    assert_equal allowing.bytes, granted.profile
+  end
+
+  def test_the_problems_of_a_profile_stop_the_build
+    assert_includes refusal({}, profile: profile(application: "ABCDE12345.com.example.Other")), "is for an app with another identifier than com.example.CoolApp"
+  end
+
+  def test_an_entitlement_the_profile_does_not_allow_stops_the_build
+    wrong = {
+"com.apple.developer.healthkit" => true,
+"keychain-access-groups" => ["$(AppIdentifierPrefix)a", "OTHERTEAM1.b"],
+"com.apple.application-identifier" => "$(AppIdentifierPrefix)another",
+CAMERA => true,
+}
+    message = refusal(wrong, profile: profile({ "keychain-access-groups" => ["ABCDE12345.*"] }))
+
+    assert_equal [
+      "app.entitlements has com.apple.application-identifier (\"$(AppIdentifierPrefix)another\")",
+      "app.entitlements has com.apple.developer.healthkit",
+      "app.entitlements has keychain-access-groups ([\"$(AppIdentifierPrefix)a\", \"TEAM.b\"])",
+],
+      message.lines.map { |line| line[/.*(?=, which the provisioning profile doesn't allow, so macOS wouldn't open the app)/] }.sort
+    refute_match(/ABCDE12345|OTHERTEAM1/, message)
+  end
+
+  # One file serves a development build and a distribution build.
+  PUSH = "com.apple.developer.aps-environment"
+  ICLOUD = "com.apple.developer.icloud-container-environment"
+  CONTAINERS = "com.apple.developer.icloud-container-identifiers"
+
+  def test_the_profile_decides_which_environment_push_notifications_are_in
+    same = grant({ PUSH => "development" }, profile: profile({ PUSH => "development" }))
+    other = grant({ PUSH => "development" }, profile: profile({ PUSH => "production" }))
+
+    assert_equal ["development", []], [same.program[PUSH], same.notes]
+    assert_equal "production", other.program[PUSH]
+    assert_equal ["The app's #{PUSH} is production, as the provisioning profile has it; app.entitlements has #{PUSH} (\"development\")."], other.notes
+    assert_nil grant({}, profile: profile({ PUSH => "production" })).program[PUSH], "an app that asks for none has none"
+    assert_includes refusal({ PUSH => "development" }, profile:), "app.entitlements has #{PUSH} (\"development\"), which the provisioning profile doesn't allow"
+    assert_includes refusal({ PUSH => "development" }, profile: profile({ PUSH => "a secret" })), "which the provisioning profile doesn't allow"
+  end
+
+  def test_the_profile_decides_which_environment_icloud_is_in_unless_it_allows_both
+    containers = { CONTAINERS => ["iCloud.com.example.CoolApp"] }
+    given = lambda do |file, allowed|
+      granted = grant(containers.merge(file), profile: profile({ CONTAINERS => ["iCloud.com.example.CoolApp"], **allowed }))
+      [granted.program[ICLOUD], granted.notes]
+    end
+    both = { ICLOUD => %w[Development Production] }
+    unsettled = "Neither app.entitlements nor the provisioning profile settles which environment the app's iCloud containers are in. " \
+      "Write #{ICLOUD} in app.entitlements, as Development or Production."
+
+    assert_equal ["Development", []], given.call({ ICLOUD => "Development" }, both)
+    assert_equal ["Production", ["The app's #{ICLOUD} is Production, as the provisioning profile has it; app.entitlements has #{ICLOUD} (\"Development\")."]],
+      given.call({ ICLOUD => "Development" }, { ICLOUD => ["Production"] })
+    assert_equal ["Production", ["The app's #{ICLOUD} is Production, as the provisioning profile has it; app.entitlements doesn't have it."]],
+      given.call({}, { ICLOUD => "Production" })
+    [both, {}].each { |allowed| assert_equal [nil, [unsettled]], given.call({}, allowed) }
+    assert_equal [nil, []], given.call({ ICLOUD => false }, { ICLOUD => "Production" })
   end
 
   def test_a_console_app_in_the_sandbox_stops_the_build

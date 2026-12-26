@@ -1,0 +1,81 @@
+module Fledge
+  # Apple's word for which app may have which entitlements, signed with which
+  # certificates, and until when. It is a file that nobody vouches for, and
+  # none of what it holds is in a message, but for an environment's name.
+  class ProvisioningProfile
+    # The entitlements that name the app and its team.
+    APPLICATION: String
+    TEAM: String
+
+    FLAG: String
+    NOT_ONE: String
+    UNKNOWN_CERTIFICATE: String
+
+    @allowed: Entitlements::values
+    @application: String
+    @expires: Time
+    @certificates: Array[String]
+
+    # The file, as an app holds it.
+    attr_reader bytes: String
+
+    # The identifier of the app's team.
+    attr_reader team: String
+
+    # The profile in the file at +path+. Raises Fledge::Error for a file that
+    # is missing or is no Mac app's profile.
+    def self.at: (String path) -> ProvisioningProfile
+
+    def self.of: (String bytes) -> ProvisioningProfile
+
+    def initialize: (String bytes, Entitlements::values list) -> void
+
+    # Whether the build was given a profile.
+    def given?: () -> bool
+
+    # What the application identifier begins with, before the app's own.
+    def prefix: () -> String
+
+    # Why macOS wouldn't open the app +identifier+, signed with
+    # +certificate+, by this profile.
+    def problems: (String? identifier, Entitlements::_Certificate certificate, ?now: Time) -> Array[String]
+
+    # The two entitlements that name the app +identifier+ and its team.
+    def identifiers: (String? identifier) -> Hash[String, String]
+
+    # Whether an app may have the entitlement +name+ with +value+.
+    def allows?: (String name, PropertyList::value? value) -> bool
+
+    # The value of +name+ when the profile allows one alone, or +nil+.
+    def only: (String name) -> PropertyList::value?
+
+    private def another_app: (String? identifier) -> String
+
+    private def covers?: (PropertyList::value? allowed, PropertyList::value? value) -> bool
+
+    private def dictionary: (PropertyList::value? value) -> Entitlements::values
+
+    private def time: (PropertyList::value? value) -> Time
+
+    private def text: (PropertyList::value? value) -> String
+
+    # A build with no profile, which allows nothing that needs one.
+    class None
+      def bytes: () -> nil
+
+      def given?: () -> bool
+
+      def team: () -> nil
+
+      def prefix: () -> nil
+
+      def problems: (String? _identifier, Entitlements::_Certificate _certificate) -> Array[String]
+
+      def identifiers: (String? _identifier) -> Hash[String, String]
+
+      def allows?: (String _name, PropertyList::value? _value) -> bool
+
+      def only: (String _name) -> nil
+    end
+  end
+end

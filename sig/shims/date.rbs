@@ -1,0 +1,4 @@
+# What Fledge calls of Ruby's date library, whose signature it doesn't load.
+class DateTime
+  def to_time: () -> Time
+end

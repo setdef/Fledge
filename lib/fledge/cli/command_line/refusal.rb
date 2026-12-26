@@ -17,6 +17,7 @@ module Fledge
           "--sign" => "signs desktop apps; sign a phone's app with Xcode or Gradle",
           "--sign-command" => "signs desktop apps; sign a phone's app with Xcode or Gradle",
           "--notarize" => "notarizes desktop apps; sign a phone's app with Xcode or Gradle",
+          "--provisioning-profile" => "is for a Mac app; give a phone's app its profile in Xcode",
           "--from" => "builds this computer's app from one fledge built; a phone's project is written from its project alone",
         }.freeze
 
@@ -25,6 +26,7 @@ module Fledge
         REASONS = {
           "sign-command" => "--sign and --sign-command each sign the app; give one of them",
           "notarize" => "--notarize needs --sign IDENTITY, the Developer ID Application identity Apple notarizes",
+          "provisioning-profile" => "--provisioning-profile needs --sign IDENTITY, since macOS reads a profile only for a signed app",
         }.freeze
 
         # The refusal of +words+, whose +tokens+ reach the command

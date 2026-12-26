@@ -88,6 +88,10 @@ module Fledge
     # Why <tt>--notarize</tt> is refused for a build that is not for macOS.
     NOT_APPLE = "--notarize has Apple notarize a macOS app; build it on a Mac, or build this one without --notarize"
 
+    # Why <tt>--provisioning-profile</tt> is refused for a build that signs no
+    # macOS app.
+    NO_PROFILE = "--provisioning-profile gives a profile of Apple's to a macOS app; build it on a Mac, or build this one without --provisioning-profile"
+
     # The Fledge::SignCommand that runs +command+ for +platform+, which
     # must be Windows. Raises Fledge::Error otherwise.
     private_class_method def self.sign_command(platform, command)

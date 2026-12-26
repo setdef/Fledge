@@ -15,6 +15,7 @@ module Fledge
           ("--sign signs a Mac app with Apple's codesign, which fledge build runs only on a Mac. #{WITHOUT}" if options.sign),
           ("--sign-command signs a Windows app with a command, and a Mac app is signed with --sign, on a Mac. #{WITHOUT}" if options.sign_command),
           (Signing::NOT_APPLE if options.notarize),
+          (Signing::NO_PROFILE if options.provisioning_profile),
         ]
       end
 

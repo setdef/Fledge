@@ -1,0 +1,39 @@
+module Fledge
+  class Entitlements
+    # The entitlements that name which of Apple's environments an app talks
+    # to, development or production, which its provisioning profile decides
+    # and no other entitlement's value is.
+    class Environments
+      PUSH: String
+      ICLOUD: String
+
+      # The values Apple documents for each, the only ones Fledge takes from
+      # a profile.
+      VALUES: Hash[String, Array[String]]
+
+      # The entitlements of an app that uses iCloud containers.
+      CONTAINERS: Array[String]
+
+      @entitlements: Entitlements
+      @profile: Entitlements::_Profile
+
+      def initialize: (Entitlements entitlements, Entitlements::_Profile profile) -> void
+
+      # The values the app gets from its profile, in place of the file's or of
+      # none.
+      def taken: () -> Hash[String, String]
+
+      # What the build says of them, and of an environment that nothing
+      # settles.
+      def notes: () -> Array[String]
+
+      private def provided: (String name) -> String?
+
+      private def unsaid?: () -> bool
+
+      private def instead: (String name) -> String
+
+      private def unsettled: () -> Array[String]
+    end
+  end
+end

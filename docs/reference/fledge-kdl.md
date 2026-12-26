@@ -484,14 +484,27 @@ The file is a property list in XML, as Xcode writes one: a dictionary with a key
 - **Fledge's two** are `com.apple.security.cs.allow-unsigned-executable-memory` and `com.apple.security.cs.disable-library-validation`. A signed app has both unless the file turns one off ([what each is for](../how-to/signing.md#macos-turn-off-an-entitlement-of-fledges)).
 - **A key with `<false/>`** is in nothing of the app, whether it is one of Fledge's or not.
 - **Your entitlements go to your program alone:** the bundle's program in a windowed app, and each program in a console app. The runtime's `ruby`, the libraries, and the console programs in a windowed app's bundle have Fledge's.
-- **Variables:** fledge fills in `$(TeamIdentifierPrefix)` and `$(AppIdentifierPrefix)`, each a team's identifier and a period, from the identity in `--sign`, and `$(CFBundleIdentifier)` from the app's `identifier`. It refuses any other.
+- **Variables:** fledge fills in `$(TeamIdentifierPrefix)` and `$(AppIdentifierPrefix)`, each an identifier and a period, from the provisioning profile, or else from the identity in `--sign`, and `$(CFBundleIdentifier)` from the app's `identifier`. It refuses any other.
 - **`com.apple.security.get-task-allow`,** which lets a debugger into the app, is left out by a build with `--notarize`, since Apple notarizes no app that has it. The build says so.
 
 A build that signs stops before it compiles anything when macOS wouldn't open the app:
 
-- for an entitlement that needs a provisioning profile, which is any whose name doesn't begin with `com.apple.security.`, except `com.apple.application-identifier`
+- for an entitlement that needs a provisioning profile, in a build with none or whose profile doesn't allow it; that is any entitlement whose name doesn't begin with `com.apple.security.`, except `com.apple.application-identifier`
 - for `com.apple.security.app-sandbox` in a console app
 - for `com.apple.security.cs.disable-library-validation` turned off with an identity that has no team at Apple, such as `-`
+- for a provisioning profile that has expired, is for another identifier, or doesn't list the certificate that signs, and for any profile in a console app
+
+#### Entitlements taken from the profile
+
+[`--provisioning-profile`](../how-to/signing.md#macos-give-the-app-a-provisioning-profile) gives a windowed app a profile, in `Contents/embedded.provisionprofile`. A profile for development and one for distribution can differ in these, so one file serves both:
+
+| Entitlement | What the app gets |
+| - | - |
+| `com.apple.application-identifier` and `com.apple.developer.team-identifier` | the profile's. Leave both out of the file. |
+| `com.apple.developer.aps-environment`, when the file has it | the profile's `development` or `production` |
+| `com.apple.developer.icloud-container-environment` | the file's `Development` or `Production` when the profile allows it, and otherwise the only one the profile allows. An app with iCloud containers whose file doesn't have the key gets the only one the profile allows. |
+
+The build says on standard error which value it took from the profile in place of the file's. When neither the file nor the profile settles the environment of the app's iCloud containers, it says that too, and leaves the key out. An entitlement not in this table keeps the file's value, and the build stops when the profile doesn't allow it.
 
 ## windows
 

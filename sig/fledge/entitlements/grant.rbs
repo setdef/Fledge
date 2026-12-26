@@ -1,22 +1,44 @@
 module Fledge
   class Entitlements
-    # What one signed Mac app's code is allowed: Fledge's two and the
-    # project's, with the team and the identifier filled in.
+    interface _Certificate
+      def team: () -> String?
+
+      def der: () -> String?
+    end
+
+    # What a provisioning profile answers, and ProvisioningProfile::None for a
+    # build with none.
+    interface _Profile
+      def bytes: () -> String?
+
+      def given?: () -> bool
+
+      def team: () -> String?
+
+      def prefix: () -> String?
+
+      def problems: (String? identifier, _Certificate certificate) -> Array[String]
+
+      def identifiers: (String? identifier) -> Hash[String, String]
+
+      def allows?: (String name, PropertyList::value? value) -> bool
+
+      def only: (String name) -> PropertyList::value?
+    end
+
+    # What one signed Mac app's code is allowed: Fledge's two, the project's
+    # with their variables filled in, and what its provisioning profile
+    # gives.
     class Grant
-      interface _Certificate
-        def team: () -> String?
-      end
-
-      # A variable in an entitlement's value, as Xcode's files write one.
-      VARIABLE: Regexp
-
       @app: App
       @entitlements: Entitlements
       @certificate: _Certificate
+      @profile: _Profile
       @notarized: bool
-      @program: Entitlements::values?
+      @environments: Environments
+      @filled: Entitlements::values?
 
-      def initialize: (App app, Entitlements entitlements, certificate: _Certificate, ?notarized: bool) -> void
+      def initialize: (App app, Entitlements entitlements, certificate: _Certificate, ?profile: _Profile, ?notarized: bool) -> void
 
       # Raises Fledge::Error for what macOS wouldn't open the app with, and
       # for a value that can't be filled in.
@@ -33,30 +55,19 @@ module Fledge
       # windowed app has one, its bundle's, and none here.
       def programs: () -> Array[String]
 
+      # The provisioning profile that the bundle holds, or +nil+.
+      def profile: () -> String?
+
+      # The entitlements that name the app and its team, by its profile.
+      def identifiers: () -> Hash[String, String]
+
       # What the build tells the developer of the entitlements it changed.
       def notes: () -> Array[String]
 
-      private def asked: () -> Entitlements::values
+      # The project's, with their variables filled in.
+      private def filled: () -> Entitlements::values
 
       private def undebugged?: () -> bool
-
-      private def windowed?: () -> bool
-
-      private def restricted_problem: () -> String?
-
-      private def sandbox_problem: () -> String?
-
-      private def libraries_problem: () -> String?
-
-      private def filled: (PropertyList::value value, String name) -> PropertyList::value
-
-      private def variable: (String word, String name) -> String
-
-      private def team: (String word, String name) -> String
-
-      private def identifier: (String name) -> String
-
-      private def file: () -> String
     end
   end
 end

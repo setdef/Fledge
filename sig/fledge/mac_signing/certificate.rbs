@@ -7,8 +7,15 @@ module Fledge
       AD_HOC: String
       TEAM: Regexp
 
+      class Signature < Data
+        attr_reader said: String
+        attr_reader der: String?
+
+        def self.new: (said: String, der: String?) -> instance
+      end
+
       @identity: String
-      @said: String?
+      @signature: Signature?
 
       def initialize: (String identity) -> void
 
@@ -16,7 +23,12 @@ module Fledge
       # certificate that Apple didn't issue and for an ad hoc signature.
       def team: () -> String?
 
-      private def said: () -> String
+      # The certificate, as DER, or +nil+ for an ad hoc signature.
+      def der: () -> String?
+
+      private def signature: () -> Signature
+
+      private def sign: () -> Signature
 
       private def codesign: (*String arguments) -> String
     end

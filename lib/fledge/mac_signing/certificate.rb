@@ -11,24 +11,36 @@ module Fledge
       # A team's identifier, as the name of a certificate from Apple ends.
       TEAM = /\([A-Z0-9]{10}\)/
 
+      # What codesign said of a signature, and the certificate it extracted.
+      Signature = Data.define(:said, :der)
+
       def initialize(identity)
         @identity = identity
       end
 
       def team
-        return if @identity == AD_HOC
+        signature.said[/^TeamIdentifier=([A-Z0-9]+)$/, 1]
+      end
 
-        said[/^TeamIdentifier=([A-Z0-9]+)$/, 1]
+      def der
+        signature.der
       end
 
       # codesign alone knows which certificate a name stands for, since it
       # takes part of one, so it signs a file and is asked what it did.
-      private def said
-        @said ||= Dir.mktmpdir("fledge-identity") do |folder|
+      private def signature
+        @signature ||= (@identity == AD_HOC) ? Signature.new(said: "", der: nil) : sign
+      end
+
+      # codesign writes each certificate to a file, the signer's as 0.
+      private def sign
+        Dir.mktmpdir("fledge-identity") do |folder|
           file = File.join(folder, "signed")
           File.write(file, "")
           codesign("--sign", @identity, "--timestamp=none", file)
-          codesign("--display", "--verbose=2", file)
+          said = codesign("--display", "--verbose=2", "--extract-certificates=#{folder}/certificate", file)
+          first = File.join(folder, "certificate0")
+          Signature.new(said:, der: (File.binread(first) if File.file?(first)))
         end
       end
 

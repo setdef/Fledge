@@ -195,6 +195,7 @@ class CLITest < Minitest::Test
       %w[ios --sign x] => "fledge ios: '--sign' is not a fledge ios command: it takes project, vendor, or run",
       %w[ios -o v project] => "fledge ios: '-o' is not a fledge ios command: it takes project, vendor, or run",
       %w[ios] => "fledge ios: needs a command, project, vendor, or run, such as fledge ios project",
+      %w[ios project --provisioning-profile p] => "fledge ios project: --provisioning-profile is for a Mac app; give a phone's app its profile in Xcode",
       %w[ios project --notarize p] => "fledge ios project: --notarize notarizes desktop apps; sign a phone's app with Xcode or Gradle",
       %w[ios run --sign x] => "fledge ios run: --sign signs desktop apps; sign a phone's app with Xcode or Gradle",
       %w[ios run --device= a] => "fledge ios run: --device needs a UDID",

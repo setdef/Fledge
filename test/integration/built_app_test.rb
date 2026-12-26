@@ -6,6 +6,7 @@ require_relative "../support/disk_images"
 require_relative "../support/gems"
 require_relative "../support/lexicon"
 require_relative "../support/loopback_server"
+require_relative "../support/made_profile"
 require_relative "../support/npm_registry"
 require_relative "../support/shared_builds"
 require_relative "../support/stand_in_notary"
@@ -1752,11 +1753,42 @@ class BuiltAppTest < Minitest::Test
 
         folder = signed_build(project, project, identity).first.delete_suffix(".tar.gz")
 
-        signatures = Fledge::Signing.code_files(folder, :macho).to_h { |file| [file.delete_prefix("#{folder}/"), signature(file)] }
+        runtime = (kind == "windowed") ? "Hi.app/Contents/Resources" : "."
+        others = [File.join(runtime, "bin/ruby"), *Dir.glob(File.join(runtime, "lib/libruby*.dylib"), base: folder)]
+        signatures = [program, *others].to_h { |file| [file, signature(File.join(folder, file))] }
         assert_equal [program], signatures.select { |_, said| said.include?(camera) }.keys
         assert_empty signatures.select { |_, said| said.include?(memory) }.keys
         assert_equal ["started\n", "", 0], run_app({ "HOME" => dir }, File.join(folder, program)).then { |out, err, status| [out, err, status.exitstatus] }
       end
+    end
+  end
+
+  # The bundle holds the profile it was given, sealed by its signature, and
+  # its program has the team and the identifier the profile gives. The
+  # profile is made for the test, so macOS wouldn't open the app.
+  def test_a_signed_app_holds_its_provisioning_profile
+    skip "provisioning profiles are macOS's" unless @platform.os == "darwin"
+    identity = signing_identity
+    skip "a provisioning profile lists a certificate, and an ad hoc signature has none (CI makes one)" if identity == "-"
+    push = "com.apple.developer.aps-environment"
+    Dir.mktmpdir do |dir|
+      profile = File.join(dir, "distribution.provisionprofile")
+      File.binwrite(profile, MadeProfile.bytes({ push => "production" }, application: "ABCDE12345.com.setdef.fledge.*",
+        certificates: [Fledge::MacSigning::Certificate.new(identity).der]))
+      project = WindowedApps.default(File.join(dir, "window"))
+      File.write(File.join(project, "app.entitlements"), Fledge::PropertyList.dump({ push => "development" }))
+      File.write(File.join(project, "fledge.kdl"), "macos { entitlements \"app.entitlements\" }\n", mode: "a")
+
+      out, err, status = fledge("build", "--sign", identity, "--provisioning-profile", profile, "-o", File.join(dir, "dist"), project)
+
+      assert_predicate status, :success?, err
+      assert_includes err, "The app's #{push} is production, as the provisioning profile has it"
+      refute_match(/ABCDE12345|#{MadeProfile::NAME}/o, out + err)
+      bundle = File.join(File.expand_path(out.lines.first.chomp, Dir.pwd).delete_suffix(".tar.gz"), "Hello Window.app")
+      assert_equal File.binread(profile), File.binread(File.join(bundle, "Contents", "embedded.provisionprofile"))
+      verified, status = Open3.capture2e("codesign", "--verify", "--strict", "--deep", "--verbose=2", bundle)
+      assert_predicate status, :success?, verified
+      ["production", "ABCDE12345.com.setdef.fledge.HelloWindow", "com.apple.developer.team-identifier"].each { |held| assert_includes signature(bundle), held }
     end
   end
 

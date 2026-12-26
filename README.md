@@ -155,7 +155,7 @@ An app that opens windows, through a GUI toolkit's gem or a game library's, sets
 
 ### Sign the app
 
-On macOS, `fledge build --sign IDENTITY` signs the app with a codesign identity from your keychain, and `--notarize PROFILE` has Apple notarize it. For a Windows app, `--sign` on Windows takes a code-signing certificate's thumbprint, and `--sign-command`, on any computer, runs a command you give for each file, for a signing service or a hardware token. [Sign and notarize an app](docs/how-to/signing.md) covers both.
+On macOS, `fledge build --sign IDENTITY` signs the app with a codesign identity from your keychain, and `--notarize PROFILE` has Apple notarize it. `--provisioning-profile FILE` gives it a profile for Apple's services. For a Windows app, `--sign` on Windows takes a code-signing certificate's thumbprint, and `--sign-command`, on any computer, runs a command you give for each file, for a signing service or a hardware token. [Sign and notarize an app](docs/how-to/signing.md) covers both.
 
 ### Build for iPhone and Android
 

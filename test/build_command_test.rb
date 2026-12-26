@@ -309,6 +309,32 @@ class BuildCommandTest < Minitest::Test
     end
   end
 
+  # A profile is Apple's, for a Mac app that a Mac signs, and a build of any
+  # other app refuses the flag before it reads the file, which isn't there.
+  def test_a_provisioning_profile_is_refused_where_no_mac_app_is_signed
+    refusal = "fledge build: --provisioning-profile gives a profile of Apple's to a macOS app; build it on a Mac, or build this one without --provisioning-profile\n"
+    flag = %w[--sign me --provisioning-profile none]
+
+    [
+      [[*flag, "hello"], "x86_64-linux"],
+      [[*flag, "hello"], "x64-mingw-ucrt"],
+      [[*flag, "--target", "arm64-darwin", "hello"], "x86_64-linux"],
+      [[*flag, "--target", "x64-mingw-ucrt", "hello"], "arm64-darwin-25"],
+].each do |argv, host|
+      out, err, status = build(*argv, host: Gem::Platform.new(host))
+
+      assert_equal [1, ""], [status, out], host
+      assert_includes err, refusal, host
+      refute_includes err, "there is none at the path"
+    end
+  end
+
+  def test_a_profile_that_is_no_file_stops_a_mac_app_before_a_runtime_is_looked_for
+    _, err, status = build("--sign", "-", "--provisioning-profile", "none", "hello", host: Gem::Platform.new("arm64-darwin-25"), env: { "FLEDGE_RUNTIME_DIR" => File.join(@dir, "none") })
+
+    assert_equal [1, "fledge build: --provisioning-profile takes the path of a file, and there is none at the path you gave.\n"], [status, err]
+  end
+
   # FLEDGE_SIGN_COMMAND is a Windows build's default for --sign-command:
   # a build for any other system, which it could not sign, ignores it.
   def test_the_signing_command_in_the_environment_is_only_windows
@@ -389,6 +415,8 @@ class BuildCommandTest < Minitest::Test
       %w[--sign=] => "--sign needs an IDENTITY",
       %w[--sign-command] => "--sign-command needs a COMMAND",
       %w[--sign-command=] => "--sign-command needs a COMMAND",
+      %w[--provisioning-profile] => "--provisioning-profile needs a FILE",
+      %w[--provisioning-profile a hello] => "--provisioning-profile needs --sign IDENTITY, since macOS reads a profile only for a signed app",
       %w[--notarize] => "--notarize needs a PROFILE",
       ["--notarize", "", "hello"] => "--notarize needs a PROFILE",
       %w[--notarize=] => "--notarize needs a PROFILE",

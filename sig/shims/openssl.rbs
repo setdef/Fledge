@@ -1,0 +1,8 @@
+# What rbs's signature of OpenSSL lacks, which gives PKCS7#verify the
+# parameters of a key's.
+module OpenSSL
+  class PKCS7
+    def verify: (Array[X509::Certificate] certificates, X509::Store store, nil data, Integer flags) -> bool
+              | ...
+  end
+end

@@ -55,6 +55,10 @@ module Fledge
     # Where codesign comes from.
     INSTALL = "It comes with macOS, in /usr/bin."
 
+    # The file of a bundle's <tt>Contents</tt> where macOS looks for a
+    # provisioning profile (Apple's TN3125, "Profile location").
+    PROFILE = "embedded.provisionprofile"
+
     # What codesign prints when Apple's timestamp server did not answer
     # or sent no timestamp: the Security framework's descriptions of
     # errSecTimestampServiceNotAvailable and errSecTimestampMissing
@@ -130,7 +134,12 @@ module Fledge
     # (the console programs in <tt>Contents/MacOS</tt> beside its own
     # program) first, inside out as Apple asks of nested code,
     # then the bundle itself, as +identifier+, which seals them.
+    #
+    # A provisioning profile of the Fledge::Entitlements::Grant goes in the
+    # bundle first, so that the signature seals it.
     def sign_bundle(path, identifier:, helpers: [])
+      profile = @grant&.profile
+      File.binwrite(File.join(path, "Contents", PROFILE), profile) if profile
       sign_folder(File.join(path, "Contents", "Resources"))
       sign(helpers, @grant&.code)
       sign([path], @grant&.program, "--identifier", identifier)

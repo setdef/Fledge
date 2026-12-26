@@ -107,7 +107,7 @@ class SigningTest < Minitest::Test
 
   # What a project's entitlements come to, as Fledge::Entitlements::Grant
   # answers it.
-  Grant = Struct.new(:code, :program, :programs)
+  Grant = Struct.new(:code, :program, :programs, :profile)
 
   # Yields a folder, and the signer that +grant+ goes to, and returns the
   # entitlements that codesign was given for each file, by its path in the
@@ -153,6 +153,19 @@ class SigningTest < Minitest::Test
     assert_equal({ "A.app/Contents/Resources/lib/a.bundle" => grant.code, "A.app/Contents/MacOS/cli" => grant.code, "A.app" => grant.program }, given)
   end
 
+  # The signature seals what the bundle holds when it is made.
+  def test_a_bundle_holds_its_provisioning_profile_before_it_is_signed
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "A.app/Contents/Resources"))
+      profile = File.join(dir, "A.app/Contents/embedded.provisionprofile")
+      held = nil
+      recording_commands(answer: -> (*) { held = File.binread(profile) }) do
+        Fledge::MacSigning.new("-", grant: Grant.new({}, {}, [], "a profile")).sign_bundle(File.join(dir, "A.app"), identifier: "com.example.A")
+      end
+      assert_equal "a profile", held
+    end
+  end
+
   # codesign finds the certificate of a part of a name, so it is asked for
   # the team of the one that it signed with, once.
   def test_the_team_is_that_of_the_certificate_codesign_signs_with
@@ -163,7 +176,7 @@ class SigningTest < Minitest::Test
     assert_equal [%w[codesign --sign], %w[codesign --display]], recorded.runs.map { |command| command.first(2) }
 
     recording_commands(answer: -> (*) { "TeamIdentifier=not set\n" }) { assert_nil Fledge::MacSigning::Certificate.new("Self-signed").team }
-    assert_empty recording_commands { assert_nil Fledge::MacSigning::Certificate.new("-").team }.runs
+    assert_empty recording_commands { assert_nil Fledge::MacSigning::Certificate.new("-").then { |none| none.team || none.der } }.runs
   end
 
   def test_no_team_is_in_what_codesign_says_of_an_identity

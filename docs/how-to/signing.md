@@ -92,13 +92,63 @@ An entitlement is a permission that macOS reads from an app's signature, such as
 
 The [reference](../reference/fledge-kdl.md#entitlements) says which programs of an app have them, and which variables of Xcode's the file can use.
 
+## macOS: give the app a provisioning profile
+
+macOS allows most of Apple's services, such as iCloud and push notifications, only to an app that holds a provisioning profile. A profile is a file from Apple that lists an app's identifier, the certificates that may sign it, and the entitlements it may have. Only a windowed app has a place for one. For an app that gets push notifications:
+
+1. At [Apple's developer site](https://developer.apple.com/account/resources), register the identifier that `fledge.kdl` gives the app, turn on Push Notifications for it, and make a provisioning profile for macOS. Choose a development profile for an app that runs on the Macs you register, or a Developer ID profile for one that you hand out. Choose the certificate that you sign with.
+2. Download the profile, and keep it outside your project: it has your team's identifier in it, and `fledge build` puts a project's files in the app.
+3. Add the entitlement to the file that `fledge.kdl` names:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```xml
+   <key>com.apple.developer.aps-environment</key>
+   <string>development</string>
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+4. Build with the certificate and the profile:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```console
+   $ fledge build --sign "Apple Development" --provisioning-profile ~/profiles/cool-app-development.provisionprofile
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+5. To hand the app out, build the same project with your Developer ID and its profile:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```console
+   $ fledge build --sign "Developer ID Application" --provisioning-profile ~/profiles/cool-app.provisionprofile --notarize notary
+   fledge build: The app's com.apple.developer.aps-environment is production, as the provisioning profile has it; app.entitlements has com.apple.developer.aps-environment ("development").
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   fledge takes the environment from the profile, so the file stays as it is. [Entitlements taken from the profile](../reference/fledge-kdl.md#entitlements-taken-from-the-profile) lists what else it fills in.
+
+An entitlement whose value begins with your team's identifier, such as a keychain access group, takes a variable of Xcode's in its place, so that your team isn't in the project: `$(AppIdentifierPrefix)com.example.shared`.
+
+fledge stops before it compiles anything, and says what to change, when the profile has expired, is for another identifier, doesn't list your certificate, or doesn't allow an entitlement that the file has. It doesn't check that Apple made the profile, which macOS does when it opens the app.
+
 ## macOS: turn off an entitlement of Fledge's
 
 fledge signs every Mac app with two entitlements, each of which loosens a protection of the hardened runtime. An app that works without one is safer without it. Give its key as `<false/>` in the entitlements file, and it is in no file of the app.
 
 | Entitlement | What the app can't do without it |
 | - | - |
-| `com.apple.security.cs.allow-unsigned-executable-memory` | Turn on YJIT. macOS ends the app, with status 137, once your code or a gem calls `RubyVM::YJIT.enable`. |
+| `com.apple.security.cs.allow-unsigned-executable-memory` | Turn on YJIT or ZJIT. macOS ends the app, with status 137, once your code or a gem calls `RubyVM::YJIT.enable` or `RubyVM::ZJIT.enable`. Callbacks from native code, such as Fiddle's closures, work without it. |
 | `com.apple.security.cs.disable-library-validation` | Load a library that another team signed, or nobody, such as one of Homebrew's. fledge signs every library in the app with your identity, so the app loads those. The app also can't be signed ad hoc, or with a certificate that Apple didn't issue, since its libraries then have no team. |
 
 fledge can't tell from your code whether the app needs either, so run the signed app through all it does before you hand it out.

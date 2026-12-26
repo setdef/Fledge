@@ -138,6 +138,8 @@
 #   A container image, pinned as REPOSITORY:TAG@sha256:DIGEST, takes its
 #   new digest from its registry's record of the new tag (quay.io's or
 #   Docker Hub's).
+# A size beside a URL is the file's size in bytes, which the move takes
+# from GitHub's list of the release's assets.
 # keep: keys beside a moved URL that do not depend on the version, which
 #   the move leaves as they are. Any other key stops the move.
 # member: for a pin of one file inside an archive, the key of its path
@@ -428,6 +430,17 @@ watched:
     tag: '\Afuse-(?<version>\d+\.\d+\.\d+)\z'
     names: [libfuse]
     licenses: [libfuse, libfuse-source]
+  # rcodesign, which fledge build downloads from its project's release to
+  # seal a Mac app's bundle on a computer that isn't a Mac
+  # (lib/fledge/rcodesign.rb), and which no app or runtime holds. It ships
+  # in that a developer's build runs it, and a folder or mirror of runtimes
+  # holds it. Its repository releases several tools, each under tags of its
+  # name.
+  rcodesign:
+    pins: [rcodesign]
+    github: indygreg/apple-platform-rs
+    tag: '\Aapple-codesign/(?<version>\d+\.\d+\.\d+)\z'
+    names: [rcodesign]
   # The files SourceForge lists in the NSIS 3 folder, as an RSS feed.
   nsis:
     pins: [nsis]

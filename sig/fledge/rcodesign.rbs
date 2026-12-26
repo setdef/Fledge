@@ -1,0 +1,32 @@
+module Fledge
+  # Seals a Mac app's bundle ad hoc, with rcodesign, on a computer that
+  # isn't a Mac.
+  class Rcodesign
+    PINS: String
+    VARIABLES: Regexp
+    INSTALL: String
+
+    interface _Env
+      def keys: () -> Array[String]
+    end
+
+    @program: String
+    @work: String
+    @env: _Env
+
+    # The rcodesign for +computer+, fetched through +runtimes+ and unpacked
+    # into +work+.
+    def self.fetch: (Platform computer, runtimes: Runtimes, work: String, ?env: _Env, ?pins: String) -> Rcodesign
+
+    # The key in PINS of the build that runs on +computer+.
+    def self.build_for: (Platform computer) -> String
+
+    def initialize: (String program, work: String, ?env: _Env) -> void
+
+    # Signs +bundle+ ad hoc, and lists +unwritten+, the links it holds that
+    # the disk lacks.
+    def call: (MacBundle bundle, ?unwritten: Hash[String, String]) -> void
+
+    private def sign: (*String arguments) -> String
+  end
+end

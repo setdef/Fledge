@@ -83,6 +83,19 @@ module Fledge
         cached if File.file?(cached) && Digest::SHA256.file(cached).hexdigest == kit.sha256
       end
 
+      # The program at +url+, which +note+ describes, in the cache, under
+      # its SHA-256, downloaded from the mirror, or else from +url+.
+      def tool(url, sha256:, note:)
+        name = File.basename(url)
+        cached = File.join(@cache, "tools", sha256, name)
+        return cached if cached?(cached, sha256, "the SHA-256 Fledge pins")
+
+        fetch(name, cached, sha256, File.dirname(url), "Fledge #{VERSION} pins", as: "#{name}, #{note},") do |error|
+          "#{error.message}. It is #{note}, which Fledge #{VERSION} downloads from there. Upgrade Fledge: " \
+            "its releases are listed at #{RELEASES_PAGE}. A Mac builds a Mac app without it."
+        end
+      end
+
       private def outfit_path(kit)
         File.join(@cache, "outfit", kit.sha256, kit.name)
       end
@@ -99,9 +112,9 @@ module Fledge
       # that holds the kit keeps both parts, or else from +origin+. A mirror
       # that fails is not passed over. The block gives the message for a
       # file that +origin+ answers is not there.
-      private def fetch(name, destination, sha256, origin, expected)
+      private def fetch(name, destination, sha256, origin, expected, as: name)
         folder = @mirror.empty? ? origin : "#{@mirror}/v#{VERSION}"
-        @log&.puts "Downloading #{name} from #{folder}"
+        @log&.puts "Downloading #{as} from #{folder}"
         Download.save("#{folder}/#{name}", to: destination, sha256:, waits: @waits, log: @log, env: @env)
       rescue Download::Mismatch => e
         raise if @mirror.empty?

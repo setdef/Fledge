@@ -442,11 +442,12 @@ class PinMove
     return {} unless url.include?(from)
 
     member = entry["member"]
-    stray = mapping.keys - MOVED - [upstream.field, "version"] - entry.fetch("keep", []) - (member ? [member, "file_sha256"] : [])
+    stray = mapping.keys - MOVED - ["size", upstream.field, "version"] - entry.fetch("keep", []) - (member ? [member, "file_sha256"] : [])
     raise Error, "#{url} stands beside #{stray.join(', ')}, which a move cannot know" unless stray.empty?
 
     new_url, new_sha256 = moved(url, entry, upstream, from, to)
     moves = { "url" => [url, new_url], "sha256" => [mapping.fetch("sha256"), new_sha256] }
+    moves["size"] = [mapping.fetch("size").to_s, asset(new_url, upstream).fetch("size").to_s] if mapping.key?("size")
     return moves unless member
 
     path = mapping.fetch(member).gsub(from, to)
@@ -492,11 +493,14 @@ class PinMove
   # GitHub's listing escapes an asset's URL (LLVM's clang+llvm as
   # clang%2Bllvm), so URLs are compared as they read unescaped.
   private def digest(url, upstream)
-    asset = JSON.parse(@fetch.call(upstream.url)).flat_map { |release| release.fetch("assets") }
-      .find { |candidate| URI.decode_uri_component(candidate.fetch("browser_download_url")) == URI.decode_uri_component(url) }
-    raise Error, "#{upstream.url} lists no asset #{url}" unless asset
+    asset(url, upstream)["digest"]&.delete_prefix("sha256:")
+  end
 
-    asset["digest"]&.delete_prefix("sha256:")
+  # What GitHub's listing says of the asset at +url+.
+  private def asset(url, upstream)
+    found = JSON.parse(@fetch.call(upstream.url)).flat_map { |release| release.fetch("assets") }
+      .find { |candidate| URI.decode_uri_component(candidate.fetch("browser_download_url")) == URI.decode_uri_component(url) }
+    found or raise Error, "#{upstream.url} lists no asset #{url}"
   end
 
   # +text+ with the version of the pin at +path+ moved: its line in the

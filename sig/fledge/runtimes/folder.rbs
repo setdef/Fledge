@@ -18,6 +18,8 @@ module Fledge
 
       def outfit_at_hand: (RuntimeJoin::Kit kit) -> String?
 
+      def tool: (String url, sha256: String, note: String) -> String
+
       private def about: () -> String
 
       private def missing: (String name, String runtime) -> String

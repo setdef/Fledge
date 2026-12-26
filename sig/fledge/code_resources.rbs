@@ -1,0 +1,19 @@
+module Fledge
+  # The CodeResources of a Mac app's bundle.
+  module CodeResources
+    FILES2: Regexp
+    KEY: Regexp
+    ESCAPES: Hash[String, String]
+    OMITTED: Regexp
+
+    # +plist+ with an entry for each of +links+, where each leads by its
+    # path in the bundle's Contents.
+    def self.with_links: (String plist, Hash[String, String] links) -> String
+
+    private def self.entry: (String path, String target) -> String
+
+    private def self.escape: (String text) -> String
+
+    private def self.unescape: (String text) -> String
+  end
+end

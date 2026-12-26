@@ -290,6 +290,65 @@ class RuntimesTest < Minitest::Test
     assert_equal [2, 1, ""], [release.requests.size, outfits.requests.size, log.string]
   end
 
+  TOOL = "the program's bytes"
+  TOOL_SHA256 = Digest::SHA256.hexdigest(TOOL)
+
+  # A program a build needs beyond its runtime comes as the runtime does:
+  # downloaded once, having said what, from where, and how large, and
+  # checked by the SHA-256 it is pinned to.
+  def test_a_program_is_downloaded_once_and_read_from_the_cache_after
+    host = server("/releases/tool.tar.gz" => [200, {}, TOOL])
+    url = host.url("/releases/tool.tar.gz")
+    log = StringIO.new
+
+    path = finder(log:).tool(url, sha256: TOOL_SHA256, note: "tool 1.0 (2.0 MB)")
+
+    assert_equal [File.join(@cache, "tools", TOOL_SHA256, "tool.tar.gz"), TOOL], [path, File.binread(path)]
+    assert_equal "Downloading tool.tar.gz, tool 1.0 (2.0 MB), from #{host.url('/releases')}\n", log.string
+    assert_equal path, finder(log:).tool(url, sha256: TOOL_SHA256, note: "tool 1.0 (2.0 MB)")
+    assert_equal 1, host.requests.size
+  end
+
+  def test_a_program_comes_from_the_mirror_when_one_is_set
+    mirror = server("/fledge/v#{Fledge::VERSION}/tool.tar.gz" => [200, {}, TOOL])
+
+    path = finder(mirror: mirror.url("/fledge")).tool("http://127.0.0.1:1/tool.tar.gz", sha256: TOOL_SHA256, note: "tool")
+
+    assert_equal TOOL, File.binread(path)
+  end
+
+  def test_a_program_of_other_bytes_on_the_mirror_is_refused
+    mirror = server("/v#{Fledge::VERSION}/tool.tar.gz" => [200, {}, "tampered"])
+
+    error = assert_raises(Fledge::Error) { finder(mirror: mirror.url("")).tool("http://127.0.0.1:1/tool.tar.gz", sha256: TOOL_SHA256, note: "tool") }
+
+    assert_equal "FLEDGE_RUNTIME_MIRROR is #{mirror.url('')}, whose tool.tar.gz has SHA-256 #{Digest::SHA256.hexdigest('tampered')}, " \
+      "but Fledge #{Fledge::VERSION} pins #{TOOL_SHA256}. The mirror does not hold the file that was released; nothing was saved.", error.message
+  end
+
+  def test_a_program_its_release_no_longer_has_says_what_to_do
+    host = server({})
+    url = host.url("/tool.tar.gz")
+
+    error = assert_raises(Fledge::Error) { finder.tool(url, sha256: TOOL_SHA256, note: "tool 1.0") }
+
+    assert_equal "could not download #{url}: 404 X. It is tool 1.0, which Fledge #{Fledge::VERSION} downloads from there. " \
+      "Upgrade Fledge: its releases are listed at #{Fledge::Runtimes::RELEASES_PAGE}. A Mac builds a Mac app without it.", error.message
+  end
+
+  # FLEDGE_RUNTIME_DIR is the only place looked, and what it holds must
+  # match the pin.
+  def test_a_program_in_the_directory_must_be_the_pinned_one
+    File.binwrite(File.join(@folder, "tool.tar.gz"), TOOL)
+    url = "https://example.com/tool.tar.gz"
+    assert_equal File.join(@folder, "tool.tar.gz"), finder(folder: @folder).tool(url, sha256: TOOL_SHA256, note: "tool")
+
+    error = assert_raises(Fledge::Error) { finder(folder: @folder).tool(url, sha256: "0" * 64, note: "tool") }
+
+    assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, whose tool.tar.gz has SHA-256 #{TOOL_SHA256}, not #{'0' * 64}. " \
+      "Copy it again from #{url}.", error.message
+  end
+
   # A kit of another Fledge on the same ruby, here the opt-in one, finds
   # Outfit's archive in the cache.
   def test_an_archive_of_outfits_in_the_cache_is_not_downloaded_again

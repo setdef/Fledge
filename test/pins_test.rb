@@ -29,7 +29,7 @@ class PinsTest < Minitest::Test
   def test_a_key_pinned_in_both_files_is_refused
     checkout("runtime/sources.yml" => "mise:\n  version: 1\n", ".config/ci-pins.yml" => "mise:\n  version: 2\n") do |root|
       error = assert_raises(ArgumentError) { Pins.load(root) }
-      assert_equal "mise is pinned in two of runtime/sources.yml and .config/ci-pins.yml", error.message
+      assert_equal "mise is pinned in two of #{Pins::FILES.join(', ')}", error.message
     end
   end
 

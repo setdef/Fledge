@@ -147,6 +147,23 @@ module Fledge
       File.join(path, "Contents", "MacOS")
     end
 
+    # The bundle's program: <tt>Contents/MacOS/NAME</tt>.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   bundle.program # => "dist/MyApp-arm64-darwin/MyApp.app/Contents/MacOS/MyApp"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def program
+      File.join(executables, @identity.name)
+    end
+
     # The keys of the bundle's <tt>Info.plist</tt>: those Apple's
     # Information Property List reference requires of a macOS app, its
     # identity, its build number (the identity's, or its version's), the oldest macOS its runtime runs on
@@ -288,7 +305,7 @@ module Fledge
       macos = executables
       FileUtils.mkdir_p(macos)
       links.each { |link| link.write_into(path) }
-      FileUtils.mv(launcher, File.join(macos, @identity.name))
+      FileUtils.mv(launcher, program)
       write_info_plist
       icon = @identity.icon
       FileUtils.cp(icon.file("icns"), File.join(resources, icon_file)) if icon

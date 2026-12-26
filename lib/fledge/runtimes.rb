@@ -230,6 +230,29 @@ module Fledge
       end
     end
 
+    # The path of the file at +url+, whose SHA-256 is +sha256+: a program
+    # a build needs beyond its runtime, which +note+ describes to a person.
+    # It comes from where a runtime's parts do, FLEDGE_RUNTIME_DIR under its
+    # name in +url+, or the cache, downloading it first from the mirror
+    # (<tt>MIRROR/vVERSION/NAME</tt>) or from +url+. Raises Fledge::Error
+    # when it cannot be found, downloaded, or checked.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.tool("https://example.com/tool-1.0.tar.gz", sha256: "9e3944ad...", note: "tool 1.0 (2.0 MB)")
+    #   # => "/home/you/.cache/fledge/runtimes/tools/9e3944ad.../tool-1.0.tar.gz"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def tool(url, sha256:, note:)
+      source.tool(url, sha256:, note:)
+    end
+
     # The path of the runtime archive for +platform+ when this computer has
     # both of its parts, and can check them, in FLEDGE_RUNTIME_DIR or the
     # cache, or +nil+. Downloads nothing, not even the release's SUMS:
@@ -254,7 +277,7 @@ module Fledge
     end
 
     # The folder downloaded kits are kept in, with Outfit's archives in
-    # <tt>outfit/SHA256</tt>, the SUMS of each release in a folder named for
+    # <tt>outfit/SHA256</tt>, other programs in <tt>tools/SHA256</tt>, the SUMS of each release in a folder named for
     # its tag, and each joined runtime in a folder named for its kit's
     # SHA-256.
     #

@@ -36,6 +36,8 @@ module Fledge
 
     def executables: () -> String
 
+    def program: () -> String
+
     def links: () -> Array[Entry]
 
     def finish: (String launcher, ?helpers: Array[String], ?signing: MacSigning?, ?seal: _Seal) -> String

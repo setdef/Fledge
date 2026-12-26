@@ -12,9 +12,13 @@ require "yaml"
 # .config/ci-pins.yml pins what only CI's checks run, so that its moves
 # build none. A key that read only part of runtime/sources.yml would change
 # what every runtime's key covers, for tools no runtime holds.
+#
+# lib/fledge/rcodesign.yml pins the program fledge build downloads to seal
+# a Mac app. It is in lib/, so that it ships in the gem, since fledge build
+# reads it.
 module Pins
   # The files, runtime/sources.yml first.
-  FILES = %w[runtime/sources.yml .config/ci-pins.yml].freeze
+  FILES = %w[runtime/sources.yml .config/ci-pins.yml lib/fledge/rcodesign.yml].freeze
 
   # Every pin of the checkout at +root+, as one mapping, from each of
   # FILES the checkout has. Raises ArgumentError when two files pin one
@@ -22,7 +26,7 @@ module Pins
   def self.load(root)
     present(root).map { |path| YAML.safe_load_file(File.join(root, path)) }.reduce({}) do |all, more|
       clash = all.keys & more.keys
-      raise ArgumentError, "#{clash.join(', ')} is pinned in two of #{FILES.join(' and ')}" unless clash.empty?
+      raise ArgumentError, "#{clash.join(', ')} is pinned in two of #{FILES.join(', ')}" unless clash.empty?
 
       all.merge(more)
     end

@@ -240,6 +240,23 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # fledge build says how large a program is before it downloads it, so the
+  # size moves with the URL, from GitHub's list of the assets.
+  def test_a_size_beside_a_url_moves_with_it
+    old = "https://github.com/o/tool/releases/download/tool/1.0.0/tool-1.0.0.tar.gz"
+    new = old.gsub("1.0.0", "1.1.0")
+    pins = "tool:\n  version: 1.0.0\n  hosts:\n    x86_64-linux:\n      url: #{old}\n      sha256: #{'5c' * 32}\n      size: 100\n"
+    releases = JSON.generate([{ "tag_name" => "tool/1.1.0", "assets" => [{ "browser_download_url" => new, "digest" => "sha256:#{'ab' * 32}", "size" => 200 }] }])
+    checkout("lib/fledge/rcodesign.yml" => pins) do |root|
+      entry = { "pins" => ["tool"], "github" => "o/tool", "tag" => '\Atool/(?<version>[\d.]+)\z', "ships" => false }
+      move = mover(root, Answers.new("https://api.github.com/repos/o/tool/releases?per_page=100" => releases), "tool" => entry)
+
+      changed = move.call(finding("tool", "1.0.0", "1.1.0"))
+
+      assert_equal pins.gsub("1.0.0", "1.1.0").sub("5c" * 32, "ab" * 32).sub("size: 100", "size: 200"), changed.fetch("lib/fledge/rcodesign.yml")
+    end
+  end
+
   def test_a_release_without_the_pinned_asset_moves_nothing
     checkout do |root|
       releases = JSON.generate([{ "tag_name" => "v3.8.1", "assets" => [] }])

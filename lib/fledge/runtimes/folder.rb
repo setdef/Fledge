@@ -58,6 +58,20 @@ module Fledge
         outfit(kit) if File.file?(File.join(@directory, kit.name))
       end
 
+      # The program at +url+, which +note+ describes, under its name there.
+      # Like Outfit's archive, it must always have the SHA-256 it is pinned
+      # to.
+      def tool(url, sha256:, note:)
+        name = File.basename(url)
+        path = File.join(@directory, name)
+        raise Error, "#{about} which has no #{name}: copy it there from #{url}. It is #{note}." unless File.file?(path)
+
+        actual = Digest::SHA256.file(path).hexdigest
+        return path if actual == sha256
+
+        raise Error, "#{about} whose #{name} has SHA-256 #{actual}, not #{sha256}. Copy it again from #{url}."
+      end
+
       private def about
         "FLEDGE_RUNTIME_DIR is #{@given},"
       end

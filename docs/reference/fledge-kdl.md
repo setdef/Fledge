@@ -267,7 +267,7 @@ installers dmg nsis appimage deb
 | `nsis` | macOS, Linux, or Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
 | `appimage` | Linux, in a project that [opts in](#opt-in-components) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
 | `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
-| `msix` | macOS, Linux, or Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer |
+| `msix` | macOS, Linux, or Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer. fledge writes it itself, so the same app makes the same bytes on every computer, and each entry is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 
 - **Default:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
 - **None:** write `installers` with no values.
@@ -277,7 +277,7 @@ installers dmg nsis appimage deb
 - Each build makes only the installers for the app's system, so one `installers` line serves every platform. A build for [another platform](platforms.md#build-for-another-platform) makes a setup program, an MSIX package, a `.deb`, or, on macOS and Linux with `mksquashfs`, an AppImage. It stops before it starts when `installers` lists another of that platform's, and leaves out another default one and says so.
 - A console app gets no installers; fledge refuses `installers` with values for one.
 - A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A build of a Mac or Windows app ignores `appimage`.
-- `msix` needs `windows` to give the package's publisher (see [windows](#windows)), and on Windows, a build for its own processor needs the Windows SDK's `makeappx`.
+- `msix` needs `windows` to give the package's publisher (see [windows](#windows)).
 
 ### AppImage and FUSE
 

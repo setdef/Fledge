@@ -19,8 +19,8 @@ module Fledge
   # and a <tt>.deb</tt> for Debian and Ubuntu when <tt>fledge.kdl</tt> asks
   # for one, and
   # an MSIX package for Windows, which the Microsoft Store takes, when it
-  # asks for that, since it needs the Windows SDK's MakeAppx and a
-  # publisher only the developer can name, unless <tt>fledge.kdl</tt>
+  # asks for that, since it needs a publisher only the developer can name,
+  # unless <tt>fledge.kdl</tt>
   # lists the ones it wants under +installers+, or none
   # (<tt>installers: []</tt>). A console app gets none: a terminal
   # tool is installed by putting its program on a +PATH+, which a disk
@@ -158,7 +158,7 @@ module Fledge
     # [log] Where warnings go, or +nil+ for nowhere.
     # [cross] Whether the computer is of another platform than +platform+.
     # [time] The time, in seconds since 1970, that a <tt>.deb</tt> and an
-    #        MSIX package of Fledge's writer record.
+    #        MSIX package record.
     #
     # === Example
     #
@@ -179,7 +179,7 @@ module Fledge
       when "dmg" then Dmg.write(File.join(folder, "#{identity.name}.app"), name: identity.name, to:, signing: (signing if signing.is_a?(MacSigning)))
       when "appimage" then AppImage.write(identity:, folder:, tools:, to:, timestamped:)
       when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s, known:, log:, cross:, time:)
-      when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing), time:, writer: (Msix::Package.new(time:) if cross)).write
+      when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing), time:).write
       else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools, makensis:)
       end
     end

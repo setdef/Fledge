@@ -4,16 +4,13 @@ require "fileutils"
 require "tmpdir"
 require_relative "config"
 require_relative "error"
-require_relative "msix/make_appx"
 require_relative "msix/package"
 require_relative "repeatable_tar_gz"
 require_relative "windows_resources"
 
 module Fledge
   # A Windows app's MSIX package, which the Microsoft Store takes, made
-  # from the built app's folder: by Microsoft's MakeAppx when Windows
-  # builds for its own platform, and by Fledge's own writer otherwise
-  # (Msix::Package).
+  # from the built app's folder.
   #
   # The Store re-signs an MSIX package with Microsoft's own certificate
   # once the app passes certification, so a developer who ships through
@@ -56,7 +53,7 @@ module Fledge
   # Microsoft's Windows App Runtime, which the Store or App Installer
   # installs with the package: the package carries none of its files.
   #
-  # MakeAppx is the Windows SDK's (Fledge::WindowsSdk).
+  # Msix::Package writes the package's file, on every system.
   #
   # Use it through Fledge::Installers.
   #
@@ -136,29 +133,26 @@ module Fledge
     # [platform] The Fledge::Platform the app is built for.
     # [signing] The signer that signs the package once it is written
     #           (Fledge::WindowsSigning or Fledge::SignCommand), or +nil+.
-    # [time] The time, in seconds since 1970, that the package of Fledge's
-    #        writer records.
-    # [writer] What writes the package's file (Msix::MakeAppx or
-    #          Msix::Package).
-    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, time: RepeatableTarGz::TIME, writer: nil)
+    # [time] The time, in seconds since 1970, that the package records.
+    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, time: RepeatableTarGz::TIME)
       @identity = identity
       @windows = windows
       @folder = folder
       @platform = platform
       @to = to
       @signing = signing
-      @writer = writer || (Gem.win_platform? ? MakeAppx.new(ENV) : Package.new(time:))
+      @time = time
     end
 
     # Writes the package, signs it when there is a signer, and returns its
     # path. Raises Fledge::Error when the identity cannot make a package,
-    # when the writer cannot write it, or when signing fails.
+    # when two of its files differ only in case, or when signing fails.
     def write
       text = manifest
       Dir.mktmpdir("fledge-msix") do |work|
         files = contents(work, text)
         FileUtils.rm_f(@to)
-        @writer.pack(files, to: @to, work:)
+        Package.new(time: @time).pack(files, to: @to)
       end
       @signing&.sign(@to)
       @to

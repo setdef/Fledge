@@ -188,8 +188,8 @@ os = ["windows"]
 platforms.windows-x64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-ucrt64.7z", checksum = "sha256:2b1b2508f754bfed6e343b7a1f8211646c8df3bb7fb9cb5a42592929f11f1499", bin_path = "usr/bin" }
 platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-clangarm64.7z", checksum = "sha256:8c95e197ce13c53c48a0a3b13c0e73bdd7e7989579e2231b400dd19b559d74e7", bin_path = "usr/bin" }
 
-# On Windows, Microsoft's MakeAppx, which fledge build runs to make an
-# MSIX package (Fledge::Msix), and signtool, from Microsoft's own
+# On Windows, Microsoft's signtool, which fledge build runs to sign an app
+# (Fledge::WindowsSigning), from Microsoft's own
 # Microsoft.Windows.SDK.BuildTools package on nuget.org, by the SHA-256
 # of the package as downloaded when it was pinned, for a Windows
 # computer with no Windows SDK installed (GitHub's runners have one).

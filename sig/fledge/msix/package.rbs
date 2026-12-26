@@ -14,7 +14,7 @@ module Fledge
 
       def initialize: (?time: Integer) -> void
 
-      def pack: (Hash[String, String] files, to: String, ?work: String?) -> void
+      def pack: (Hash[String, String] files, to: String) -> void
 
       private def check_names: (Array[String] names) -> void
 

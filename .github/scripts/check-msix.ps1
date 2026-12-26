@@ -3,9 +3,8 @@
 # built) unsigned, signed with --sign, and signed through --sign-command
 # with signtool, each signed one with a test certificate made for this
 # run in the current user's store, whose subject is the fixture's msix
-# publisher; writes the unsigned and the --sign app folders again with
-# Fledge's own writer; has deliver-msix.ps1 check each signed package
-# beside an unsigned one; and removes the certificate again.
+# publisher; has deliver-msix.ps1 check each signed package beside the
+# unsigned one; and removes the certificate again.
 #
 # On a contributor's Windows computer, with no administrator, it checks
 # what each package holds, and that Windows refuses them, the signed ones
@@ -20,8 +19,8 @@
 #   pwsh -NoProfile -File .github/scripts/check-msix.ps1 [-Runtimes tmp/runtime] [-Work tmp/msix-check] [-Install]
 #
 # Run it from the repository's root, after bundle install. It needs the
-# Windows SDK's MakeAppx and signtool, which mise.toml's
-# http:windows-sdk-buildtools puts on PATH.
+# Windows SDK's signtool, which mise.toml's http:windows-sdk-buildtools
+# puts on PATH.
 
 param(
   [string] $Runtimes = 'tmp/runtime',
@@ -74,20 +73,10 @@ try {
     Remove-Item Env:FLEDGE_SIGN_COMMAND
   }
 
-  # The same two app folders, written by Fledge's own writer, which
-  # writes a package on macOS and Linux (Fledge::Msix::Package). The
-  # signed one is signed as --sign signs.
-  foreach ($built in 'dist', 'signed') {
-    $sign = @(if ($built -eq 'signed') { $made.Thumbprint })
-    bundle exec ruby -I lib .github/scripts/msix-own.rb test/fixtures/windowed_app `
-      (Join-Path $Work "$built/Hello Window-$platform") (Join-Path $Work "own-$built/Hello Window-$platform.msix") @sign
-    if ($LASTEXITCODE -ne 0) { Fail "Fledge's writer wrote no package from $built" }
-  }
-
   # deliver-msix.ps1 takes the certificate out of TrustedPeople as it
   # ends, so its next run sees a Windows that trusts it nowhere.
   $trust = @(if (-not $Install) { '-UntrustedOnly' })
-  foreach ($pair in @('dist', 'signed'), @('dist', 'command'), @('own-dist', 'own-signed')) {
+  foreach ($pair in @('dist', 'signed'), @('dist', 'command')) {
     $unsigned, $signed = $pair
     pwsh -NoProfile -File (Join-Path $PSScriptRoot 'deliver-msix.ps1') `
       -Package (Join-Path $Work "$unsigned/Hello Window-$platform.msix") `

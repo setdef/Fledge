@@ -161,7 +161,6 @@ class StepInputs
     test/fixtures/windowed_app/**/*
     .github/scripts/check-msix.ps1
     .github/scripts/deliver-msix.ps1
-    .github/scripts/msix-own.rb
     .github/scripts/app-ruby.ps1
   ].freeze
 

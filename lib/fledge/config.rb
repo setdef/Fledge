@@ -250,11 +250,10 @@ module Fledge
     INSTALLERS = %w[dmg nsis appimage deb msix].freeze
 
     # The installers a windowed app gets when <tt>fledge.kdl</tt> lists
-    # none of its own: every one but +deb+, which needs dpkg-deb, a tool
-    # not every Linux computer has, so a developer asks for it,
-    # +msix+, which needs the Windows SDK's MakeAppx and a publisher
-    # only the developer can name (Config::Windows), and +appimage+,
-    # which only a project that opts in gets (OPT_IN_INSTALLERS).
+    # none of its own: every one but +deb+, which a developer asks for,
+    # +msix+, which needs a publisher only the developer can name
+    # (Config::Windows), and +appimage+, which only a project that opts in
+    # gets (OPT_IN_INSTALLERS).
     DEFAULT_INSTALLERS = %w[dmg nsis].freeze
 
     # The installers that only a build on an opt-in runtime writes (ADR

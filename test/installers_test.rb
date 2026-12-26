@@ -114,8 +114,8 @@ class InstallersTest < Minitest::Test
     end
   end
 
-  # An MSIX package needs the Windows SDK's MakeAppx and a publisher only
-  # the developer can name, so it is asked for, and is for Windows.
+  # An MSIX package needs a publisher only the developer can name, so it
+  # is asked for, and is for Windows.
   def test_an_msix_is_asked_for_and_is_for_windows
     Dir.mktmpdir do |dir|
       chosen = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers dmg nsis appimage msix\nwindows {\n    msix publisher=\"CN=Example\"\n}\n")

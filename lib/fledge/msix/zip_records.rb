@@ -4,7 +4,7 @@ module Fledge
   class Msix
     # The records of the ZIP that an MSIX package is, with each file's
     # sizes and checksum after its bytes, and the ZIP64 forms at the end
-    # whatever the package's size, as MakeAppx writes them. rubyzip, which
+    # whatever the package's size. rubyzip, which
     # writes Fledge's other ZIPs, has no way to take bytes compressed
     # already, which a package's block map needs (Msix::Package).
     class ZipRecords # :nodoc:

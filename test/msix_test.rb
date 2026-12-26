@@ -2,11 +2,10 @@
 
 require_relative "test_helper"
 require "rexml/document"
+require "zip"
 
-# Fledge::Msix: the manifest, and what goes into the package it gives a
-# writer. test/msix_package_test.rb covers Fledge's writer.
-# test/integration/msix_test.rb has the Windows SDK's MakeAppx pack one
-# on Windows.
+# Fledge::Msix: the manifest, and what goes into the package.
+# test/msix_package_test.rb covers how Msix::Package writes it.
 class MsixTest < Minitest::Test
   X64 = Fledge::Platform.find("x64-mingw-ucrt")
   ARM64 = Fledge::Platform.find("aarch64-mingw-ucrt")
@@ -22,9 +21,9 @@ class MsixTest < Minitest::Test
       Fledge::Entry.file("fledge.cfg", "# Written by fledge build\nentry = main.rb\nidentifier = com.example.MyApp\n"),
       Fledge::Entry.file("app/main.rb", "puts 1\n"),
       Fledge::Entry.file("ruby/bin/x64-ucrt-ruby410.dll", "MZ"),
-      Fledge::Entry.file("icons/app-44.png", "png"),
-      Fledge::Entry.file("icons/app-50.png", "png"),
-      Fledge::Entry.file("icons/app-150.png", "png"),
+      Fledge::Entry.file("icons/app-44.png", "png 44"),
+      Fledge::Entry.file("icons/app-50.png", "png 50"),
+      Fledge::Entry.file("icons/app-150.png", "png 150"),
     ].each { |entry| entry.write_into(@folder) }
     @icon = Fledge::Icon.new(base: File.join(@folder, "icons", "app"), name: "icons/app")
   end
@@ -44,20 +43,13 @@ class MsixTest < Minitest::Test
     Fledge::Config::Windows.new(msix_name:, msix_publisher:, msix_dependencies:, msix_allow_unsigned:, visual_c_runtime: nil)
   end
 
-  # A writer that keeps what it was given to pack, and writes nothing
-  # but the file.
-  class Writer
-    attr_reader :files, :mapping
-
-    def pack(files, to:, work:)
-      @files = files.to_h { |path, source| [path, source.start_with?(work) ? File.binread(source) : source] }
-      @mapping = Fledge::Msix::MakeAppx.new({}).mapping(files)
-      File.write(to, "packed")
-    end
+  def msix(identity: self.identity, windows: self.windows, platform: X64, signing: nil)
+    Fledge::Msix.new(identity:, windows:, folder: @folder, platform:, to: "#{@folder}.msix", signing:)
   end
 
-  def msix(identity: self.identity, windows: self.windows, platform: X64, signing: nil, writer: Writer.new)
-    Fledge::Msix.new(identity:, windows:, folder: @folder, platform:, to: "#{@folder}.msix", signing:, writer:)
+  # What the package written at +path+ holds at each path in it.
+  def packed(path)
+    Zip::File.open(path) { |zip| zip.entries.to_h { |entry| [entry.name, entry.get_input_stream.read] } }
   end
 
   def manifest(**) = REXML::Document.new(msix(**).manifest)
@@ -131,33 +123,21 @@ class MsixTest < Minitest::Test
     assert_nil first(manifest, "//m:Extensions")
   end
 
-  # A writer gets every file of the folder at its path, with the manifest,
-  # the logos, and a fledge.cfg with no identifier, so that the launcher
-  # leaves the process the package's own AppUserModelID.
+  # The package holds every file of the folder at its path, with the
+  # manifest, the logos, and a fledge.cfg with no identifier, so that the
+  # launcher leaves the process the package's own AppUserModelID. No tool
+  # of Microsoft's writes it, so a computer of any system needs none.
   def test_the_package_holds_the_folder_with_the_manifest_and_the_logos
-    writer = Writer.new
+    assert_equal "#{@folder}.msix", msix.write
 
-    assert_equal "#{@folder}.msix", msix(writer:).write
-    assert_equal msix.manifest, writer.files.fetch("AppxManifest.xml")
-    assert_equal "# Written by fledge build\nentry = main.rb\n", writer.files.fetch("fledge.cfg")
-    assert_equal ["#{@icon.base}-44.png", "#{@icon.base}-50.png", "#{@icon.base}-150.png"],
-      %w[Square44x44Logo StoreLogo Square150x150Logo].map { |name| writer.files.fetch("Assets/#{name}.png") }
-    assert_equal File.join(@folder, "ruby/bin/x64-ucrt-ruby410.dll"), writer.files.fetch("ruby/bin/x64-ucrt-ruby410.dll")
+    held = packed("#{@folder}.msix")
+    assert_equal msix.manifest, held.fetch("AppxManifest.xml")
+    assert_equal "# Written by fledge build\nentry = main.rb\n", held.fetch("fledge.cfg")
+    assert_equal ["png 44", "png 50", "png 150"], %w[Square44x44Logo StoreLogo Square150x150Logo].map { |name| held.fetch("Assets/#{name}.png") }
+    assert_equal "MZ", held.fetch(Fledge::Msix::Package.part_name("My App.exe"))
+    assert_equal "puts 1\n", held.fetch("app/main.rb")
     assert_equal "[main]\nentry = a.rb\n[gui]\nentry = b.rb\n",
       Fledge::Msix.packaged_config("[main]\nentry = a.rb\nidentifier = com.example.A\n[gui]\nentry = b.rb\nidentifier = com.example.B\n")
-  end
-
-  # MakeAppx takes each file of the package from a mapping file.
-  def test_makeappx_takes_a_mapping_of_the_package
-    writer = Writer.new
-    msix(writer:).write
-    lines = writer.mapping.split("\r\n")
-    host = -> (path) { Fledge::Nsis.host_path(path) }
-
-    assert_equal "[Files]", lines.first
-    assert_includes lines, %("#{host.("#{@icon.base}-44.png")}" "Assets\\Square44x44Logo.png")
-    assert_includes lines, %("#{host.(File.join(@folder, 'My App.exe'))}" "My App.exe")
-    assert_equal 1, lines.count { |line| line.end_with?(%("fledge.cfg")) }
   end
 
   def test_a_package_is_signed_once_it_is_written
@@ -232,14 +212,14 @@ class MsixTest < Minitest::Test
     assert_match(%r{icons/app-50\.png does not exist}, assert_raises(Fledge::Error) { msix.manifest }.message)
   end
 
-  # Without MakeAppx on PATH or in a Windows SDK, the build says how to
-  # get it, and leaves no package behind.
-  def test_it_needs_makeappx
-    File.write("#{@folder}.msix", "old")
-    makeappx = Fledge::Msix::MakeAppx.new({ "PATH" => "", "ProgramFiles(x86)" => @dist })
-    error = assert_raises(Fledge::Error) { msix(writer: makeappx).write }
+  # A package that was asked to be signed and can't be is no use unsigned:
+  # its publisher lacks what Windows asks of an unsigned one.
+  def test_a_package_that_cant_be_signed_is_not_left_behind
+    failing = Struct.new(:message) { def sign(_path) = raise(Fledge::Error, message) }.new("no certificate")
 
-    assert_match(/\Aan msix installer needs makeappx, which is on no PATH and in no Windows SDK\. Install the Windows SDK/, error.message)
+    error = assert_raises(Fledge::Error) { msix(signing: failing).write }
+
+    assert_equal "no certificate", error.message
     refute_path_exists "#{@folder}.msix"
   end
 end

@@ -102,7 +102,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 | - | - | - |
 | `.deb` | any | nothing to install; `dpkg-shlibdeps`, from dpkg-dev, for the packages of `system-libraries` |
 | setup program (`nsis`) | any | nothing to install |
-| `.msix` | any | nothing to install, but the Windows SDK's `makeappx` when Windows builds for its own processor |
+| `.msix` | any | nothing to install |
 | AppImage | macOS or Linux | `mksquashfs`, from squashfs-tools |
 | `.dmg` | a Mac | nothing to install, since macOS has `hdiutil` |
 | `--sign` for a Mac app | a Mac | Xcode's command line tools, and your certificate |
@@ -154,7 +154,7 @@ Xcode's command line tools (`xcode-select --install`): `codesign` signs, `hdiuti
 
 ### Windows
 
-- The Windows SDK's `signtool`, for `--sign`, and `makeappx`, for an MSIX package: `winget install Microsoft.WindowsSDK.10.0.26100`.
+- The Windows SDK's `signtool`, for `--sign`: `winget install Microsoft.WindowsSDK.10.0.26100`.
 - MSYS2's toolchain, for a gem compiled from source, as RubyInstaller's installer with the devkit or its `ridk install` sets it up.
 - Microsoft's [Visual C++ Redistributable for x64](https://aka.ms/vc14/vc_redist.x64.exe), on ARM64 Windows too, for a [windowed Mac app](#a-mac-app-built-on-linux-or-windows), since rcodesign, which seals it, needs the redistributable's `VCRUNTIME140.dll`, and Fledge ships none of Microsoft's files. A build that can't run rcodesign stops before it writes the app.
 

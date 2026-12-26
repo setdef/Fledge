@@ -20,7 +20,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage` | one installer each, written with that system's tool |
-| `Msix`, `Msix::MakeAppx`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its two writers ([Writing an MSIX package](#writing-an-msix-package)) |
+| `Msix`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its file ([Writing an MSIX package](#writing-an-msix-package)) |
 | `Deb`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
 | `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
@@ -80,7 +80,7 @@ Options that lost:
 - **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, or on macOS and Linux with [Fledge's build of it](#a-setup-program-written-on-macos-or-linux), with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
 - **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. It leaves out extended attributes, which are the building computer's. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
 - **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
-- **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to a writer: the Windows SDK's `makeappx` when Windows builds for its own platform, and `Msix::Package` otherwise. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
+- **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to `Msix::Package`, which dates every entry by `SOURCE_DATE_EPOCH`, or else `RepeatableTarGz::TIME`. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
 
 ### An AppImage away from its system
 
@@ -94,7 +94,7 @@ Options that lost, for writing the image with no `mksquashfs`:
 
 ### Writing an MSIX package
 
-`Msix::Package` writes a package with no tool of Microsoft's: a ZIP whose names are [Open Packaging Conventions](https://learn.microsoft.com/en-us/windows/win32/opc/open-packaging-conventions-overview) part names, with `AppxBlockMap.xml` ([Microsoft's schema](https://learn.microsoft.com/en-us/uwp/schemas/blockmapschema/element-blockmap)) and `[Content_Types].xml`. Every computer writes one, so a build for another platform does too (`CrossBuild::ANYWHERE`). `signtool` signs it as it signs `makeappx`'s. CI's Windows legs install the packages of both writers (`.github/scripts/check-msix.ps1`).
+`Msix::Package` writes a package on every system, Windows included, with no tool of Microsoft's: a ZIP whose names are [Open Packaging Conventions](https://learn.microsoft.com/en-us/windows/win32/opc/open-packaging-conventions-overview) part names, with `AppxBlockMap.xml` ([Microsoft's schema](https://learn.microsoft.com/en-us/uwp/schemas/blockmapschema/element-blockmap)) and `[Content_Types].xml`. Every computer writes one, so a build for another platform does too (`CrossBuild::ANYWHERE`). `signtool` signs it on Windows. Only Windows judges a package, so CI's Windows legs install them, unsigned and signed (`.github/scripts/check-msix.ps1`).
 
 Traps:
 
@@ -105,6 +105,7 @@ Traps:
 
 Options that lost:
 
+- **The Windows SDK's `makeappx`,** on Windows. A developer would install the SDK for one installer, and the package built on Windows would differ from the one built elsewhere, with two writers to keep installable.
 - **rubyzip,** which writes Fledge's other ZIPs. It compresses what it is given itself, as one stream, with no flush between blocks, and it takes no bytes compressed already, so `Msix::ZipRecords` writes the records.
 - **[Microsoft's MSIX SDK](https://github.com/microsoft/msix-packaging)** (MIT): its releases hold no build of it, its latest commits are of its pipeline and its owners, and it vendors OpenSSL 1.1.1.
 - **Storing every file uncompressed,** which rubyzip can write, and which makes an app's package about as large as its folder.
@@ -218,7 +219,7 @@ Options that lost:
 
 - **A failed build leaves nothing.** `Assembly` removes the folder, the archive, and every installer of the same base name before it starts, and again when any step raises. Don't write output anywhere it doesn't know to remove.
 - **The output folder may be inside the project.** `dist` usually is. `ProjectFiles` skips it by its `CACHEDIR.TAG`, and Assembly skips the output folder by path, so an app never contains itself.
-- **Windows paths go to Windows tools as Windows paths.** NSIS's script, `makeappx`'s mapping, and signtool's arguments all take `Nsis.host_path`, with backslashes.
+- **Windows paths go to Windows tools as Windows paths.** NSIS's script and signtool's arguments take `Nsis.host_path`, with backslashes.
 - **Windows' `tar.exe` reads its arguments in the ANSI code page,** so `Archive` runs it in the folder it unpacks into, with the archive on its standard input.
 - **A new file the app must run needs its mode recorded.** Without it the archive gives it 0644, and `AssemblyTest` catches it only for what its app has.
 

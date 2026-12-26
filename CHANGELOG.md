@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- fledge writes an MSIX package itself on Windows too, so a build no longer needs the Windows SDK's `makeappx`, and the same app makes the same bytes on every computer. Each entry of the package is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset.
 - **Breaking:** `fledge build --target` stops before it starts when `installers` lists an installer of the app's platform that this computer can't write, and says where to build it, where it wrote the app without that installer. A default installer is still left out, and the build says so.
 - `fledge build` names the gems it compiles, with the platform.
 - An AppImage leaves out the extended attributes that the files have on the computer that builds it.

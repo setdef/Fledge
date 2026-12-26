@@ -9,7 +9,7 @@ require_relative "zip_records"
 
 module Fledge
   class Msix
-    # Fledge's own writer of an MSIX package: a ZIP of the app's files, each
+    # The writer of an MSIX package's file: a ZIP of the app's files, each
     # named as an Open Packaging Conventions part, with
     # <tt>AppxBlockMap.xml</tt>, which holds a SHA-256 of each 64 KiB of
     # each file, and <tt>[Content_Types].xml</tt>. Signing adds the
@@ -45,9 +45,8 @@ module Fledge
 
       # Writes to +to+ the package that holds +files+, the file on this
       # computer of each path in the package, the manifest's among them.
-      # +work+ is unused; MakeAppx needs a folder. Raises Fledge::Error when
-      # two paths differ only in case.
-      def pack(files, to:, work: nil)
+      # Raises Fledge::Error when two paths differ only in case.
+      def pack(files, to:)
         check_names(files.keys)
         File.open(to, "wb") do |io|
           zip = ZipRecords.new(io, time: @time)

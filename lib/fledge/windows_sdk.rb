@@ -5,19 +5,18 @@ require_relative "error"
 
 module Fledge
   # Finds a tool of Microsoft's Windows SDK on the computer that builds
-  # a Windows app: signtool, which signs it (Fledge::WindowsSigning), and
-  # MakeAppx, which packs its MSIX package (Fledge::Msix).
+  # a Windows app: signtool, which signs it (Fledge::WindowsSigning).
   #
-  # Fledge carries neither. Microsoft lets them be redistributed only
-  # under the Windows SDK's own license terms, so a developer gets them
-  # from Microsoft: the Windows SDK's installer puts them in
+  # Fledge doesn't carry it. Microsoft lets it be redistributed only
+  # under the Windows SDK's own license terms, so a developer gets it
+  # from Microsoft: the Windows SDK's installer puts it in
   # <tt>C:\Program Files (x86)\Windows Kits\10\bin\VERSION\ARCH</tt>,
   # where GitHub's Windows runners have them, and Microsoft's
   # Microsoft.Windows.SDK.BuildTools package holds the same folder, for
   # a computer with no SDK installed, whose folder a developer puts on
   # +PATH+. A tool on +PATH+ comes first, so the developer chooses.
   #
-  # Use it through Fledge::WindowsSigning and Fledge::Msix.
+  # Use it through Fledge::WindowsSigning.
   #
   # === Example
   #
@@ -26,13 +25,13 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   Fledge::WindowsSdk.tool("makeappx.exe", ENV, needed_by: "an msix installer")
-  #   # => "C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x64/makeappx.exe"
+  #   Fledge::WindowsSdk.tool("signtool.exe", ENV, needed_by: "--sign")
+  #   # => "C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x64/signtool.exe"
   #--
   # SPDX-SnippetEnd
   #++
   module WindowsSdk
-    # Where the tools come from.
+    # Where the SDK's tools come from.
     INSTALL = "Install the Windows SDK (winget install Microsoft.WindowsSDK.10.0.26100), or put the folder of " \
       "Microsoft's Microsoft.Windows.SDK.BuildTools package that holds it for this computer, bin\\VERSION\\x64 or arm64, on PATH."
 

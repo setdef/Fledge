@@ -1992,8 +1992,8 @@ class BuiltAppTest < Minitest::Test
     assert_equal windowed_report_facts, JSON.parse(File.read(report)).slice(*windowed_report_facts.keys)
   end
 
-  # The MSIX package at +path+, which the Windows SDK's MakeAppx packed
-  # (Fledge::Msix), read back with Windows' own tar, which reads a zip:
+  # The MSIX package at +path+ (Fledge::Msix), read back with Windows' own
+  # tar, which reads a zip:
   # test/fixtures/windowed_app's identity, its logos, its program, and a
   # fledge.cfg with no identifier.
   def assert_msix(path, dir)

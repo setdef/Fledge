@@ -65,11 +65,6 @@ module Fledge
           exec #{cmake.shellescape} "$@"
         SH
       end
-
-      # On Windows, llvm-mingw compiles for both processors.
-      private def compiler_to_run(path)
-        @computer.windows? ? llvm_mingw.program("#{TRIPLES.fetch(@computer.name)}-clang") : super
-      end
     end
   end
 end

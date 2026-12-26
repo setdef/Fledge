@@ -39,6 +39,19 @@ module Fledge
         script(after_triple([name]), start(command))
       end
 
+      # Writes a program that Cargo starts in rustc's place (RUSTC_WRAPPER) under
+      # +name+, which adds +options+ when rustc compiles for +target+, and
+      # returns its path.
+      def rustc(name, target:, options:)
+        script([name], <<~SH)
+          case " $* " in
+          *" --target #{target} "*) set -- "$@" #{options.shelljoin} ;;
+          esac
+          exec "$@"
+        SH
+        File.join(@folder, name)
+      end
+
       # Writes +text+, a shell script, as a program under each of +names+.
       def script(names, text)
         paths = names.map { |name| File.join(@folder, name) }

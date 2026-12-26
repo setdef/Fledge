@@ -19,6 +19,10 @@ module Fledge
       # Writes a tool under +name+ after the triple alone.
       def linking_tool: (String name, Array[String] command) -> void
 
+      # Writes a program that Cargo starts in rustc's place, and returns its
+      # path.
+      def rustc: (String name, target: String, options: Array[String]) -> String
+
       # Writes a shell script under each of +names+.
       def script: (Array[String] names, String text) -> void
 

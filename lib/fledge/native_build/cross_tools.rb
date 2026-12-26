@@ -154,9 +154,10 @@ module Fledge
         path
       end
 
-      # The C compiler of programs that a build runs: this computer's.
+      # The C compiler of programs that a build runs: this computer's, or on
+      # Windows llvm-mingw's, which compiles for both processors.
       private def compiler_to_run(path)
-        which("cc", path)
+        @computer.windows? ? llvm_mingw.program("#{TRIPLES.fetch(@computer.name)}-clang") : which("cc", path)
       end
 
       # The program +name+ on +path+, by its full path, or +nil+.

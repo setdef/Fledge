@@ -39,29 +39,21 @@ module Fledge
 
       # The variables a build runs with, given the folder of the target's Ruby,
       # +ruby+, and its +path+ (PATH).
+      #
+      # Rust links musl statically unless it is told not to, and then makes no
+      # shared library. A program that Cargo starts in rustc's place tells it,
+      # since a gem's Makefile may export RUSTFLAGS, for which Cargo passes over
+      # the flags it has for the target. Cargo compiles a build script, which
+      # runs here, without naming a target.
       def environment(ruby, path)
         scripts = ToolScripts.new(folder, triple:)
         write_tools(scripts, @platform.musl? ? File.join(ruby, "lib") : "")
         cmake = write_toolchain(system: { "CMAKE_SYSTEM_NAME" => "Linux", "CMAKE_SYSTEM_PROCESSOR" => @platform.cpu },
           compilers: { "C" => "cc", "CXX" => "c++" }, roots: [ruby, system_files.root])
-        variables(path, cmake:, bindgen: "--target=#{triple} --sysroot=#{system_files.root.shellescape}").merge(rust_for_musl(scripts))
-      end
+        found = variables(path, cmake:, bindgen: "--target=#{triple} --sysroot=#{system_files.root.shellescape}")
+        return found unless @platform.musl?
 
-      # Rust links musl statically unless it is told not to, and then makes no
-      # shared library. This tells it, in a program that Cargo starts in rustc's
-      # place, since a gem's Makefile may export RUSTFLAGS, for which Cargo
-      # passes over the flags it has for the target. Cargo compiles a build
-      # script, which runs here, without naming a target.
-      private def rust_for_musl(scripts)
-        return {} unless @platform.musl?
-
-        scripts.script(["fledge-rustc"], <<~SH)
-          case " $* " in
-          *" --target #{RUST.fetch(@platform.name)} "*) set -- "$@" -C target-feature=-crt-static ;;
-          esac
-          exec "$@"
-        SH
-        { "RUSTC_WRAPPER" => File.join(folder, "fledge-rustc") }
+        found.merge("RUSTC_WRAPPER" => scripts.rustc("fledge-rustc", target: RUST.fetch(@platform.name), options: %w[-C target-feature=-crt-static]))
       end
 
       private def system_files

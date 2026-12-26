@@ -9,8 +9,8 @@ Fledge 0.34.1 builds apps for these platforms. `fledge build` builds for the com
 | `arm64-darwin` | macOS on Apple silicon | macOS 26.0 and later, or newer when the project's [`minimum-version`](fledge-kdl.md#macos) says so | `.tar.gz` | `dmg` |
 | `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
 | `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.39 and later, or on the opt-in runtime 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
-| `x86_64-linux-musl` | Linux on x86-64, with musl, such as Alpine | Linux with musl | `.tar.gz` | `appimage` in a project that opts in |
-| `aarch64-linux-musl` | Linux on ARM64, with musl, such as Alpine | Linux with musl | `.tar.gz` | `appimage` in a project that opts in |
+| `x86_64-linux-musl` | Linux on x86-64, with musl, such as Alpine | Linux with musl 1.2.5 and later, as Alpine 3.20 has, or newer when a gem's compiled files need it | `.tar.gz` | `appimage` in a project that opts in |
+| `aarch64-linux-musl` | Linux on ARM64, with musl, such as Alpine | Linux with musl 1.2.5 and later, as Alpine 3.20 has, or newer when a gem's compiled files need it | `.tar.gz` | `appimage` in a project that opts in |
 | `x64-mingw-ucrt` | Windows on x64 | Windows 11 and later | `.zip` | `nsis`, `msix` |
 | `aarch64-mingw-ucrt` | Windows on ARM64 | Windows 11 and later on ARM64 | `.zip` | `nsis`, `msix` |
 
@@ -27,6 +27,8 @@ The oldest Linux an app runs on depends on its platform and on the [runtime](fle
 On ARM64, an app on the default runtime doesn't start on Debian 12, Ubuntu 22.04, AlmaLinux 9, or anything older, and its message says which version of glibc isn't found, such as `GLIBC_2.38`. Every program contains a few instructions of the glibc it was linked against, and on ARM64 those of glibc 2.36 and older are under the LGPL with no exception for linking, which a default runtime must not contain. To ship to those systems, write [`opt-in-components` in `accept-additional-license-obligations`](fledge-kdl.md#accept-additional-license-obligations) in `fledge.kdl`, and read the licenses of [what it adds](licensing.md#components-that-only-an-opt-in-runtime-contains).
 
 A gem's compiled file can need a newer glibc or libstdc++ than its runtime does. `fledge build` then warns, and the app needs the newer one: see [Ship gems with C extensions](../how-to/native-gems.md#linux-the-glibc-an-app-needs).
+
+On Linux with musl, an app needs musl 1.2.5 or later, on either processor and either runtime. Alpine 3.20 and later have it. On Alpine 3.19 and older, the app doesn't start, and its message says which function isn't found: `statx: symbol not found`. A gem that you compile on a newer Alpine can need its newer musl, and `fledge build` doesn't warn you: see [Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl).
 
 The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux. On such a computer, `fledge build` stops and names its platform.
 

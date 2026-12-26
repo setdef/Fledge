@@ -10,6 +10,7 @@ class PinCheck
   module OldestSystem
     RAISED = {
       "glibc" => ["Fledge::Platform::LINUX_FLOORS", ", with its image in runtime/sources.yml's manylinux pin"],
+      "musl" => ["Fledge::Platform::MUSL_MINIMUM", ", with a list of that musl's symbols in lib/fledge/ and every other place that gives it"],
       "macOS" => ["Fledge::Platform::MACOS_MINIMUM", ""],
       "iOS" => ["Fledge::OldestSystem::IOS", ", with every other place that gives it"],
       "Android API" => ["Fledge::OldestSystem::ANDROID_API", ", with every other place that gives it"],

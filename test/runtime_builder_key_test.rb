@@ -95,15 +95,17 @@ class RuntimeBuilderKeyTest < Minitest::Test
   # SBOM's writer left as it was would carry an SBOM written otherwise
   # than the commit's; one built again for a change to how a phone
   # project is written would cost a contributor tens of minutes for
-  # nothing.
+  # nothing. The build reads the list of musl's symbols too, which no file
+  # requires.
   def test_the_code_a_key_reads_is_what_the_build_loads
     root = File.expand_path("..", __dir__)
     inputs = RuntimeBuilder::Key::INPUTS
     tasks = files(root, inputs.fetch("build tasks"))
 
     loaded = required(root, tasks) - ["lib/fledge/version.rb"]
+    read = loaded + ["lib/fledge/musl-#{Fledge::Platform::MUSL_MINIMUM}.symbols"]
 
-    assert_equal loaded, (tasks + files(root, inputs.fetch("Fledge's library code"))).sort
+    assert_equal read.sort, (tasks + files(root, inputs.fetch("Fledge's library code"))).sort
   end
 
   def test_a_new_file_among_the_inputs_changes_the_key

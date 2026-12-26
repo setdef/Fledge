@@ -87,6 +87,11 @@ module Fledge
       "alpine" => "x86_64-linux-musl",
     }.freeze
 
+    # The oldest musl that an app for Linux with musl runs on: the newest
+    # that any file of a runtime calls for, which Outfit's musl rubies
+    # set. Its symbols are listed in <tt>lib/fledge/musl-RELEASE.symbols</tt>.
+    MUSL_MINIMUM = "1.2.5"
+
     # The floor (Fledge::LinuxFloor) of each Linux platform's runtimes, its
     # default one and its opt-in one (ADR 111). It is the one list of them:
     # the image a runtime's compiled parts are built in, the check of every

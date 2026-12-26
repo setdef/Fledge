@@ -26,11 +26,12 @@ module Fledge
 
     # The oldest system of apps for +platform+ (a Fledge::Platform or
     # Fledge::MobilePlatform) on its default runtime, or with +opt_in+ on its
-    # opt-in runtime; nil where no file of a ruby says which system it
-    # needs: on musl Linux, whose symbols have no versions, and on Windows,
-    # where Outfit's files have the versions the linker writes by default.
+    # opt-in runtime; nil on Windows, where no file of a ruby says which
+    # system it needs, since Outfit's files have the versions the linker
+    # writes by default.
     def self.of(platform, opt_in:)
       return phone(platform.name) unless platform.is_a?(Platform)
+      return musl(Platform::MUSL_MINIMUM) if platform.musl?
 
       macos = platform.macos_minimum
       return linux(platform.linux_floor(opt_in:)) unless macos
@@ -44,12 +45,31 @@ module Fledge
       new(system: "Android API", minimum: ANDROID_API.to_s, evidence: "AAR", reading: -> (folder) { needing_api(folder) })
     end
 
+    private_class_method def self.musl(minimum)
+      Musl.new(system: "musl", minimum:, evidence: "ELF file", reading: -> (folder) { lacked_by_musl(folder, minimum) })
+    end
+
     private_class_method def self.linux(floor)
       floor && new(system: "glibc", minimum: floor.glibc, evidence: "ELF file", reading: -> (folder) { needing_glibc(folder) })
     end
 
     private_class_method def self.needing_glibc(folder)
       Binary.read(files(folder)).transform_values(&:glibc_minimum)
+    end
+
+    # The symbols that each ELF file of +folder+ takes from elsewhere and
+    # that neither the C library of musl +release+ nor any file of +folder+
+    # defines, by the file's path, as a list that is empty for a file that
+    # takes none. A file with no dynamic symbols is left out.
+    private_class_method def self.lacked_by_musl(folder, release)
+      tables = files(folder).to_h { |path| [path, symbols(path)] }.compact
+      defined = Set.new(File.readlines(File.join(__dir__.to_s, "musl-#{release}.symbols"), chomp: true))
+      tables.each_value { |_, own| defined.merge(own) }
+      tables.transform_values { |taken, _| taken.reject { |name| defined.include?(name) }.join(", ") }
+    end
+
+    private_class_method def self.symbols(path)
+      Binary::Elf.symbols(File.binread(path), path) if Binary.format_of(File.binread(path, 8).to_s) == :elf
     end
 
     private_class_method def self.needing_macos(folder)
@@ -80,10 +100,25 @@ module Fledge
       needed = reading.call(folder).compact.transform_keys { |path| path.delete_prefix("#{folder}/") }
       return "has no #{evidence} that could be read, so nothing shows which #{system} it needs" if needed.empty?
 
-      late = needed.select { |_, version| Gem::Version.new(version) > Gem::Version.new(minimum) }
+      late = late(needed)
       return if late.empty?
 
-      "needs a newer #{system} than #{minimum}, the oldest that apps on #{apps} support: #{late.map { |path, version| "#{path} (#{version})" }.join(', ')}#{advice}"
+      "needs a newer #{system} than #{minimum}, the oldest that apps on #{apps} support: #{late.map { |path, found| "#{path} (#{found})" }.join(', ')}#{advice}"
+    end
+
+    # The files of +needed+ that don't run on the oldest system, with what
+    # each needs.
+    private def late(needed)
+      needed.select { |_, version| Gem::Version.new(version) > Gem::Version.new(minimum) }
+    end
+
+    # musl's symbols have no versions, so what a file needs is the symbols
+    # that the oldest musl lacks and the ruby doesn't define, which only a
+    # newer musl could give.
+    class Musl < self # :nodoc:
+      private def late(needed)
+        needed.reject { |_, lacked| lacked.to_s.empty? }
+      end
     end
   end
 end

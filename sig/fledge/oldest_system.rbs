@@ -17,7 +17,13 @@ module Fledge
 
     private def self.phone: (String name) -> OldestSystem
 
+    private def self.musl: (String minimum) -> Musl
+
     private def self.linux: (LinuxFloor? floor) -> OldestSystem?
+
+    private def self.lacked_by_musl: (String folder, String release) -> Hash[String, String?]
+
+    private def self.symbols: (String path) -> [Array[String], Array[String]]?
 
     private def self.needing_glibc: (String folder) -> Hash[String, String?]
 
@@ -30,5 +36,11 @@ module Fledge
     private def self.files: (String folder) -> Array[String]
 
     def problem: (String folder, String apps, ?advice: String) -> String?
+
+    private def late: (Hash[String, String] needed) -> Hash[String, String]
+
+    class Musl < OldestSystem
+      private def late: (Hash[String, String] needed) -> Hash[String, String]
+    end
   end
 end

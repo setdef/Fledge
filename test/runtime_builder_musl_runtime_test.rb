@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/binaries"
 require_relative "../tasks/runtime_builder"
 
 # RuntimeBuilder::MuslRuntime's check of a program a musl Linux runtime's
@@ -34,6 +35,31 @@ class RuntimeBuilderMuslRuntimeTest < Minitest::Test
     error = assert_raises(RuntimeError) { check(dynamic(%w[libc.musl-x86_64.so.1 libc.so.6]), rpath: nil) }
 
     assert_equal "bin/ruby needs libraries a runtime does not ship: libc.so.6", error.message
+  end
+
+  # A runtime's build, of the default runtime of x86_64 musl Linux.
+  Builder = Data.define(:platform) do
+    def opt_in? = false
+    def top = "fledge-runtime-x86_64-linux-musl"
+  end
+
+  def finish(libruby)
+    Dir.mktmpdir do |stage|
+      FileUtils.mkdir_p(File.join(stage, "lib"))
+      File.binwrite(File.join(stage, "lib", "libruby.so.4.1.0"), libruby)
+      RuntimeBuilder::MuslRuntime.new(Builder.new(Fledge::Platform.find("x86_64-linux-musl"))).finish(stage)
+    end
+  end
+
+  def test_a_runtime_that_runs_on_the_oldest_musl_is_built
+    assert_nil finish(Binaries.elf(imports: %w[statx qsort_r]))
+  end
+
+  def test_a_runtime_that_needs_a_newer_musl_is_refused_naming_the_file_and_what_it_takes
+    error = assert_raises(RuntimeError) { finish(Binaries.elf(imports: %w[renameat2 statx])) }
+
+    assert_equal "fledge-runtime-x86_64-linux-musl needs a newer musl than #{Fledge::Platform::MUSL_MINIMUM}, " \
+      "the oldest that apps on fledge-runtime-x86_64-linux-musl support: lib/libruby.so.4.1.0 (renameat2)", error.message
   end
 
   # Both musl Linux platforms Fledge has runtimes for.

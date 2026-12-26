@@ -245,15 +245,15 @@ class ChosenRubyTest < Minitest::Test
     assert_empty Dir.glob("**/fledge-runtime-*.tar.gz", base: @cache)
   end
 
-  # Nothing in a ruby for musl or Windows says which system it needs, and
-  # one with no such file is refused elsewhere.
+  # Nothing in a ruby for Windows says which system it needs, and one with
+  # no such file is refused elsewhere.
   def test_a_ruby_whose_platform_records_no_oldest_system_is_not_held_to_one
     ruby = Fledge::RuntimeJoin::Ruby.new(url: OutfitPair.url("0.5.3"), sha256: "0" * 64, pinned_by: "", advice: "")
     stage = File.join(@dir, "stage")
     FileUtils.mkdir_p(stage)
     chosen = Fledge::ChosenRuby.new(choice)
 
-    assert_nil chosen.check(ruby, Fledge::Platform.find("x86_64-linux-musl"), stage, opt_in: true)
+    assert_nil chosen.check(ruby, Fledge::Platform.find("x64-mingw-ucrt"), stage, opt_in: true)
     assert_raises(Fledge::Error) { chosen.check(ruby, LINUX, stage, opt_in: true) }
   end
 

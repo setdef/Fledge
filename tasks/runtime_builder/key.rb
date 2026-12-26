@@ -55,6 +55,7 @@ class RuntimeBuilder
         lib/fledge/license_policy.rb
         lib/fledge/makensis.rb
         lib/fledge/oldest_system.rb
+        lib/fledge/musl-*.symbols
         lib/fledge/sbom.rb
         lib/fledge/binary.rb
         lib/fledge/binary/**/*.rb

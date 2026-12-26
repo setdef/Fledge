@@ -128,6 +128,20 @@ class PinCheckTest < Minitest::Test
 ], found
   end
 
+  # musl's symbols have no versions, so only what a ruby takes shows that
+  # it needs a newer musl.
+  def test_a_musl_ruby_that_needs_a_newer_musl_than_the_apps_support_fails_naming_what_it_takes
+    late = Binaries.elf(imports: %w[renameat2 statx])
+    found = check_rubies({ ["x86_64-linux-musl", "default"] => { "lib/libruby.so.4.1.0" => late } })
+    musl = Fledge::Platform::MUSL_MINIMUM
+
+    assert_equal [
+"ruby-x86_64-linux-musl-default.tar.gz needs a newer musl than #{musl}, the oldest that apps on x86_64-linux-musl's default runtime support: " \
+  "ruby-x86_64-linux-musl-default/lib/libruby.so.4.1.0 (renameat2). Raising Fledge::Platform::MUSL_MINIMUM is a breaking change, " \
+  "which a person makes, with a list of that musl's symbols in lib/fledge/ and every other place that gives it, before this move",
+], found
+  end
+
   # An Android library as a zip, whose manifest gives +api+ as the oldest
   # API level an app that takes it may run on, or none when it is nil.
   def aar(api)

@@ -19,6 +19,9 @@ module Fledge
       # hundreds, and tables that lead round in circles would take for ever.
       READS = 100_000
 
+      # The binding of a weak symbol (STB_WEAK), which a file loads without.
+      WEAK = 2
+
       VERSION = /\A([A-Z]+)_(\d+(?:\.\d+)*)\z/
 
       # Why a file is damaged, in this reader's words. What elftools raises
@@ -60,6 +63,20 @@ module Fledge
           next [] unless dynamic
 
           [:runpath, :rpath].flat_map { |type| dynamic.tags_by_type(type).flat_map { |tag| named(tag).to_s.split(":") } }
+        end
+      end
+
+      # The names of the dynamic symbols of the ELF file +bytes+, called
+      # +name+: those it takes from elsewhere and can't load without, which
+      # no weak one is, and those it defines. nil for a file with none, such
+      # as a static program.
+      def self.symbols(bytes, name)
+        reading(bytes, name) do |elf, _|
+          table = elf.section_by_name(".dynsym") or next
+          named = table.symbols.reject { |symbol| symbol.name.empty? }
+          taken, defined = named.partition { |symbol| symbol.header.st_shndx.to_i.zero? }
+          needed = taken.reject { |symbol| symbol.header.st_info.to_i >> 4 == WEAK }
+          [needed.map { |symbol| text(symbol.name) }, defined.map { |symbol| text(symbol.name) }]
         end
       end
 

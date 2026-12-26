@@ -262,6 +262,8 @@ The same goes for GObject introspection data that a gem such as `gtk4` reads whi
 
 Build an `x86_64-linux-musl` or `aarch64-linux-musl` app on a Linux with musl on that processor, such as an Alpine container, or [on a Mac, Windows, or a Linux with glibc](#compile-for-another-platform). fledge counts on a Linux with musl for musl's C library and zlib alone, as Python's musllinux wheels do, so a gem's compiled file may need only those two and the libraries `system-libraries` lists.
 
+The app runs on musl 1.2.5 and later, which Alpine 3.20 has. A gem that you compile on a newer Alpine can call a function that only that Alpine's musl has, and `fledge build` doesn't check for that. For an app that runs on Alpine 3.20, compile its gems there, or [on a Mac, Windows, or a Linux with glibc](#compile-for-another-platform), which compiles against an older musl.
+
 A gem published compiled for `x86_64-linux` or `aarch64-linux` was built for glibc. RubyGems installs it on musl when the gem has no build for musl, and fledge refuses it, naming the library of glibc it needs. Use the gem's build for musl Linux, or have Bundler compile the gem from its source, with `force_ruby_platform: true` on its line in the `Gemfile`.
 
 A C++ extension that fledge compiles on musl runs on a Linux with musl that lacks GCC's `libstdc++.so.6`, which Alpine installs only with a package of its own: fledge links GCC's static C++ runtime into it, from the `libstdc++.a` of your compiler.

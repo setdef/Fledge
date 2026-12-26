@@ -2,9 +2,10 @@
 
 require_relative "test_helper"
 
-# What the pages say of the oldest Linux an app runs
-# on, held to the one list of it (Fledge::Platform::LINUX_FLOORS), so that
-# a change of a floor changes each place that speaks of it.
+# What the pages say of the oldest Linux an app runs on, held to the one
+# list of glibc's (Fledge::Platform::LINUX_FLOORS) and to the oldest musl
+# (Fledge::Platform::MUSL_MINIMUM), so that a change of either changes each
+# place that speaks of it.
 class LinuxFloorPagesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -38,6 +39,22 @@ class LinuxFloorPagesTest < Minitest::Test
 
       assert_equal floors.values.map(&:glibc).uniq, runs_on.scan(/\d+\.\d+/), platform
     end
+  end
+
+  # The releases of musl that +text+ gives.
+  def musls(text) = text.scan(/musl (\d+\.\d+\.\d+)/).flatten.uniq
+
+  def test_each_page_that_says_where_a_musl_app_runs_gives_the_oldest_musl
+    platforms = page("docs/reference/platforms.md")
+    %w[x86_64-linux-musl aarch64-linux-musl].each do |platform|
+      assert_equal [Fledge::Platform::MUSL_MINIMUM], musls(rows(platforms, platform).first.fetch(2)), platform
+    end
+    {
+      "the oldest Linux an app runs on" => platforms[/^### The oldest Linux an app runs on.*?(?=^## )/m],
+      "README.md" => page("README.md").lines.grep(/\A\| Linux, musl \|/).join,
+      "install-fledge.md" => page("docs/how-to/install-fledge.md").lines.grep(/\A\| Linux on .*musl/).join,
+      "native-gems.md" => page("docs/how-to/native-gems.md")[/^## Linux with musl.*?(?=^## |\z)/m],
+    }.each { |where, text| assert_equal [Fledge::Platform::MUSL_MINIMUM], musls(text), where }
   end
 
   def test_the_readme_names_each_floor_and_no_other

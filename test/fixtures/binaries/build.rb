@@ -66,11 +66,17 @@ class FixtureBuilder
   end
 
   # A C file whose one function calls +count+ functions, one from each
-  # library, declared as +declaration+ makes them.
-  private def source(dir, count, declaration = "extern void %s(void);")
+  # library, declared as +declaration+ makes them, and each function that
+  # +spec+ imports, the weak ones among them. It defines those +spec+
+  # exports.
+  private def source(dir, count, declaration = "extern void %s(void);", spec = {})
     path = File.join(dir, "fixture.c")
-    names = Array.new(count) { |index| symbol(index) }
-    File.write(path, "#{names.map { |name| format(declaration, name) }.join("\n")}\nvoid fledge_fixture(void) { #{names.map { |name| "#{name}();" }.join(' ')} }\n")
+    weak = spec.fetch(:weak, [])
+    names = Array.new(count) { |index| symbol(index) } + spec.fetch(:imports, [])
+    declarations = names.map { |name| format(declaration, name) } + weak.map { |name| "extern void #{name}(void) __attribute__((weak));" }
+    definitions = spec.fetch(:exports, []).map { |name| "void #{name}(void) {}" }
+    calls = (names + weak).map { |name| "#{name}();" }.join(" ")
+    File.write(path, "#{(declarations + definitions).join("\n")}\nvoid fledge_fixture(void) { #{calls} }\n")
     path
   end
 
@@ -80,7 +86,8 @@ class FixtureBuilder
     calls = needed.size + versions.size
     object = File.join(dir, "fixture.o")
     target = "--target=#{ELF_TARGETS.fetch(Binaries.cpu(spec))}"
-    run(tool("clang"), target, "-fPIC", "-c", source(dir, calls), "-o", object)
+    code = source(dir, calls, "extern void %s(void);", spec)
+    run(tool("clang"), target, "-fPIC", "-fno-builtin", "-c", code, "-o", object)
     stubs = needed.each_with_index.map do |library, index|
       own = versions.each_index.select { |offset| VERSIONED[library]&.match?(versions.fetch(offset)) }
       elf_stub(dir, library, [symbol(index), *own.map { |offset| symbol(needed.size + offset) }], own.map { |offset| versions.fetch(offset) }, target)

@@ -31,6 +31,8 @@ module Binaries
   # needs (from libc.so.6 and libstdc++.so.6, as each names its own), the SONAME it gives itself and its RUNPATH, or the older RPATH, if any, for Mach-O the platform
   # and oldest version it is built for, for a dylib rather than a
   # bundle its install name, and its run paths, if any,
+  # for ELF, too, the symbols it takes from elsewhere beside those of its
+  # libraries, those it takes weakly, and those it defines,
   # for PE the DLLs it delay-loads and whether it is a console or a GUI
   # program rather than a DLL.
   CATALOG = [
@@ -133,6 +135,10 @@ needed: [
     { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.9 CXXABI_1.3.13 GLIBC_2.2.5] },
     { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.30 GLIBC_2.41] },
     { format: "elf", cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17] },
+    { format: "elf", needed: [], imports: %w[statx qsort_r] },
+    { format: "elf", needed: [], imports: %w[renameat2 statx] },
+    { format: "elf", needed: [], weak: %w[renameat2] },
+    { format: "elf", needed: [], exports: %w[renameat2] },
   ].freeze
 
   # The processor each format's files are for unless a spec names
@@ -151,9 +157,10 @@ needed: [
   # arm) that needs +needed+, and from libc.so.6 and libstdc++.so.6 the symbol versions
   # +versions+, such as "GLIBC_2.34", whose SONAME is +soname+ (none
   # when +nil+), and whose RUNPATH is +runpath+ (none when +nil+), or
-  # whose older RPATH is +rpath+, followed by +payload+.
-  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil, rpath: nil)
-    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath:, rpath: }.compact, payload)
+  # whose older RPATH is +rpath+, that takes the symbols +imports+ and,
+  # weakly, +weak+, and defines +exports+, followed by +payload+.
+  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil, rpath: nil, imports: nil, weak: nil, exports: nil)
+    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath:, rpath:, imports:, weak:, exports: }.compact, payload)
   end
 
   # A Mach-O bundle for +cpu+ (arm64 unless given: x86_64) that loads

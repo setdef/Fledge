@@ -6,6 +6,10 @@ module Fledge
     # The platform a person who writes another word for one most likely
     # means.
     LIKELY: Hash[String, String]
+
+    # The oldest musl that an app for Linux with musl runs on, on either
+    # processor and either runtime: 1.2.5, as Alpine 3.20 has.
+    MUSL_MINIMUM: String
     LINUX_FLOORS: Hash[String, Hash[Symbol, LinuxFloor]]
 
     attr_reader name: String

@@ -964,7 +964,7 @@ fledge refuses a release, before it compiles anything, when:
 
 - **The release doesn't exist,** or has no ruby for the platform. A gem that compiles for a phone or [for another platform](../how-to/native-gems.md#compile-for-another-platform) also needs the release's ruby for the computer that builds.
 - **Its Ruby is of another line** than the one your Fledge builds apps on, such as 4.2 where Fledge has 4.1 ([Ruby](platforms.md#ruby)). Choose a release of Fledge's line, or use a Fledge of the ruby's.
-- **It needs a newer system** than fledge says your apps run on: a newer glibc, macOS, iOS, or Android. For a newer macOS, you can have the app need it too, with [`minimum-version`](#the-oldest-macos).
+- **It needs a newer system** than fledge says your apps run on: a newer glibc, musl, macOS, iOS, or Android. For a newer macOS, you can have the app need it too, with [`minimum-version`](#the-oldest-macos).
 - **It contains code under a license that your Fledge doesn't know a ruling for,** in a project that doesn't choose `opt-in-components`. A newer Fledge may know the ruling.
 - **Fledge can't bring the app's notices or software bill of materials in line with it,** or it lacks source that they say the app comes with.
 - **The project sets [`build-tools`](#build-tools), and Fledge's gems don't load on it.** They load on a release of Ruby, and on neither a preview nor a build of master.

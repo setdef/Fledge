@@ -405,10 +405,11 @@ What the rule can't see: a move that also raises the oldest system an app runs o
 | Platform | What the check reads | Held to |
 | - | - | - |
 | Linux with glibc | the glibc each ELF file needs, by the versions of the symbols it takes | `Platform::LINUX_FLOORS`, for each kind of runtime |
+| Linux with musl | the symbols each ELF file takes, since musl's have no versions ([The floor of a musl runtime](runtimes.md#the-floor-of-a-musl-runtime)) | `Platform::MUSL_MINIMUM` |
 | macOS, iOS | the oldest version in each Mach-O file's `LC_BUILD_VERSION` | `Platform::MACOS_MINIMUM`, `OldestSystem::IOS` |
 | Android | `minSdkVersion` in the AAR's manifest, which Gradle compares with an app's `minSdk`; Gradle takes an AAR that has none, such as v0.3.10's, in any app | `OldestSystem::ANDROID_API` |
 
-A file that needs a newer system fails the move, and the watch calls a person. Fledge supports the platforms that Outfit's rubies support ([#569](https://github.com/setdef/Fledge/issues/569)), since an app can't run where its ruby doesn't. So that person follows Outfit: before the move, they raise the minimum wherever Fledge gives it, in the documents too, list it in `CHANGELOG.md` as breaking, and for glibc change the image in the `manylinux` pin.
+A file that needs a newer system fails the move, and the watch calls a person. Fledge supports the platforms that Outfit's rubies support ([#569](https://github.com/setdef/Fledge/issues/569)), since an app can't run where its ruby doesn't. So that person follows Outfit: before the move, they raise the minimum wherever Fledge gives it, in the documents too, list it in `CHANGELOG.md` as breaking, for glibc change the image in the `manylinux` pin, and for musl write the list of that release's symbols.
 
 Rejected:
 
@@ -416,7 +417,7 @@ Rejected:
 - **Reading the glibc from the SBOM,** which lists the start files of the glibc a ruby was linked against. It is a number in a package whose name is Outfit's prose, and it says what the ruby was built with and not what its files need.
 - **Moving the floor with the pin and writing a breaking entry.** An app loses the people whose systems are older, so a person learns of it before a release does it, and writes what a developer does about it. A glibc floor's image is also a pin of its own.
 
-The check reads nothing of a ruby for Windows or musl Linux. The headers of Outfit's PE files give the linker's defaults, Windows 4.0 and subsystem 5.2 (read from the x64 rubies of v0.3.10 and v0.4.2), and musl's symbols have no versions.
+The check reads nothing of a ruby for Windows. The headers of Outfit's PE files give the linker's defaults, Windows 4.0 and subsystem 5.2 (read from the x64 rubies of v0.3.10 and v0.4.2).
 
 **The Bundler of Outfit's rubies.** README.md and `docs/tutorial.md` name the Bundler that every desktop runtime holds, and the tutorial has a developer install it, which is the one in Outfit's rubies. The `outfit-ruby-source` pin records it as `bundler`, and a move of `outfit` writes the version that the release's SBOMs list for the package `bundler (default gem)` into the pin, into every page that `source.bundler.pages` in `runtime/upstreams.yml` lists, and into `Gemfile.lock`. It reads them with the SBOMs it already reads for the revision of Ruby, and stops, as it does for a revision, when an SBOM lacks Bundler or two of them list different versions. `test/bundler_pages_test.rb` fails when a page gives another version, so a page edited by hand can't drift from the record.
 

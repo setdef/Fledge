@@ -131,8 +131,6 @@ The record can't see what Alpine installs beyond the pins, since that is known o
 
 ## The floor of a Linux runtime
 
-A musl runtime has no floor here: `Platform::LINUX_FLOORS` lists the glibc platforms alone, and `MuslRuntime` checks no file for a version of the C library it needs.
-
 `Platform::LINUX_FLOORS` is the one list of the oldest glibc each Linux runtime runs on: 2.39 for ARM64's default runtime, and 2.28 for the three others, as Outfit's rubies have it. A `LinuxFloor` holds what follows from a glibc: the libstdc++ every Linux with it has, and a distribution to build on.
 
 A runtime builds in the manylinux image of its floor's glibc, which `sources.yml`'s `manylinux` pin lists by that glibc (`RuntimeBuilder#glibc_image`). The image matters twice. What is compiled there doesn't need a newer glibc. And each program the linker makes contains that glibc's start code, `sysdeps/aarch64/start.S` on ARM64, which is under the LGPL: from glibc 2.37 with an exception for linking, and before without one (read in glibc's source at its tags for 2.28, 2.36, 2.37, and 2.39). x86-64's has the exception in 2.28 already. So a default runtime's launcher and `bin/ruby` for ARM64 can't come from manylinux_2_28 (ADR 111), and 2.39 is the oldest glibc after 2.36 that PyPA maintains an image for. The opt-in runtime's programs do contain the 2.28 code, so its notices list it, with the source of glibc and of those programs, which let a recipient link them again ([License audit](license-audit.md#glibcs-start-code-on-arm64-linux)).
@@ -142,6 +140,17 @@ Options that lost:
 - **One floor, 2.39, for both of ARM64's runtimes.** Nobody could ship an app to an older ARM64 system, where Outfit's opt-in ruby and the LGPL both allow it.
 - **One floor, 2.28, with the start code in every runtime.** A default app would contain code that Outfit rules "opt-in only".
 - **A floor read from the runtime when an app is built.** The warnings and the documents need it before a runtime is downloaded, and the build of a runtime would then have nothing to hold its files to.
+
+## The floor of a musl runtime
+
+`Platform::MUSL_MINIMUM` is the oldest musl every runtime for Linux with musl runs on, 1.2.5, on both processors. Outfit's rubies set it: their `libruby` takes `statx`, which musl gained in 1.2.5, and Fledge supports the systems that Outfit's rubies support ([#569](https://github.com/setdef/Fledge/issues/569)), so it doesn't build Ruby to run on an older musl.
+
+musl's symbols have no versions, so no file says which musl it needs. `OldestSystem` compares instead: each symbol that an ELF file of a ruby takes, and binds other than weakly, has to be defined by a file of the ruby or by the C library of that musl, whose symbols `lib/fledge/musl-RELEASE.symbols` lists. The build of a runtime (`MuslRuntime`), the pin watch, and the check of [a project's chosen ruby](#the-release-that-a-project-chose) all ask it. A ruby that came to need a system library beside musl's would fail too, and the message would call for a newer musl.
+
+Options that lost:
+
+- **A list of the functions each release of musl gained.** It can't name those of a release made after the list was written, which is the one a new ruby would need.
+- **Starting each runtime in an Alpine of that musl.** The pin watch runs on x86-64, so ARM64's rubies would need emulation, and a start loads only the files it requires.
 
 ## Running the images
 

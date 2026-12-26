@@ -15,6 +15,11 @@ module ELFTools
     def p_filesz: () -> Integer
   end
 
+  interface _SymbolHeader
+    def st_info: () -> Integer
+    def st_shndx: () -> Integer
+  end
+
   interface _TagHeader
     def d_val: () -> Integer
   end
@@ -32,9 +37,23 @@ module ELFTools
 
     def num_sections: () -> Integer
 
+    def section_by_name: (String name) -> Sections::SymTabSection?
+
     def segment_by_type: (Symbol type) -> Segments::DynamicSegment?
 
     def segments_by_type: (Symbol type) { (Segments::Segment segment) -> void } -> void
+  end
+
+  module Sections
+    class SymTabSection
+      def symbols: () -> Array[Sections::Symbol]
+    end
+
+    class Symbol
+      def name: () -> String
+
+      def header: () -> _SymbolHeader
+    end
   end
 
   module Segments

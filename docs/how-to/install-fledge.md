@@ -10,8 +10,8 @@ Fledge is installed only as this app. A project that keeps Fledge in its `Gemfil
 | - | - |
 | Linux on x86-64, with glibc 2.28 or later | `fledge-x86_64-linux.tar.gz` |
 | Linux on ARM64, with glibc 2.39 or later | `fledge-aarch64-linux.tar.gz` |
-| Linux on x86-64, with musl, as Alpine has | `fledge-x86_64-linux-musl.tar.gz` |
-| Linux on ARM64, with musl | `fledge-aarch64-linux-musl.tar.gz` |
+| Linux on x86-64, with musl 1.2.5 or later, as Alpine 3.20 has | `fledge-x86_64-linux-musl.tar.gz` |
+| Linux on ARM64, with musl 1.2.5 or later | `fledge-aarch64-linux-musl.tar.gz` |
 | macOS 26 or later, on Apple silicon | `fledge-arm64-darwin.tar.gz` |
 | Windows 11 on x64 | `fledge-x64-mingw-ucrt.zip` |
 | Windows 11 on ARM64 | `fledge-aarch64-mingw-ucrt.zip` |

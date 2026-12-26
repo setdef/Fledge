@@ -15,15 +15,19 @@
 # desktop, pkg-config finds an SDL3 the computer has.
 require "mkmf"
 
-# The phone's target this extconf.rb compiles for, from the compiler
-# a phone's project command gives it, or nil on a desktop.
+# The phone's target this extconf.rb compiles for, or nil on a
+# desktop. Android's RbConfig says which. iOS's says what a Mac's
+# does, so the compiler is asked, by the macros that Apple defines
+# for each of its systems.
 def phone_target
-  compiler = RbConfig::CONFIG.fetch("CC")
-  case compiler
-  when /-target arm64-apple-ios[\d.]*-simulator\b/ then "ios-arm64-simulator"
-  when /-target arm64-apple-ios/ then "ios-arm64"
-  when /aarch64-linux-android/ then "arm64-v8a"
-  when /x86_64-linux-android/ then "x86_64"
+  case RbConfig::CONFIG.fetch("arch")
+  when "aarch64-linux-android" then "arm64-v8a"
+  when "x86_64-linux-android" then "x86_64"
+  when /darwin/
+    ios, simulator = %w[TARGET_OS_IOS TARGET_OS_SIMULATOR].map do |macro|
+      egrep_cpp(/^yes$/, "#include <TargetConditionals.h>\n#if #{macro}\nyes\n#endif\n")
+    end
+    simulator ? "ios-arm64-simulator" : ("ios-arm64" if ios)
   end
 end
 

@@ -71,6 +71,38 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => %w[IOS 15.0], "ios-arm64-simulator" => %w[IOSSIMULATOR 15.0] }, platforms)
   end
 
+  # How a gem's extconf.rb learns which phone it compiles for: iOS's
+  # RbConfig is a Mac's, so the compiler says, by the macros of Apple's
+  # TargetConditionals.h, and Android's RbConfig says itself.
+  # test/sdl_demo_phone_target_test.rb has a gem that asks so.
+  WHICH_PHONE = <<~'RUBY'
+    require "mkmf"
+    ios, simulator = %w[TARGET_OS_IOS TARGET_OS_SIMULATOR].map do |macro|
+      egrep_cpp(/^yes$/, "#include <TargetConditionals.h>\n#if #{macro}\nyes\n#endif\n")
+    end
+    answer = ["phone:", RbConfig::CONFIG["arch"], ("ios" if ios), ("simulator" if simulator)].compact.join(" ")
+    File.write("phone.c", "#include <ruby.h>\nvoid Init_phone(void) { rb_define_global_const(\"PHONE\", rb_str_new_cstr(\"#{answer}\")); }\n")
+    create_makefile("phone/phone")
+  RUBY
+
+  def test_an_extconf_learns_from_the_compiler_that_it_compiles_for_an_iphone_or_the_simulator
+    assert_equal({ "ios-arm64" => "phone: arm64-darwin ios", "ios-arm64-simulator" => "phone: arm64-darwin ios simulator" }, which_phone(real_runtimes("ios"), ios))
+  end
+
+  def test_an_extconf_learns_from_rbconfig_which_android_phone_it_compiles_for
+    runtimes = real_runtimes("android")
+    android_ndk
+
+    assert_equal %w[aarch64-linux-android x86_64-linux-android].to_h { |arch| [arch, "phone: #{arch}"] }, which_phone(runtimes, android)
+  end
+
+  # What WHICH_PHONE found on each target of +phone+, as the text that the
+  # compiled extension holds.
+  private def which_phone(runtimes, phone)
+    gem = extconf_gem("phone", WHICH_PHONE)
+    compile(runtimes, phone, { gem => Fledge::PathPackage.new(gem) }).targets.transform_values { |target| File.binread(target.libraries.fetch(0).path)[/phone: [\w -]+/] }
+  end
+
   # A phone runtime's rbconfig.rb records the folders of the computer that
   # built it: libffi's headers and library in CPPFLAGS and LDFLAGS, and
   # each library's folder as a --with-NAME-dir option, which mkmf would

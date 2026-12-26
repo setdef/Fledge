@@ -113,6 +113,12 @@ module Fledge
     # so that a build that starts Ruby again (<tt>RbConfig.ruby</tt>,
     # mkmf's <tt>$(RUBY)</tt>) starts this one.
     #
+    # The preprocessor is that compiler with -E, as <tt>rbconfig.rb</tt>
+    # has it (<tt>$(CC) -E</tt>), but +CONFIG+ holds it with the build
+    # machine's compiler already written in, so it is set again, or mkmf's
+    # +egrep_cpp+ would start a program this computer lacks, and find
+    # nothing.
+    #
     # On a computer whose programs' names end in .exe, the phone's
     # +EXEEXT+ is that computer's (+FLEDGE_EXEEXT+), since mkmf's checks
     # link programs and Windows runs no other.
@@ -162,6 +168,7 @@ module Fledge
 
         [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each { |config| config[key] = ENV.fetch(name).dup }
       end
+      RbConfig::CONFIG["CPP"] = "#{ENV.fetch('FLEDGE_CC')} -E" if ENV.key?("FLEDGE_CC")
       if ENV.key?("FLEDGE_RUBY")
         ruby = ENV.fetch("FLEDGE_RUBY")
         name = File.basename(ruby, RbConfig::CONFIG["EXEEXT"].to_s)

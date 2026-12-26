@@ -86,6 +86,20 @@ class MobileExtensionsTest < Minitest::Test
     assert_equal "/host/ruby/bin/ruby.exe", File.read(File.join(@dir, "said"))
   end
 
+  # rbconfig.rb records the compiler of the computer that built the
+  # runtime, in the preprocessor's command too, and no computer of a
+  # developer's has it. The compiler here is Ruby, and prints the source it is
+  # given last, as a preprocessor would.
+  def test_mkmf_preprocesses_with_the_phones_compiler
+    compiler = File.join(@dir, "compiler.rb")
+    File.write(compiler, "puts \"-E\" if ARGV.include?(\"-E\")\nputs File.read(ARGV.last)\n")
+
+    shimmed(Fledge::MobileExtensions::SHIM, "File.write(\"said\", [egrep_cpp(/^-E$/, \"\"), egrep_cpp(/^yes$/, \"yes\\n\")].inspect)\ncreate_makefile(\"probe\")\n",
+      { "FLEDGE_CC" => "#{RbConfig.ruby} #{compiler}" })
+
+    assert_equal "[true, true]", File.read(File.join(@dir, "said"))
+  end
+
   def test_an_extconf_extension_is_one_fledge_compiles
     gem, package = native_gem
 

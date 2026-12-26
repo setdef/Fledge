@@ -166,7 +166,7 @@ Options that lost:
 
 ## Planning a run of CI
 
-A run of `ci.yml` plans every leg in one job on Linux, then runs a job for each leg, one matrix: one leg on each of five kinds of runner, and [a second on a Mac for iOS](#second-legs). A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
+A run of `ci.yml` plans every leg in one job on Linux, then runs a job for each leg, one matrix: one leg on each of five kinds of runner, and [a second each for iOS and for Alpine](#second-legs). A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
 
 | File | Role |
 | - | - |
@@ -180,20 +180,22 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs a job for each 
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 | `suspects.rb`, `suspects/*.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary, and a failed job of `fast.yml` or `unit.yml` in its own ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
 
-musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `unit-` and `integration-` outputs for that platform say so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
+Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own. The aarch64 leg, and on x86_64 [a leg for Alpine](#second-legs), then run their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `unit-` and `integration-` outputs for that platform say so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
 
 Each platform's unit tests and its integration tests are two checks, each with a list of files. Any commit to `lib/` calls for both. A commit that repairs a test calls for its tier alone, so when a unit test expected the wrong words, the next release doesn't wait for the integration tests again, which are most of the 15 to 23 minutes that both tiers take on macOS and Windows. The unit tests go first in each leg, since they end within a minute or two.
 
 Options that lost:
 
 - **One check for each test file,** which would run only the files a commit calls for. A leg would record hundreds of passes, and each file would need a list of what it reads.
-- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own (issue 307 gives each kind of runner one job).
+- **Alpine as a job's container.** Every step of the job would run in it, and the glibc mise that installs a leg's tools doesn't run there.
 - **The tests on every push.** They add the Alpine tests' minutes to the leg every gate waits for, to check what a releasing run checks before any release.
 - **Alpine's packaged mise.** Alpine 3.24's is older than the `min_version` that `mise.toml` sets, and can't read its `depends`.
 
 ### Second legs
 
-A fault has to show within 45 minutes of its run's start ([issue 656](https://github.com/setdef/Fledge/issues/656)), and one leg on each kind of runner can't do that on a Mac: the iOS integration tests, about 28 minutes, ended an hour or more into the run, after about 40 minutes of the Mac's own checks. Neither half needs the other's result, but for the Mac's runtime, whose Ruby compiles gems for a phone. The macOS leg builds that in its first five minutes, while the iOS leg sets itself up.
+A fault has to show within 45 minutes of its run's start ([issue 656](https://github.com/setdef/Fledge/issues/656)), and one leg on each kind of runner can't do that on a Mac: the iOS integration tests, about 28 minutes, ended an hour or more into the run, after about 40 minutes of the Mac's own checks. Neither half needs the other's result but for the Mac's runtime, whose Ruby compiles gems for a phone. The macOS leg builds that in its first five minutes, while the iOS leg sets itself up.
+
+On x86_64 Linux, the checks in Alpine, about 22 minutes, came between the leg's own 25 and the Android emulators' 14. The x86_64 Linux leg still builds the musl runtime, since the same leg writes its setup programs, seals an app with its rcodesign, and audits it. The aarch64 Linux leg has no emulators, and runs its checks in Alpine within the time.
 
 A second Mac is a second runner that GitHub may not have. When it gives one of the two none, `runnerless.yml` runs that leg again, and the legs that waited for it.
 
@@ -201,6 +203,7 @@ Options that lost:
 
 - **The iOS tests first, in the one leg.** The Mac's own tests would then end an hour into the run.
 - **Each leg on a Mac building the Mac's runtime.** It takes a minute on each, and the iOS tests would run on another build than the one the release publishes.
+- **The emulators in the second leg on x86_64 Linux, and not Alpine.** The first leg would still take about 47 minutes.
 - **The iOS checks in a workflow of their own.** Cutter releases from a run whose every job passed, so a release would need a second verdict from somewhere else.
 
 ### What a run is compared with

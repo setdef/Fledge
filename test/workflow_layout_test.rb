@@ -6,7 +6,7 @@ require "yaml"
 # ci.yml holds few jobs on each kind of runner, since setdef's repositories
 # share 20 jobs, five of them on macOS (issue 307): before
 # them, on Linux, the plan; the checks are one matrix with a leg on each
-# of five kinds, and one for iOS on a second Mac, and fail-fast on, so that the first failing step fails
+# of five kinds, one for iOS on a second Mac, and one for Alpine, and fail-fast on, so that the first failing step fails
 # its leg and the run, and GitHub cancels the other legs; after them, on
 # Linux, the licensing page's check, Cutter's version workflow, the
 # release's files, and the release.

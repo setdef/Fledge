@@ -226,7 +226,7 @@ class CIPlanTest < Minitest::Test
   def test_a_leg_whose_every_check_is_reused_is_idle_but_the_gates
     answers = CIPlan.every_leg(**context(passed: every_check_passed))
 
-    assert_equal(%w[linux-arm64 macos ios windows-x64 windows-arm64], CIPlan.idle(answers))
+    assert_equal(%w[alpine-x64 linux-arm64 macos ios windows-x64 windows-arm64], CIPlan.idle(answers))
     assert answers.dig("linux-x64", "works")
   end
 
@@ -242,7 +242,7 @@ class CIPlanTest < Minitest::Test
     passed = every_check_passed
     passed.delete("passed-runtime-x64-mingw-ucrt-d-runtime-x64-mingw-ucrt")
 
-    assert_equal(%w[linux-arm64 macos ios windows-arm64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
+    assert_equal(%w[alpine-x64 linux-arm64 macos ios windows-arm64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
   end
 
   # A leg of each architecture installs windowed_app's .deb, or its MSIX
@@ -253,7 +253,7 @@ class CIPlanTest < Minitest::Test
     passed.delete("passed-deb-install-aarch64-linux-d-deb-install-aarch64-linux")
     passed.delete("passed-msix-install-aarch64-mingw-ucrt-d-msix-install-aarch64-mingw-ucrt")
 
-    assert_equal(%w[macos ios windows-x64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
+    assert_equal(%w[alpine-x64 macos ios windows-x64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
   end
 
   def test_every_leg_works_when_an_app_changed_or_ruby_moved
@@ -268,14 +268,14 @@ class CIPlanTest < Minitest::Test
   end
 
   # The macOS leg records that a Mac accepts what each system's rcodesign
-  # seals, so while it has yet to, every other desktop leg seals an app for it.
-  def test_every_desktop_leg_seals_an_app_while_the_macs_check_of_them_is_due
+  # seals, so while it has yet to, a leg of each other system seals an app for it.
+  def test_a_leg_of_each_desktop_system_seals_an_app_while_the_macs_check_of_them_is_due
     assert(CIPlan.every_leg(**context(passed: every_check_passed)).values.none? { |outputs| outputs.fetch("seal") })
     passed = every_check_passed
     passed.delete("passed-seal-d-seal")
     answers = CIPlan.every_leg(**context(passed:))
 
-    assert_equal %w[ios], answers.reject { |_, outputs| outputs.fetch("seal") && outputs.fetch("works") }.keys
+    assert_equal %w[alpine-x64 ios], answers.reject { |_, outputs| outputs.fetch("seal") && outputs.fetch("works") }.keys
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("seal") })
   end
 
@@ -289,7 +289,7 @@ class CIPlanTest < Minitest::Test
     answers = CIPlan.every_leg(**context(passed:))
 
     assert_equal(%w[linux-x64 linux-arm64 macos windows-x64], answers.select { |_, outputs| outputs.fetch("setup-program") }.keys)
-    assert_equal %w[ios windows-arm64], CIPlan.idle(answers)
+    assert_equal %w[alpine-x64 ios windows-arm64], CIPlan.idle(answers)
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("setup-program") })
   end
 
@@ -305,7 +305,7 @@ class CIPlanTest < Minitest::Test
     assert_equal({ "linux-x64" => "aarch64-mingw-ucrt" }, answers.transform_values { |outputs| outputs.fetch("cross-gems") }.reject { |_, targets| targets.empty? })
     assert answers.dig("windows-arm64", "cross-gems-aarch64-mingw-ucrt")
     refute answers.dig("windows-x64", "cross-gems-x64-mingw-ucrt")
-    assert_equal %w[linux-arm64 macos ios windows-x64], CIPlan.idle(answers)
+    assert_equal %w[alpine-x64 linux-arm64 macos ios windows-x64], CIPlan.idle(answers)
     assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.all? { |outputs| outputs.fetch("cross-gems").empty? })
   end
 
@@ -351,7 +351,7 @@ class CIPlanTest < Minitest::Test
     answers = CIPlan.every_leg(**context(passed:))
 
     assert_equal %w[linux-x64 macos], answers.select { |_, outputs| outputs.fetch("fledge-app") }.keys
-    assert_equal %w[linux-arm64 ios windows-x64 windows-arm64], CIPlan.idle(answers)
+    assert_equal %w[alpine-x64 linux-arm64 ios windows-x64 windows-arm64], CIPlan.idle(answers)
   end
 
   # Cutter releases the first commit whose run passes after the commit that

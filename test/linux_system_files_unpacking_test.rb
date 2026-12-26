@@ -117,7 +117,7 @@ links: { "lib/x86_64-linux-gnu/libm.so.6" => "libm-2.28.so" },
   # A Linux with musl need not have GCC's shared libraries, so a link has to
   # find the static ones alone. libquadmath is under the LGPL.
   def test_a_link_for_musl_finds_musl_and_gccs_static_libraries
-    @source = Fledge::LinuxSystemFiles::Musl.new("x86_64-linux-musl")
+    @source = Fledge::LinuxSystemFiles::Musl.new("x86_64-linux-musl", nil)
     gcc = "lib/gcc/x86_64-linux-musl/11.3.0"
     top = "x86_64-linux-musl"
     kept = [

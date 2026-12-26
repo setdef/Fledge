@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "zlib"
+require_relative "../command"
 require_relative "../native_build/gcc_runtime"
 
 module Fledge
@@ -45,9 +46,11 @@ module Fledge
         Scrt1.o
       ].freeze
 
-      # The files for the platform that GCC calls +triple+.
-      def initialize(triple)
+      # The files for the platform that GCC calls +triple+, with a program of
+      # +llvm_mingw+'s (Fledge::LlvmMingw) to rid them of what no link keeps.
+      def initialize(triple, llvm_mingw)
         @triple = triple
+        @llvm_mingw = llvm_mingw
       end
 
       # What a person is told of whose files they are.
@@ -73,9 +76,13 @@ module Fledge
         nil
       end
 
-      # Writes what the linker reads in place of the shared unwinder, which
-      # rustc and Clang ask for by name.
+      # Takes the debugging information out of the libraries, which GCC
+      # compressed with zlib and llvm-mingw's linker for Windows, which has no
+      # zlib, can't read. Then writes what the linker reads in place of the
+      # shared unwinder, which rustc and Clang ask for by name.
       def finish(folder)
+        libraries = Dir.glob(File.join(folder, "**", "*.a"))
+        Command.run(@llvm_mingw.program("llvm-strip"), "--strip-debug", *libraries, install: "It is llvm-mingw's.")
         File.write(File.join(folder, @triple, "lib", "libgcc_s.a"), NativeBuild::GccRuntime::UNWINDER)
       end
 

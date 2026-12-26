@@ -53,15 +53,17 @@ class LinuxSystemFilesTest < Minitest::Test
     end
   end
 
+  # Debugging information that GCC compressed stops the linker on Windows. And
   # rustc and Clang ask for the shared unwinder by name, which a Linux with
   # musl need not have.
   def test_musls_files_are_one_archive_in_which_the_static_unwinder_has_the_shared_ones_name
     musl = Fledge::Platform.find("x86_64-linux-musl")
+    StandInProgram.write(@llvm_mingw.program("llvm-strip"), "File.write(ARGV[1], ARGV[0], mode: \"a\")")
     pins = MuslToolchain.write(@folder, musl)
 
     found = fetch(pins, musl, triple: "x86_64-linux-musl")
 
-    assert_equal "static", File.read(File.join(found.root, "lib", "libstdc++.a"))
+    assert_equal "static--strip-debug", File.read(File.join(found.root, "lib", "libstdc++.a"))
     assert_equal "GROUP ( -lgcc_eh -lgcc )\n", File.read(File.join(found.root, "lib", "libgcc_s.a"))
     assert_equal ["--sysroot=#{found.root}", "--gcc-toolchain=#{File.dirname(found.root)}"], found.options
     FileUtils.rm_rf([File.join(@folder, "musl.tar.gz"), File.join(@dir, "cache")])

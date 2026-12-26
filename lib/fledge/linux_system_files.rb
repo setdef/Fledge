@@ -21,7 +21,7 @@ module Fledge
 
     # What a change to what is written of the archives raises, so that a later
     # Fledge unpacks again what an earlier one unpacked by other rules.
-    FORMAT = 1
+    FORMAT = 2
 
     # One archive of a platform's, from PINS: its +url+, its +sha256+, and its
     # +size+ in bytes.
@@ -39,7 +39,7 @@ module Fledge
     # with programs of +llvm_mingw+'s (Fledge::LlvmMingw). Raises
     # Fledge::Error when they can't be had.
     def self.fetch(platform, triple:, llvm_mingw:, runtimes:, log: nil, pins: PINS)
-      source = platform.musl? ? Musl.new(triple) : Debian.new(triple, llvm_mingw)
+      source = platform.musl? ? Musl.new(triple, llvm_mingw) : Debian.new(triple, llvm_mingw)
       files = Pin.of(platform, pins)
       digest = Digest::SHA256.hexdigest([FORMAT, *files.map(&:sha256)].join("\n"))
       folder = File.join(runtimes.cache, "tools", digest, "unpacked")

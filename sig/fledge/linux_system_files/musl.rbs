@@ -5,8 +5,9 @@ module Fledge
       STATIC: Array[String]
 
       @triple: String
+      @llvm_mingw: LlvmMingw
 
-      def initialize: (String triple) -> void
+      def initialize: (String triple, LlvmMingw llvm_mingw) -> void
 
       # What a person is told of whose files they are.
       def name: () -> String

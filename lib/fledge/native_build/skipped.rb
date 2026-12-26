@@ -24,7 +24,7 @@ module Fledge
         return [] if entries.any? { |entry| entry.type == :file && entry.path.match?(BuiltFiles::LIBRARY) }
 
         message = "#{gem} lists #{extensions.join(', ')} as its extensions, and its build left no shared library, so the app carries " \
-          "the gem without its extension and Ruby will fail to load it, as under bundle exec on this computer. Its extconf.rb may " \
+          "the gem without its extension and Ruby will fail to load it, as under bundle exec. Its extconf.rb may " \
           "have skipped the build and exited 0 because a library it needs is missing: read the build's output above, and install " \
           "what it names before building."
         [message]

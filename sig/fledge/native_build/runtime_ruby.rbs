@@ -17,6 +17,8 @@ module Fledge
 
       def run: (Array[Hash[String, String | Array[String]]] jobs, ?source: String) -> Array[Hash[String, String | Array[String]]]
 
+      private def cross?: () -> bool
+
       private def failed: (String result) -> Error
 
       private def failure: (String? gem, Hash[String, String | Array[String]] written) -> String

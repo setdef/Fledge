@@ -13,6 +13,7 @@ require_relative "native_build/built_files"
 require_relative "native_build/floors"
 require_relative "native_build/runtime_ruby"
 require_relative "native_build/skipped"
+require_relative "native_build/sought"
 
 module Fledge
   # Compiles an app's native gems for the platform Fledge runs on, against
@@ -99,7 +100,9 @@ module Fledge
       missing = lambda do
         Fledge::NativeBuild::Toolchain.missing(compiler: RbConfig::CONFIG.fetch("CC"), make: ENV["MAKE"] || ENV["make"] || "make")
       end
-      if Gem.win_platform?
+      if plan.fetch("cross")
+        nil
+      elsif Gem.win_platform?
         begin
           ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: File.join(RbConfig::TOPDIR, "bin"),
             topdir: plan.fetch("developers_ruby")))
@@ -116,7 +119,11 @@ module Fledge
         ENV["LIBRARY_PATH"] = Fledge::NativeBuild::GccRuntime.library_path(lib, ENV["LIBRARY_PATH"])
       end
       building = nil
+      sought = File.join(home, "fledge-sought")
+      ENV["FLEDGE_SOUGHT"] = sought if plan.fetch("cross")
+      looked_for = -> { File.exist?(sought) ? File.readlines(sought, chomp: true) : [] }
       results = plan.fetch("jobs").map do |job|
+        File.delete(sought) if File.exist?(sought)
         if job["gem"]
           installer = Gem::Installer.at(job.fetch("gem"), install_dir: home, bin_dir: File.join(home, "bin"), ignore_dependencies: true,
             document: [], build_args: job.fetch("build_args"), wrappers: true, env_shebang: false, force: true)
@@ -130,10 +137,11 @@ module Fledge
           spec.extension_dir = File.join(extensions, [job.fetch("scope"), File.basename(spec.full_gem_path)].uniq.join("-"))
           Gem::Ext::Builder.new(spec, job.fetch("build_args")).build_extensions
         end
-        { "gem_dir" => spec.full_gem_path, "extension_dir" => spec.extension_dir }
+        { "gem_dir" => spec.full_gem_path, "extension_dir" => spec.extension_dir, "sought" => looked_for.call }
       rescue Gem::Ext::BuildError => e
-        warn e.message
-        File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name, "missing" => missing.call))
+        warn e.message unless plan.fetch("cross")
+        File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name, "missing" => missing.call,
+          "output" => e.message.dup.force_encoding(Encoding::UTF_8).scrub, "sought" => looked_for.call))
         exit 1
       end
       File.write(plan.fetch("result"), JSON.generate(results))
@@ -142,7 +150,9 @@ module Fledge
     # The Fledge::CompiledGem of +package+, whose build with +build_args+ left
     # +built+ in the gem's folder and +extensions+ in its extensions folder,
     # +extension_dir+ (entries, with paths relative to each), judged for
-    # +platform+ and its +floor+ (Fledge::LinuxFloor, or +nil+).
+    # +platform+ and its +floor+ (Fledge::LinuxFloor, or +nil+). +sought+ is
+    # what a build for another platform than its computer's noted of the
+    # libraries it looked for (Sought).
     #
     # === Example
     #
@@ -156,9 +166,9 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.compiled(gem, package, built:, extensions:, extension_dir:, build_args:, platform:, floor:)
+    def self.compiled(gem, package, built:, extensions:, extension_dir:, build_args:, platform:, floor:, sought: [])
       loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions
-      warnings = Floors.warnings(gem, loaded, platform, floor:) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded)
+      warnings = Sought.new(sought).warnings(gem, platform) + Floors.warnings(gem, loaded, platform, floor:) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded)
       CompiledGem.new(package:, built:, extensions:, extension_dir:, build_args:, problems: Floors.problems(gem, loaded, platform), warnings:)
     end
 
@@ -268,7 +278,8 @@ module Fledge
       extension_dir = result.fetch("extension_dir").to_s
       built = @hidden.hide_in(BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside))
       extensions = @hidden.hide_in(BuiltFiles.shipping(files_in(extension_dir)))
-      NativeBuild.compiled(gem, package, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args, platform:, floor: @floor)
+      NativeBuild.compiled(gem, package, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args, platform:, floor: @floor,
+        sought: [*result["sought"]])
     end
 
     # The entries under +folder+, with paths relative to it.

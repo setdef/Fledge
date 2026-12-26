@@ -1,0 +1,21 @@
+module Fledge
+  class NativeBuild
+    # The libraries that a gem's extconf.rb looked for as it was compiled for
+    # another platform.
+    class Sought
+      @missed: Array[String]
+
+      def initialize: (Array[String] lines) -> void
+
+      # The warnings about +gem+, which compiled for +platform+.
+      def warnings: (locked_gem gem, Platform platform) -> Array[String]
+
+      # What to say after a gem that failed to compile for +platform+.
+      def advice: (Platform platform) -> Array[String]
+
+      private def named: (String answer, Array[String] lines) -> Array[String]
+
+      private def names: () -> String
+    end
+  end
+end

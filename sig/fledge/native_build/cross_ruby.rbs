@@ -1,0 +1,41 @@
+module Fledge
+  class NativeBuild
+    # This computer's runtime's Ruby, compiling gems for another platform.
+    class CrossRuby < RuntimeRuby
+      # What gives a build the target's compilers: their name, for a person,
+      # and the variables a build finds them by, given the folder of the
+      # target's Ruby and PATH.
+      interface _Tools
+        def name: () -> String
+        def environment: (String ruby, String path) -> Hash[String, String]
+      end
+
+      COMPUTERS: Array[String]
+      EPOCH: String
+      LINES: Integer
+      RUBYGEMS_OWN: Regexp
+      MKMF_OPTION: Regexp
+
+      @target: Platform
+      @tools: _Tools
+      @logs: String
+      @prefix_of_target: String?
+
+      def initialize: (target: Platform, computer: Platform, tools: _Tools, logs: String, runtimes: Runtimes, work: String, log: CLI::_Output, env: Runtimes::_Env) -> void
+
+      # The name of what compiles.
+      def name: () -> String
+
+      # The variables a build runs with, aimed at the target.
+      def env: () -> Hash[String, String?]
+
+      private def target_ruby: (String prefix) -> Hash[String, String?]
+
+      private def failure: (String? gem, Hash[String, String | Array[String]] written) -> String
+
+      private def ending: (String output) -> Array[String]
+
+      private def keep: (String gem, String output) -> String
+    end
+  end
+end

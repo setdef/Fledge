@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "json"
+require "open3"
+require "fledge/native_build/target_ruby"
+
+# What a Ruby of a build for another platform answers once it has loaded
+# Fledge::NativeBuild::TargetRuby, run with this process's Ruby and an
+# rbconfig.rb of a target written for the test.
+class NativeBuildTargetRubyTest < Minitest::Test
+  # This Ruby's rbconfig.rb is as good as any for a target, with a few
+  # values a target's would have.
+  TARGET = { "arch" => "x64-mingw-ucrt", "host_os" => "mingw32", "EXEEXT" => ".exe", "DLEXT" => "so", "bindir" => "C:/target/bin" }.freeze
+
+  def setup
+    @dir = Dir.mktmpdir
+    File.write(File.join(@dir, "fledge_target_ruby.rb"), Fledge::NativeBuild::TargetRuby::SOURCE)
+    config = RbConfig::CONFIG.merge(TARGET)
+    File.write(File.join(@dir, "target.rb"), <<~RUBY)
+      module RbConfig
+        CONFIG = #{config.inspect}
+        MAKEFILE_CONFIG = CONFIG.transform_values(&:dup)
+        def self.ruby = File.join(CONFIG["bindir"], CONFIG["ruby_install_name"] + CONFIG["EXEEXT"])
+        def self.expand(value, _config = CONFIG) = value
+      end
+      CROSS_COMPILING = nil unless defined? CROSS_COMPILING
+    RUBY
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
+  # What +source+ prints as JSON, run by a Ruby that a build starts.
+  def answer(source)
+    scrubbed = ENV.keys.grep(Fledge::NativeBuild::SCRUBBED).to_h { |name| [name, nil] }
+    env = scrubbed.merge("RUBYLIB" => @dir, "RUBYOPT" => "--disable-gems -rfledge_target_ruby", "FLEDGE_RBCONFIG" => File.join(@dir, "target.rb"),
+      "FLEDGE_SOUGHT" => File.join(@dir, "sought"), "LD" => "target-ld", "AS" => "target-as")
+    out, err, status = Open3.capture3(env, RbConfig.ruby, "-rjson", "-e", source)
+    assert_predicate status, :success?, err
+    JSON.parse(out)
+  end
+
+  def test_rbconfig_and_rubygems_answer_for_the_target
+    found = answer("puts JSON.generate([RbConfig::CONFIG.values_at('arch', 'DLEXT', 'LD', 'AS'), Gem::Platform.local.to_s, Gem.win_platform?, Gem.platforms.last.to_s])")
+
+    assert_equal [%w[x64-mingw-ucrt so target-ld target-as], "x64-mingw-ucrt", true, "x64-mingw-ucrt"], found
+  end
+
+  # A gem's build starts Ruby again, by these, and its Rakefile or
+  # extconf.rb may ask what computer it is on.
+  def test_the_ruby_that_runs_is_this_computers
+    found = answer("puts JSON.generate([RbConfig.ruby, Gem.ruby, RbConfig::CONFIG['bindir'], RUBY_PLATFORM])")
+
+    assert_equal [RbConfig.ruby, RbConfig.ruby, RbConfig::CONFIG["bindir"], RUBY_PLATFORM], found
+  end
+
+  # The build of a build: a Ruby started by one that loaded it.
+  def test_a_ruby_it_starts_answers_for_the_target_too
+    assert_equal "x64-mingw-ucrt", answer("system(RbConfig.ruby, '-rjson', '-e', 'puts JSON.generate(RbConfig::CONFIG[%q(arch)])')")
+  end
+
+  # rugged's extconf.rb starts CMake with new_pgroup when Gem.win_platform?
+  # says so, which no other system's Ruby takes.
+  def test_a_program_starts_with_the_process_group_of_either_system
+    source = "ok = %i[pgroup new_pgroup].map { |group| Process.wait2(Process.spawn(RbConfig.ruby, '-e', 'exit 3', group => true)).last.exitstatus }\n" \
+      "puts JSON.generate(ok)"
+
+    assert_equal [3, 3], answer(source)
+  end
+
+  # mkmf defines have_library after this is loaded, in a module it reopens.
+  def test_each_library_a_build_looks_for_is_noted
+    answer(<<~RUBY)
+      module MakeMakefile
+        def have_library(library, function = nil, headers = nil, option = "") = library == "z"
+        def find_library(library, function, *paths) = false
+      end
+      include MakeMakefile
+      have_library("z", "deflate")
+      have_library(nil, "main")
+      find_library("pq", "PQconnectdb", "/a", "/b")
+      puts JSON.generate(true)
+    RUBY
+
+    assert_equal ["found z", "missed pq"], File.readlines(File.join(@dir, "sought"), chomp: true)
+  end
+end

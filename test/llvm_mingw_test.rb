@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require_relative "support/stand_in_program"
-require "digest"
+require_relative "support/llvm_mingw_release"
 require "fledge/llvm_mingw"
 require "yaml"
 
@@ -46,18 +45,7 @@ class LlvmMingwTest < Minitest::Test
   # A release whose compiler runs +source+, in @folder, and a file that
   # pins it for this computer.
   def release(source = "puts 'clang'")
-    top = File.join(@dir, "release", "llvm-mingw-1-here")
-    StandInProgram.write(File.join(top, "bin", @computer.executable("clang")), source)
-    [*KEPT, *PACKED].each do |path|
-      FileUtils.mkdir_p(File.dirname(File.join(top, path)))
-      File.write(File.join(top, path), path)
-    end
-    FileUtils.mkdir_p(@folder)
-    archive = Fledge::Archive.pack(top, to: File.join(@folder, "llvm-mingw-1.tar.gz"))
-    build = { "url" => "https://example.com/llvm-mingw-1.tar.gz", "sha256" => Digest::SHA256.file(archive).hexdigest, "size" => 84_086_044 }
-    pins = File.join(@dir, "pins.yml")
-    File.write(pins, { "llvm-mingw-for-gems" => { "version" => "1", "hosts" => { @computer.name => build } } }.to_yaml)
-    pins
+    LlvmMingwRelease.write(@folder, @computer, programs: { "clang" => source }, files: [*KEPT, *PACKED])
   end
 
   def fetch(pins)
@@ -77,7 +65,7 @@ class LlvmMingwTest < Minitest::Test
   def test_it_is_unpacked_once
     pins = release
     first = fetch(pins)
-    FileUtils.rm_rf(@folder)
+    FileUtils.rm(File.join(@folder, "llvm-mingw-1.tar.gz"))
 
     second = fetch(pins)
 

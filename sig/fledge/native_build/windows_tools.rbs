@@ -1,0 +1,46 @@
+module Fledge
+  class NativeBuild
+    # The tools a gem's build finds for a Windows platform on a computer of
+    # another one.
+    class WindowsTools
+      WINDOWS_DRIVER: String
+      TRIPLES: Hash[String, String]
+      COMPILERS: Hash[String, Array[String]]
+      TOOLS: Array[String]
+      LINKING: Array[String]
+      PROCESSORS: Hash[String, String]
+
+      @platform: Platform
+      @computer: Platform
+      @runtimes: Runtimes
+      @work: String
+      @log: CLI::_Output
+      @pins: String
+      @llvm_mingw: LlvmMingw?
+
+      def initialize: (platform: Platform, computer: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?pins: String) -> void
+
+      # What compiles, for a person.
+      def name: () -> String
+
+      # The variables a build runs with.
+      def environment: (String ruby, String path) -> Hash[String, String]
+
+      private def llvm_mingw: () -> LlvmMingw
+
+      private def triple: () -> String
+
+      private def write_drivers: (String dlls, String path) -> String
+
+      private def script: (String folder, Array[String] names, String text) -> void
+
+      private def start: (String name) -> String
+
+      private def cmake_driver: (String cmake) -> String
+
+      private def write_cmake: (String folder, String ruby) -> String
+
+      private def which: (String name, String path) -> String?
+    end
+  end
+end

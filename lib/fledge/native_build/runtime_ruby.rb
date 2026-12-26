@@ -46,7 +46,7 @@ module Fledge
         result = File.join(@work, "result.json")
         script = File.join(@work, "build.rb")
         File.write(script, source)
-        File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result, "developers_ruby" => @prefix }))
+        File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result, "developers_ruby" => @prefix, "cross" => cross? }))
         status = Open3.popen2e(env, ruby, script, plan) do |_, output, thread|
           output.each_line { |line| @log.puts line }
           thread.value
@@ -54,6 +54,11 @@ module Fledge
         raise failed(result) unless status.success?
 
         JSON.parse(File.read(result))
+      end
+
+      # Whether the gems are for another platform than the Ruby's.
+      private def cross?
+        false
       end
 
       # The error of a run that failed: that an extension did not compile,

@@ -14,6 +14,12 @@ module Fledge
       # What codesign said of a signature, and the certificate it extracted.
       Signature = Data.define(:said, :der)
 
+      # codesign lists the certificates that a name could stand for, each
+      # with its team.
+      def self.teamless(message)
+        message.gsub(TEAM, "(...)")
+      end
+
       def initialize(identity)
         @identity = identity
       end
@@ -44,12 +50,10 @@ module Fledge
         end
       end
 
-      # codesign lists the certificates that a name could stand for, each
-      # with its team.
       private def codesign(*)
         Command.run("codesign", *, install: INSTALL)
       rescue Error => e
-        raise Error, e.message.gsub(TEAM, "(...)")
+        raise Error, Certificate.teamless(e.message)
       end
     end
   end

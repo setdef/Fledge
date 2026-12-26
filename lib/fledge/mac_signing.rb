@@ -187,11 +187,17 @@ module Fledge
         Command.run("codesign", *, install: INSTALL)
       rescue Error => e
         wait, *waits = waits
-        raise unless wait && TIMESTAMP_FAILURES.any? { |failure| e.message.include?(failure) }
+        raise told(e) unless wait && TIMESTAMP_FAILURES.any? { |failure| e.message.include?(failure) }
 
         sleep(wait)
         retry
       end
+    end
+
+    # +error+ without a team's identifier, for a project with entitlements or
+    # a provisioning profile.
+    private def told(error)
+      @grant ? Error.new(Certificate.teamless(error.message)) : error
     end
 
     # codesign's request for a secure timestamp from Apple's server, but

@@ -35,6 +35,8 @@ module Fledge
 
     private def codesign: (*String arguments) -> String
 
+    private def told: (Error error) -> Error
+
     private def timestamp: () -> Array[String]
   end
 end

@@ -17,6 +17,9 @@ module Fledge
       @identity: String
       @signature: Signature?
 
+      # +message+ with the team of each certificate in it left out.
+      def self.teamless: (String message) -> String
+
       def initialize: (String identity) -> void
 
       # The identifier of the certificate's team at Apple, or +nil+ for a

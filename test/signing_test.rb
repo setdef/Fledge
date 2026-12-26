@@ -187,6 +187,22 @@ class SigningTest < Minitest::Test
     end
   end
 
+  # A project with entitlements keeps its team out of every message, while
+  # one with none reads codesign's words whole.
+  def test_no_team_is_in_what_codesign_says_as_it_signs_an_app_with_entitlements
+    refusal = lambda { |*| raise Fledge::Error, "Developer ID: ambiguous (matches \"Developer ID Application: Example (ABCDE12345)\")" }
+    said = [Grant.new({}, {}, []), nil].map do |grant|
+      recording_commands(answer: refusal) do
+        break assert_raises(Fledge::Error) { Fledge::MacSigning.new("Developer ID", grant:).sign_image("a.dmg") }.message
+      end
+    end
+
+    assert_equal [
+      "Developer ID: ambiguous (matches \"Developer ID Application: Example (...)\")",
+      "Developer ID: ambiguous (matches \"Developer ID Application: Example (ABCDE12345)\")",
+], said
+  end
+
   # An ad hoc signature has no certificate for a timestamp to stamp.
   def test_the_ad_hoc_identity_takes_no_timestamp
     refute_includes Fledge::MacSigning.new("-").code_options, "--timestamp"

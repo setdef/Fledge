@@ -4,6 +4,7 @@ require "fileutils"
 require_relative "command"
 require_relative "entry"
 require_relative "platform"
+require_relative "mac_bundle/codesign"
 
 module Fledge
   # A windowed app on macOS: an <tt>.app</tt> bundle, signed ad hoc.
@@ -35,8 +36,8 @@ module Fledge
   # them. The launcher runs the app by its real path, in +Resources+, so
   # <tt>$0</tt>, <tt>__FILE__</tt>, and <tt>__dir__</tt> name the folder
   # Ruby's prefix is in. Then it writes <tt>Info.plist</tt> with the plist
-  # gem and signs the bundle ad hoc with +codesign+, which seals every file
-  # and comes with macOS.
+  # gem and has the bundle signed ad hoc, which seals every file, by
+  # +codesign+, which comes with macOS.
   #
   # Use it through Fledge::Assembly.
   #
@@ -58,8 +59,8 @@ module Fledge
     # +MacOS+ to +Resources+ when the runtime or the build has them.
     LINKED = %w[app bin fledge.cfg lib libexec].freeze
 
-    # What to say when this Mac has no codesign, which every macOS has in
-    # /usr/bin.
+    # What to say when this Mac has no codesign, ditto, or hdiutil, which
+    # every macOS has in /usr/bin.
     INSTALL = "It comes with macOS, in /usr/bin."
 
     # The bundle an app with +identity+ is on +platform+, built in
@@ -90,6 +91,24 @@ module Fledge
     #++
     def path
       File.join(@folder, "#{@identity.name}.app")
+    end
+
+    # The identifier macOS knows the bundle by, which its signature
+    # names.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   bundle.identifier # => "com.example.MyApp"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def identifier
+      @identity.identifier.to_s
     end
 
     # Where the runtime and the app go: <tt>Contents/Resources</tt>.
@@ -151,7 +170,7 @@ module Fledge
         "CFBundleDevelopmentRegion" => "en",
         "CFBundleDisplayName" => @identity.name,
         "CFBundleExecutable" => @identity.name,
-        "CFBundleIdentifier" => @identity.identifier.to_s,
+        "CFBundleIdentifier" => identifier,
         "CFBundleInfoDictionaryVersion" => "6.0",
         "CFBundleName" => @identity.name,
         "CFBundlePackageType" => "APPL",
@@ -247,11 +266,12 @@ module Fledge
 
     # Puts the launcher at +launcher+ into the bundle as its program,
     # writes <tt>Info.plist</tt>, the icon, and the links in +MacOS+, and
-    # signs the bundle: ad hoc, or with +signing+'s identity
+    # signs the bundle: ad hoc with +seal+, which codesign does unless
+    # told otherwise, or with +signing+'s identity
     # (Fledge::MacSigning#sign_bundle), which signs each of +helpers+, the
     # console programs already in #executables, first. Comes last: the
-    # signature seals everything else. Raises Fledge::Error when codesign
-    # fails.
+    # signature seals everything else. Raises Fledge::Error when the
+    # signing fails.
     #
     # === Example
     #
@@ -264,7 +284,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def finish(launcher, helpers: [], signing: nil)
+    def finish(launcher, helpers: [], signing: nil, seal: Codesign)
       macos = executables
       FileUtils.mkdir_p(macos)
       links.each { |link| link.write_into(path) }
@@ -272,9 +292,9 @@ module Fledge
       write_info_plist
       icon = @identity.icon
       FileUtils.cp(icon.file("icns"), File.join(resources, icon_file)) if icon
-      return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if signing
+      return signing.sign_bundle(path, identifier:, helpers:) if signing
 
-      Command.run("codesign", "--force", "--sign", "-", "--identifier", @identity.identifier.to_s, path, install: INSTALL)
+      seal.call(self)
     end
 
     # Writes the keys as XML.

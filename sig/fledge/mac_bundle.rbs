@@ -1,5 +1,16 @@
 module Fledge
   class MacBundle
+    # What signs a bundle ad hoc: Codesign, or what stands in for it
+    # where no Mac does.
+    interface _Seal
+      def call: (MacBundle bundle) -> String
+    end
+
+    # The ad hoc signature a Mac gives a bundle, with Apple's codesign.
+    module Codesign
+      def self.call: (MacBundle bundle) -> String
+    end
+
     LINKED: Array[String]
     INSTALL: String
 
@@ -11,6 +22,9 @@ module Fledge
     def initialize: (Identity identity, folder: String) -> void
 
     def path: () -> String
+
+    # The identifier macOS knows the bundle by.
+    def identifier: () -> String
 
     def resources: () -> String
 
@@ -24,7 +38,7 @@ module Fledge
 
     def links: () -> Array[Entry]
 
-    def finish: (String launcher, ?helpers: Array[String], ?signing: MacSigning?) -> String
+    def finish: (String launcher, ?helpers: Array[String], ?signing: MacSigning?, ?seal: _Seal) -> String
 
     private def write_info_plist: () -> void
 

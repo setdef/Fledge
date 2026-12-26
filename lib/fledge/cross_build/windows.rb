@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "../config"
-require_relative "../llvm_mingw"
-require_relative "../mobile_extensions/rust"
-require_relative "../native_build/windows_tools"
 require_relative "../signing"
 
 module Fledge
@@ -43,32 +40,8 @@ module Fledge
           "or build on #{computer}."
       end
 
-      # Why the gem in +package+ can't be compiled for Windows here, where
-      # llvm-mingw compiles what mkmf, CMake, or a +configure+ script builds,
-      # and links what the developer's Rust compiles.
       def package_problem(package, reason: nil, args: [])
-        return unless package.extensions?
-
-        why = LlvmMingw.problem(@host)
-        return "has an extension to compile. #{why}" if why
-
-        language_problem(package) || option_problem(package, args)
-      end
-
-      # The gems whose presence among a gem's dependencies says how its
-      # extension is built.
-      RUST = "rb_sys"
-      FFI_COMPILER = "ffi-compiler"
-
-      private def language_problem(package)
-        spec = package.spec
-        needs = spec.runtime_dependencies.map(&:name)
-        if needs.include?(RUST) || spec.extensions.any? { |path| File.basename(path) == "Cargo.toml" }
-          MobileExtensions::Rust.lacking(NativeBuild::WindowsTools::RUST.fetch(platform.name), env: {})
-        elsif needs.include?(FFI_COMPILER)
-          "has a library that ffi-compiler builds, which takes the ffi gem compiled for the computer that builds and for #{platform} both, " \
-            "so fledge build compiles it only for the computer it runs on."
-        end
+        compiling_problem(package, args)
       end
     end
   end

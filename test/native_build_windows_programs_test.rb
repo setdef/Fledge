@@ -22,14 +22,14 @@ class NativeBuildWindowsProgramsTest < Minitest::Test
     computer = Fledge::Platform.local
     clang = StandInProgram.write(File.join(@dir, "llvm mingw", "bin", computer.executable("clang")), CLANG)
     llvm_mingw = Fledge::LlvmMingw.new(File.dirname(clang, 2), version: "1", computer:)
-    Fledge::NativeBuild::WindowsPrograms.new(@folder, llvm_mingw:, triple: "aarch64-w64-mingw32").write(dlls: "C:/work/ruby/bin", cmake: nil)
+    Fledge::NativeBuild::WindowsPrograms.new(@folder, llvm_mingw:, triple: "aarch64-w64-mingw32").write(dlls: "C:/work/ruby/bin")
   end
 
   def teardown
     FileUtils.rm_rf(@dir)
   end
 
-  # The names are the ones that WindowsScripts writes, so that a gem's build
+  # The names are the ones that WindowsTools gives the scripts, so that a gem's build
   # finds the same on every computer.
   def test_each_tool_is_a_copy_of_the_program
     %w[cc g++ clang++ ar llvm-ranlib windres].each do |name|

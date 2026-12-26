@@ -1,0 +1,40 @@
+module Fledge
+  class NativeBuild
+    # What the tools that a gem's build finds for a platform on a computer of
+    # another one share, whatever the platform's system.
+    class CrossTools
+      COMPILERS: Hash[String, Array[String]]
+      LINKING: Array[String]
+      TRIPLES: Hash[String, String]
+      HOSTS: Hash[String, String]
+      RUST: Hash[String, String]
+
+      @platform: Platform
+      @computer: Platform
+      @runtimes: Runtimes
+      @work: String
+      @log: CLI::_Output
+      @pins: String
+      @llvm_mingw: LlvmMingw?
+
+      def initialize: (platform: Platform, computer: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?pins: String) -> void
+
+      # What compiles, for a person.
+      def name: () -> String
+
+      private def triple: () -> String
+
+      private def folder: () -> String
+
+      private def variables: (String path, cmake: String, bindgen: String) -> Hash[String, String]
+
+      private def llvm_mingw: () -> LlvmMingw
+
+      private def write_toolchain: (system: Hash[String, String], compilers: Hash[String, String], roots: Array[String]) -> String
+
+      private def compiler_to_run: (String path) -> String?
+
+      private def which: (String name, String path) -> String?
+    end
+  end
+end

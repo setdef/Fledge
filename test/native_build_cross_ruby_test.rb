@@ -18,7 +18,7 @@ class NativeBuildCrossRubyTest < Minitest::Test
   # What gives a build its compilers: here, only their name.
   class StandInTools
     def name = "stand-in 1"
-    def environment(ruby, path) = { "PATH" => "#{ruby}/tools#{File::PATH_SEPARATOR}#{path}", "LD" => "target-ld", "AS" => "target-as" }
+    def environment(ruby, path) = { "PATH" => "#{ruby}/tools#{File::PATH_SEPARATOR}#{path}", "LD" => "target-ld", "AS" => "target-as", "FLEDGE_TRIPLE" => "target-triple" }
   end
 
   def setup

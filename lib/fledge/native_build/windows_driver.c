@@ -1,6 +1,6 @@
 /* Each tool of a gem's build for Windows on a Windows computer with the
  * other processor: one of llvm-mingw's programs, in the place of MSYS2's.
- * windows_driver.sh is the same for macOS and Linux, and has the reason for
+ * compiler_driver.sh is the same for macOS and Linux, and has the reason for
  * each thing done here. A program does it because Windows starts no script
  * by the name of a compiler.
  *

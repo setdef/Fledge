@@ -20,9 +20,8 @@ module Fledge
       end
 
       # Compiles and copies it. +dlls+ is the folder of the DLLs an app
-      # contains. A build runs CMake as it is, since it writes Makefiles for
-      # MSYS2 there.
-      def write(dlls:, cmake:)
+      # contains.
+      def write(dlls:)
         driver = File.join(@folder, "driver.exe")
         settings = { "FOLDER" => File.join(@llvm_mingw.folder, "bin"), "TRIPLE" => @triple, "DLLS" => dlls }
         Command.run(@llvm_mingw.program("clang"), "-municode", "-O2", "-s", *settings.map { |name, value| "-D#{name}=#{literal(value)}" }, DRIVER, "-o", driver,
@@ -31,8 +30,8 @@ module Fledge
       end
 
       private def names
-        plain = WindowsScripts::COMPILERS.values.flatten + WindowsScripts::TOOLS
-        plain + WindowsScripts::TOOLS.map { |name| "llvm-#{name}" } + (plain + WindowsTools::LINKING).map { |name| "#{@triple}-#{name}" }
+        plain = CrossTools::COMPILERS.values.flatten + WindowsTools::TOOLS
+        plain + WindowsTools::TOOLS.map { |name| "llvm-#{name}" } + (plain + CrossTools::LINKING).map { |name| "#{@triple}-#{name}" }
       end
 
       # +path+ as a wide string of C's, with Windows' separators.

@@ -36,7 +36,7 @@ class NativeBuildTargetRubyTest < Minitest::Test
   def answer(source)
     scrubbed = ENV.keys.grep(Fledge::NativeBuild::SCRUBBED).to_h { |name| [name, nil] }
     env = scrubbed.merge("RUBYLIB" => @dir, "RUBYOPT" => "--disable-gems -rfledge_target_ruby", "FLEDGE_RBCONFIG" => File.join(@dir, "target.rb"),
-      "FLEDGE_SOUGHT" => File.join(@dir, "sought"), "LD" => "target-ld", "AS" => "target-as")
+      "FLEDGE_SOUGHT" => File.join(@dir, "sought"), "LD" => "target-ld", "AS" => "target-as", "FLEDGE_TRIPLE" => "target-triple")
     out, err, status = Open3.capture3(env, RbConfig.ruby, "-rjson", "-e", source)
     assert_predicate status, :success?, err
     JSON.parse(out)
@@ -46,6 +46,18 @@ class NativeBuildTargetRubyTest < Minitest::Test
     found = answer("puts JSON.generate([RbConfig::CONFIG.values_at('arch', 'DLEXT', 'LD', 'AS'), Gem::Platform.local.to_s, Gem.win_platform?, Gem.platforms.last.to_s])")
 
     assert_equal [%w[x64-mingw-ucrt so target-ld target-as], "x64-mingw-ucrt", true, "x64-mingw-ucrt"], found
+  end
+
+  # Linux's rbconfig.rb has an empty host_alias, which ffi's extconf.rb gives
+  # its libffi's configure. Windows' has a name, which stays.
+  def test_a_configure_script_is_told_that_it_compiles_for_another_system
+    names = ["", "of-its-own"].map do |name|
+      path = File.join(@dir, "target.rb")
+      File.write(path, "#{File.read(path)}\nRbConfig::CONFIG['host_alias'] = RbConfig::MAKEFILE_CONFIG['host_alias'] = #{name.dump}\n")
+      answer("puts JSON.generate([RbConfig::CONFIG['host_alias'], RbConfig::MAKEFILE_CONFIG['host_alias']])")
+    end
+
+    assert_equal [%w[target-triple target-triple], %w[of-its-own of-its-own]], names
   end
 
   # A gem's build starts Ruby again, by these, and its Rakefile or

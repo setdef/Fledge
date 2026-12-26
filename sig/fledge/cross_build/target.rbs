@@ -45,6 +45,13 @@ module Fledge
       # What to do about gems that have a #package_problem.
       def remedy: () -> String
 
+      RUST: String
+      FFI_COMPILER: String
+
+      private def compiling_problem: (package package, Array[String] args) -> String?
+
+      private def language_problem: (package package) -> String?
+
       FOLDER: Regexp
 
       private def option_problem: (package package, Array[String] args) -> String?

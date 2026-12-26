@@ -27,9 +27,12 @@ module Fledge
           # The programs of a Makefile's recipes are this computer's, and so
           # is the Ruby that a build starts again, whose name RbConfig.ruby
           # would end as the target's programs end. The linker and the
-          # assembler have other names than on the target.
+          # assembler have other names than on the target. A gem gives
+          # host_alias to a configure script, which takes an empty one, as
+          # Linux's rbconfig.rb has, to say that it can run what it compiles.
           [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each do |config|
             %w[LD AS].each { |key| config[key] = ENV.fetch(key).dup }
+            %w[host_alias target_alias].each { |key| config[key] = ENV.fetch("FLEDGE_TRIPLE").dup if RbConfig.expand(config[key].to_s.dup).empty? }
             %w[bindir ruby_install_name MAKEDIRS MKDIR_P INSTALL SHELL].each { |key| config[key] = FLEDGE_COMPUTER.fetch(:config).fetch(key).dup }
           end
           RbConfig.define_singleton_method(:ruby) { FLEDGE_COMPUTER.fetch(:ruby) }

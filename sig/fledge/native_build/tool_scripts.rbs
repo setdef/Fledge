@@ -1,0 +1,30 @@
+module Fledge
+  class NativeBuild
+    # The tools of a build for another platform on macOS or Linux, as shell
+    # scripts.
+    class ToolScripts
+      DRIVER: String
+
+      @folder: String
+      @triple: String
+
+      def initialize: (String folder, triple: String) -> void
+
+      # Writes a compiler under each of +names+.
+      def compiler: (Array[String] names, Array[String] command, ?libraries: String, ?unwanted: String) -> void
+
+      # Writes a tool under each of +names+, alone and after the triple.
+      def tool: (Array[String] names, Array[String] command) -> void
+
+      # Writes a tool under +name+ after the triple alone.
+      def linking_tool: (String name, Array[String] command) -> void
+
+      # Writes a shell script under each of +names+.
+      def script: (Array[String] names, String text) -> void
+
+      private def start: (Array[String] command) -> String
+
+      private def after_triple: (Array[String] names) -> Array[String]
+    end
+  end
+end

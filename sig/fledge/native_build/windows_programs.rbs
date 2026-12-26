@@ -12,7 +12,7 @@ module Fledge
       def initialize: (String folder, llvm_mingw: LlvmMingw, triple: String) -> void
 
       # Compiles and copies it.
-      def write: (dlls: String, cmake: String?) -> void
+      def write: (dlls: String) -> void
 
       private def names: () -> Array[String]
 

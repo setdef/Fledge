@@ -3,17 +3,21 @@
 module Fledge
   class Entitlements
     class Obstacles # :nodoc:
-      def initialize(app, entitlements, certificate:, profile:)
+      NOT_HANDED_OUT = "The provisioning profile lists the Macs that the app may run on, and --notarize is for an app that you hand out. " \
+        "Give the build a profile for apps that are handed out, such as a Developer ID profile, or take --notarize out."
+
+      def initialize(app, entitlements, certificate:, profile:, notarized:)
         @app = app
         @entitlements = entitlements
         @certificate = certificate
         @profile = profile
+        @notarized = notarized
       end
 
       # What a value is filled in with, and so whether the profile allows it,
       # can be told only once nothing else is in the way.
       def problems(grant)
-        found = [*unusable_profile, unprovisioned, sandboxed, unloadable].compact
+        found = [*unusable_profile, unnotarizable, unprovisioned, sandboxed, unloadable].compact
         found.empty? ? unallowed(grant.program, grant.identifiers) : found
       end
 
@@ -24,6 +28,10 @@ module Fledge
 "#{ProvisioningProfile::FLAG} is for a windowed app, whose bundle holds the profile, and a console app has no place for one. " \
   "Take it out, or make the app windowed.",
 ]
+      end
+
+      private def unnotarizable
+        NOT_HANDED_OUT if @notarized && @profile.lists_macs?
       end
 
       private def unprovisioned

@@ -98,7 +98,7 @@ The [reference](../reference/fledge-kdl.md#entitlements) says which programs of 
 
 macOS allows most of Apple's services, such as iCloud and push notifications, only to an app that holds a provisioning profile. A profile is a file from Apple that lists an app's identifier, the certificates that may sign it, and the entitlements it may have. Only a windowed app has a place for one. For an app that gets push notifications:
 
-1. At [Apple's developer site](https://developer.apple.com/account/resources), register the identifier that `fledge.kdl` gives the app, turn on Push Notifications for it, and make a provisioning profile for macOS. Choose a development profile for an app that runs on the Macs you register, or a Developer ID profile for one that you hand out. Choose the certificate that you sign with.
+1. At [Apple's developer site](https://developer.apple.com/account/resources), register the identifier that `fledge.kdl` gives the app, turn on Push Notifications for it, and make a provisioning profile for macOS. Choose a development profile for an app that runs on the Macs you register, or a Developer ID profile for one that you hand out: `--notarize` refuses a profile that lists Macs. Choose the certificate that you sign with.
 2. Download the profile, and keep it outside your project: it has your team's identifier in it, and `fledge build` puts a project's files in the app.
 3. Add the entitlement to the file that `fledge.kdl` names:
 

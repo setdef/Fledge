@@ -15,6 +15,7 @@ module Fledge
     @application: String
     @expires: Time
     @certificates: Array[String]
+    @lists_macs: bool
 
     # The file, as an app holds it.
     attr_reader bytes: String
@@ -32,6 +33,10 @@ module Fledge
 
     # Whether the build was given a profile.
     def given?: () -> bool
+
+    # Whether it lists the Macs that the app may run on, as a profile for
+    # development does, and one for apps that are handed out doesn't.
+    def lists_macs?: () -> bool
 
     # What the application identifier begins with, before the app's own.
     def prefix: () -> String
@@ -64,6 +69,8 @@ module Fledge
       def bytes: () -> nil
 
       def given?: () -> bool
+
+      def lists_macs?: () -> bool
 
       def team: () -> nil
 

@@ -128,6 +128,18 @@ CAMERA => true,
     refute_match(/ABCDE12345|OTHERTEAM1/, message)
   end
 
+  def test_an_app_with_a_profile_that_lists_macs_opens_on_those_alone
+    listed = profile(macs: ["00006000-0000000000000000"])
+
+    assert_equal ["The provisioning profile lists the Macs that the app may run on, so the app opens on those Macs alone."],
+      grant({}, profile: listed).notes
+    assert_empty grant({}, profile:).notes
+    assert_equal "The provisioning profile lists the Macs that the app may run on, and --notarize is for an app that you hand out. " \
+      "Give the build a profile for apps that are handed out, such as a Developer ID profile, or take --notarize out.",
+      refusal({}, profile: listed, notarized: true)
+    assert_empty grant({}, profile:, notarized: true).notes
+  end
+
   # One file serves a development build and a distribution build.
   PUSH = "com.apple.developer.aps-environment"
   ICLOUD = "com.apple.developer.icloud-container-environment"

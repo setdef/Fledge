@@ -13,6 +13,8 @@ module Fledge
 
       def given?: () -> bool
 
+      def lists_macs?: () -> bool
+
       def team: () -> String?
 
       def prefix: () -> String?
@@ -30,6 +32,8 @@ module Fledge
     # with their variables filled in, and what its provisioning profile
     # gives.
     class Grant
+      LISTED_MACS: String
+
       @app: App
       @entitlements: Entitlements
       @certificate: _Certificate
@@ -61,7 +65,8 @@ module Fledge
       # The entitlements that name the app and its team, by its profile.
       def identifiers: () -> Hash[String, String]
 
-      # What the build tells the developer of the entitlements it changed.
+      # What the build tells the developer of the entitlements it changed, and
+      # of the Macs the app opens on.
       def notes: () -> Array[String]
 
       # The project's, with their variables filled in.

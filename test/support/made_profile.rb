@@ -14,7 +14,7 @@ module MadeProfile
 
   # The bytes of a profile of +certificates+, each as DER, that allows
   # +entitlements+ to the app that +application+ matches.
-  def self.bytes(entitlements = {}, application: "#{TEAM}.com.example.CoolApp", team: TEAM, certificates: [], expires: Time.now + 86_400)
+  def self.bytes(entitlements = {}, application: "#{TEAM}.com.example.CoolApp", team: TEAM, certificates: [], expires: Time.now + 86_400, macs: nil)
     list = {
       "Name" => NAME,
       "TeamIdentifier" => [team],
@@ -22,6 +22,7 @@ module MadeProfile
       "DeveloperCertificates" => certificates.map { |der| StringIO.new(der) },
       "Entitlements" => { "com.apple.application-identifier" => application, "com.apple.developer.team-identifier" => team, **entitlements },
     }
+    list["ProvisionedDevices"] = macs if macs
     signed(Fledge::PropertyList.dump(list))
   end
 

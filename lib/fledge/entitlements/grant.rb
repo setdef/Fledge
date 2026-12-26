@@ -8,6 +8,8 @@ require_relative "variables"
 module Fledge
   class Entitlements
     class Grant # :nodoc:
+      LISTED_MACS = "The provisioning profile lists the Macs that the app may run on, so the app opens on those Macs alone."
+
       def initialize(app, entitlements, certificate:, profile: ProvisioningProfile::None.new, notarized: false)
         @app = app
         @entitlements = entitlements
@@ -18,7 +20,7 @@ module Fledge
       end
 
       def check
-        problems = Obstacles.new(@app, @entitlements, certificate: @certificate, profile: @profile).problems(self)
+        problems = Obstacles.new(@app, @entitlements, certificate: @certificate, profile: @profile, notarized: @notarized).problems(self)
         raise Error, problems.join("\n") unless problems.empty?
 
         self
@@ -45,7 +47,8 @@ module Fledge
       end
 
       def notes
-        [("Left #{DEBUGGED} out of the app, since Apple notarizes no app that has it." if undebugged?), *@environments.notes].compact
+        left_out = "Left #{DEBUGGED} out of the app, since Apple notarizes no app that has it." if undebugged?
+        [left_out, *@environments.notes, (LISTED_MACS if @profile.lists_macs?)].compact
       end
 
       private def filled

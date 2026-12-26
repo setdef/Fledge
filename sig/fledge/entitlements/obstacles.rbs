@@ -3,18 +3,23 @@ module Fledge
     # Why macOS wouldn't open an app with the entitlements it is to be signed
     # with, in words that say what to change.
     class Obstacles
+      NOT_HANDED_OUT: String
+
       @app: App
       @entitlements: Entitlements
       @certificate: Entitlements::_Certificate
       @profile: Entitlements::_Profile
+      @notarized: bool
 
-      def initialize: (App app, Entitlements entitlements, certificate: Entitlements::_Certificate, profile: Entitlements::_Profile) -> void
+      def initialize: (App app, Entitlements entitlements, certificate: Entitlements::_Certificate, profile: Entitlements::_Profile, notarized: bool) -> void
 
       # Each reason, given what +grant+ comes to for the app. Raises
       # Fledge::Error for a variable in the file that can't be filled in.
       def problems: (Grant grant) -> Array[String]
 
       private def unusable_profile: () -> Array[String]
+
+      private def unnotarizable: () -> String?
 
       private def unprovisioned: () -> String?
 

@@ -45,10 +45,15 @@ module Fledge
       @team = text(@allowed[TEAM])
       @expires = time(list["ExpirationDate"])
       @certificates = Array(list["DeveloperCertificates"]).filter_map { |certificate| certificate.string.b if certificate.is_a?(StringIO) }
+      @lists_macs = list.key?("ProvisionedDevices")
     end
 
     def given?
       true
+    end
+
+    def lists_macs?
+      @lists_macs
     end
 
     def prefix
@@ -110,6 +115,10 @@ module Fledge
       end
 
       def given?
+        false
+      end
+
+      def lists_macs?
         false
       end
 

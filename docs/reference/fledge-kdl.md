@@ -493,10 +493,11 @@ A build that signs stops before it compiles anything when macOS wouldn't open th
 - for `com.apple.security.app-sandbox` in a console app
 - for `com.apple.security.cs.disable-library-validation` turned off with an identity that has no team at Apple, such as `-`
 - for a provisioning profile that has expired, is for another identifier, or doesn't list the certificate that signs, and for any profile in a console app
+- with `--notarize`, for a profile that lists the Macs the app may run on, as a profile for development does
 
 #### Entitlements taken from the profile
 
-[`--provisioning-profile`](../how-to/signing.md#macos-give-the-app-a-provisioning-profile) gives a windowed app a profile, in `Contents/embedded.provisionprofile`. A profile for development and one for distribution can differ in these, so one file serves both:
+[`--provisioning-profile`](../how-to/signing.md#macos-give-the-app-a-provisioning-profile) gives a windowed app a profile, in `Contents/embedded.provisionprofile`. An app whose profile lists the Macs it may run on opens on those Macs alone, and the build says so. A profile for development and one for distribution can differ in these, so one file serves both:
 
 | Entitlement | What the app gets |
 | - | - |

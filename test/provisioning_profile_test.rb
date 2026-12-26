@@ -80,6 +80,14 @@ class ProvisioningProfileTest < Minitest::Test
     end
   end
 
+  # A development profile lists the Macs registered for it, and a profile for
+  # apps that are handed out lists none (Apple's TN3125).
+  def test_a_profile_may_list_the_macs_the_app_may_run_on
+    assert_predicate profile(macs: ["00006000-0000000000000000"]), :lists_macs?
+    refute_predicate profile, :lists_macs?
+    refute_predicate Fledge::ProvisioningProfile::None.new, :lists_macs?
+  end
+
   def test_a_file_that_is_not_there_is_refused
     error = assert_raises(Fledge::Error) { Fledge::ProvisioningProfile.at("no/such.provisionprofile") }
 

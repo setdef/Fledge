@@ -48,12 +48,18 @@ module Fledge
       def environment(ruby, path)
         rustc = nil # : String?
         write do |tools|
-          write_tools(tools, @platform.musl? ? File.join(ruby, "lib") : "")
+          write_tools(tools, (@platform.musl? || @computer.windows?) ? File.join(ruby, "lib") : "")
           rustc = tools.rustc("fledge-rustc", target: RUST.fetch(@platform.name), options: %w[-C target-feature=-crt-static]) if @platform.musl?
         end
-        cmake = write_toolchain(system: { "CMAKE_SYSTEM_NAME" => "Linux", "CMAKE_SYSTEM_PROCESSOR" => @platform.cpu },
+        # CMake's own default for Linux, which CMake on Windows would take to
+        # be a folder of programs there, with spaces in its name.
+        prefix = "/usr/local CACHE PATH \"\""
+        cmake = write_toolchain(system: { "CMAKE_SYSTEM_NAME" => "Linux", "CMAKE_SYSTEM_PROCESSOR" => @platform.cpu, "CMAKE_INSTALL_PREFIX" => prefix },
           compilers: { "C" => "cc", "CXX" => "c++" }, roots: [ruby, system_files.root])
         found = variables(path, cmake:, bindgen: "--target=#{triple} --sysroot=#{system_files.root.shellescape}")
+        # CMake on Windows writes Visual Studio's projects unless it is told of
+        # MSYS2's make, which runs a gem's other Makefiles.
+        found = found.merge("CMAKE_GENERATOR" => "MSYS Makefiles") if @computer.windows?
         rustc ? found.merge("RUSTC_WRAPPER" => rustc) : found
       end
 
@@ -61,8 +67,10 @@ module Fledge
         @system_files ||= LinuxSystemFiles.fetch(@platform, triple:, llvm_mingw:, runtimes: @runtimes, log: @log, pins: @files)
       end
 
-      # A link searches +libraries+ last: for musl, the runtime's, as a build on
-      # musl has it do (NativeBuild::GccRuntime).
+      # A link searches +libraries+, the runtime's, last, when it is given them:
+      # for musl, as a build on musl has it do (NativeBuild::GccRuntime), and on
+      # Windows, since a Makefile that mkmf writes there for Linux has that
+      # folder without its drive.
       private def write_tools(tools, libraries)
         COMPILERS.each { |name, names| tools.compiler(names, compiler(name), libraries:, unwanted: UNWANTED) }
         TOOLS.each { |name| tools.tool([name, "llvm-#{name}", "gcc-#{name}"], [llvm_mingw.program("llvm-#{name}")]) }

@@ -10,6 +10,9 @@ module Fledge
       # +entries+ without the files a build writes for its own use.
       def self.shipping: (Array[Entry] entries) -> Array[Entry]
 
+      # +entries+ with each program and shared library of Linux's executable.
+      def self.executable: (Array[Entry] entries) -> Array[Entry]
+
       def self.loaded: (Array[Entry] entries, Array[String] folders) -> Array[Entry]
     end
   end

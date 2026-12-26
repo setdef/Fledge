@@ -5,8 +5,6 @@ module Fledge
       def signing_problems: (CLI::Build::Options options) -> Array[String?]
 
       def environment_problem: () -> String
-
-      def package_problem: (package package, ?reason: String?, ?args: Array[String]) -> String?
     end
   end
 end

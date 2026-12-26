@@ -78,8 +78,8 @@ Hello, Ada!
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |
 | macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon, or Linux or Windows for a console app when no gem has to be compiled | a `.tar.gz`, and a `.dmg` for a windowed app |
-| Linux, glibc | glibc 2.28 and later on x86-64; 2.39 and later on ARM64, or 2.28 and later on its opt-in runtime | Linux, macOS, or Windows, which can't [compile gems for it](docs/how-to/native-gems.md#compile-for-another-platform) | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
-| Linux, musl | Linux with musl, such as Alpine, on x86-64 or ARM64 | Linux, macOS, or Windows, which can't compile gems for it | a `.tar.gz`, and an AppImage for a windowed app when the project opts in |
+| Linux, glibc | glibc 2.28 and later on x86-64; 2.39 and later on ARM64, or 2.28 and later on its opt-in runtime | Linux, macOS, or Windows | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
+| Linux, musl | Linux with musl, such as Alpine, on x86-64 or ARM64 | Linux, macOS, or Windows | a `.tar.gz`, and an AppImage for a windowed app when the project opts in |
 | Windows | Windows 11 and later, on x64 or ARM64 | Windows, macOS, or Linux | a `.zip`, and a setup program or an MSIX package for a windowed app |
 | iOS and iPadOS | 15.0 and later | macOS, Linux, or Windows writes the project; a Mac with Apple silicon and Xcode 16 or later builds it | the app you build, sign, and submit from the Xcode project |
 | Android | 14 (API 34) and later, on `arm64-v8a` and `x86_64` | a Mac with Apple silicon, x86-64 Linux, or x64 Windows, with the Android SDK | the app you build, sign, and bundle from the Gradle project |

@@ -20,13 +20,6 @@ module Fledge
         "FLEDGE_SIGN_COMMAND is set, and a Linux app carries no signature for its system to check, so the command " \
           "would sign nothing. Unset it to build the app."
       end
-
-      # Why the gem in +package+ can't be compiled for the platform here.
-      def package_problem(package, reason: nil, args: [])
-        return compiling_problem(package, args) unless @host.windows?
-
-        "has an extension to compile, which fledge build does for #{platform} on Linux and macOS, and not on Windows." if package.extensions?
-      end
     end
   end
 end

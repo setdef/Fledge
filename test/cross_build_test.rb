@@ -508,27 +508,11 @@ class CrossBuildTest < Minitest::Test
     project(dependencies: gems.keys.to_h { |name| [name, ">= 0"] }, locked: sources)
   end
 
-  # Gems for Linux don't compile on Windows, so the build stops and names
-  # every gem that needs it.
-  def test_the_gems_that_need_compiling_for_linux_are_named_at_once_where_none_compiles
-    root = compiled_project("one" => {}, "two" => {})
-    %w[x86_64-linux aarch64-linux-musl].each do |target|
-      out, err, status = cross(root, target, host: "x64-mingw-ucrt")
-
-      assert_equal [1, ""], [status, out]
-      assert_includes err, "fledge build: #{target} apps with these gems can't be built on this computer:\n"
-      %w[one two].each { |name| assert_includes err, "  #{name} 1.0.0 has an extension to compile, which fledge build does for #{target} on Linux and macOS, and not on Windows.\n" }
-      assert_includes err, "Lock a build of each for #{target} if it publishes one (fledge bundle lock --add-platform #{target}), " \
-        "or build the app on an #{target} computer.\n"
-      refute_includes err, "Compiling"
-    end
-  end
-
   # llvm-mingw comes first, whose tools unpack the system's files.
   def test_a_gem_for_linux_compiles_on_another_computer
     root = compiled_project("one" => {})
 
-    { "arm64-darwin-25" => "x86_64-linux", "aarch64-linux" => "x86_64-linux", "x86_64-linux" => "x86_64-linux-musl" }.each do |host, target|
+    { "arm64-darwin-25" => "x86_64-linux", "aarch64-linux" => "x86_64-linux", "x86_64-linux" => "x86_64-linux-musl", "x64-mingw-ucrt" => "x86_64-linux" }.each do |host, target|
       _, err, status = cross(root, target, host:)
 
       assert_equal 1, status

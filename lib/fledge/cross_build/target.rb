@@ -64,35 +64,29 @@ module Fledge
         nil
       end
 
-      # Why the gem in +package+, with its build options +args+, can't be in
-      # the app, or +nil+. +reason+ says why none of the project's compiled
-      # gems is of use for it (VendoredGems#reason), or is +nil+.
-      def package_problem(package, reason: nil, args: [])
-        "has an extension to compile, which fledge build does for #{platform} only on #{computer}." if package.extensions?
-      end
-
-      # What to do about gems that have a #package_problem.
-      def remedy
-        "Lock a build of each for #{platform} if it publishes one (fledge bundle lock --add-platform #{platform}), " \
-          "or build the app on #{computer}."
-      end
-
       # The gems whose presence among a gem's dependencies says how its
       # extension is built.
       RUST = "rb_sys"
       FFI_COMPILER = "ffi-compiler"
 
-      # Why the gem in +package+, with its build options +args+, can't be
-      # compiled for the platform here, or +nil+: llvm-mingw compiles what
-      # mkmf, CMake, or a +configure+ script builds, and links what the
-      # developer's Rust compiles.
-      private def compiling_problem(package, args)
+      # Why the gem in +package+, with its build options +args+, can't be in
+      # the app, or +nil+. +reason+ says why none of the project's compiled
+      # gems is of use for it (VendoredGems#reason), or is +nil+. llvm-mingw
+      # compiles what mkmf, CMake, or a +configure+ script builds, and links
+      # what the developer's Rust compiles.
+      def package_problem(package, reason: nil, args: [])
         return unless package.extensions?
 
         why = LlvmMingw.problem(@host)
         return "has an extension to compile. #{why}" if why
 
         language_problem(package) || option_problem(package, args)
+      end
+
+      # What to do about gems that have a #package_problem.
+      def remedy
+        "Lock a build of each for #{platform} if it publishes one (fledge bundle lock --add-platform #{platform}), " \
+          "or build the app on #{computer}."
       end
 
       private def language_problem(package)

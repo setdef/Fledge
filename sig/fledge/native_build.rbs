@@ -7,6 +7,7 @@ module Fledge
     TOOLCHAIN: String
     SCRIPT: String
 
+    @computer: Platform
     @floor: LinuxFloor?
     @hidden: HiddenFolders
     @log: CLI::_Output
@@ -18,7 +19,7 @@ module Fledge
     # +extensions+, judged for +platform+.
     def self.compiled: (locked_gem gem, GemPackage | GitPackage | PathPackage package, built: Array[Entry], extensions: Array[Entry], extension_dir: String, build_args: Array[String], platform: Platform, floor: LinuxFloor?, ?sought: Array[String]) -> CompiledGem
 
-    def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?env: Runtimes::_Env, ?hidden: HiddenFolders, ?ruby: RuntimeRuby?) -> void
+    def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?env: Runtimes::_Env, ?hidden: HiddenFolders, ?ruby: RuntimeRuby?, ?computer: Platform) -> void
 
     def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], ?only: Array[locked_gem]) -> Hash[locked_gem, package]
 

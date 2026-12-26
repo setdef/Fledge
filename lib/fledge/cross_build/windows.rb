@@ -51,10 +51,6 @@ module Fledge
           "computer that builds, and this one has none for #{platform}. Write windows { visual-c-runtime central } in their place, " \
           "or build on #{computer}."
       end
-
-      def package_problem(package, reason: nil, args: [])
-        compiling_problem(package, args)
-      end
     end
   end
 end

@@ -103,7 +103,7 @@ module Fledge
       def compiler(app, runtimes, work, platform: computer)
         return cross_compiler(app, platform, runtimes, work) if platform != computer && platform.os != "darwin"
 
-        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env,
+        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, computer:,
           hidden: (computer.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
       end
 
@@ -169,7 +169,7 @@ module Fledge
         tools = (platform.windows? ? NativeBuild::WindowsTools : NativeBuild::LinuxTools).new(platform:, computer:, runtimes:, work: folder, log: @err)
         ruby = NativeBuild::CrossRuby.new(target: platform, computer:, tools:, runtimes:, work: folder, log: @err, env: @env,
           logs: File.join(File.dirname(runtimes.cache), "logs"))
-        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, hidden: hidden(app, work).with(runtimes.cache), ruby:)
+        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, hidden: hidden(app, work).with(runtimes.cache), ruby:, computer:)
       end
 
       # This computer's folders, which no file it compiles for +app+ in

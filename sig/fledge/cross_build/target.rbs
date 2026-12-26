@@ -48,8 +48,6 @@ module Fledge
       RUST: String
       FFI_COMPILER: String
 
-      private def compiling_problem: (package package, Array[String] args) -> String?
-
       private def language_problem: (package package) -> String?
 
       PATH: Regexp

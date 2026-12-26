@@ -132,9 +132,22 @@ class NativeBuildLinuxToolsTest < Minitest::Test
   def test_cmake_and_cargo_build_for_the_platform
     toolchain = File.read(environment.fetch("CMAKE_TOOLCHAIN_FILE"))
 
-    assert_includes toolchain, "set(CMAKE_SYSTEM_NAME Linux)\nset(CMAKE_SYSTEM_PROCESSOR x86_64)\n"
+    assert_includes toolchain, "set(CMAKE_SYSTEM_NAME Linux)\nset(CMAKE_SYSTEM_PROCESSOR x86_64)\nset(CMAKE_INSTALL_PREFIX /usr/local CACHE PATH \"\")\n"
     assert_includes toolchain, "set(CMAKE_FIND_ROOT_PATH \"#{@ruby}\" \"#{system_files}\" "
     assert_equal "x86_64-unknown-linux-gnu", environment["CARGO_BUILD_TARGET"]
     assert_equal "--target=x86_64-linux-gnu --sysroot=#{system_files}", environment["BINDGEN_EXTRA_CLANG_ARGS_x86_64_unknown_linux_gnu"]
+  end
+
+  # A Windows computer starts programs alone. A Makefile of mkmf's there has
+  # the runtime's folder of libraries without its drive, and CMake would write
+  # Visual Studio's projects.
+  def test_on_windows_the_tools_are_programs_and_cmake_writes_msys2s_makefiles
+    @computer = Fledge::Platform.find("x64-mingw-ucrt")
+    clang = "output = ARGV.index(\"-o\")\nFile.write(ARGV[output + 1], \"\") if output\n"
+    @pins = LlvmMingwRelease.write(@folder, @computer, programs: { "clang" => clang, "llvm-ar" => DebianPackage::LLVM_AR })
+
+    assert_equal "MSYS Makefiles", environment["CMAKE_GENERATOR"]
+    compiler = File.read(File.join(@dir, "work", "tools", "tools.h"))[/^    \{L"cc", .*$/]
+    assert_includes compiler, "L\"#{File.join(@ruby, 'lib').tr('/', '\\').gsub('\\') { '\\\\' }}\""
   end
 end

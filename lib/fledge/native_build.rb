@@ -6,6 +6,7 @@ require_relative "error"
 require_relative "git_package"
 require_relative "hidden_folders"
 require_relative "path_package"
+require_relative "platform"
 require_relative "native_build/msys2"
 require_relative "native_build/gcc_runtime"
 require_relative "native_build/toolchain"
@@ -190,8 +191,11 @@ module Fledge
     #          leave (default: none).
     # [ruby] The Ruby that compiles (default: the runtime's for +platform+,
     #        NativeBuild::RuntimeRuby).
-    def initialize(platform:, runtimes:, work:, log:, env: ENV, hidden: HiddenFolders.new([]), ruby: nil)
+    # [computer] The Fledge::Platform of the computer that compiles (default:
+    #            the one Fledge runs on).
+    def initialize(platform:, runtimes:, work:, log:, env: ENV, hidden: HiddenFolders.new([]), ruby: nil, computer: Platform.local)
       @platform = platform
+      @computer = computer
       @hidden = hidden
       @floor = runtimes.linux_floor(platform)
       @log = log
@@ -281,6 +285,10 @@ module Fledge
       extension_dir = result.fetch("extension_dir").to_s
       built = @hidden.hide_in(BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside))
       extensions = @hidden.hide_in(BuiltFiles.shipping(files_in(extension_dir)))
+      if @computer.windows?
+        built = BuiltFiles.executable(built)
+        extensions = BuiltFiles.executable(extensions)
+      end
       NativeBuild.compiled(gem, package, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args, platform:, floor: @floor,
         sought: [*result["sought"]])
     end

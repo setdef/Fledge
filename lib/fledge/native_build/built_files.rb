@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../binary"
 require_relative "../gem_folder"
 
 module Fledge
@@ -64,6 +65,13 @@ module Fledge
       # +entries+ without the files a build writes for its own use (OWN_USE).
       def self.shipping(entries)
         entries.reject { |entry| entry.path.match?(OWN_USE) }
+      end
+
+      # +entries+ with each program and shared library of Linux's executable, as
+      # a compiler there leaves it, for a build on Windows, whose disk doesn't
+      # record that.
+      def self.executable(entries)
+        entries.map { |entry| (entry.type == :file && Binary.format_of(entry.content.to_s.byteslice(0, 8).to_s) == :elf) ? entry.with(mode: 0o755) : entry }
       end
 
       # Those of +entries+, from ::of, that Ruby may load: each in one of

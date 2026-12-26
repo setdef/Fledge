@@ -34,8 +34,8 @@ Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux o
 | Platform | Computers that compile its gems |
 | - | - |
 | `x64-mingw-ucrt`, `aarch64-mingw-ucrt` | a Mac, Linux with glibc, and Windows with the other processor |
-| `x86_64-linux`, `aarch64-linux` | a Mac, and Linux with glibc on the other processor |
-| `x86_64-linux-musl`, `aarch64-linux-musl` | a Mac, and Linux with glibc |
+| `x86_64-linux`, `aarch64-linux` | a Mac, Windows, and Linux with glibc on the other processor |
+| `x86_64-linux-musl`, `aarch64-linux-musl` | a Mac, Windows, and Linux with glibc |
 
 For Windows on x64:
 
@@ -50,7 +50,7 @@ $ fledge build --target x64-mingw-ucrt
 ```
 <!-- SPDX-SnippetEnd -->
 
-You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer, which compiles this way for the other processor, needs the MSYS2 that it [compiles its own gems with](#compile-from-source). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves every platform:
+You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer needs the MSYS2 that it [compiles its own gems with](#compile-from-source). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves every platform:
 
 | Computer | Download | Once unpacked |
 | - | - | - |
@@ -68,8 +68,8 @@ For a Linux app, the first build also downloads the system's files that a gem co
 | - | - | - | - |
 | `x86_64-linux` | seven packages of Debian 10, from `archive.debian.org` | 11 MB | 50 MB |
 | `aarch64-linux` | six of the same for ARM64, and one of Debian 11 | 9 MB | 41 MB |
-| `x86_64-linux-musl` | musl 1.2.3 and GCC's libraries, from the release of [musl-toolchain](https://github.com/bazel-contrib/musl-toolchain) | 86 MB | 62 MB |
-| `aarch64-linux-musl` | the same for ARM64 | 79 MB | 74 MB |
+| `x86_64-linux-musl` | musl 1.2.3 and GCC's libraries, from the release of [musl-toolchain](https://github.com/bazel-contrib/musl-toolchain) | 86 MB | 34 MB |
+| `aarch64-linux-musl` | the same for ARM64 | 79 MB | 29 MB |
 
 A gem compiled with them for Linux with glibc needs glibc 2.28 at most, so it runs wherever the app's runtime does. One for Linux with musl needs neither `libstdc++` nor `libgcc_s` on the computer that runs the app.
 
@@ -234,7 +234,7 @@ The same goes for GObject introspection data that a gem such as `gtk4` reads whi
 
 ## Linux with musl
 
-Build an `x86_64-linux-musl` or `aarch64-linux-musl` app on a Linux with musl on that processor, such as an Alpine container, or [on a Mac or a Linux with glibc](#compile-for-another-platform). fledge counts on a Linux with musl for musl's C library and zlib alone, as Python's musllinux wheels do, so a gem's compiled file may need only those two and the libraries `system-libraries` lists.
+Build an `x86_64-linux-musl` or `aarch64-linux-musl` app on a Linux with musl on that processor, such as an Alpine container, or [on a Mac, Windows, or a Linux with glibc](#compile-for-another-platform). fledge counts on a Linux with musl for musl's C library and zlib alone, as Python's musllinux wheels do, so a gem's compiled file may need only those two and the libraries `system-libraries` lists.
 
 A gem published compiled for `x86_64-linux` or `aarch64-linux` was built for glibc. RubyGems installs it on musl when the gem has no build for musl, and fledge refuses it, naming the library of glibc it needs. Use the gem's build for musl Linux, or have Bundler compile the gem from its source, with `force_ruby_platform: true` on its line in the `Gemfile`.
 

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/binaries"
 require_relative "support/gems"
 
 # What ships of a gem's folder after Fledge::NativeBuild built it: what
@@ -24,6 +25,14 @@ class NativeBuildBuiltFilesTest < Minitest::Test
 
   def teardown
     FileUtils.rm_rf(@dir)
+  end
+
+  # sqlite3's build leaves SQLite's shell, which a Windows disk doesn't keep as
+  # a file that can be started.
+  def test_a_program_for_linux_is_executable_and_a_text_or_a_folder_is_as_it_was
+    entries = [Fledge::Entry.file("bin/sqlite3", Binaries.elf), Fledge::Entry.file("lib/greet.rb", "require 'ffi'\n"), Fledge::Entry.directory("lib")]
+
+    assert_equal [0o755, 0o644, 0o755], Fledge::NativeBuild::BuiltFiles.executable(entries).map(&:mode)
   end
 
   def write(path, content)

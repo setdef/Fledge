@@ -191,8 +191,8 @@ class VendorCommandTest < Minitest::Test
 
     assert_equal [1, ""], [status, out]
     assert_equal [
-      "two 1.0.0 has an extension, which only a Mac compiles, and #{FOLDER}/two-1.0.0.tar.gz is damaged.",
-      "three 1.0.0 has an extension, which only a Mac compiles, and #{FOLDER}/three-1.0.0.tar.gz isn't there.",
+      "two 1.0.0 has an extension, which only a Mac compiles, since Apple's SDK may run only on a Mac, and #{FOLDER}/two-1.0.0.tar.gz is damaged.",
+      "three 1.0.0 has an extension, which only a Mac compiles, since Apple's SDK may run only on a Mac, and #{FOLDER}/three-1.0.0.tar.gz isn't there.",
 ].sort,
       err.lines.grep(/has an extension/).map { |line| line.delete_prefix("fledge build:   ").chomp }.sort
     assert_includes err, "fledge build: Run fledge vendor on a Mac, and bring its vendor/fledge folder here"

@@ -445,7 +445,7 @@ class CrossBuildTest < Minitest::Test
     _, err, status = cross(root, "arm64-darwin")
 
     assert_equal 1, status
-    assert_includes err, "  built 1.0.0 has an extension, which only a Mac compiles, and vendor/fledge/arm64-darwin/built-1.0.0.tar.gz isn't there.\n"
+    assert_includes err, "  built 1.0.0 has an extension, which only a Mac compiles, since Apple's SDK may run only on a Mac, and vendor/fledge/arm64-darwin/built-1.0.0.tar.gz isn't there.\n"
     assert_includes err, "Run fledge vendor on a Mac, and bring its vendor/fledge folder here, with a commit or a copy, then build again. Or lock a " \
       "build of each for arm64-darwin if it publishes one (fledge bundle lock --add-platform arm64-darwin), or build the app on a Mac.\n"
   end
@@ -565,17 +565,22 @@ class CrossBuildTest < Minitest::Test
     assert_includes err, "  one 1.0.0 has an extension to compile. llvm-mingw, which compiles gems for other platforms, has no build that runs on Linux with musl.\n"
   end
 
-  # A gem would link that folder's libraries, which are this computer's.
-  def test_a_build_option_that_leads_to_a_folder_of_this_computer_is_refused
+  # A gem would link that folder's libraries, or the ones that the program
+  # tells it of, which are this computer's.
+  def test_a_build_option_that_leads_to_a_folder_or_a_program_of_this_computer_is_refused
     root = compiled_project("one" => {})
+    program = File.join(@dir, "xml2-config")
+    File.write(program, "")
     FileUtils.mkdir_p(File.join(root, ".bundle"))
-    File.write(File.join(root, ".bundle/config"), "---\nBUNDLE_BUILD__ONE: \"--with-xml2-dir=#{@dir}\"\n")
+    ["--with-xml2-dir=#{@dir}", "--with-xml2-config=#{program}"].each do |option|
+      File.write(File.join(root, ".bundle/config"), "---\nBUNDLE_BUILD__ONE: \"#{option}\"\n")
 
-    _, err, status = cross(root)
+      _, err, status = cross(root)
 
-    assert_equal 1, status
-    assert_includes err, "  one 1.0.0 has the build option --with-xml2-dir=#{@dir}, which leads to a folder of this computer, whose libraries can't " \
-      "load on #{WINDOWS}. Take the option out of Bundler's settings to compile the gem without it (fledge bundle config unset build.one).\n"
+      assert_equal 1, status
+      assert_includes err, "  one 1.0.0 has the build option #{option}, which leads to this computer's #{option[/=(.*)/, 1]}, and this computer's libraries " \
+        "can't load on #{WINDOWS}. Take the option out of Bundler's settings to compile the gem without it (fledge bundle config unset build.one).\n"
+    end
   end
 
   # llvm-mingw is one download for each computer, which a person who

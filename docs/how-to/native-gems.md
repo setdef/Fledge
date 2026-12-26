@@ -81,7 +81,7 @@ A gem compiles whether an `extconf.rb`, a Rakefile, CMake, or a `configure` scri
 
 - is written in Rust, and your Rust lacks the platform's standard library ([Gems written in Rust](#gems-written-in-rust));
 - has a library that the `ffi-compiler` gem builds;
-- has a build option in Bundler's settings that leads to a folder of your computer, such as `--with-xml2-dir=/opt/homebrew/opt/libxml2`. The libraries there are for your computer. Other build options hold as they do on the platform.
+- has a build option in Bundler's settings that leads to a folder or a program of your computer, such as `--with-xml2-dir=/opt/homebrew/opt/libxml2` or `--with-xml2-config=/usr/bin/xml2-config`. The libraries there are for your computer. Other build options hold as they do on the platform.
 
 For such a gem, lock a build for the platform when the gem publishes one, or build the app on that platform.
 

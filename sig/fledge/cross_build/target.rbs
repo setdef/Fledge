@@ -52,7 +52,7 @@ module Fledge
 
       private def language_problem: (package package) -> String?
 
-      FOLDER: Regexp
+      PATH: Regexp
 
       private def option_problem: (package package, Array[String] args) -> String?
 

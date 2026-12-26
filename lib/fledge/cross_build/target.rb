@@ -106,16 +106,19 @@ module Fledge
         end
       end
 
-      # A folder in a build option, such as <tt>--with-xml2-dir=/opt/xml2</tt>
-      # or <tt>--with-ldflags=-L/opt/lib</tt>.
-      FOLDER = %r{(?:=|-[IL]|[\s:;,])((?:/|[A-Za-z]:[/\\])[^\s:;,]*)}
+      # A path in a build option, such as <tt>--with-xml2-dir=/opt/xml2</tt>,
+      # <tt>--with-ldflags=-L/opt/lib</tt>, or
+      # <tt>--with-xml2-config=/usr/bin/xml2-config</tt>.
+      PATH = %r{(?:=|-[IL]|[\s:;,])((?:/|[A-Za-z]:[/\\])[^\s:;,]*)}
 
       # Why +package+ can't be compiled here with its build options +args+:
-      # one leads to a folder of this computer, or +nil+.
+      # one leads to a folder of this computer, or to a program, which tells of
+      # its libraries, or +nil+.
       private def option_problem(package, args)
-        option = args.find { |arg| arg.scan(FOLDER).flatten.any? { |path| File.directory?(path) } } or return
+        option, path = args.flat_map { |arg| arg.scan(PATH).flatten.map { |found| [arg, found] } }.find { |_, found| File.exist?(found) }
+        return unless path
 
-        "has the build option #{option}, which leads to a folder of this computer, whose libraries can't load on #{platform}. " \
+        "has the build option #{option}, which leads to this computer's #{path}, and this computer's libraries can't load on #{platform}. " \
           "Take the option out of Bundler's settings to compile the gem without it (fledge bundle config unset build.#{package.spec.name})."
       end
 

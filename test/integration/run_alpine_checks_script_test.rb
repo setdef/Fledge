@@ -167,20 +167,6 @@ class RunAlpineChecksScriptTest < Minitest::Test
     assert_equal %w[XDG_CACHE_HOME=/cache UNIT INTEGRATION RUBY_SPEC OPT_IN BUNDLE_FROZEN], values_of("-e").first(6)
   end
 
-  # The unit tests read no runtime, and a bundle that outlives the
-  # container is one CI can cache.
-  def test_no_runtimes_are_mounted_for_the_unit_tests_alone_and_the_bundle_is_where_the_step_keeps_it
-    docker
-    bundle = File.join(@dir, "bundle")
-    env = { "UNIT" => "true", "ALPINE_BUNDLE" => bundle }
-    run_script(runtimes: "", **env)
-
-    refute(values_of("-v").any? { |mount| mount.end_with?(":/runtimes") })
-    assert_includes values_of("-v"), "#{bundle}:/bundle"
-    assert_includes values_of("-e"), "BUNDLE_PATH=/bundle"
-    assert_path_exists bundle
-  end
-
   def test_a_computer_with_neither_docker_nor_podman_fails_saying_so
     status = run_script
 

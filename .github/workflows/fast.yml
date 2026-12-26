@@ -10,8 +10,7 @@
 # REUSE, the RBS checks, actionlint and shellcheck, clang-format, and
 # Steep read the same files on every OS. The unit tests run on Linux
 # and Windows, each with the Ruby and the bundle cache ci.yml's legs
-# use there; unit.yml runs them on macOS, on ARM64, and in Alpine, a run
-# at a time. Nothing here builds a runtime, so the integration tier
+# use there; ci.yml's macOS leg runs them on macOS. Nothing here builds a runtime, so the integration tier
 # and the gate in full stay in ci.yml.
 
 name: Fast

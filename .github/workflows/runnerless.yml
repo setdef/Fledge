@@ -31,14 +31,7 @@ name: Runnerless jobs
 
 on:
   workflow_run:
-    workflows:
-      - CI
-      - Fast
-      - Unit (arm64 macOS)
-      - Unit (ARM64 Linux)
-      - Unit (ARM64 Windows)
-      - Unit (x86_64 Alpine)
-      - ruby/spec
+    workflows: [CI, Fast, ruby/spec]
     types: [completed]
     branches: [trunk]
   workflow_dispatch:

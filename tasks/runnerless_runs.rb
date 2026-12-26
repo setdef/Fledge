@@ -25,7 +25,7 @@ require_relative "passed_steps"
 # ask while a newer run of the workflow goes or waits that checks what
 # the run would, since the two would compete for the runner that was
 # missing.
-# .github/workflows/runnerless.yml calls it when a run of CI, Fast, Unit, or
+# .github/workflows/runnerless.yml calls it when a run of CI, Fast, or
 # ruby/spec on trunk ends red.
 #
 #   ruby tasks/runnerless_runs.rb RUN ATTEMPT [--dry-run] [--exit-status]
@@ -49,7 +49,7 @@ class RunnerlessRuns
 
   # The workflows .github/workflows/runnerless.yml follows, by their files'
   # paths.
-  FOLLOWED = %r{\A\.github/workflows/(?:ci|fast|ruby-spec|unit-[\w-]+)\.yml\z}
+  FOLLOWED = %r{\A\.github/workflows/(?:ci|fast|ruby-spec)\.yml\z}
 
   # Items asked for on each page of the API's answers.
   PER_PAGE = GitHubAPI::PER_PAGE

@@ -45,8 +45,6 @@ class StaleCaches
     # The same on Linux and macOS, by system, processor, and image, then
     # the image's version.
     "gems-" => /\A(?!Windows-)(?<slot>[^-]+-[^-]+-[^-]+)-[\w.]+(?:-[\w.]+)*?-#{BUNDLE.source}/,
-    # The bundle installed in Alpine, by platform.
-    "alpine-gems-" => /\A(?<slot>[\w-]+-linux-musl)-\h{64}\z/,
     # A leg's pinned downloads.
     "downloads-" => /\A(?<slot>#{LEGS})-files-\h*\z/o,
     # ruby-spec.yml's downloads, by platform.

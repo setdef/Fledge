@@ -17,7 +17,7 @@ class SuspectsTest < Minitest::Test
     def get(path, **query)
       return compare(*path.delete_prefix("compare/").split("...")) if path.start_with?("compare/")
 
-      { "workflow_runs" => @runs.select { |run| query.fetch(:status, nil).nil? || run.fetch("conclusion") == query.fetch(:status) } }
+      { "workflow_runs" => @runs.select { |run| query.fetch(:status) == "completed" || run.fetch("conclusion") == query.fetch(:status) } }
     end
 
     def all(path, key, **)

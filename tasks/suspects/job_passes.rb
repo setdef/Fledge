@@ -4,7 +4,7 @@ require_relative "../passed_steps"
 
 # Where each job of a workflow last passed on trunk before a commit: in a
 # workflow whose jobs each do one check, GitHub's list of a run's jobs says
-# which passed, whatever the rest of the run did, or has yet to do.
+# which passed, whatever the rest of the run did.
 class Suspects
   class JobPasses
     # How many of the workflow's newest runs are asked about.
@@ -25,7 +25,7 @@ class Suspects
     end
 
     private def runs
-      @github.get("actions/workflows/#{@workflow}/runs", branch: PassedSteps::TRUNK, per_page: ASKED)
+      @github.get("actions/workflows/#{@workflow}/runs", branch: PassedSteps::TRUNK, status: "completed", per_page: ASKED)
         .fetch("workflow_runs").reject { |run| run.fetch("event") == "pull_request" }
     end
 

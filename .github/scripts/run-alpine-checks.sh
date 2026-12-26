@@ -5,11 +5,10 @@
 # rake runtime:prove run it, so that the container's command is written
 # once:
 #
-#   run-alpine-checks.sh PLATFORM [RUNTIMES]
+#   run-alpine-checks.sh PLATFORM RUNTIMES
 #
 # PLATFORM is a musl Linux platform, and RUNTIMES the folder that holds
 # its default and opt-in runtimes, which the container sees as /runtimes.
-# The unit tests read no runtime, so a run of them alone needs none.
 # The checkout is mounted at /fledge, and the download folder
 # ($XDG_CACHE_HOME/fledge/downloads) at /cache/fledge/downloads. When the
 # checkout's .git is a file, as in a git worktree, the repository's git
@@ -20,10 +19,8 @@
 # to alpine-checks.sh as they are. It mounts the folders the container
 # writes reports to when the step gives them: RUBY_SPEC_DIR at /ruby-spec,
 # with RUBY_SPEC_OUT=/ruby-spec in the container, and FLEDGE_APP_DIR at
-# /fledge-app, with FLEDGE_APP_OUT=/fledge-app. ALPINE_BUNDLE, a folder
-# that CI caches, is mounted at /bundle, with BUNDLE_PATH=/bundle, so that
-# the gems installed in one run are there in the next. GITHUB_STEP_SUMMARY, when
-# set, is mounted at /summary, and GITHUB_OUTPUT at /output.
+# /fledge-app, with FLEDGE_APP_OUT=/fledge-app. GITHUB_STEP_SUMMARY, when
+# set, is mounted at /summary.
 #
 # It runs the image with docker, as CI's runners have it, or else with
 # rootless podman, as linux-runtime.sh does (runtimes.md, "Running the
@@ -34,8 +31,8 @@
 
 set -euo pipefail
 
-platform=${1:?usage: run-alpine-checks.sh PLATFORM [RUNTIMES]}
-runtimes=${2:-}
+platform=${1:?usage: run-alpine-checks.sh PLATFORM RUNTIMES}
+runtimes=${2:?usage: run-alpine-checks.sh PLATFORM RUNTIMES}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
@@ -72,8 +69,7 @@ container_runner() {
 }
 
 downloads=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
-mounts=(-v "$root:/fledge" -v "$downloads:/cache/fledge/downloads")
-if [ -n "$runtimes" ]; then mounts+=(-v "$runtimes:/runtimes"); fi
+mounts=(-v "$root:/fledge" -v "$downloads:/cache/fledge/downloads" -v "$runtimes:/runtimes")
 variables=(-e XDG_CACHE_HOME=/cache -e UNIT -e INTEGRATION -e RUBY_SPEC -e OPT_IN -e BUNDLE_FROZEN)
 mkdir -p "$downloads"
 # What git in the container reads outside the checkout.
@@ -89,11 +85,6 @@ if [ -n "${FLEDGE_APP_DIR:-}" ]; then
   mkdir -p "$FLEDGE_APP_DIR"
   mounts+=(-v "$FLEDGE_APP_DIR:/fledge-app")
   variables+=(-e FLEDGE_APP_OUT=/fledge-app)
-fi
-if [ -n "${ALPINE_BUNDLE:-}" ]; then
-  mkdir -p "$ALPINE_BUNDLE"
-  mounts+=(-v "$ALPINE_BUNDLE:/bundle")
-  variables+=(-e BUNDLE_PATH=/bundle)
 fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   mounts+=(-v "$GITHUB_STEP_SUMMARY:/summary")

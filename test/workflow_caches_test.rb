@@ -59,7 +59,7 @@ class WorkflowCachesTest < Minitest::Test
   def test_installed_gems_on_windows_are_keyed_by_the_tools_mise_pins_and_no_image
     windows = gems_caches.select { |_, job, step| windows?(job, step) }
 
-    assert_equal 3, windows.size
+    assert_equal 2, windows.size
     windows.each do |where, _, step|
       assert_includes step.dig("with", "key"), "'mise.toml'", where
       refute_includes step.dig("with", "key"), IMAGE, where
@@ -201,11 +201,9 @@ class WorkflowCachesTest < Minitest::Test
   end
 
   # Whether the installed-gems +step+ of +job+ is a Windows bundle's: its
-  # job runs only on Windows, or its condition takes only a Windows leg, or a
-  # called workflow's Windows runner.
+  # job runs only on Windows, or its condition takes only a Windows leg.
   private def windows?(job, step)
-    labels = runners(job)
-    (labels.any? && labels.all? { |label| label.start_with?("windows-") }) || step["if"].to_s.match?(/(?:matrix|inputs)\.system == 'Windows'/)
+    runners(job).all? { |label| label.start_with?("windows-") } || step["if"].to_s.include?("matrix.system == 'Windows'")
   end
 
   # The labels a job runs on, its matrix's included.

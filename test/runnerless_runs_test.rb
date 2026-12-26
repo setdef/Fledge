@@ -294,7 +294,7 @@ class RunnerlessRunsTest < Minitest::Test
   # run (NEWER) in each state a run that has not ended has, and as if both
   # were runs of another followed workflow.
   def test_leaves_a_run_while_a_newer_run_of_its_workflow_goes_or_waits
-    %w[ci.yml unit-macos.yml ruby-spec.yml].product(%w[requested queued pending waiting in_progress]).each do |file, status|
+    %w[ci.yml ruby-spec.yml].product(%w[requested queued pending waiting in_progress]).each do |file, status|
       path = ".github/workflows/#{file}"
       other = newer.merge("status" => status, "path" => path)
       with_case("44513751573-1", run: ORDINARY.merge("path" => path), beside: [other]) do |server, runs|

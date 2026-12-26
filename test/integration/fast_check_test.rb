@@ -87,15 +87,6 @@ class FastCheckTest < Minitest::Test
     assert_predicate check, :typed?
   end
 
-  # A file that was added, deleted, or moved joins or leaves a set of
-  # files that a test reads by a pattern; an edited one does neither.
-  def test_the_files_added_or_removed_leave_out_those_only_edited
-    two_commits
-    write("untracked.rb" => "1\n")
-
-    assert_equal %w[gone.rb lib/new.rb untracked.rb], FastCheck.new(root: @root).added_or_removed
-  end
-
   # A new file nobody has run git add on yet is one the check lints: the
   # pin prove test reached trunk with offenses RuboCop's autocorrect
   # mended in the gate, because the file was new.

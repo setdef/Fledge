@@ -36,13 +36,13 @@ class ChosenTestsTest < Minitest::Test
     "x86_64-linux" => { "test/build_test.rb" => 0.1 },
   }.freeze
 
-  def chosen(*changed, added_or_removed: [], durations: {}, more: {})
+  def chosen(*changed, durations: {}, more: {})
     Dir.mktmpdir do |root|
       FILES.merge(more).each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(root, path)))
         File.write(File.join(root, path), text)
       end
-      chosen = ChosenTests.new(root:, changed:, added_or_removed:, durations:)
+      chosen = ChosenTests.new(root:, changed:, durations:)
       [chosen.files, chosen.slow]
     end
   end
@@ -78,9 +78,9 @@ class ChosenTestsTest < Minitest::Test
   end
 
   # A test that lists files of the repository holds a rule about a set of
-  # them. A file that joins the set or leaves it can break the rule, and
-  # nothing in the change need name the test.
-  def test_a_file_added_or_removed_runs_the_tests_that_list_the_repositorys_files
+  # them. An edit to a file of the set can break the rule, as a new file or
+  # one gone can, and nothing in the change need name the test.
+  def test_any_change_runs_the_tests_that_list_the_repositorys_files
     listings = [
       'Dir.glob("docs/**/*.md", base: ROOT)',
       'Dir[File.join(ROOT, ".github", "workflows", "*.yml")]',
@@ -95,30 +95,15 @@ class ChosenTestsTest < Minitest::Test
     files = listings.each_with_index.to_h { |listing, index| ["test/set#{index}_test.rb", "#{listing}\n"] }
     others = { "test/temporary_test.rb" => "Dir.children(@dir)\n", "test/root_test.rb" => "File.read(File.join(ROOT, \"a\"))\n" }
 
-    assert_equal files.keys.sort, chosen("docs/a.md", added_or_removed: ["docs/a.md"], more: files.merge(others)).first.sort
-    assert_empty chosen("docs/a.md", more: files).first
-  end
-
-  # A rule about the test files can also break with an edit to one, such
-  # as a second class of one name.
-  def test_an_edited_test_file_runs_the_tests_whose_set_is_the_test_files
-    files = {
-      "test/names_test.rb" => "Dir.glob(\"test/**/*_test.rb\", base: ROOT)\n",
-      "test/tiers_test.rb" => "TestTiers.files(:unit, ROOT)\n",
-      "test/pages_test.rb" => "Dir.glob(\"docs/**/*.md\", base: ROOT)\n",
-    }
-
-    assert_equal %w[test/sbom_test.rb test/names_test.rb test/tiers_test.rb],
-      chosen("test/sbom_test.rb", more: files).first
-    assert_equal %w[test/names_test.rb test/tiers_test.rb],
-      chosen("test/integration/sbom_build_test.rb", more: files).first
+    assert_equal files.keys.sort, chosen(".github/workflows/pin-watch.yml", more: files.merge(others)).first.sort
+    assert_empty chosen(more: files).first
   end
 
   # They are quick, so they come before the tests that only reach a changed
   # file, which the check's limit cuts first.
   def test_the_tests_that_list_files_run_before_those_that_only_reach_a_changed_file
     assert_equal %w[test/sbom_test.rb test/set_test.rb test/assembly_test.rb test/build_test.rb],
-      chosen("lib/fledge/sbom.rb", added_or_removed: ["lib/fledge/sbom.rb"], more: { "test/set_test.rb" => "Dir.glob(\"*\", base: ROOT)\n" }).first
+      chosen("lib/fledge/sbom.rb", more: { "test/set_test.rb" => "Dir.glob(\"*\", base: ROOT)\n" }).first
   end
 
   def test_a_change_that_no_test_reaches_runs_none

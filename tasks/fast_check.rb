@@ -61,12 +61,6 @@ class FastCheck
       untracked).uniq.sort
   end
 
-  # Those of #changed that the change adds or deletes, a renamed file's two
-  # paths among them: each joins or leaves a set of files.
-  def added_or_removed
-    @added_or_removed ||= (git("diff", "--name-only", "--no-renames", "--diff-filter=AD", "-z", base).split("\0") + untracked).uniq.sort
-  end
-
   # The text of the file at +path+ as the base has it, or nil where the
   # base lacks it.
   def at_base(path) = text_at(base, path)

@@ -56,7 +56,7 @@ task :check, [:base] do |_task, arguments|
   end
 
   durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
-  chosen = ChosenTests.new(root:, changed: check.changed, added_or_removed: check.added_or_removed, durations:)
+  chosen = ChosenTests.new(root:, changed: check.changed, durations:)
   tests = chosen.files
   steps = CheckSteps.new(check:, root:, tests:)
   failures.concat(steps.problems)

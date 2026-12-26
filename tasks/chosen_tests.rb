@@ -10,9 +10,7 @@ require_relative "test_tiers"
 # 2. the ones named for a changed file, as test/sbom_test.rb is for
 #    lib/fledge/sbom.rb;
 # 3. those that list files of the repository, since each holds a rule about
-#    a set of them: all of them when a file is added or removed, which may
-#    join or leave a set, and those whose set is the test files when a
-#    test file changes;
+#    a set of them, which a change to any file of the set can break;
 # 4. those that require a changed file, or mention its path or that of a
 #    Ruby file that does;
 # 5. for a changed Ruby file of lib/, those that name its constant, as
@@ -44,16 +42,13 @@ class ChosenTests
   # A name a test reaches the repository by. Each test starts in an empty
   # folder (test/test_helper.rb), so it has no relative path to it.
   REPOSITORY = /\bROOT\b|__dir__|\bTEMPLATES\b/
-  # The words of a test whose set is the test files.
-  TEST_SET = %r{test/\*\*/\*_test\.rb|\bTestTiers\.}
 
   # The tests of the repository at +root+ that a change to +changed+, paths
-  # in it, of which it adds or removes +added_or_removed+, calls for;
+  # in it, calls for;
   # +durations+ is test/durations.yml, each file's seconds by platform.
-  def initialize(root:, changed:, added_or_removed:, durations:)
+  def initialize(root:, changed:, durations:)
     @root = root
     @changed = changed
-    @added_or_removed = added_or_removed
     @durations = durations
   end
 
@@ -70,17 +65,9 @@ class ChosenTests
   end
 
   private def listing
-    wanted = listed_sets or return []
+    return [] if @changed.empty?
 
-    tests.select { |test| text(test).then { |text| text.match?(LISTS) && text.match?(REPOSITORY) && text.match?(wanted) } }
-  end
-
-  # What a test that lists files says of its set when this change calls
-  # for it, or nil when it calls for none.
-  private def listed_sets
-    return // if @added_or_removed.any?
-
-    TEST_SET if @changed.any? { |path| path.start_with?("test/") && path.end_with?("_test.rb") }
+    tests.select { |test| text(test).then { |text| text.match?(LISTS) && text.match?(REPOSITORY) } }
   end
 
   private def tests = @tests ||= TestTiers.files(:unit, @root)

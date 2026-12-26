@@ -136,19 +136,19 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
 
     flag "--notarize <profile>" available_if="macos" requires="--sign" help="Have Apple notarize the app, and staple its ticket to a disk image or bundle" {
         long_help """
-            Has Apple notarize a Developer ID app. Takes a profile of xcrun notarytool store-credentials.
+            Notarizes a Developer ID app. Takes a notary profile of xcrun notarytool.
             """
     }
 
     flag "--provisioning-profile <file>" available_if="macos" requires="--sign" help="Give a windowed Mac app a provisioning profile" {
         long_help """
-            A .provisionprofile file of Apple's, which goes in a windowed Mac app.
+            A .provisionprofile, not a notary profile. To notarize, a Developer ID one.
             """
     }
 
     flag "--from <app>" help="Build from an app fledge built, with its runtime and gems" {
         long_help """
-            Reuses an app this fledge built here. The project can't have a Gemfile or gemspec.
+            Reuses an app this Fledge version built for this kind of computer. No Gemfile or gemspec.
             """
     }
 

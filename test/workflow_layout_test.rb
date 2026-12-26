@@ -4,12 +4,12 @@ require_relative "test_helper"
 require "yaml"
 
 # ci.yml holds few jobs on each kind of runner, since setdef's repositories
-# share 20 jobs, five of them on macOS (issue 307): before
-# them, on Linux, the plan; the checks are one matrix with a leg on each
-# of five kinds, one for iOS on a second Mac, and one for Alpine, and fail-fast on, so that the first failing step fails
-# its leg and the run, and GitHub cancels the other legs; after them, on
-# Linux, the licensing page's check, Cutter's version workflow, the
-# release's files, and the release.
+# share 20 jobs, five of them on macOS (issue 307): before them, on Linux,
+# the plan; the checks are one matrix with a leg on each of five kinds, one
+# for iOS on a second Mac, and one for Alpine, and fail-fast off, so that a
+# run says what is broken on every system; after them, on Linux, the
+# licensing page's check, Cutter's version workflow, the release's files,
+# and the release.
 class WorkflowLayoutTest < Minitest::Test
   CI = YAML.load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
   KINDS = { "ubuntu-24.04" => "Linux", "ubuntu-24.04-arm" => "Linux", "macos-26" => "macOS", "windows-latest" => "Windows", "windows-11-arm" => "Windows" }.freeze
@@ -62,9 +62,11 @@ class WorkflowLayoutTest < Minitest::Test
     end
   end
 
-  # fail-fast cancels the other legs, and marks the failed one failed,
-  # where a step that canceled the run marked every job canceled (#316).
-  def test_no_step_cancels_the_run
+  # The checks of the legs that go on are recorded as they pass, and a
+  # canceled leg's would be done again (issue 656). A step that canceled the
+  # run marked every job canceled, the failed one too (#316).
+  def test_a_failure_in_one_leg_cancels_no_other
+    assert_equal false, jobs.dig("check", "strategy", "fail-fast")
     steps = jobs.values.flat_map { |job| job.fetch("steps", []) }
 
     assert(steps.none? { |step| step.dig("with", "script").to_s.include?("cancelWorkflowRun") })

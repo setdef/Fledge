@@ -212,6 +212,19 @@ Options that lost:
 - **The emulators in the second leg on x86_64 Linux, and not Alpine.** The first leg would still take about 47 minutes.
 - **The iOS checks in a workflow of their own.** Cutter releases from a run whose every job passed, so a release would need a second verdict from somewhere else.
 
+### A failure in one leg
+
+A leg ends at its first failing step, and the other legs go on (`fail-fast: false`). So a run says what is broken on every system, and each check that passes is recorded, which saves the next run from doing it again on the same files.
+
+GitHub calls a run red only once all its jobs have ended, so a red run holds its runners until its slowest leg ends, and the run of the commit that repairs it waits for that. What made this worth it was [the second legs](#second-legs), which shorten the slowest leg: in [the first attempt of run 51972585734](https://github.com/setdef/Fledge/actions/runs/51972585734/attempts/1), which moved Ruby, no leg that finished took over 48 minutes.
+
+A leg that waits for what a failed leg would have uploaded ends at that wait (`PassedSteps#wait`), so its later checks say nothing in that run.
+
+Options that lost:
+
+- **`fail-fast: true`,** as CI had it. The run of the commit that repaired a fault began at once, and then found the next one. The run of d74c158a, on December 26, 2026, ended at a test that failed in Alpine (#647), and nothing said that one failed on macOS too (#651).
+- **Canceling a red run when the next commit's run starts.** It would lose the passes of the legs that were still going, and every push would cancel it, whether or not it repairs anything.
+
 ### What a run is compared with
 
 A push's event holds the commit before it, and comparing with that commit loses changes. GitHub keeps one run of `trunk` going and one waiting, and a newer push replaces the one that waits, so a commit in between may have no run. A red run ends before it has done all it planned. The plan therefore asks two questions of two commits:
@@ -344,7 +357,7 @@ Options that lost:
 - **A check's files are listed by hand.** A check that reads a file its list leaves out is reused from an earlier run when only that file changed. Add the file to the check's list in `step_inputs.rb` when a check starts reading it.
 - **A check's steps are found by what they mention.** A step of the legs counts as a check's when it mentions the plan's output for that kind of check, such as `integration-`; a step that runs a check without mentioning it is left out of the check's digest, and a change to it reuses the earlier pass.
 - **Only trunk's runs count.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for trunk of this repository.
-- **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Android runtime that a macOS or Windows leg builds an Android project with, waits until the run lists it, or until the job that uploads it has ended without it, and then fails, saying which job (`PassedSteps#wait`). A failure of any other kind in the other leg cancels the waiting one. The download after the wait passes `actions/download-artifact` the run's id and token, so that it reads the run's listing of artifacts, as the wait did: without them the action asks another service, which may not find the artifact of an earlier attempt, and a run that ran again lists one from each attempt, of which the action takes the newest. The token needs `actions: read`, which `ci.yml` grants its jobs.
+- **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Android runtime that a macOS or Windows leg builds an Android project with, waits until the run lists it, or until the job that uploads it has ended without it, and then fails, saying which job (`PassedSteps#wait`). The download after the wait passes `actions/download-artifact` the run's id and token, so that it reads the run's listing of artifacts, as the wait did: without them the action asks another service, which may not find the artifact of an earlier attempt, and a run that ran again lists one from each attempt, of which the action takes the newest. The token needs `actions: read`, which `ci.yml` grants its jobs.
 
 ## Keeping pins current
 
@@ -556,7 +569,7 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | File | Role |
 | - | - |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
-| `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, or that failed because a job it waited for never got one, a bounded number of times. A job that fail-fast cancelled doesn't count among the red jobs, since the leg that failed is red itself. It leaves a run that a newer one of its workflow stands in for. |
+| `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, or that failed because a job it waited for never got one, a bounded number of times. It leaves a run that a newer one of its workflow stands in for. |
 | `stale_caches.rb` | deletes the Actions cache entries no step reads any more: each whose key no step writes, and each but the newest of one step on one platform and branch, since GitHub keeps 10 GiB a repository and evicts the least recently used entry, live or not |
 
 ## Releasing

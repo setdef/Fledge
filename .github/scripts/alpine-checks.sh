@@ -64,21 +64,22 @@ PATH="$(mise bin-paths usage | paste -sd: -):$PATH"
 typelibs=$(mktemp -d)
 .github/scripts/hide-typelib.sh "$typelibs"
 export PATH GI_TYPELIB_PATH="$typelibs" FLEDGE_REQUIRE_TYPELIBS=1 FLEDGE_REQUIRE_MKSQUASHFS=1
+# Each check by its name, which the run's page gives when it fails.
 if [ "${UNIT:-}" = true ]; then
-  bundle exec ruby tasks/parallel_runs.rb unit "$platform" -- --verbose
+  .github/scripts/named-check.sh "The unit tests in Alpine" bundle exec ruby tasks/parallel_runs.rb unit "$platform" -- --verbose
   echo "unit=true" >> "$output"
 fi
 if [ "${INTEGRATION:-}" = true ]; then
-  FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby tasks/parallel_runs.rb integration "$platform" -- --verbose
-  bundle exec rake parity
+  FLEDGE_REQUIRE_RUNTIME=1 .github/scripts/named-check.sh "The integration tests in Alpine" bundle exec ruby tasks/parallel_runs.rb integration "$platform" -- --verbose
+  .github/scripts/named-check.sh "The parity check in Alpine" bundle exec rake parity
   if [ "${OPT_IN:-}" = true ]; then
-    bundle exec rake "parity[$platform,optin]"
+    .github/scripts/named-check.sh "The parity check in Alpine on the opt-in runtime" bundle exec rake "parity[$platform,optin]"
   fi
   echo "integration=true" >> "$output"
 fi
 if [ -n "$app_out" ]; then
-  FLEDGE_APP_OUT="$app_out" FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose
+  FLEDGE_APP_OUT="$app_out" FLEDGE_REQUIRE_RUNTIME=1 .github/scripts/named-check.sh "Fledge as an app in Alpine" bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose
 fi
 if [ "${RUBY_SPEC:-}" = true ]; then
-  bundle exec ruby tasks/ruby_spec.rb "$platform"
+  .github/scripts/named-check.sh "ruby/spec in Alpine" bundle exec ruby tasks/ruby_spec.rb "$platform"
 fi

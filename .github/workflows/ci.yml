@@ -528,12 +528,12 @@ jobs:
         env:
           A: --verbose
         run: |
-          bundle exec rake
+          .github/scripts/named-check.sh "The gate" bundle exec rake
           changes=$(git status --porcelain)
           if [ -n "$changes" ]; then
             echo "$changes"
             git diff
-            echo "::error::bundle exec rake changed files; run it locally and commit what it changes"
+            echo "::error title=The gate failed::bundle exec rake changed files; run it locally and commit what it changes"
             exit 1
           fi
 
@@ -1694,14 +1694,14 @@ jobs:
           OPT_IN_DUE: ${{ steps.compare-android.outputs.differs == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.runtime-android == 'true') }}
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/android
         run: |
-          if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
-          if [ -n "$APPS" ]; then bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
+          if [ "$RUBY_SPEC_DUE" = true ]; then .github/scripts/named-check.sh "The build of ruby/spec for Android" bundle exec ruby tasks/ruby_spec.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
+          if [ -n "$APPS" ]; then .github/scripts/named-check.sh "The build of the Android apps" bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
           if [ "$OPT_IN_DUE" = true ]; then
             if [ -z "$APPS" ]; then unset APPS; fi
-            bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone" optin
+            .github/scripts/named-check.sh "The build of the Android apps on the opt-in runtime" bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone" optin
           fi
           if [ "$TESTS_DUE" = true ]; then
-            bundle exec rake test:integration TEST=test/integration/mobile_extensions_build_test.rb,test/integration/mobile_extensions_project_test.rb,test/integration/mobile_default_gems_test.rb
+            .github/scripts/named-check.sh "The Android integration tests that need no device" bundle exec rake test:integration TEST=test/integration/mobile_extensions_build_test.rb,test/integration/mobile_extensions_project_test.rb,test/integration/mobile_default_gems_test.rb
           fi
 
       # 4 GB of RAM, as the phones that ship 16 KB pages have at least
@@ -1735,10 +1735,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: &android-script |
-            if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android; fi
-            if [ -n "$APPS" ]; then bundle exec ruby tasks/mobile_parity.rb android; fi
-            if [ "$OPT_IN_DUE" = true ]; then if [ -z "$APPS" ]; then unset APPS; fi; bundle exec ruby tasks/mobile_parity.rb android optin; fi
-            if [ "$TESTS_DUE" = true ]; then bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb; fi
+            if [ "$RUBY_SPEC_DUE" = true ]; then .github/scripts/named-check.sh "ruby/spec on Android" bundle exec ruby tasks/ruby_spec.rb android; fi
+            if [ -n "$APPS" ]; then .github/scripts/named-check.sh "The Android apps" bundle exec ruby tasks/mobile_parity.rb android; fi
+            if [ "$OPT_IN_DUE" = true ]; then if [ -z "$APPS" ]; then unset APPS; fi; .github/scripts/named-check.sh "The Android apps on the opt-in runtime" bundle exec ruby tasks/mobile_parity.rb android optin; fi
+            if [ "$TESTS_DUE" = true ]; then .github/scripts/named-check.sh "The Android integration tests on a device" bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb; fi
 
       - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)
         if: steps.android.outputs.ready == 'true'
@@ -1804,7 +1804,7 @@ jobs:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
           for platform in $AUDITS; do
-            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
+            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) .github/scripts/named-check.sh "The license checks of $platform" .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'

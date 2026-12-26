@@ -168,6 +168,8 @@ Options that lost:
 - **`queue: max` in `ci.yml`,** with which GitHub keeps up to 100 runs waiting and replaces none. They would still go one at a time, so a fault would show, and a good commit would be released, only after every run before it.
 - **A merge queue.** It would hold each push until a build of it passed.
 
+A person who opens a red run sees the system in the job's name, and the check in the step's. Where one step runs several checks, as in Alpine or on an Android emulator, `.github/scripts/named-check.sh` runs each, and names the one that failed in an annotation on the run's page. The gate is one check, and its annotation names the rake task that failed.
+
 ## Planning a run of CI
 
 A run of `ci.yml` plans every leg in one job on Linux, then runs a job for each leg, one matrix: one leg on each of five kinds of runner, and [a second each for iOS and for Alpine](#second-legs). A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.

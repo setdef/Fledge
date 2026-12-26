@@ -99,7 +99,7 @@ jobs:
       # The checks of bundle exec rake that fix nothing: lint:fix is left
       # out, so an offense fails here instead of being corrected.
       - name: Lint
-        run: bundle exec rake lint steep
+        run: .github/scripts/named-check.sh "The lint" bundle exec rake lint steep
 
       # The commits since this job last passed: the run's page names only
       # the newest of a push, and a fault stays until someone repairs it.

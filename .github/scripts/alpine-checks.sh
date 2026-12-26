@@ -6,9 +6,9 @@
 #
 #   alpine-checks.sh PLATFORM
 #
-# when TESTS is true, every test, both tiers, so that
-# test/integration/built_app_test.rb builds and runs real apps
-# (FLEDGE_REQUIRE_RUNTIME); then the parity check, and on the opt-in
+# when UNIT is true, the unit tests; when INTEGRATION is true, the
+# integration tests, so that test/integration/built_app_test.rb builds and
+# runs real apps (FLEDGE_REQUIRE_RUNTIME); then the parity check, and on the opt-in
 # runtime too when OPT_IN is true, which the step sets when the two
 # runtimes hold different files outside notices/. When RUBY_SPEC is true,
 # ruby/spec in an app built on the default runtime (tasks/ruby_spec.rb),
@@ -52,8 +52,11 @@ PATH="$(mise bin-paths usage | paste -sd: -):$PATH"
 typelibs=$(mktemp -d)
 .github/scripts/hide-typelib.sh "$typelibs"
 export PATH GI_TYPELIB_PATH="$typelibs" FLEDGE_REQUIRE_TYPELIBS=1 FLEDGE_REQUIRE_MKSQUASHFS=1
-if [ "${TESTS:-}" = true ]; then
-  FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby tasks/parallel_runs.rb tests "$platform" -- --verbose
+if [ "${UNIT:-}" = true ]; then
+  bundle exec ruby tasks/parallel_runs.rb unit "$platform" -- --verbose
+fi
+if [ "${INTEGRATION:-}" = true ]; then
+  FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby tasks/parallel_runs.rb integration "$platform" -- --verbose
   bundle exec rake parity
   if [ "${OPT_IN:-}" = true ]; then
     bundle exec rake "parity[$platform,optin]"

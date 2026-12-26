@@ -423,7 +423,7 @@ jobs:
       # from the cache has compiled nothing here, and cargo metadata reads
       # other systems' crates too. cargo tries a failed request again.
       - name: Fetch the crates of Fledge's app (${{ matrix.platform }})
-        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs.fledge-app == 'true'
+        if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs.fledge-app == 'true'
         timeout-minutes: 10
         run: bundle exec ruby tasks/app_downloads.rb
 
@@ -550,7 +550,7 @@ jobs:
       # nobody in the path (tasks/runtime_comparison.rb).
       - name: Compare the ${{ matrix.platform }} default and opt-in runtimes
         id: compare
-        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
+        if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
         run: ruby tasks/runtime_comparison.rb tmp/runtime "$PLATFORM"
 
       # The license audit's own checks on each runtime this run built, or on
@@ -593,7 +593,7 @@ jobs:
 
       - name: Compare the ${{ matrix.musl }} default and opt-in runtimes
         id: compare-musl
-        if: matrix.musl && (steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.musl)] == 'true')
+        if: matrix.musl && (steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.musl)] == 'true')
         env:
           MUSL: ${{ matrix.musl }}
         run: ruby tasks/runtime_comparison.rb tmp/runtime "$MUSL"
@@ -774,7 +774,7 @@ jobs:
       # archive has no development files for the runner's version, the step
       # installs the newest and apt upgrades the libraries with them.
       - name: Install mksquashfs, gio, and GObject introspection (${{ matrix.platform }})
-        if: matrix.system == 'Linux' && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
+        if: matrix.system == 'Linux' && (steps.plan.outputs[format('unit-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
         run: |
           .github/scripts/runner-apt-update.sh
           glib=$(dpkg-query -W -f '${Version}' libglib2.0-0t64)
@@ -797,7 +797,7 @@ jobs:
       # test/integration/built_app_test.rb, which no CI runner has
       # otherwise.
       - name: Make a code signing identity (arm64-darwin)
-        if: matrix.system == 'macOS' && steps.plan.outputs.tests-arm64-darwin == 'true'
+        if: matrix.system == 'macOS' && (steps.plan.outputs.unit-arm64-darwin == 'true' || steps.plan.outputs.integration-arm64-darwin == 'true')
         run: .github/scripts/make-test-identity.sh
 
       # squashfs-tools' mksquashfs, with which a Mac writes a Linux app's
@@ -805,13 +805,13 @@ jobs:
       # here too. Homebrew's build, which a developer installs and which
       # takes no version to pin it by.
       - name: Install mksquashfs (arm64-darwin)
-        if: matrix.system == 'macOS' && steps.plan.outputs.tests-arm64-darwin == 'true'
+        if: matrix.system == 'macOS' && (steps.plan.outputs.unit-arm64-darwin == 'true' || steps.plan.outputs.integration-arm64-darwin == 'true')
         run: |
           HOMEBREW_NO_AUTO_UPDATE=1 brew install squashfs
           echo "FLEDGE_REQUIRE_MKSQUASHFS=1" >> "$GITHUB_ENV"
 
       - name: Make a code signing certificate (${{ matrix.platform }})
-        if: matrix.system == 'Windows' && steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
+        if: matrix.system == 'Windows' && (steps.plan.outputs[format('unit-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true')
         shell: pwsh
         run: pwsh -NoProfile -File .github/scripts/make-test-identity.ps1
 
@@ -821,7 +821,7 @@ jobs:
       # test that finds none fail instead of skip, so a Mac that cannot
       # install it fails its leg.
       - name: Install XcodeGen (arm64-darwin)
-        if: matrix.leg == 'macos' && (steps.plan.outputs.tests-arm64-darwin == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        if: matrix.leg == 'macos' && (steps.plan.outputs.unit-arm64-darwin == 'true' || steps.plan.outputs.integration-arm64-darwin == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
         run: |
           archive=$(ruby .github/scripts/fetch_pin.rb mobile xcodegen)
           unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
@@ -834,13 +834,29 @@ jobs:
       # machine type with the runtime's own llvm-readobj, prints it, and
       # fails unless both are there and ARM64 or ARM64X.
       - name: Check that System32 holds opengl32.dll and glu32.dll as ARM64 or ARM64X files (aarch64-mingw-ucrt)
-        if: matrix.leg == 'windows-arm64' && steps.plan.outputs.tests-aarch64-mingw-ucrt == 'true'
+        if: matrix.leg == 'windows-arm64' && steps.plan.outputs.integration-aarch64-mingw-ucrt == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: ruby .github/scripts/read-system-opengl.rb
 
-      # Every test, both tiers, with this platform's runtime, so
+      # The unit tests, in one process per CPU, balanced by each file's
+      # seconds on trunk (test/durations.yml, tasks/parallel_runs.rb): before
+      # the integration tests, since a fault that both show shows here in a
+      # minute. The gate runs them on x86_64 Linux too, without what the
+      # steps above install, and a test that needs it skips there.
+      - name: Run the unit tests (${{ matrix.platform }})
+        if: steps.plan.outputs[format('unit-{0}', matrix.platform)] == 'true'
+        timeout-minutes: 15
+        run: bundle exec ruby tasks/parallel_runs.rb unit "$PLATFORM" -- --verbose
+
+      - if: steps.plan.outputs[format('unit-{0}', matrix.platform)] == 'true'
+        name: Record that the unit tests passed (${{ matrix.platform }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('unit-{0}-marker', matrix.platform)] }}
+
+      # The integration tests, with this platform's runtime, so
       # test/integration/built_app_test.rb builds and runs a real app rather
       # than skipping (FLEDGE_REQUIRE_RUNTIME turns a skip into a failure),
       # in one process per CPU, balanced by each file's seconds on trunk
@@ -855,8 +871,8 @@ jobs:
       # requirement 14); the script says in the step's output which it
       # chose. The setting is in the script, since a step's env would set
       # TMPDIR to nothing on Windows.
-      - name: Run the tests (${{ matrix.platform }})
-        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
+      - name: Run the integration tests (${{ matrix.platform }})
+        if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true'
         timeout-minutes: 45
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
@@ -868,7 +884,7 @@ jobs:
             export TMPDIR="$memory"
             trap 'rm -rf "$memory"' EXIT
           fi
-          bundle exec ruby tasks/parallel_runs.rb tests "$PLATFORM" -- --verbose
+          bundle exec ruby tasks/parallel_runs.rb integration "$PLATFORM" -- --verbose
 
       # The parity check: the probe app, built from this runtime, against
       # the Ruby the runtime came from running the same main.rb, then the
@@ -876,7 +892,7 @@ jobs:
       # The report lands in the job summary; an unjustified difference
       # fails the leg.
       - name: Check parity with ruby main.rb and bundle exec (${{ matrix.platform }})
-        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || (matrix.system != 'Windows' && steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
+        if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || (matrix.system != 'Windows' && steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
         timeout-minutes: 10
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
@@ -889,18 +905,18 @@ jobs:
       # notices/ differs. Its reference is Outfit's opt-in ruby, which that
       # runtime came from. An unjustified difference fails the leg.
       - name: Check parity with ruby main.rb and bundle exec on the opt-in runtime (${{ matrix.platform }})
-        if: steps.compare.outputs.differs == 'true' && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
+        if: steps.compare.outputs.differs == 'true' && (steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
         timeout-minutes: 10
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: bundle exec rake "parity[$PLATFORM,optin]"
 
-      - if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
-        name: Record that the tests passed (${{ matrix.platform }})
+      - if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true'
+        name: Record that the integration tests passed (${{ matrix.platform }})
         uses: ./.github/actions/passed
         with:
-          marker: ${{ steps.plan.outputs[format('tests-{0}-marker', matrix.platform)] }}
+          marker: ${{ steps.plan.outputs[format('integration-{0}-marker', matrix.platform)] }}
 
       # Fledge built as an app on this platform's default runtime
       # (tasks/fledge_app.rb), and that app's fledge building hello with no
@@ -950,11 +966,12 @@ jobs:
       # runs too), inside this leg, since a job whose container is Alpine
       # would take a runner of its own (tasks/ci_plan.rb).
       - name: Run the tests, check parity, and run ruby/spec in Alpine (${{ matrix.musl }})
-        if: matrix.musl && (steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
+        if: matrix.musl && (steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
         timeout-minutes: 60
         env:
           MUSL: ${{ matrix.musl }}
-          TESTS: ${{ steps.plan.outputs[format('tests-{0}', matrix.musl)] }}
+          UNIT: ${{ steps.plan.outputs[format('unit-{0}', matrix.musl)] }}
+          INTEGRATION: ${{ steps.plan.outputs[format('integration-{0}', matrix.musl)] }}
           RUBY_SPEC: ${{ steps.plan.outputs.ruby-spec }}
           OPT_IN: ${{ steps.compare-musl.outputs.differs }}
           RUBY_SPEC_DIR: ${{ runner.temp }}/ruby-spec/${{ matrix.musl }}
@@ -971,11 +988,17 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-      - if: matrix.musl && steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true'
-        name: Record that the tests passed (${{ matrix.musl }})
+      - if: matrix.musl && steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true'
+        name: Record that the unit tests passed (${{ matrix.musl }})
         uses: ./.github/actions/passed
         with:
-          marker: ${{ steps.plan.outputs[format('tests-{0}-marker', matrix.musl)] }}
+          marker: ${{ steps.plan.outputs[format('unit-{0}-marker', matrix.musl)] }}
+
+      - if: matrix.musl && steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true'
+        name: Record that the integration tests passed (${{ matrix.musl }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('integration-{0}-marker', matrix.musl)] }}
 
       # What every other leg's rcodesign sealed: codesign must accept each
       # app, and open must start it. A release of rcodesign that seals

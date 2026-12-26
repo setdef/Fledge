@@ -288,7 +288,7 @@ class RuntimeProofTest < Minitest::Test
 
     assert_equal %w[bash .github/scripts/run-alpine-checks.sh x86_64-linux-musl], command.first(3)
     assert_equal File.join(ROOT, "tmp", "runtime"), command.last
-    assert_equal "true", env.fetch("TESTS")
+    assert_equal %w[true true], env.values_at("UNIT", "INTEGRATION")
   end
 
   # The container runs the parity check on the opt-in runtime when ci.yml's

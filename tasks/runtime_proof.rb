@@ -212,7 +212,7 @@ class RuntimeProof
   # when its files differ, run in the Alpine image, as ci.yml's step runs
   # them.
   private def alpine(runtimes)
-    env = { "TESTS" => "true", "OPT_IN" => opt_in_differs?(runtimes).to_s }
+    env = { "UNIT" => "true", "INTEGRATION" => "true", "OPT_IN" => opt_in_differs?(runtimes).to_s }
     step("the tests and the parity check in Alpine", env, "bash", ".github/scripts/run-alpine-checks.sh", platform.name, runtimes)
   end
 

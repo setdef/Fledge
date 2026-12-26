@@ -133,9 +133,9 @@ class RunAlpineChecksScriptTest < Minitest::Test
 
   def test_it_passes_the_variables_of_the_checks_by_name
     docker
-    run_script("TESTS" => "true", "OPT_IN" => "true", "RUBY_SPEC" => "false")
+    run_script("UNIT" => "true", "OPT_IN" => "true", "RUBY_SPEC" => "false")
 
-    assert_equal %w[XDG_CACHE_HOME=/cache TESTS RUBY_SPEC OPT_IN BUNDLE_FROZEN], values_of("-e").first(5)
+    assert_equal %w[XDG_CACHE_HOME=/cache UNIT INTEGRATION RUBY_SPEC OPT_IN BUNDLE_FROZEN], values_of("-e").first(6)
   end
 
   # ruby/spec's reports and Fledge's app go to folders the step gives, and
@@ -161,7 +161,7 @@ class RunAlpineChecksScriptTest < Minitest::Test
     run_script("FLEDGE_APP_DIR" => "")
 
     assert_equal 3, values_of("-v").size
-    assert_equal %w[XDG_CACHE_HOME=/cache TESTS RUBY_SPEC OPT_IN BUNDLE_FROZEN], values_of("-e").first(5)
+    assert_equal %w[XDG_CACHE_HOME=/cache UNIT INTEGRATION RUBY_SPEC OPT_IN BUNDLE_FROZEN], values_of("-e").first(6)
   end
 
   def test_a_computer_with_neither_docker_nor_podman_fails_saying_so

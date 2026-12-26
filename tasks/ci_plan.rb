@@ -106,8 +106,10 @@ class CIPlan
       runtime-arm64-darwin
       runtime-ios
       runtime-aarch64-linux
-      tests-x86_64-linux
-      tests-x86_64-linux-musl
+      unit-x86_64-linux
+      integration-x86_64-linux
+      unit-x86_64-linux-musl
+      integration-x86_64-linux-musl
       android-tests
       audit-linux-x64
       deb-install-x86_64-linux
@@ -115,10 +117,10 @@ class CIPlan
       cross-gems-x86_64-linux
       cross-gems-x86_64-linux-musl
     ],
-    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux tests-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux cross-gems-aarch64-linux cross-gems-aarch64-linux-musl],
-    "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin seal],
-    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt setup-program cross-gems-x64-mingw-ucrt],
-    "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt cross-gems-aarch64-mingw-ucrt],
+    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl unit-aarch64-linux integration-aarch64-linux unit-aarch64-linux-musl integration-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux cross-gems-aarch64-linux cross-gems-aarch64-linux-musl],
+    "macos" => %w[runtime-arm64-darwin runtime-ios unit-arm64-darwin integration-arm64-darwin ios-tests android-project-arm64-darwin seal],
+    "windows-x64" => %w[runtime-x64-mingw-ucrt unit-x64-mingw-ucrt integration-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt setup-program cross-gems-x64-mingw-ucrt],
+    "windows-arm64" => %w[runtime-aarch64-mingw-ucrt unit-aarch64-mingw-ucrt integration-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt cross-gems-aarch64-mingw-ucrt],
   }.freeze
 
   # The runtimes each leg's license checks check, which run when one of
@@ -130,7 +132,7 @@ class CIPlan
   }.freeze
 
   # The test suites that run only in a releasing run or one that moves Ruby.
-  RELEASING_ONLY = %w[tests-aarch64-linux tests-x86_64-linux-musl tests-aarch64-linux-musl tests-aarch64-mingw-ucrt].freeze
+  RELEASING_ONLY = %w[aarch64-linux x86_64-linux-musl aarch64-linux-musl aarch64-mingw-ucrt].flat_map { |platform| ["unit-#{platform}", "integration-#{platform}"] }.freeze
 
   # The check that a Mac accepts and opens what each system's rcodesign
   # seals. The macOS leg records its pass, and every other leg seals an app

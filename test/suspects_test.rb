@@ -45,16 +45,16 @@ class SuspectsTest < Minitest::Test
   def teardown = FileUtils.rm_rf(@dir)
 
   def test_a_check_that_passed_in_no_run_since_the_release_has_every_commit_since_that_touches_its_files
-    assert_equal ["change the runtime", "change the library"], subjects("tests-x86_64-linux")
+    assert_equal ["change the runtime", "change the library"], subjects("integration-x86_64-linux")
     assert_equal ["change the runtime"], subjects("runtime-ios")
   end
 
   # Another check turned the run of the first commit red.
   def test_a_check_that_passed_in_a_red_run_has_only_the_commits_since_that_runs
-    runs = [ran(1, @first, "failure", %w[tests-x86_64-linux])]
+    runs = [ran(1, @first, "failure", %w[integration-x86_64-linux])]
 
-    assert_equal ["change the runtime"], subjects("tests-x86_64-linux", runs)
-    assert_equal ["change the runtime", "change the library"], subjects("tests-aarch64-linux", runs)
+    assert_equal ["change the runtime"], subjects("integration-x86_64-linux", runs)
+    assert_equal ["change the runtime", "change the library"], subjects("integration-aarch64-linux", runs)
   end
 
   def test_the_newest_commit_a_check_passed_at_counts_whichever_run_ended_last
@@ -78,10 +78,10 @@ class SuspectsTest < Minitest::Test
   end
 
   def test_the_report_lists_checks_with_the_same_commits_once_and_those_with_none_too
-    text = Suspects::Report.new(suspects([ran(1, @third, "failure", %w[runtime-ios])]), checks: %w[runtime-ios tests-x86_64-linux ios-tests], base: @second).to_s
+    text = Suspects::Report.new(suspects([ran(1, @third, "failure", %w[runtime-ios])]), checks: %w[runtime-ios integration-x86_64-linux ios-tests], base: @second).to_s
 
     assert_includes text, "**`runtime-ios`:** none. The runtime the check was given, or the runner, can still be at fault."
-    assert_includes text, "**`tests-x86_64-linux`, `ios-tests`**\n\n- `#{short(@third)}` change the runtime\n- `#{short(@first)}` change the library\n\n"
+    assert_includes text, "**`integration-x86_64-linux`, `ios-tests`**\n\n- `#{short(@third)}` change the runtime\n- `#{short(@first)}` change the library\n\n"
     assert text.end_with?("every commit since the last green run**\n\n- `#{short(@third)}` change the runtime"), text
   end
 

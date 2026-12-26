@@ -53,6 +53,22 @@ class StepInputsTest < Minitest::Test
     refute_equal deb, inputs.digest("deb-install-x86_64-linux")
   end
 
+  # A repair of one test costs the next run that tier alone.
+  def test_a_changed_test_is_an_input_of_its_own_tier_alone
+    before = %w[unit-arm64-darwin integration-arm64-darwin ios-tests].to_h { |check| [check, inputs.digest(check)] }
+    changed = lambda do |path|
+      write(path, "changed\n")
+      sh("git", "add", "-A")
+      now = before.keys.to_h { |check| [check, inputs.digest(check)] }
+      before.reject { |check, digest| digest == now.fetch(check) }.keys.tap { before = now }
+    end
+
+    assert_equal %w[unit-arm64-darwin], changed.call("test/cli_test.rb")
+    assert_equal %w[integration-arm64-darwin ios-tests], changed.call("test/integration/exe_test.rb")
+    assert_equal before.keys, changed.call("test/support/gems.rb")
+    assert_equal before.keys, changed.call("lib/fledge/cli.rb")
+  end
+
   def test_a_runtimes_files_are_its_builds_inputs_less_what_ci_writes
     listed = inputs.listing("runtime-x86_64-linux").map { |line| line.split(" ", 2).last }.sort
 
@@ -92,7 +108,7 @@ class StepInputsTest < Minitest::Test
 
   def test_each_platform_has_a_digest_of_its_own
     refute_equal inputs.digest("runtime-x86_64-linux"), inputs.digest("runtime-aarch64-linux")
-    assert_match(/\A\h{24}\z/, inputs.digest("tests-x86_64-linux"))
+    assert_match(/\A\h{24}\z/, inputs.digest("integration-x86_64-linux"))
   end
 
   # A change to the commands of a check's own steps in ci.yml runs that
@@ -101,20 +117,20 @@ class StepInputsTest < Minitest::Test
   def test_the_digest_reads_the_check_s_own_steps_of_ci_yml
     write(StepInputs::WORKFLOW, workflow("bundle exec rake test", "make audit"))
     sh("git", "add", "-A")
-    before = inputs.digest("tests-x86_64-linux")
+    before = inputs.digest("integration-x86_64-linux")
     write(StepInputs::WORKFLOW, workflow("bundle exec rake test", "make audit again"))
     sh("git", "add", "-A")
 
-    assert_equal before, inputs.digest("tests-x86_64-linux")
+    assert_equal before, inputs.digest("integration-x86_64-linux")
     write(StepInputs::WORKFLOW, workflow("bundle exec rake test TESTOPTS=-v", "make audit again"))
     sh("git", "add", "-A")
 
-    refute_equal before, inputs.digest("tests-x86_64-linux")
+    refute_equal before, inputs.digest("integration-x86_64-linux")
   end
 
   private def workflow(tests, audit)
     steps = [
-      { "name" => "Run the tests", "if" => "steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'", "run" => tests },
+      { "name" => "Run the tests", "if" => "steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true'", "run" => tests },
       { "name" => "Audit", "if" => "steps.plan.outputs.audit-linux-x64 == 'true'", "run" => audit },
     ]
     YAML.dump({ "jobs" => { "check" => { "steps" => steps } } })

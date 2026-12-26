@@ -5,7 +5,7 @@ require "open3"
 require "tmpdir"
 require "yaml"
 
-# On Linux the legs' tests keep their temporary files in /dev/shm
+# On Linux the legs' integration tests keep their temporary files in /dev/shm
 # (issue 307, requirement 14), but only when it is mounted without noexec
 # and has room, which GitHub does not document for its runners, so
 # .github/scripts/shm-tmpdir.sh asks each time and the step leaves TMPDIR
@@ -16,7 +16,7 @@ class ShmTmpdirTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   SCRIPT = ".github/scripts/shm-tmpdir.sh"
   CI = YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true)
-  TESTS = CI.dig("jobs", "check", "steps").find { |step| step["name"].to_s.start_with?("Run the tests") }
+  TESTS = CI.dig("jobs", "check", "steps").find { |step| step["name"].to_s.start_with?("Run the integration tests") }
 
   MEMORY = "rw,nosuid,nodev,relatime,size=8165132k,inode64"
 

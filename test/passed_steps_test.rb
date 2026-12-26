@@ -39,7 +39,7 @@ class PassedStepsTest < Minitest::Test
   end
 
   def test_a_marker_names_the_check_and_its_digest
-    assert_equal "passed-tests-x86_64-linux-abc", PassedSteps.marker("tests-x86_64-linux", "abc")
+    assert_equal "passed-integration-x86_64-linux-abc", PassedSteps.marker("integration-x86_64-linux", "abc")
   end
 
   def test_only_another_run_for_trunk_of_this_repository_counts

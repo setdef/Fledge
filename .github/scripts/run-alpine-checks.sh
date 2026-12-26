@@ -15,7 +15,7 @@
 # directory is mounted at its own path too. So is each object folder that
 # the repository borrows from (objects/info/alternates, as in a clone made
 # with --shared), read-only, since git in the container reads those paths
-# as written. The script passes TESTS, RUBY_SPEC, OPT_IN, and BUNDLE_FROZEN
+# as written. The script passes UNIT, INTEGRATION, RUBY_SPEC, OPT_IN, and BUNDLE_FROZEN
 # to alpine-checks.sh as they are. It mounts the folders the container
 # writes reports to when the step gives them: RUBY_SPEC_DIR at /ruby-spec,
 # with RUBY_SPEC_OUT=/ruby-spec in the container, and FLEDGE_APP_DIR at
@@ -70,7 +70,7 @@ container_runner() {
 
 downloads=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
 mounts=(-v "$root:/fledge" -v "$downloads:/cache/fledge/downloads" -v "$runtimes:/runtimes")
-variables=(-e XDG_CACHE_HOME=/cache -e TESTS -e RUBY_SPEC -e OPT_IN -e BUNDLE_FROZEN)
+variables=(-e XDG_CACHE_HOME=/cache -e UNIT -e INTEGRATION -e RUBY_SPEC -e OPT_IN -e BUNDLE_FROZEN)
 mkdir -p "$downloads"
 # What git in the container reads outside the checkout.
 while IFS= read -r mount; do

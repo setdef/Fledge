@@ -12,9 +12,10 @@ require_relative "test_tiers"
 # printed whole when it ends, so that one process's lines never land among
 # another's. It fails when any process failed, naming each.
 #
-#   ruby tasks/parallel_runs.rb tests PLATFORM [-- MINITEST_OPTIONS]
+#   ruby tasks/parallel_runs.rb unit PLATFORM [-- MINITEST_OPTIONS]
+#   ruby tasks/parallel_runs.rb integration PLATFORM [-- MINITEST_OPTIONS]
 #
-# runs every test file, in as many processes as the computer has CPUs, each
+# runs every test file of the tier (tasks/test_tiers.rb), in as many processes as the computer has CPUs, each
 # given files whose durations on PLATFORM (test/durations.yml) add up near
 # the others', a file that alone takes more than a process's share split
 # into its tests, then the files of ALONE one at a time, after the rest.
@@ -291,10 +292,10 @@ if $PROGRAM_NAME == __FILE__
   command, *rest = ARGV
   runs = ParallelRuns.new
   case command
-  when "tests"
+  when "unit", "integration"
     platform = rest.shift
     rest.shift if rest.first == "--"
-    files = TestTiers.files(:all, Dir.pwd)
+    files = TestTiers.files(command.to_sym, Dir.pwd)
     alone = ParallelRuns::ALONE & files
     jobs = ParallelRuns.test_jobs(files - alone, ParallelRuns.durations(platform), runs.processes, rest)
     passed = Dir.mktmpdir("built-apps") do |builds|
@@ -315,6 +316,6 @@ if $PROGRAM_NAME == __FILE__
     end
     exit(runs.passed?(runs.run(jobs)) ? 0 : 1)
   else
-    abort "usage: ruby tasks/parallel_runs.rb tests PLATFORM [-- OPTIONS] | builds OUT [--only \"APP ...\"] APP..."
+    abort "usage: ruby tasks/parallel_runs.rb unit|integration PLATFORM [-- OPTIONS] | builds OUT [--only \"APP ...\"] APP..."
   end
 end

@@ -145,18 +145,18 @@ class CIPlanTest < Minitest::Test
   end
 
   def test_a_check_that_passed_on_the_same_files_is_reused_from_that_run
-    checks = plan(passed: { "passed-tests-x86_64-linux-d-tests-x86_64-linux" => "41" }, leg: "linux-x64").checks
+    checks = plan(passed: { "passed-integration-x86_64-linux-d-integration-x86_64-linux" => "41" }, leg: "linux-x64").checks
 
-    assert_equal({ run: false, from: "41", marker: "passed-tests-x86_64-linux-d-tests-x86_64-linux" }, checks.fetch("tests-x86_64-linux"))
+    assert_equal({ run: false, from: "41", marker: "passed-integration-x86_64-linux-d-integration-x86_64-linux" }, checks.fetch("integration-x86_64-linux"))
     assert_equal({ run: true, from: nil, marker: "passed-runtime-android-d-runtime-android" }, checks.fetch("runtime-android"))
   end
 
   def test_the_aarch64_suites_run_only_in_a_releasing_run_or_one_that_moves_ruby
-    refute plan(leg: "linux-arm64").checks.dig("tests-aarch64-linux", :run)
+    refute plan(leg: "linux-arm64").checks.dig("integration-aarch64-linux", :run)
     write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- Another.\n"))
     commit("entry")
 
-    assert plan(leg: "linux-arm64").checks.dig("tests-aarch64-linux", :run)
+    assert plan(leg: "linux-arm64").checks.dig("integration-aarch64-linux", :run)
   end
 
   # A move of the Ruby Fledge releases with runs every platform's suite,
@@ -232,7 +232,7 @@ class CIPlanTest < Minitest::Test
 
   def test_a_leg_with_a_check_to_do_works
     passed = every_check_passed
-    passed.delete("passed-tests-arm64-darwin-d-tests-arm64-darwin")
+    passed.delete("passed-integration-arm64-darwin-d-integration-arm64-darwin")
 
     refute_includes CIPlan.idle(CIPlan.every_leg(**context(passed:))), "macos"
   end
@@ -347,7 +347,7 @@ class CIPlanTest < Minitest::Test
   def test_a_releasing_run_builds_the_fledge_app_on_the_legs_that_work
     add_entry("Another.")
     passed = every_check_passed
-    passed.delete("passed-tests-arm64-darwin-d-tests-arm64-darwin")
+    passed.delete("passed-integration-arm64-darwin-d-integration-arm64-darwin")
     answers = CIPlan.every_leg(**context(passed:))
 
     assert_equal %w[linux-x64 macos], answers.select { |_, outputs| outputs.fetch("fledge-app") }.keys
@@ -417,8 +417,8 @@ class CIPlanTest < Minitest::Test
     assert plan(released:).releasing?
     refute plan(released:).breaking?
     refute plan.releasing?
-    assert plan(leg: "linux-arm64", released:).checks.dig("tests-aarch64-linux", :run)
-    refute plan(leg: "linux-arm64", released:, passed: every_check_passed).checks.dig("tests-aarch64-linux", :run)
+    assert plan(leg: "linux-arm64", released:).checks.dig("integration-aarch64-linux", :run)
+    refute plan(leg: "linux-arm64", released:, passed: every_check_passed).checks.dig("integration-aarch64-linux", :run)
   end
 
   # Once a run that lists the breaking entry is green, only the phone
@@ -453,9 +453,9 @@ class CIPlanTest < Minitest::Test
   # A check that two legs have a part in is named once.
   def test_the_checks_due_are_those_a_leg_does
     passed = every_check_passed
-    %w[seal runtime-aarch64-linux tests-arm64-darwin].each { |check| passed.delete("passed-#{check}-d-#{check}") }
+    %w[seal runtime-aarch64-linux integration-arm64-darwin].each { |check| passed.delete("passed-#{check}-d-#{check}") }
 
-    assert_equal %w[audit-linux-arm64 audit-linux-x64 runtime-aarch64-linux seal tests-arm64-darwin], CIPlan.due(CIPlan.every_leg(**context(passed:))).sort
+    assert_equal %w[audit-linux-arm64 audit-linux-x64 integration-arm64-darwin runtime-aarch64-linux seal], CIPlan.due(CIPlan.every_leg(**context(passed:))).sort
   end
 
   def test_an_unknown_leg_is_refused

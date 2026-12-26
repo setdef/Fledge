@@ -32,11 +32,11 @@ class StepInputs
     ".github/scripts/fetch_pin.rb",
   ].freeze
 
-  # What a platform's tests read: Fledge, its tests, its tasks, which the
-  # tests check too, the runtime's inputs, which integration tests build,
-  # the scripts tests run, and the bundle and tools they run with. The
-  # workflows and the examples are left out, which only unit tests read,
-  # and the gate runs those on every push.
+  # What the tests of either tier read: Fledge, the tests, its tasks, which
+  # the tests check too, the runtime's inputs, which integration tests
+  # build, the scripts tests run, and the bundle and tools they run with.
+  # The workflows and the examples are left out, which only unit tests
+  # read, and the gate runs those on every push.
   TESTS = %w[
     lib/**/*
     docs/reference/fledge.usage.kdl
@@ -53,6 +53,14 @@ class StepInputs
     mise.toml
     mise.android.toml
   ].freeze
+
+  # What the unit tests read, and what the integration tests do
+  # (TestTiers): neither tier loads a test file of the other, so a change to
+  # a test runs its own tier again, on each platform, and not both. A unit
+  # test that lists every test file has the same answer on each system, and
+  # the gate runs it on every push.
+  UNIT = [*TESTS, "!test/integration/**/*"].freeze
+  INTEGRATION = [*TESTS, "!test/*_test.rb"].freeze
 
   # What writes and builds an Android project on a desktop host: the
   # project's code, its templates, the command, the app it writes, and the
@@ -210,12 +218,14 @@ class StepInputs
     *RUNTIME,
   ].freeze
 
-  # The globs of each kind of check, by the first word of its name.
+  # The globs of each kind of check, by the first word of its name. One that
+  # starts with "!" takes the files it matches back out.
   KINDS = {
     "runtime" => RUNTIME,
-    "tests" => TESTS,
-    "ios-tests" => TESTS,
-    "android-tests" => TESTS,
+    "unit" => UNIT,
+    "integration" => INTEGRATION,
+    "ios-tests" => INTEGRATION,
+    "android-tests" => INTEGRATION,
     "android-project" => ANDROID_PROJECT,
     "audit" => AUDIT,
     "deb-install" => DEB_INSTALL,
@@ -235,7 +245,8 @@ class StepInputs
   # when that step changes.
   STEPS = {
     "runtime" => "runtime-",
-    "tests" => "tests-",
+    "unit" => "unit-",
+    "integration" => "integration-",
     "ios-tests" => "ios-tests",
     "android-tests" => "android-tests",
     "android-project" => "android-project-",
@@ -317,5 +328,7 @@ class StepInputs
     Digest::SHA256.hexdigest([check, *listing(check), *steps(check), *locks(check)].join("\n"))[0, 24]
   end
 
-  private def globs(kind) = KINDS.fetch(kind).map { |glob| ":(glob)#{glob}" }
+  private def globs(kind)
+    KINDS.fetch(kind).map { |glob| glob.start_with?("!") ? ":(glob,exclude)#{glob.delete_prefix('!')}" : ":(glob)#{glob}" }
+  end
 end

@@ -616,7 +616,7 @@ class BuiltAppTest < Minitest::Test
       from = File.join(dir, "players", "Player-#{@platform}")
       place = File.join(dir, "My Games", "Ünïcödé 日本")
       out, err, status = fledge("build", "--from", from, "-o", place, game)
-      assert_equal [true, ""], [status.success?, but_unchecked(err)]
+      assert_equal [true, ""], [status.success?, of_the_build(err)]
       assert_equal "#{File.join(place, "Game-#{@platform}#{@platform.archive_extension}")}\n", out
 
       out, err, status = run_app({ "HOME" => dir }, File.join(place, "Game-#{@platform}", @platform.executable("Game")))
@@ -2282,9 +2282,12 @@ class BuiltAppTest < Minitest::Test
   # has C.UTF-8 built in.
   def utf8_locale = (@platform.os == "darwin") ? "en_US.UTF-8" : "C.UTF-8"
 
-  # What fledge build wrote on standard error but the line saying that
-  # the runtime it took, this checkout's own, is unchecked.
-  def but_unchecked(err)
-    err.lines.grep_v(/ is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set$/).join
+  # What fledge build wrote on standard error about its own build. Left
+  # out: the line saying that the runtime it took, this checkout's own,
+  # is unchecked, and a line saying that it waits for another process,
+  # since the builds of a run share CACHE, where one that joins a runtime
+  # holds it against the rest.
+  def of_the_build(err)
+    err.lines.grep_v(/ is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set$/).grep_v(/\Awaiting for another /).join
   end
 end

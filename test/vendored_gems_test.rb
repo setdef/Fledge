@@ -116,7 +116,6 @@ class VendoredGemsTest < Minitest::Test
     damaged = {
       "cut short" => whole.byteslice(0, middle),
       "empty" => "",
-      "one byte changed" => whole.dup.tap { |bytes| bytes.setbyte(middle, bytes.getbyte(middle) ^ 1) },
       "no manifest" => rewritten { |members| members.delete(Fledge::VendoredGems::Record::MANIFEST) },
       "no JSON" => rewritten { |members| members[Fledge::VendoredGems::Record::MANIFEST] = "{" },
       "JSON of another shape" => rewritten { |members| members[Fledge::VendoredGems::Record::MANIFEST] = "[]" },

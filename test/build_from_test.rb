@@ -272,6 +272,28 @@ class BuildFromTest < Minitest::Test
     end
   end
 
+  # The old app's compiled files may need the macOS that the old app needs,
+  # so the new one needs it too, or a newer one.
+  def test_an_app_that_needs_a_newer_macos_is_built_from_only_by_one_that_needs_as_new
+    mac = "arm64-darwin-25"
+    from = built_player("macos { minimum-version \"27.0\" }\n", host: mac)
+    game
+
+    _, err, status = build("--from", from, "game", host: mac)
+
+    refusal = "fledge build: --from #{from} needs macOS 27.0, as its compiled files may, and #{File.join(@dir, 'game', 'fledge.kdl')} has an app " \
+      "that runs on an older one: write macos { minimum-version \"27.0\" } there, or build this project with fledge build.\n"
+    assert_equal [1, refusal], [status, err]
+
+    %w[27.0 28.0].each do |version|
+      game("macos { minimum-version \"#{version}\" }\n")
+      _, err, status = build("--from", from, "game", host: mac)
+
+      assert_equal [0, ""], [status, err]
+      assert_includes File.readlines(File.join(@dir, "dist/Game-arm64-darwin/fledge.cfg"), chomp: true), "macos_minimum = #{version}"
+    end
+  end
+
   # program nodes, system-libraries, visual-c-runtime, libraries, opt-in-components,
   # ios, and android change the runtime or the gems.
   def test_fledge_kdl_nodes_that_change_the_runtime_or_gems_fail

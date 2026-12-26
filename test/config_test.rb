@@ -118,7 +118,7 @@ class ConfigTest < Minitest::Test
       copyright "© 2026 Example, Inc."
     KDL
     assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10", build: nil,
-      icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, windows: nil,
+      icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
       file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil), config
     assert_equal "console", load("kind console\n").kind
     assert_equal "0.1.0.pre.2", load(%(version "0.1.0.pre.2"\n)).version
@@ -247,7 +247,7 @@ class ConfigTest < Minitest::Test
   # code holds are gone, and fail like any other node Fledge does not
   # know.
   def test_refuses_what_it_cannot_use
-    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license, links, license-file, installers, packages, program, ios, android, linux, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
+    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license, links, license-file, installers, packages, program, ios, android, linux, macos, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
       "name [\n" => /\Afledge\.kdl: this is not KDL 2: Failed to parse KDL document\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
@@ -288,7 +288,8 @@ class ConfigTest < Minitest::Test
       "build \"42\"\nbuild \"43\"\n" => /\Afledge\.kdl: build is given twice, and takes one value\z/,
       "macos {\n    build \"1.2.417\"\n}\n" => /\Afledge\.kdl: macos was replaced by build, .* Write build "1\.2\.417" at the top level of the file, and delete the macos node\z/,
       "macos {\n    build 42\n}\n" => /\Afledge\.kdl: macos was replaced by build, .* Write build "417" at the top level/,
-      "macos {\n}\n" => /\Afledge\.kdl: macos was replaced by build, .* Delete the macos node\. To set the app's build number, write build "417" at the top level of the file\z/,
+      "macos {\n    build \"3\"\n    minimum-version \"27.0\"\n}\n" =>
+        /\Afledge\.kdl: macos was replaced by build, .* Write build "3" at the top level of the file, and delete build from the macos node\z/,
       "homepage example.com\n" => %r{\Afledge\.kdl: homepage must be an http or https URL with no spaces, such as "https://example\.com/cool-app", not "example\.com"\z},
       "homepage \"https://example.com/a b\"\n" => /: homepage must be an http or https URL/,
       "kind windowed\ninstallers 3\n" => /\Afledge\.kdl: installers takes strings, such as installers dmg nsis appimage deb, not 3\z/,
@@ -364,7 +365,7 @@ class ConfigTest < Minitest::Test
     config = load(%(version "2.0"\npublisher Me\nprogram "w.rb" name=W kind=windowed identifier="com.example.W" icon=art\n))
 
     assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", build: nil, icon: "art",
-      publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, windows: nil,
+      publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
       file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil), config.for_program(config.programs.to_a.first)
   end
 
@@ -720,5 +721,31 @@ class ConfigTest < Minitest::Test
       File.write(File.join(dir, "fledge.kdl"), "name New\n")
       assert_equal message, assert_raises(Fledge::Error) { Fledge::Config.load(dir) }.message
     end
+  end
+
+  # A Mac app may need a newer macOS than Fledge's runtime does, never an
+  # older one.
+  def test_reads_the_oldest_macos_a_mac_app_runs_on
+    ["26.0", "26.0.1", "27.2"].each do |version|
+      assert_equal version, load("macos { minimum-version \"#{version}\" }\n").macos&.minimum_version
+    end
+    assert_nil load("macos {}\n").macos&.minimum_version
+    assert_nil load(nil).macos
+  end
+
+  def test_refuses_a_minimum_macos_it_cannot_take
+    assert_refusals(
+      %(macos { minimum-version "25.7" }\n) =>
+        /fledge\.kdl: macos: minimum-version must be 26\.0, the oldest macOS Fledge's runtime runs on, or newer, not "25\.7"/,
+      %(macos { minimum-version "27" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version, such as "27\.0", not "27"/,
+      %(macos { minimum-version "27.0-beta" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version/,
+      %(macos { minimum-version "27.00" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version/,
+      %(macos { minimum-version "027.0" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version/,
+      %(macos { minimum-version "27.0.1.2" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version/,
+      %(macos { minimum-version " 27.0" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version/,
+      %(macos { minimum-version 27.0 }\n) => /fledge\.kdl: macos: minimum-version takes a string, such as minimum-version "27\.0", not 27\.0/,
+      %(macos "27.0"\n) => /fledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ minimum-version "27\.0" \}/,
+      %(macos { entitlement "x" }\n) => /fledge\.kdl: macos: entitlement is not a node macos takes; it takes minimum-version/,
+    )
   end
 end

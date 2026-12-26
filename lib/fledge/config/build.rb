@@ -17,8 +17,8 @@ module Fledge
     #
     # The value is one to three whole numbers between periods, quoted, as
     # Apple's Information Property List reference gives +CFBundleVersion+.
-    # The +macos+ node that held it before is refused, with the line to
-    # write instead.
+    # A +build+ node in the +macos+ node, which held it before, is refused,
+    # with the line to write instead.
     #
     # Use it through Fledge::Config#build.
     #
@@ -45,7 +45,7 @@ module Fledge
       # A build number: one to three whole numbers between periods.
       PATTERN = /\A[0-9]+(?:\.[0-9]+){0,2}\z/
 
-      # The node that held the build number before, which Fledge refuses.
+      # The node that held the build number before.
       REPLACED = "macos"
 
       # The build number of +nodes+, the file's own, or +nil+ when it has
@@ -61,21 +61,24 @@ module Fledge
         node.refuse("must be one to three whole numbers between periods, such as \"417\" or \"1.2.417\", not #{value.inspect}")
       end
 
-      # Refuses a +macos+ node of +nodes+, whatever it holds, with the
-      # line to write instead.
+      # Refuses a +macos+ node of +nodes+ that holds the build number, with
+      # the line to write instead.
       def self.refuse_replaced(nodes) # :nodoc:
         nodes.every(REPLACED).each do |node|
-          kept = node.children.every(NODE).first&.values&.first
+          held = node.children.every(NODE)
+          next if held.empty?
+
+          kept = held.first&.values&.first
           line = kept.is_a?(String) ? "build #{kept.inspect}" : EXAMPLE
           node.refuse("was replaced by #{NODE}, a node at the top level of the file that every system with a build number reads. " \
-            "#{instead(node, line)}")
+            "Write #{line} at the top level of the file, and delete #{stale(node, held)}")
         end
       end
 
-      private_class_method def self.instead(node, line) # :nodoc:
-        return "Write #{line} at the top level of the file, and delete the #{REPLACED} node" if node.children.every(NODE).any?
-
-        "Delete the #{REPLACED} node. To set the app's build number, write #{line} at the top level of the file"
+      # What of a +macos+ +node+ to delete: the whole node, when it holds
+      # nothing but +held+, its build nodes.
+      private_class_method def self.stale(node, held) # :nodoc:
+        (node.children.list.size == held.size) ? "the #{REPLACED} node" : "#{NODE} from the #{REPLACED} node"
       end
     end
   end

@@ -210,6 +210,39 @@ class VendorCommandTest < Minitest::Test
     assert_includes err, "libffi.dylib"
   end
 
+  NEEDS_27 = "macos {\n    minimum-version \"27.0\"\n}\n"
+
+  # The files of an app that needs a newer macOS than the runtime may need
+  # that one, and fledge vendor and the build take them as compiled for it.
+  def test_an_app_that_needs_a_newer_macos_takes_gems_compiled_for_it
+    greet = source("greet")
+    root = app(greet)
+    File.write(File.join(root, "fledge.kdl"), NEEDS_27, mode: "a")
+    Vendored.keep_for_mac(root, @runtimes, [greet], content: Binaries.macho(minos: "27.0"), macos: "27.0")
+
+    _, err, status = vendor(root)
+    assert_equal 0, status, err
+
+    %w[arm64-darwin-25 x86_64-linux x64-mingw-ucrt].each do |computer|
+      _, err, status = build("--target", "arm64-darwin", root, host: computer)
+
+      assert_equal 0, status, "#{computer}: #{err}"
+      assert_includes File.readlines(File.join(@dir, "dist/MyApp-arm64-darwin/fledge.cfg"), chomp: true), "macos_minimum = 27.0", computer
+    end
+  end
+
+  def test_a_gem_that_needs_a_newer_macos_than_the_app_is_refused_with_the_line_to_write
+    greet = source("greet")
+    root = app(greet)
+    Vendored.keep_for_mac(root, @runtimes, [greet], content: Binaries.macho(minos: "27.0"))
+
+    _, err, status = build("--target", "arm64-darwin", root)
+
+    assert_equal 1, status
+    assert_includes err, "greet 1.0.0's lib/greet/greet.bundle needs macOS 27.0, and the app for arm64-darwin runs on macOS 26.0 and later. " \
+      "To have the app need macOS 27.0, write macos { minimum-version \"27.0\" } in fledge.kdl."
+  end
+
   def phone_build(root, host) = run_command(Fledge::CLI::Build, Fledge::CLI::Build::Options.new(out: "dist", path: root), host:, phone: IOS)
 
   def keep_for_phone(root, *gems)

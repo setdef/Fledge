@@ -162,7 +162,7 @@ Revisit when `ferro-kdl` is on RubyGems.org with precompiled gems for the Ruby i
 
 ### Which options are in a system's node
 
-An option is in a system's node (`linux`, `windows`, `ios`, `android`) only when it describes something that only that system has, such as a `.deb`'s changelog or an MSIX package's publisher. Every other option is at the top level, and holds for every system it applies to, so that a developer says one thing once and finds each option in one place. `build` is at the top level, since every system that numbers its builds reads it (see [How each system reads the build](../../reference/fledge-kdl.md#how-each-system-reads-the-build)).
+An option is in a system's node (`linux`, `macos`, `windows`, `ios`, `android`) only when it describes something that only that system has, such as a `.deb`'s changelog or an MSIX package's publisher. Every other option is at the top level, and holds for every system it applies to, so that a developer says one thing once and finds each option in one place. `build` is at the top level, since every system that numbers its builds reads it (see [How each system reads the build](../../reference/fledge-kdl.md#how-each-system-reads-the-build)).
 
 These options stay in a system's node, each judged by that rule:
 
@@ -170,6 +170,7 @@ These options stay in a system's node, each judged by that rule:
 | - | - |
 | `linux`: `system-libraries`, `system-typelibs` | Only a Linux app may rely on libraries that a distribution provides. The other systems have a fixed set, which Fledge knows. |
 | `linux`: `deb-depends`, `deb-changelog` | They describe a `.deb`. |
+| `macos`: `minimum-version` | Only Fledge's Mac apps would read it. |
 | `windows`: `visual-c-runtime central` | Only Windows has Microsoft's Visual C++ runtime. |
 | `windows`: `msix` | It describes an MSIX package. |
 | `ios` and `android`: `host` | Each is a folder of files for one tool's project, Xcode's or Gradle's. No folder serves both. |

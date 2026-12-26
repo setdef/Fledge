@@ -761,4 +761,31 @@ class AssemblyTest < Minitest::Test
       assert_equal "Hello-x86_64-linux", assembly.base_name
     end
   end
+
+  # Every program of a project shares its gems, so the line is the whole
+  # app's, before the programs' sections.
+  def test_every_program_of_an_app_needs_the_same_macos
+    Dir.mktmpdir do |dir|
+      config = Fledge::Assembly.launch_config(Fledge::App.at(Programs.write(dir)), macos_minimum: "27.0")
+
+      assert_equal ["macos_minimum = 27.0\n"], config.lines.grep(/^macos_minimum/)
+      assert_operator config.index("macos_minimum"), :<, config.index("[")
+    end
+  end
+
+  # The launcher compares this with the Mac it starts on.
+  def test_fledge_cfg_says_the_macos_an_app_needs_when_it_is_newer_than_the_runtimes
+    unix!
+    Dir.mktmpdir do |dir|
+      platform = Fledge::Platform.find("arm64-darwin")
+      app = FakeApp.write(dir)
+
+      configs = [platform, platform.needing_macos("27.0")].map do |needing|
+        assemble(dir, app, platform: needing)
+        File.read(File.join(dir, "dist/Hello-arm64-darwin/fledge.cfg"))
+      end
+
+      assert_equal ["", "macos_minimum = 27.0\n"], configs.map { |config| config[/^macos_minimum.*\n/].to_s }
+    end
+  end
 end

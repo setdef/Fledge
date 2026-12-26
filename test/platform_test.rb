@@ -163,4 +163,17 @@ class PlatformTest < Minitest::Test
   def test_each_platform_names_its_processor
     assert_equal %w[aarch64 x86_64 aarch64 x86_64 aarch64 x86_64 aarch64], Fledge::Platform.names.map { |name| Fledge::Platform.find(name).cpu }
   end
+
+  def test_an_app_may_need_a_newer_macos_than_the_runtimes
+    mac = Fledge::Platform.find("arm64-darwin")
+    needing = mac.needing_macos("27.2")
+
+    assert_equal ["27.2", "27.2", "arm64-darwin"], [needing.macos_minimum, needing.macos_required, needing.to_s]
+    [mac.needing_macos(nil), mac.needing_macos(Fledge::Platform::MACOS_MINIMUM), mac.needing_macos("15.0")].each do |same|
+      assert_equal mac, same
+    end
+    linux = Fledge::Platform.find("x86_64-linux")
+    assert_equal linux, linux.needing_macos("27.0")
+    assert_equal %w[27.0 27.0.1 27.0], %w[27.0.0 27.0.1 27.0].map { |version| mac.needing_macos(version).macos_minimum }
+  end
 end

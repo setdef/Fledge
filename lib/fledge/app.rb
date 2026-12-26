@@ -315,6 +315,25 @@ module Fledge
       name
     end
 
+    # +platform+ for this app: a desktop's Fledge::Platform, raised to the
+    # macOS the project's <tt>macos</tt> node says the app needs
+    # (Platform#needing_macos).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   app.on(Fledge::Platform.find("arm64-darwin")).macos_minimum # => "26.0"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def on(platform)
+      platform.needing_macos(config.macos&.minimum_version)
+    end
+
     # The program installers and phones show: the windowed one, or else
     # the first.
     #

@@ -36,6 +36,8 @@ module Fledge
 
     def force_ruby_platform?: () -> bool
 
+    def macos_required: () -> nil
+
     def to_s: () -> String
   end
 end

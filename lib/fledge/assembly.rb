@@ -286,7 +286,8 @@ module Fledge
     def launch_config
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
-        built: "#{VERSION} for #{@platform}", main: @app.main.name, bundler: @bundler, glibc:, opt_in: @app.config.opt_in_components?)
+        built: "#{VERSION} for #{@platform}", main: @app.main.name, bundler: @bundler, glibc:, opt_in: @app.config.opt_in_components?,
+        macos_minimum: @platform.macos_required)
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>
@@ -362,13 +363,13 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil,
-      opt_in: false, main: nil
+      opt_in: false, main: nil, macos_minimum: nil
     )
       by = built ? "#{writer} #{built}" : writer
       notes = [("#{MAIN_PROGRAM}#{main}" if main), ("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (OPT_IN if opt_in)]
       needs = notes.compact.map { |note| "#{note}\n" }.join
       programs = app.programs
-      shared = library_config(system_libraries, system_typelibs, visual_c_runtime)
+      shared = system_config(system_libraries, system_typelibs, visual_c_runtime, macos_minimum)
       return "# Written by #{by}: what this app's program runs.\n#{needs}#{single_config(app, shared, bundler)}" if programs.size == 1
 
       lines = [*bundle_config(app, bundler), *shared]
@@ -393,11 +394,12 @@ module Fledge
     # Ruby starts: +system_libraries+ and +system_typelibs+ from the Linux
     # distribution, and the Visual C++ runtime's DLLs,
     # +visual_c_runtime+, in System32.
-    private_class_method def self.library_config(system_libraries, system_typelibs, visual_c_runtime) # :nodoc:
+    private_class_method def self.system_config(system_libraries, system_typelibs, visual_c_runtime, macos_minimum) # :nodoc:
       lines = [] # : Array[String]
       lines << "system_libraries = #{system_libraries.join(' ')}" unless system_libraries.empty?
       lines << "system_typelibs = #{system_typelibs.join(' ')}" unless system_typelibs.empty?
       lines << "visual_c_runtime = #{visual_c_runtime.join(' ')}" unless visual_c_runtime.empty?
+      lines << "macos_minimum = #{macos_minimum}" if macos_minimum
       lines
     end
 

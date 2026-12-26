@@ -49,6 +49,16 @@ class MacBundleTest < Minitest::Test
     refute info([]).key?("CFBundleDocumentTypes"), "an app that opens nothing declares nothing"
   end
 
+  # Launch Services tells a person with an older Mac that the app needs a
+  # newer macOS, from this key.
+  def test_the_bundle_of_an_app_that_needs_a_newer_macos_says_which
+    mac = Fledge::Platform.find("arm64-darwin").needing_macos("27.0")
+
+    bundle = Fledge::MacBundle.for(identity([]), platform: mac, folder: "dist")
+
+    assert_equal "27.0", bundle.info.fetch("LSMinimumSystemVersion")
+  end
+
   # installed.yml's check of a windowed app runs where there is no Ruby to
   # ask, so it names the macOS floor itself; it must be the one the
   # bundle writes, or a move of the floor turns that check red.

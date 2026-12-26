@@ -10,8 +10,15 @@ module Fledge
 
     attr_reader name: String
 
-    def self.new: (name: String) -> instance
-                | (String name) -> instance
+    # The macOS an app needs that is newer than MACOS_MINIMUM, or +nil+.
+    attr_reader macos_required: String?
+
+    def self.new: (name: String, ?macos_required: String?) -> instance
+                | (String name, ?String? macos_required) -> instance
+
+    def initialize: (name: String, ?macos_required: String?) -> void
+
+    def needing_macos: (String? version) -> Platform
 
     def self.names: () -> Array[String]
 

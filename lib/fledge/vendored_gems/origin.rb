@@ -3,6 +3,7 @@
 require "digest"
 require "json"
 require_relative "../gem_dependencies"
+require_relative "../platform"
 
 module Fledge
   class VendoredGems
@@ -23,7 +24,10 @@ module Fledge
     #           kept.
     # [dependencies] The source of each gem its build may require, by that
     #                gem's name and version.
-    class Origin < Data.define(:name, :version, :platform, :ruby, :archive, :source, :options, :dependencies) # :nodoc:
+    # [macos] The macOS it was compiled for that is newer than the
+    #         runtime's (Platform#macos_required), or +nil+. A file's
+    #         origin then says nothing of macOS.
+    class Origin < Data.define(:name, :version, :platform, :ruby, :archive, :source, :options, :dependencies, :macos) # :nodoc:
       # The Ruby of a platform's runtime: its version, and the SHA-256 of
       # the archive that holds it.
       Ruby = Data.define(:version, :archive)
@@ -34,14 +38,21 @@ module Fledge
         package = packages.fetch(gem)
         needed = GemDependencies.of(package.spec.dependencies.map(&:name), packages).except(gem)
         new(name: gem.name, version: gem.version, platform: platform.to_s, ruby: ruby.version, archive: ruby.archive, source: package.origin,
-          options: Digest::SHA256.hexdigest(JSON.generate(args)), dependencies: needed.to_h { |other, held| [other.to_s, held.origin] })
+          options: Digest::SHA256.hexdigest(JSON.generate(args)), dependencies: needed.to_h { |other, held| [other.to_s, held.origin] },
+          macos: platform.macos_required)
       end
 
       # The origin that +said+, what #to_h gives read back from JSON, holds.
       # Raises KeyError for one that lacks a part.
       def self.from(said)
         new(name: said.fetch("name"), version: said.fetch("version"), platform: said.fetch("platform"), ruby: said.fetch("ruby"),
-          archive: said.fetch("archive"), source: said.fetch("source"), options: said.fetch("options"), dependencies: said.fetch("dependencies"))
+          archive: said.fetch("archive"), source: said.fetch("source"), options: said.fetch("options"), dependencies: said.fetch("dependencies"),
+          macos: said["macos"])
+      end
+
+      # What a file says of it.
+      def to_h
+        super.compact
       end
 
       # What a person calls the gem.
@@ -56,6 +67,7 @@ module Fledge
         return "is for #{gem} on #{platform}, and not for #{wanted.gem} on #{wanted.platform}" unless subject == wanted.subject
         return "was compiled for Ruby #{ruby}, and the app's is Ruby #{wanted.ruby}" unless ruby == wanted.ruby
         return "was compiled for another build of Ruby #{ruby} than the app's" unless archive == wanted.archive
+        return "was compiled for macOS #{macos || Platform::MACOS_MINIMUM}, and the app needs macOS #{wanted.macos || Platform::MACOS_MINIMUM}" unless macos == wanted.macos
         return "was compiled from other files than #{gem} has now" unless source == wanted.source
         return "was compiled with other build options than Bundler's settings have for #{name} (build.#{name})" unless options == wanted.options
 

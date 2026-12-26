@@ -279,6 +279,12 @@ module Fledge
       true
     end
 
+    # A phone's app needs no macOS, as Platform#macos_required answers for
+    # an app on a desktop.
+    def macos_required
+      nil
+    end
+
     # The system's name.
     #
     # === Example

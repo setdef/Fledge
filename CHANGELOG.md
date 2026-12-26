@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A Mac app can need a newer macOS than Fledge's runtime does, for a gem or a library that uses what only that macOS has: write `macos { minimum-version "27.0" }` in `fledge.kdl`. Gems compile for that version, `fledge build` takes a compiled file that needs up to it, and on an older Mac macOS or the app says that it needs a newer one ([`macos`](docs/reference/fledge-kdl.md#macos)).
 - `fledge build --target` compiles gems for Linux, with glibc or musl on x86-64 or ARM64, on Windows too ([Compile for another platform](docs/how-to/native-gems.md#compile-for-another-platform)).
 
 ### Fixed

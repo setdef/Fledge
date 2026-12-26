@@ -393,6 +393,23 @@ document {
             }
         }
     }
+    node macos description="What a Mac app needs that only a Mac reads" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node minimum-version description="The oldest macOS the app runs on, when it is newer than Fledge's runtime's" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^(2[6-9]|[3-9][0-9])(\.(0|[1-9][0-9]?)){1,2}$"#
+                }
+            }
+        }
+    }
     node windows description="The package identity of an MSIX package, and how the app comes by the Visual C++ runtime" {
         max 1
         tag { pattern "(?!)"; }

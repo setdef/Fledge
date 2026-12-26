@@ -78,6 +78,33 @@ class VendoredGemsTest < Minitest::Test
     assert_equal [[], "#{PATH} was compiled from other files than greet 1.0.0 has now"], found(gem(files: { "ext/greet.c" => "int x;" }))
   end
 
+  # A gem compiles for the oldest macOS its app runs on, so a file compiled
+  # for another one is compiled again. A file for an app that needs no newer
+  # macOS than the runtime says nothing of macOS, as before apps could.
+  def test_a_file_compiled_for_another_macos_is_passed_over
+    keep(gem)
+
+    needing = MAC.needing_macos("27.0")
+
+    assert_equal [[], "#{PATH} was compiled for macOS 26.0, and the app needs macOS 27.0"], found(gem, platform: needing)
+    refute Fledge::VendoredGems::Record.read(file).origin.to_h.key?(:macos)
+  end
+
+  def test_a_file_compiled_for_the_macos_the_app_needs_says_so
+    needing = MAC.needing_macos("27.0")
+    store = Vendored.store(@root, needing, @dir)
+    packages = Vendored.package(gem)
+    store.records(packages, build_args: { "greet" => [] })
+    store.keep(packages.keys.fetch(0), entries: {}, hidden: Fledge::HiddenFolders.new([@root]))
+
+    assert_equal "27.0", JSON.parse(manifest).dig("origin", "macos")
+  end
+
+  private def manifest
+    bytes = Zlib.gunzip(File.binread(file))
+    Gem::Package::TarReader.new(StringIO.new(bytes)).find { |entry| entry.full_name == Fledge::VendoredGems::Record::MANIFEST }.read
+  end
+
   # An option can hold the developer's folders, which no file may tell of.
   def test_a_file_with_other_build_options_is_passed_over_and_none_holds_them
     keep(gem, args: ["--with-sdl-dir=/Users/you/sdl"])

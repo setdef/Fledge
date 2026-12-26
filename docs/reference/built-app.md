@@ -139,6 +139,7 @@ The comment lines say which Fledge wrote it, for which platform, the app's main 
 | `system_libraries` | the Linux libraries the app checks for at start, separated by spaces |
 | `system_typelibs` | the GObject introspection typelibs the app checks for at start |
 | `visual_c_runtime` | the Visual C++ runtime DLLs a `central` app checks for at start |
+| `macos_minimum` | the oldest macOS the app runs on, when `fledge.kdl`'s [`minimum-version`](fledge-kdl.md#macos) is newer than Fledge's runtime's |
 | `ruby` | `../..`, in `tools/fledge/fledge.cfg` alone: that program runs on the Ruby of the app it is in |
 
 An app of several programs gives each program a section, `[NAME]`, with its `entry` and `identifier`; the launcher reads the section named for its own file name, ignoring case.
@@ -150,13 +151,14 @@ When a person runs the app, the launcher:
 1. finds the folder it is in, through any links;
 2. reads `fledge.cfg`;
 3. on Linux, checks that the computer has each `system_libraries` library and `system_typelibs` typelib, by loading it;
-4. on Windows, checks for each `visual_c_runtime` DLL in System32, gives the process the app's identifier as its AppUserModelID, so that the taskbar groups it with its shortcut, and limits where Windows looks for DLLs to the app's Ruby and the system;
-5. on macOS, for an app that opens files, collects the paths of the files Finder opened it with;
-6. sets aside every environment variable that would change Ruby, RubyGems, or Bundler: those whose names start with `RUBY`, `GEM_`, `BUNDLE_`, or `BUNDLER_`, `GEMRC`, and `RI_FORCE_PATH_FOR_DLL`;
-7. starts Ruby on `app/ENTRY`, with the person's arguments after it, and with `RUBYOPT` off;
-8. puts the runtime's `bin` first on `PATH`, so a program that runs `ruby` or a gem's executable gets the app's;
-9. when the app has a `Gemfile`, sets up its gems as `bundle exec` does, from the app's `Gemfile`, lockfile, and `.bundle/config`, frozen;
-10. gives the variables it set aside back to the program's `ENV`, as `bundle exec` leaves a program's environment, so that the program's child processes see the person's Ruby settings, and the app's gems never did.
+4. on macOS, checks that the Mac's version is no older than `macos_minimum`;
+5. on Windows, checks for each `visual_c_runtime` DLL in System32, gives the process the app's identifier as its AppUserModelID, so that the taskbar groups it with its shortcut, and limits where Windows looks for DLLs to the app's Ruby and the system;
+6. on macOS, for an app that opens files, collects the paths of the files Finder opened it with;
+7. sets aside every environment variable that would change Ruby, RubyGems, or Bundler: those whose names start with `RUBY`, `GEM_`, `BUNDLE_`, or `BUNDLER_`, `GEMRC`, and `RI_FORCE_PATH_FOR_DLL`;
+8. starts Ruby on `app/ENTRY`, with the person's arguments after it, and with `RUBYOPT` off;
+9. puts the runtime's `bin` first on `PATH`, so a program that runs `ruby` or a gem's executable gets the app's;
+10. when the app has a `Gemfile`, sets up its gems as `bundle exec` does, from the app's `Gemfile`, lockfile, and `.bundle/config`, frozen;
+11. gives the variables it set aside back to the program's `ENV`, as `bundle exec` leaves a program's environment, so that the program's child processes see the person's Ruby settings, and the app's gems never did.
 
 Then your program runs, as `ruby main.rb` would run it. Ctrl-C and a hangup end the app as they end `ruby`, and the app's exit status is your program's.
 
@@ -172,7 +174,7 @@ Beside your program's statuses, a person can meet these, each with a message on 
 | - | - | - |
 | 66 | The app is incomplete: `fledge.cfg` or the program's file is missing, `fledge.cfg` has no section for a program of the launcher's name, or `tools/fledge/fledge` isn't in its app's `tools` folder. | Unpack the archive again, whole. |
 | 70 | The app could not start: `fledge.cfg` is damaged, a file of Ruby's is missing, or Ruby, RubyGems, or Bundler failed to start. | Read the message; unpack the archive again into a new folder. |
-| 72 | The computer lacks something the app needs from its system: a Linux library or typelib, or Microsoft's Visual C++ Redistributable. | Install what the message says, from the distribution's packages or Microsoft's link in the message. |
+| 72 | The computer lacks something the app needs from its system: a Linux library or typelib, Microsoft's Visual C++ Redistributable, or a new enough macOS. | Install what the message says, from the distribution's packages or Microsoft's link in the message, or update macOS. |
 
 ## Notices
 

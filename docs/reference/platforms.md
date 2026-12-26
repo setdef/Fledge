@@ -6,7 +6,7 @@ Fledge 0.34.1 builds apps for these platforms. `fledge build` builds for the com
 
 | Platform | System | The app runs on | Archive | Installers |
 | - | - | - | - | - |
-| `arm64-darwin` | macOS on Apple silicon | macOS 26.0 and later | `.tar.gz` | `dmg` |
+| `arm64-darwin` | macOS on Apple silicon | macOS 26.0 and later, or newer when the project's [`minimum-version`](fledge-kdl.md#macos) says so | `.tar.gz` | `dmg` |
 | `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
 | `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.39 and later, or on the opt-in runtime 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
 | `x86_64-linux-musl` | Linux on x86-64, with musl, such as Alpine | Linux with musl | `.tar.gz` | `appimage` in a project that opts in |

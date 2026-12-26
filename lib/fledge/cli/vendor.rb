@@ -69,6 +69,7 @@ module Fledge
         @workshop = Workshop.new(err:, env:, host:, ruby:, sums:, gemspec_loads:)
         @phone = phone
         @name = phone ? "fledge #{phone.name} vendor" : "fledge vendor"
+        @mac = MAC
       end
 
       # Runs the command as +options+ ask, and returns the exit status: 0
@@ -76,6 +77,7 @@ module Fledge
       def perform(options)
         check_computer
         app = App.at(options.path)
+        @mac = app.on(MAC)
         check_libraries(app)
         app.gemfile ? vendor(app, options) : say_nothing_to_compile(app)
         0
@@ -85,7 +87,7 @@ module Fledge
       end
 
       private def platform
-        @phone || MAC
+        @phone || @mac
       end
 
       private def check_computer
@@ -120,10 +122,10 @@ module Fledge
       end
 
       private def keep_for_mac(app, project, runtimes, contents, store, work)
-        kept = VendoredGems::Desktop.new(store, MAC)
-        compiler = VendoredGems::Compiler.new(kept, @workshop.compiler(app, runtimes, work))
+        kept = VendoredGems::Desktop.new(store, @mac)
+        compiler = VendoredGems::Compiler.new(kept, @workshop.compiler(app, runtimes, work, platform: @mac))
         gems = @workshop.gems(app, project:, runtimes:, work:, compiler:, disk: Disk.new)
-        @workshop.advising(contents, gems) { gems.for(MAC, runtime: contents) }
+        @workshop.advising(contents, gems) { gems.for(@mac, runtime: contents) }
         [*gems.notes, *gems.warnings.map { |warning| "#{@name}: warning: #{warning}" }].each { |line| @err.puts line }
         compiler.fresh.each { |gem, compiled| kept.keep(gem, compiled, hidden: @workshop.hidden(app, work)) }
       end

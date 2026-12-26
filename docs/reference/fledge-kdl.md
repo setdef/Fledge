@@ -145,6 +145,8 @@ links {
 
 The package managers fledge writes a package for, beside the archive, each by the name the app has in that package manager's registry. fledge writes a package only for a project that asks for one here, and never publishes it: you publish each with the package manager's tool. [Publish your app to package registries](../how-to/packages.md) walks through it.
 
+A Mac app with a [`minimum-version`](#macos) is held back from an older Mac by its wheel alone, and only from an older major version of macOS. A gem and npm packages can't state a minimum macOS: they install, and the app says which macOS it needs when it runs.
+
 <!-- SPDX-SnippetBegin -->
 <!--
   SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
@@ -229,7 +231,7 @@ fledge refuses, before it compiles anything, what npm can't take, and says what 
   | Linux with glibc, x86-64 | `manylinux_2_28_x86_64`, with a newer glibc when a compiled file of the app's needs one |
   | Linux with glibc, ARM64 | `manylinux_2_39_aarch64`, or `manylinux_2_28_aarch64` in a project that [opts in](#opt-in-components), with a newer glibc when a compiled file of the app's needs one |
   | Linux with musl | `musllinux_1_2_x86_64` or `musllinux_1_2_aarch64` |
-  | macOS | `macosx_26_0_arm64` |
+  | macOS | `macosx_26_0_arm64`, or the major version of the app's [`minimum-version`](#macos), such as `macosx_27_0_arm64` |
   | Windows | `win_amd64` or `win_arm64` |
 
 - **The name** in the file's name is the name on PyPI in lower case, with `_` for each run of periods, hyphens, and underscores: `Cool.App` is `cool_app`.
@@ -419,6 +421,35 @@ linux {
 - **`deb-depends`:** the `.deb`'s `Depends` lists these after what the build found. fledge uses them for the `.deb` alone, not for the AppImage or the archive. Name a package, not a library's soname: fledge refuses `libgtk-4.so.1` there and suggests the package.
 
 A library every Linux distribution with glibc has, such as `libc.so.6`, `libm.so.6`, `libstdc++.so.6`, `libz.so.1`, `libX11.so.6`, `libGL.so.1`, or `libglib-2.0.so.0`, needs no listing. On Linux with musl, every library but musl's C library and `libz.so.1` needs a listing ([Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl)).
+
+## macos
+
+What a Mac app needs that only a Mac reads. Other builds ignore it, and so does a phone's project.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+macos {
+    minimum-version "27.0"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+| Node | Value | Default |
+| - | - | - |
+| `minimum-version` | the oldest macOS the app runs on, quoted, such as `"27.0"` or `"27.0.1"`: 26.0, the oldest Fledge's runtime runs on, or newer | `"26.0"` |
+
+Write `minimum-version` when a gem, or a library the app ships, needs a newer macOS than Fledge's runtime does. It holds for every program of the project, since they share one set of gems. With it:
+
+- `fledge build` and `fledge vendor` compile gems for that version, and take a compiled file that needs up to it. A compiled gem that `vendor/fledge` keeps for another version isn't used: the build says so, and compiles it again on a Mac.
+- A windowed app's `Info.plist` gives the version as `LSMinimumSystemVersion`, so macOS tells a person with an older Mac that the app needs a newer macOS.
+- A console program, or an app's program that a person runs from a terminal, says which macOS it needs and which the Mac has, and exits with status 72 ([Exit statuses](built-app.md#exit-statuses)).
+- A wheel's platform tag has the version's major number, such as `macosx_27_0_arm64` for `"27.2"`, so pip doesn't install it on a Mac of an older major version. A Mac of the same major version with an older minor one installs it, and the app says which macOS it needs when it runs.
+- A gem and npm packages can't state a minimum macOS, so they install on any Mac with Apple silicon, and the app says which macOS it needs when it runs ([`packages`](#packages)).
+- `fledge build --from` an app that needs a version refuses a project whose app would run on an older one.
 
 ## windows
 

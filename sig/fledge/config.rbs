@@ -35,13 +35,14 @@ module Fledge
     attr_reader ios: Config::Phone?
     attr_reader android: Config::Phone?
     attr_reader linux: Config::Linux?
+    attr_reader macos: Config::Macos?
     attr_reader windows: Config::Windows?
     attr_reader file_associations: Array[Config::FileAssociation]?
     attr_reader build_tools: bool?
     attr_reader ship_ignored: Array[String]?
     attr_reader accept_additional_license_obligations: AdditionalLicenseObligations?
 
-    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, build: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?, accept_additional_license_obligations: AdditionalLicenseObligations?, license: String?, links: Config::Links?, packages: Config::Packages?) -> instance
+    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, build: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?, accept_additional_license_obligations: AdditionalLicenseObligations?, license: String?, links: Config::Links?, packages: Config::Packages?) -> instance
 
     def self.none: () -> Config
 

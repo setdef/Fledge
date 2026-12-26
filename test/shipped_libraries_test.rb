@@ -107,8 +107,9 @@ class ShippedLibrariesTest < Minitest::Test
 
     place(LIBXML2, Binaries.macho(needed: [], minos: "27.0"))
     assert_equal [
-      "libxml2.2.dylib, which the app is to ship from #{LIBXML2}, needs macOS 27.0, and apps for arm64-darwin run on macOS 26.0 " \
-        "and later. Ship a build of it made for macOS 26.0, such as one compiled with MACOSX_DEPLOYMENT_TARGET=26.0.",
+      "libxml2.2.dylib, which the app is to ship from #{LIBXML2}, needs macOS 27.0, and the app for arm64-darwin runs on macOS 26.0 " \
+        "and later. To have the app need macOS 27.0, write macos { minimum-version \"27.0\" } in fledge.kdl. " \
+        "Otherwise ship a build of it made for macOS 26.0, such as one compiled with MACOSX_DEPLOYMENT_TARGET=26.0.",
     ], shipped(["libxml2.2.dylib"], { "lib/xml/xml.bundle" => gem_file }).problems
   end
 

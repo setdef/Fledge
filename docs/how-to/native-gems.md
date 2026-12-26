@@ -244,7 +244,23 @@ A Rust extension that fledge compiles on musl runs on a Linux with musl that lac
 
 ## macOS: the oldest macOS
 
-Fledge's macOS apps run on macOS 26.0 and later. fledge compiles gems with `MACOSX_DEPLOYMENT_TARGET=26.0`, and refuses a compiled file that needs a newer macOS. A gem whose file needs a newer one usually sets a deployment target in its `extconf.rb`; the refusal shows the file, so you can check.
+Fledge's macOS apps run on macOS 26.0 and later. fledge compiles gems with `MACOSX_DEPLOYMENT_TARGET=26.0`, and refuses a compiled file that needs a newer macOS, naming the file.
+
+When the gem uses what only a newer macOS has, say that your app needs it, with the line the refusal gives:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+macos {
+    minimum-version "27.0"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+fledge then compiles gems for that version, and people with an older Mac can't run the app ([`macos`](../reference/fledge-kdl.md#macos)). When the app has no need of the newer macOS, the gem's `extconf.rb` usually sets a deployment target of its own; take that out.
 
 ## macOS: libraries from this computer
 

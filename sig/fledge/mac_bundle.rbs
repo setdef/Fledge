@@ -16,10 +16,11 @@ module Fledge
 
     @identity: Identity
     @folder: String
+    @macos_minimum: String
 
     def self.for: (Identity identity, platform: Platform, folder: String) -> MacBundle?
 
-    def initialize: (Identity identity, folder: String) -> void
+    def initialize: (Identity identity, folder: String, ?macos_minimum: String) -> void
 
     def path: () -> String
 

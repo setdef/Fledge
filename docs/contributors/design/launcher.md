@@ -28,7 +28,7 @@ Each step either succeeds or ends the process; when the launcher ends it, it doe
 
 1. **Find the app.** The launcher's path, links resolved, is the app's root; its file name (without `.exe`) is the program's name.
 2. **Read `fledge.cfg`.** `fledge_parse_config` takes the top-level keys and the section named for the program, ignoring ASCII case. It refuses an unknown key, a key given twice, a path that could leave the app folder, and a value that isn't the shape its key takes.
-3. **Check the system,** before Ruby starts, so a missing piece is named in a sentence rather than a load error: on Linux, each `system_libraries` library by `dlopen` and each `system_typelibs` typelib through GObject introspection, both in a child process; on Windows, each `visual_c_runtime` DLL in System32. A missing one exits 72 (`EX_OSFILE`).
+3. **Check the system,** before Ruby starts, so a missing piece is named in a sentence rather than a load error: on Linux, each `system_libraries` library by `dlopen` and each `system_typelibs` typelib through GObject introspection, both in a child process; on Windows, each `visual_c_runtime` DLL in System32; on macOS, that the Mac is no older than `macos_minimum`. A failed check exits 72 (`EX_OSFILE`).
 4. **On Windows,** limit DLL search to the defaults and the runtime's `ruby\bin`, set the process's AppUserModelID to the program's identifier, and load Ruby's DLL from `ruby\bin`.
 5. **On macOS,** for a bundle that declares document types, wait up to 15 seconds for Launch Services' first Apple event, and collect the paths it lists.
 6. **Set aside the environment** that would change Ruby, RubyGems, or Bundler (`scrub.c`), and set `LC_CTYPE` from the environment, as Ruby's `main.c` does.
@@ -98,7 +98,7 @@ Options that lost for the start sequence:
 | - | - | - |
 | 66 | `FLEDGE_EXIT_NO_APP` | `fledge.cfg` or the program's file is missing, `fledge.cfg` has no section for the program, or a program that runs on the Ruby of the app around it isn't in that app |
 | 70 | `FLEDGE_EXIT_SOFTWARE` | anything else that stops the start: a damaged `fledge.cfg`, a missing file of Ruby's |
-| 72 | `FLEDGE_EXIT_OSFILE` | a system library, typelib, or Visual C++ DLL the app needs is missing |
+| 72 | `FLEDGE_EXIT_OSFILE` | a system library, typelib, or Visual C++ DLL the app needs is missing, or the Mac's macOS is older than the app's |
 
 The phone runtimes use 66 and 70 with the same meanings.
 

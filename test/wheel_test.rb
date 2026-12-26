@@ -297,4 +297,16 @@ class WheelTest < Minitest::Test
       assert_equal ["alibi_checker_x-0.0.0-py3-none-manylinux_*_x86_64.whl"], Fledge::Packages.for(Fledge::App.at(root), LINUX).file_patterns
     end
   end
+
+  # From macOS 11 on, a tag has a minor number of 0, so an app that
+  # needs 27.2 has the tag of 27.0, and its launcher refuses a 27.1.
+  def test_a_mac_apps_wheel_is_for_the_macos_the_app_needs
+    Dir.mktmpdir do |dir|
+      platform = Fledge::Platform.find("arm64-darwin").needing_macos("27.2")
+
+      name = File.basename(written(dir, project(dir), platform:))
+
+      assert_equal "alibi_checker-2.0.0b1-py3-none-macosx_27_0_arm64.whl", name
+    end
+  end
 end

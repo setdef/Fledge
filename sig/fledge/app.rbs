@@ -47,6 +47,8 @@ module Fledge
 
     def bundle_files: () -> Array[String]
 
+    def on: (Platform platform) -> Platform
+
     def main: () -> App::Program
 
     def entry: () -> String

@@ -71,10 +71,13 @@ module Fledge
       # The platform tag (the Python Packaging User Guide, "Platform
       # compatibility tags"). A musllinux_1_2 wheel is for every musl from
       # 1.2.
+      # From macOS 11 on, a wheel's tag has a minor number of 0, so a tag
+      # says the major version an app needs and no more (Python's
+      # platform compatibility tags specification).
       private def tag(glibc)
         processor = @platform.cpu
         return (processor == "x86_64") ? "win_amd64" : "win_arm64" if @platform.windows?
-        return "macosx_#{@platform.macos_minimum.to_s.tr('.', '_')}_arm64" if @platform.os == "darwin"
+        return "macosx_#{@platform.macos_minimum.to_s[/\A\d+/]}_0_arm64" if @platform.os == "darwin"
         return "musllinux_1_2_#{processor}" if @platform.musl?
 
         "manylinux_#{glibc.tr('.', '_')}_#{processor}"

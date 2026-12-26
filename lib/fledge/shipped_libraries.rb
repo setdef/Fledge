@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "config/macos"
 require_relative "binary"
 require_relative "error"
 require_relative "linkage"
@@ -190,9 +191,10 @@ module Fledge
         @problems << "#{name}, which the app is to ship from #{source}, has no code for #{arch}, the processor of the app's Ruby, so " \
           "the app could not load it. Ship a build of it for #{arch}."
       elsif binary.macos_minimum && Gem::Version.new(binary.macos_minimum.to_s) > Gem::Version.new(floor)
-        @problems << "#{name}, which the app is to ship from #{source}, needs macOS #{binary.macos_minimum}, and apps for " \
-          "#{@platform} run on macOS #{floor} and later. Ship a build of it made for macOS #{floor}, such as one compiled with " \
-          "MACOSX_DEPLOYMENT_TARGET=#{floor}."
+        @problems << "#{name}, which the app is to ship from #{source}, needs macOS #{binary.macos_minimum}, and the app for " \
+          "#{@platform} runs on macOS #{floor} and later. To have the app need macOS #{binary.macos_minimum}, write " \
+          "#{Config::Macos.line(binary.macos_minimum)} in fledge.kdl. Otherwise ship a build of it made for macOS #{floor}, " \
+          "such as one compiled with MACOSX_DEPLOYMENT_TARGET=#{floor}."
       else
         @sources[name] = source
         @binaries[source] = binary

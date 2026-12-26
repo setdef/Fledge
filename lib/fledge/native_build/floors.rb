@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../binary"
+require_relative "../config/macos"
 
 module Fledge
   class NativeBuild
@@ -11,10 +12,11 @@ module Fledge
     # beside its own as a gem for every platform carries one for each,
     # never loads in the app, so its needs are nothing.
     #
-    # On macOS that is a problem: Fledge compiles for the runtime's
-    # oldest macOS (MACOSX_DEPLOYMENT_TARGET), so a file that needs a
+    # On macOS that is a problem: Fledge compiles for the oldest macOS the
+    # app runs on (MACOSX_DEPLOYMENT_TARGET), so a file that needs a
     # newer one was built against that on purpose, and the app would
-    # stop on the systems it promises. On Linux it is a warning: a file
+    # stop on the systems it promises, unless the project says the app
+    # needs that macOS too (Config::Macos). On Linux it is a warning: a file
     # needs the glibc it was compiled with or a newer one, as glibc's
     # symbol versions make it, so the app needs this computer's glibc,
     # which a Linux with an older one would not have; the app's
@@ -37,7 +39,8 @@ module Fledge
         needing(:macho, entries, platform, &:macos_minimum).filter_map do |path, found|
           next unless newer?(found, floor)
 
-          "#{gem}'s #{path} needs macOS #{found}, and apps for #{platform} run on macOS #{floor} and later. Compile it with " \
+          "#{gem}'s #{path} needs macOS #{found}, and the app for #{platform} runs on macOS #{floor} and later. To have the app " \
+            "need macOS #{found}, write #{Config::Macos.line(found)} in fledge.kdl. Otherwise compile the gem with " \
             "MACOSX_DEPLOYMENT_TARGET=#{floor}, which Fledge sets, so check its extconf.rb does not override it."
         end
       end

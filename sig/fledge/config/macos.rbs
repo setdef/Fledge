@@ -1,0 +1,21 @@
+module Fledge
+  class Config
+    # The project's +macos+ node.
+    class Macos < Data
+      NODES: Array[String]
+      VERSION: Regexp
+      EXAMPLE: String
+
+      attr_reader minimum_version: String?
+
+      def self.new: (minimum_version: String?) -> instance
+
+      def self.from: (Config::Node? node) -> Macos?
+
+      # The line that has a project's app need macOS +version+.
+      def self.line: (String version) -> String
+
+      private def self.version: (Config::Node? node) -> String?
+    end
+  end
+end

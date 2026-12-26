@@ -41,7 +41,11 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Platform < Data.define(:name)
+  class Platform < Data.define(:name, :macos_required)
+    def initialize(name:, macos_required: nil) # :nodoc:
+      super
+    end
+
     # The names of the platforms Fledge has runtimes for, in the order
     # it lists them.
     NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].freeze
@@ -225,8 +229,9 @@ module Fledge
       name.start_with?("x86_64-", "x64-") ? "x86_64" : "aarch64"
     end
 
-    # The oldest macOS the platform's apps run on (MACOS_MINIMUM), or
-    # +nil+ for a platform that is not macOS.
+    # The oldest macOS the platform's apps run on: MACOS_MINIMUM, or the
+    # newer one an app needs (#needing_macos), and +nil+ for a platform
+    # that is not macOS.
     #
     # === Example
     #
@@ -240,7 +245,30 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def macos_minimum
-      (os == "darwin") ? MACOS_MINIMUM : nil
+      (os == "darwin") ? macos_required || MACOS_MINIMUM : nil
+    end
+
+    # This platform for an app that needs macOS +version+ or newer, as a
+    # project's <tt>macos { minimum-version }</tt> says, which raises
+    # #macos_minimum and sets #macos_required. It is this platform as it is
+    # when +version+ is +nil+ or no newer than MACOS_MINIMUM, and on every
+    # other system.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Platform.find("arm64-darwin").needing_macos("27.0").macos_minimum # => "27.0"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def needing_macos(version)
+      return self unless os == "darwin" && version && Gem::Version.new(version) > Gem::Version.new(MACOS_MINIMUM)
+
+      with(macos_required: version.delete_suffix((version.count(".") == 2) ? ".0" : ""))
     end
 
     # Whether the platform is Linux with musl's C library in place of

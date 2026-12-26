@@ -26,8 +26,25 @@ class NativeBuildFloorsTest < Minitest::Test
     })
 
     assert_equal [
-      "redcarpet 3.6.1's lib/redcarpet.bundle needs macOS 27.0, and apps for arm64-darwin run on macOS 26.0 and later. " \
-        "Compile it with MACOSX_DEPLOYMENT_TARGET=26.0, which Fledge sets, so check its extconf.rb does not override it.",
+      "redcarpet 3.6.1's lib/redcarpet.bundle needs macOS 27.0, and the app for arm64-darwin runs on macOS 26.0 and later. " \
+        "To have the app need macOS 27.0, write macos { minimum-version \"27.0\" } in fledge.kdl. " \
+        "Otherwise compile the gem with MACOSX_DEPLOYMENT_TARGET=26.0, which Fledge sets, so check its extconf.rb does not override it.",
+    ], found
+  end
+
+  # A project that says its app needs a newer macOS takes files that need
+  # up to that one.
+  def test_a_file_may_need_as_new_a_macos_as_the_app_does
+    entries = { "lib/exact.bundle" => "27.0", "lib/older.bundle" => "15.0", "lib/newer.bundle" => "27.1" }
+      .map { |path, minos| Fledge::Entry.file(path, Binaries.macho(minos:)) }
+    platform = Fledge::Platform.find("arm64-darwin").needing_macos("27.0")
+
+    found = Fledge::NativeBuild::Floors.problems("redcarpet 3.6.1", entries, platform)
+
+    assert_equal [
+      "redcarpet 3.6.1's lib/newer.bundle needs macOS 27.1, and the app for arm64-darwin runs on macOS 27.0 and later. " \
+        "To have the app need macOS 27.1, write macos { minimum-version \"27.1\" } in fledge.kdl. " \
+        "Otherwise compile the gem with MACOSX_DEPLOYMENT_TARGET=27.0, which Fledge sets, so check its extconf.rb does not override it.",
     ], found
   end
 

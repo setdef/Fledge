@@ -66,14 +66,16 @@ module Fledge
     # The bundle an app with +identity+ is on +platform+, built in
     # +folder+: one for a windowed macOS app, and +nil+ for any other.
     def self.for(identity, platform:, folder:)
-      new(identity, folder:) if platform.os == "darwin" && identity.windowed?
+      new(identity, folder:, macos_minimum: platform.macos_minimum.to_s) if platform.os == "darwin" && identity.windowed?
     end
 
     # Creates the bundle of the app whose Fledge::Identity is +identity+,
-    # in the built app's folder +folder+.
-    def initialize(identity, folder:)
+    # in the built app's folder +folder+, which macOS opens on
+    # +macos_minimum+ and later.
+    def initialize(identity, folder:, macos_minimum: Platform::MACOS_MINIMUM)
       @identity = identity
       @folder = folder
+      @macos_minimum = macos_minimum
     end
 
     # The bundle's path: <tt>FOLDER/NAME.app</tt>.
@@ -166,8 +168,7 @@ module Fledge
 
     # The keys of the bundle's <tt>Info.plist</tt>: those Apple's
     # Information Property List reference requires of a macOS app, its
-    # identity, its build number (the identity's, or its version's), the oldest macOS its runtime runs on
-    # (Platform::MACOS_MINIMUM), and that it draws at Retina resolution,
+    # identity, its build number (the identity's, or its version's), the oldest macOS it runs on, and that it draws at Retina resolution,
     # as Tauri's bundler writes them.
     #
     # === Example
@@ -193,7 +194,7 @@ module Fledge
         "CFBundlePackageType" => "APPL",
         "CFBundleShortVersionString" => version,
         "CFBundleVersion" => @identity.build || version,
-        "LSMinimumSystemVersion" => Platform::MACOS_MINIMUM,
+        "LSMinimumSystemVersion" => @macos_minimum,
         "NSHighResolutionCapable" => true,
       } # : Hash[String, String | bool | Array[Hash[String, String | Array[String]]]]
       keys["CFBundleIconFile"] = icon_file if @identity.icon

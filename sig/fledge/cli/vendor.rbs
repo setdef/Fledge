@@ -21,6 +21,7 @@ module Fledge
       @workshop: Workshop
       @phone: MobilePlatform?
       @name: String
+      @mac: Platform
 
       # Creates the command, for iOS when +phone+ is given.
       def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?) -> void

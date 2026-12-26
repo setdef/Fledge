@@ -145,6 +145,7 @@ module Fledge
       @system_libraries = config[/^system_libraries = (.+)$/, 1].to_s.split
       @system_typelibs = config[/^system_typelibs = (.+)$/, 1].to_s.split
       @visual_c_runtime = config[/^visual_c_runtime = (.+)$/, 1].to_s.split
+      @macos_minimum = config[/^macos_minimum = (.+)$/, 1]
       @glibc = config[GLIBC, 1]
       if platform.linux_floor(opt_in: @opt_in) && @glibc.nil?
         raise Error, "--from #{given} was built by an earlier Fledge, which did not record the glibc its compiled files need. " \
@@ -287,6 +288,7 @@ module Fledge
 
       config = app.config
       same_runtime(config, root)
+      check_macos(config, root)
       check_setup_program(app)
       libraries = config.system_libraries("linux")
       shipped = config.shipped_libraries("darwin")
@@ -402,6 +404,16 @@ module Fledge
     # +build-tools+, has no NSIS: <tt>build-tools</tt> puts NSIS in an
     # app only when its project chose +opt-in-components+, so an app
     # built on the default runtime can't write one.
+    # The old app's compiled files may need the macOS that it needs, so the
+    # new project may not have its app run on an older one.
+    private def check_macos(config, root)
+      needed = @macos_minimum or return
+      return if Gem::Version.new(config.macos&.minimum_version || Platform::MACOS_MINIMUM) >= Gem::Version.new(needed)
+
+      raise Error, "--from #{@given} needs macOS #{needed}, as its compiled files may, and #{File.join(root, Config::FILE)} has an app that " \
+        "runs on an older one: write #{Config::Macos.line(needed)} there, or build this project with fledge build."
+    end
+
     private def check_setup_program(app)
       folder = File.join(@contents, Assembly::TOOLS)
       return unless File.directory?(folder) && @platform.windows?

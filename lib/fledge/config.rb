@@ -74,7 +74,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Config < Data.define(:name, :kind, :identifier, :version, :build, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations, :license, :links, :packages)
+  class Config < Data.define(:name, :kind, :identifier, :version, :build, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations, :license, :links, :packages)
     ##
     # :attr_reader: name
     # The app's name, or +nil+ for the one Fledge makes.
@@ -228,6 +228,7 @@ module Fledge
       ios
       android
       linux
+      macos
       windows
       file-association
       build-tools
@@ -294,7 +295,7 @@ module Fledge
     #++
     def self.none
       new(name: nil, kind: nil, identifier: nil, version: nil, build: nil, icon: nil, publisher: nil, copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil,
-        android: nil, linux: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil,
+        android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil,
         license: nil, links: nil, packages: nil)
     end
 
@@ -352,6 +353,7 @@ module Fledge
         ios: Phone.from(nodes.one("ios"), "ios"),
         android: Phone.from(nodes.one("android"), "android"),
         linux: Linux.from(nodes.one("linux")),
+        macos: Macos.from(nodes.one("macos")),
         windows:,
         file_associations: file_associations(nodes, windowed),
         build_tools: nodes.flag("build-tools", "build-tools #true"),
@@ -707,6 +709,7 @@ require_relative "config/document"
 require_relative "config/file_association"
 require_relative "config/links"
 require_relative "config/linux"
+require_relative "config/macos"
 require_relative "config/packages"
 require_relative "config/phone"
 require_relative "config/program"

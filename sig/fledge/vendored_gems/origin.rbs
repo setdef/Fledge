@@ -18,14 +18,17 @@ module Fledge
       attr_reader source: String
       attr_reader options: String
       attr_reader dependencies: Hash[String, String]
+      attr_reader macos: String?
 
-      def self.new: (name: String, version: String, platform: String, ruby: String, archive: String, source: String, options: String, dependencies: Hash[String, String]) -> instance
+      def self.new: (name: String, version: String, platform: String, ruby: String, archive: String, source: String, options: String, dependencies: Hash[String, String], macos: String?) -> instance
 
       # The origin that +gem+ has when it is compiled now.
       def self.of: (locked_gem gem, Hash[locked_gem, package] packages, args: Array[String], platform: target, ruby: Ruby) -> Origin
 
       # The origin that +said+, read back from JSON, holds.
       def self.from: (Record::said_origin said) -> Origin
+
+      def to_h: () -> Hash[Symbol, String | Hash[String, String] | nil]
 
       # What a person calls the gem.
       def gem: () -> String

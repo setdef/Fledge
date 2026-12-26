@@ -134,6 +134,7 @@ module Fledge
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
+        platform = app.on(platform)
         warn_of_licenses(app)
         check_target(app, options) unless phone
         unless phone

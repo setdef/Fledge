@@ -277,4 +277,15 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
       assert_equal "mkmf gave up\n", log.string
     end
   end
+
+  # Gems compile for the oldest macOS the app runs on.
+  def test_gems_compile_for_the_macos_the_app_needs
+    mac = Fledge::Platform.find("arm64-darwin")
+    targets = [mac, mac.needing_macos("27.0")].map do |platform|
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes: Fledge::Runtimes.new, work: "/work", log: StringIO.new, env: {})
+      ruby.env.fetch("MACOSX_DEPLOYMENT_TARGET")
+    end
+
+    assert_equal %w[26.0 27.0], targets
+  end
 end

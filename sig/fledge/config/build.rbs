@@ -10,7 +10,7 @@ module Fledge
 
       def self.refuse_replaced: (Config::Nodes nodes) -> void
 
-      private def self.instead: (Config::Node node, String line) -> String
+      private def self.stale: (Config::Node node, Array[Config::Node] held) -> String
     end
   end
 end

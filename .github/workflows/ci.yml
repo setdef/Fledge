@@ -1,8 +1,8 @@
 # The pipeline, on every push to trunk, every pull request, and the push
 # of the tag v1.0.0: a job on Linux that plans the run, then a leg on
-# each of five kinds of runner, one for iOS on a second Mac, and one for
-# Alpine on a second x86_64 Linux runner, one matrix (issues 307 and 656),
-# then the release's files and Cutter's release. The plan says which of each leg's checks the run calls for
+# each of five kinds of runner, and one for iOS on a second Mac, one
+# matrix (issues 307 and 656), then the release's files and Cutter's
+# release. The plan says which of each leg's checks the run calls for
 # (tasks/ci_plan.rb), from what changed since trunk's newest green run
 # (tasks/plan_base.rb), and the job's summary lists the commits that could
 # have broken each check (tasks/suspects.rb):
@@ -214,7 +214,7 @@ jobs:
             system: Linux
             platform: x86_64-linux
             # The musl Linux platform of this processor, whose runtimes
-            # this leg builds in Alpine (tasks/ci_plan.rb).
+            # this leg builds and tests in Alpine (tasks/ci_plan.rb).
             musl: x86_64-linux-musl
             # Every tool mise.toml pins: the gate runs here.
             mise: ""
@@ -223,28 +223,12 @@ jobs:
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
-          # The checks in Alpine on x86_64, which would take the leg above
-          # past 45 minutes, on a runner of their own (issue 656). It builds
-          # no runtime, and takes the musl one that leg built. It names no
-          # apps, and its platform is the runner's.
-          - leg: alpine-x64
-            name: x86_64 Alpine
-            os: ubuntu-24.04
-            system: Linux
-            platform: x86_64-linux
-            musl: x86_64-linux-musl
-            alpine: true
-            # Rust compiles ferro-kdl where Bundler installs it.
-            mise: ruby rust
-            minutes: 120
           - leg: linux-arm64
             name: aarch64 Linux
             os: ubuntu-24.04-arm
             system: Linux
             platform: aarch64-linux
             musl: aarch64-linux-musl
-            # This leg runs the checks in Alpine itself: it has time for them.
-            alpine: true
             mise: ruby usage rust http:cmake http:ccache python uv node
             minutes: 150
             apps: >-
@@ -451,7 +435,7 @@ jobs:
       # from the cache has compiled nothing here, and cargo metadata reads
       # other systems' crates too. cargo tries a failed request again.
       - name: Fetch the crates of Fledge's app (${{ matrix.platform }})
-        if: matrix.apps && (steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs.fledge-app == 'true')
+        if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs.fledge-app == 'true'
         timeout-minutes: 10
         run: bundle exec ruby tasks/app_downloads.rb
 
@@ -613,7 +597,7 @@ jobs:
           .github/scripts/linux-runtime.sh "$MUSL"
           .github/scripts/linux-runtime.sh "$MUSL" optin
 
-      - if: steps.plan.outputs[format('runtime-{0}-marker', matrix.musl)] != ''
+      - if: matrix.musl
         name: Give the run the ${{ matrix.musl }} runtime
         uses: ./.github/actions/runtime
         with:
@@ -622,28 +606,12 @@ jobs:
           from: ${{ steps.plan.outputs[format('runtime-{0}-from', matrix.musl)] }}
           marker: ${{ steps.plan.outputs[format('runtime-{0}-marker', matrix.musl)] }}
 
-      # The x86_64 musl Linux runtime, which the x86_64 Linux leg builds in
-      # its first minutes, or takes from the run that built it.
-      - name: Take the ${{ matrix.musl }} runtime from the x86_64 Linux leg
-        if: matrix.leg == 'alpine-x64' && (steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
-        uses: ./.github/actions/from-leg
-        with:
-          name: runtime-${{ matrix.musl }}
-          job: Check (x86_64 Linux)
-          path: ${{ runner.temp }}/runtimes/${{ matrix.musl }}
-
-      - name: Put Outfit's archives beside the ${{ matrix.musl }} runtime's kits
-        if: matrix.leg == 'alpine-x64' && (steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
-        env:
-          MUSL: ${{ matrix.musl }}
-        run: ruby tasks/runtime_builder.rb outfit "$RUNNER_TEMP/runtimes/$MUSL"
-
       - name: Compare the ${{ matrix.musl }} default and opt-in runtimes
         id: compare-musl
         if: matrix.musl && (steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.musl)] == 'true')
         env:
           MUSL: ${{ matrix.musl }}
-        run: ruby tasks/runtime_comparison.rb "$RUNNER_TEMP/runtimes/$MUSL" "$MUSL"
+        run: ruby tasks/runtime_comparison.rb tmp/runtime "$MUSL"
 
       - name: Check the license audit, release assets, and SBOM of x86_64-linux-musl
         if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' x86_64-linux-musl ')
@@ -821,7 +789,7 @@ jobs:
       # archive has no development files for the runner's version, the step
       # installs the newest and apt upgrades the libraries with them.
       - name: Install mksquashfs, gio, and GObject introspection (${{ matrix.platform }})
-        if: matrix.apps && matrix.system == 'Linux' && (steps.plan.outputs[format('unit-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
+        if: matrix.system == 'Linux' && (steps.plan.outputs[format('unit-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
         run: |
           .github/scripts/runner-apt-update.sh
           glib=$(dpkg-query -W -f '${Version}' libglib2.0-0t64)
@@ -992,7 +960,7 @@ jobs:
       # fledge-app-PLATFORM, which the release-files job takes in a run
       # Cutter releases from (issue 513).
       - name: Build Fledge as an app, and build hello with it (${{ matrix.platform }})
-        if: matrix.apps && steps.plan.outputs.fledge-app == 'true'
+        if: steps.plan.outputs.fledge-app == 'true'
         timeout-minutes: 20
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
@@ -1005,7 +973,7 @@ jobs:
             *) bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose ;;
           esac
 
-      - if: matrix.apps && steps.plan.outputs.fledge-app == 'true'
+      - if: steps.plan.outputs.fledge-app == 'true'
         name: Give the run the Fledge app (${{ matrix.platform }})
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1025,10 +993,11 @@ jobs:
       # the plan says it is due, and Fledge built as an app there when the
       # plan says so: in the pinned Alpine image
       # (.github/scripts/run-alpine-checks.sh, which rake runtime:prove
-      # runs too).
+      # runs too), inside this leg, since a job whose container is Alpine
+      # would take a runner of its own (tasks/ci_plan.rb).
       - name: Run the tests, check parity, and run ruby/spec in Alpine (${{ matrix.musl }})
         id: alpine
-        if: matrix.alpine && (steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
+        if: matrix.musl && (steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
         timeout-minutes: 60
         env:
           MUSL: ${{ matrix.musl }}
@@ -1040,7 +1009,7 @@ jobs:
           FLEDGE_APP_DIR: ${{ steps.plan.outputs.fledge-app == 'true' && format('{0}/fledge-app/{1}', runner.temp, matrix.musl) || '' }}
         run: .github/scripts/run-alpine-checks.sh "$MUSL" "$RUNNER_TEMP/runtimes/$MUSL"
 
-      - if: matrix.alpine && steps.plan.outputs.fledge-app == 'true'
+      - if: matrix.musl && steps.plan.outputs.fledge-app == 'true'
         name: Give the run the Fledge app (${{ matrix.musl }})
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1296,7 +1265,7 @@ jobs:
       # of the libpng the runner's image has. The same project without the
       # list must fail, naming the key.
       - name: Build system_library, and refuse it without its list (${{ matrix.platform }})
-        if: matrix.apps && matrix.system == 'Linux' && (contains(steps.plan.outputs.apps, 'test/fixtures/system_library') || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
+        if: matrix.system == 'Linux' && (contains(steps.plan.outputs.apps, 'test/fixtures/system_library') || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1346,7 +1315,7 @@ jobs:
       # with only three of its PNGs builds, warns, and ships three icons in
       # its .deb and AppImage; with none it fails.
       - name: Build windowed_app with three icon sizes, and with none (${{ matrix.platform }})
-        if: matrix.apps && matrix.system == 'Linux' && contains(steps.plan.outputs.apps, 'test/fixtures/windowed_app')
+        if: matrix.system == 'Linux' && contains(steps.plan.outputs.apps, 'test/fixtures/windowed_app')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1759,7 +1728,7 @@ jobs:
           marker: ${{ steps.plan.outputs.android-tests-marker }}
 
       - name: Run ruby/spec in the built app (${{ matrix.platform }})
-        if: matrix.apps && matrix.system == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        if: matrix.system == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"

@@ -92,9 +92,9 @@ require_relative "unreleased_entries"
 class CIPlan
   # The checks each leg may do, by the leg's name in ci.yml's matrix. The
   # x86_64 Linux leg audits every platform's runtime, so it asks whether
-  # each was built. Each glibc Linux leg builds the musl Linux runtimes of
-  # its processor in Alpine too. The aarch64 one tests them as well, and the
-  # x86_64 one, which Android's checks fill, leaves that to a leg of its own.
+  # each was built. Each glibc Linux leg builds and tests the musl Linux
+  # runtimes of its processor in Alpine too, since a leg of their own
+  # would take a runner of a kind the run already holds (issue 307).
   LEGS = {
     "linux-x64" => %w[
       runtime-x64-mingw-ucrt
@@ -107,6 +107,8 @@ class CIPlan
       runtime-aarch64-linux
       unit-x86_64-linux
       integration-x86_64-linux
+      unit-x86_64-linux-musl
+      integration-x86_64-linux-musl
       android-tests
       audit-linux-x64
       deb-install-x86_64-linux
@@ -114,7 +116,6 @@ class CIPlan
       cross-gems-x86_64-linux
       cross-gems-x86_64-linux-musl
     ],
-    "alpine-x64" => %w[unit-x86_64-linux-musl integration-x86_64-linux-musl],
     "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl unit-aarch64-linux integration-aarch64-linux unit-aarch64-linux-musl integration-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux cross-gems-aarch64-linux cross-gems-aarch64-linux-musl],
     "macos" => %w[runtime-arm64-darwin unit-arm64-darwin integration-arm64-darwin android-project-arm64-darwin seal],
     "ios" => %w[runtime-ios ios-tests],
@@ -138,10 +139,6 @@ class CIPlan
   # for it, so it is one check: a record for each leg would let a later run
   # reuse a seal no Mac had judged.
   SEAL = "seal"
-
-  # The legs that seal an app for it, one of each desktop system, and the
-  # macOS leg.
-  SEAL_LEGS = %w[linux-x64 linux-arm64 macos windows-x64 windows-arm64].freeze
 
   # The check that every makensis writes the setup programs that NSIS's own
   # writes on Windows. The x64 Windows leg, which has that one, compares
@@ -371,7 +368,7 @@ class CIPlan
   # nothing in a run +proven+ by its parent's.
   private def parts_in_joint_checks(proven)
     {
-      "seal" => !proven && SEAL_LEGS.include?(@leg) && due?(SEAL),
+      "seal" => !proven && desktop? && due?(SEAL),
       "setup-program" => !proven && SETUP_LEGS.include?(@leg) && due?(SETUP_PROGRAM),
       "cross-gems" => proven ? "" : cross_compiled.join(" "),
     }
@@ -395,12 +392,15 @@ class CIPlan
   # any other run Cutter would release, on a leg the run starts for its
   # checks anyway. A version commit's run proves nothing else,
   # and still builds the app on each platform's runner, since the app
-  # holds the version that commit writes (issue 513). The iOS leg, which
-  # runs no platform's integration tests, has no desktop platform to build
-  # it for.
+  # holds the version that commit writes (issue 513).
   private def fledge_app?(checking)
-    @checks.any? { |check| check.start_with?("integration-") } && (publishes? || (releasing? && checking))
+    desktop? && (publishes? || (releasing? && checking))
   end
+
+  # Whether the leg checks a desktop platform, as every leg but the iOS one
+  # does: Fledge's app is for such a platform, and so is the rcodesign that
+  # seals an app.
+  private def desktop? = @checks.any? { |check| check.start_with?("integration-") }
 
   # Whether lib/fledge/version.rb states another version than it did at
   # the last release.

@@ -37,7 +37,7 @@ class WorkflowWaitsTest < Minitest::Test
   # for each leg's and verifies one of each system, by name, so that none
   # goes unjudged.
   def test_the_macos_leg_verifies_an_app_from_each_system_that_runs_rcodesign
-    others = LEGS.select { |leg| CIPlan::SEAL_LEGS.include?(leg.fetch("leg")) && leg.fetch("system") != "macOS" }
+    others = LEGS.reject { |leg| leg.fetch("system") == "macOS" }
     wait = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Wait for the apps the other legs sealed") }
     verify = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Verify and open each system's sealed app") }
 
@@ -103,15 +103,6 @@ class WorkflowWaitsTest < Minitest::Test
     taken = CHECK.fetch("steps").find { |step| step["if"].to_s.include?("matrix.leg == 'ios'") && step["uses"] == "./.github/actions/from-leg" }.fetch("with")
 
     assert_equal ["runtime-arm64-darwin", uploader("arm64-darwin")], taken.values_at("name", "job")
-  end
-
-  # The Alpine leg tests the runtime that the x86_64 Linux leg builds.
-  def test_the_alpine_leg_takes_the_musl_runtime_from_the_x86_64_linux_leg
-    taken = CHECK.fetch("steps").find { |step| step["if"].to_s.include?("matrix.leg == 'alpine-x64'") && step["uses"] == "./.github/actions/from-leg" }.fetch("with")
-    musl = LEGS.find { |leg| leg.fetch("leg") == "alpine-x64" }.fetch("musl")
-
-    assert_equal ["runtime-${{ matrix.musl }}", leg_job("x86_64-linux")], taken.values_at("name", "job")
-    assert_includes CIPlan::LEGS.fetch("linux-x64"), "runtime-#{musl}"
   end
 
   # What the step's script, as YAML parsed it, asks of ci_plan.rb for

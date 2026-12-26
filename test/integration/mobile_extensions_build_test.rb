@@ -235,6 +235,30 @@ class MobileExtensionsBuildTest < Minitest::Test
     end
   end
 
+  # A gem that builds SQLite builds its command-line program too, whose
+  # shell.c calls system(), but for where SQLITE_NOHAVE_SYSTEM says that
+  # there is none.
+  def test_a_gem_that_builds_sqlites_program_compiles_for_ios
+    runtimes = real_runtimes("ios")
+    gem = extconf_gem("carried", <<~'RUBY', { "carried.c" => "#include <ruby.h>\nvoid Init_carried(void) {}\n", "shell.c" => <<~C })
+      require "mkmf"
+      abort "the program did not compile" unless system("#{RbConfig::CONFIG["CC"]} -Werror shell.c -o shell")
+      create_makefile("carried/carried")
+    RUBY
+      #include <stdlib.h>
+      int main(void) {
+      #ifndef SQLITE_NOHAVE_SYSTEM
+        return system("ls");
+      #endif
+        return 0;
+      }
+    C
+
+    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
+
+    assert_equal %w[ios-arm64 ios-arm64-simulator], built.targets.keys
+  end
+
   # pkg-config finds this computer's libraries, which no phone has, and a
   # library that a gem builds, such as sqlite3's SQLite, has a file for it
   # too, which its extconf.rb reads by its path and by its name.

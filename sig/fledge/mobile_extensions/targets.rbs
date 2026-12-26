@@ -21,6 +21,9 @@ module Fledge
       DLDFLAGS: String
       IOS_DLDFLAGS: String
 
+      # What the C compiler for iOS defines, for SQLite's command-line program.
+      IOS_DEFINES: String
+
       @work: String
 
       def initialize: (work: String) -> void

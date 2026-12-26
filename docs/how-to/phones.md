@@ -153,6 +153,12 @@ fledge compiles each gem's extension for the phone's processors (an iPhone and t
 
 A compiled library a gem carries for a desktop, such as a Linux `.so` or a macOS `.bundle`, cannot load on a phone, and fledge refuses the gem.
 
+### A gem that builds a C library
+
+Some gems carry a C library's source and compile it, as `sqlite3` does with SQLite. On a phone too, the app gets that library, at the version and with the features that the gem gives it on a desktop, and not the one in iOS or Android. A database that your Ruby opens with `sqlite3` takes the same SQL on a phone as on your computer.
+
+Such a gem's build can need a tool that you have to install. `sqlite3`'s stops without `pkg-config`, which you install on a Mac with `brew install pkgconf`, and on Debian and Ubuntu with `sudo apt-get install pkgconf`. fledge has `pkg-config` find the libraries that the gem built, and none of your computer's, which no phone can load.
+
 ## The main thread
 
 On a phone, the app's Ruby runs on the process's main thread, as `ruby main.rb` runs on a desktop, whatever `kind` says. That is the thread UIKit and Android's views call back on, so a program that drives the platform's widgets can answer them. It also means a program that holds the main thread freezes its screen, as a native app does:

@@ -98,6 +98,15 @@ module Fledge
       # it only from here, through Rust::SHIM.
       IOS_DLDFLAGS = "-Wl,-headerpad_max_install_names"
 
+      # What the C compiler for iOS defines: that there is no
+      # <tt>system()</tt>, which iOS's headers mark as unavailable, in the
+      # words of SQLite's <tt>shell.c</tt>. SQLite's Makefile builds its
+      # command-line program with the library, so a gem that builds SQLite
+      # stops at the program's calls without it. The library and Ruby use
+      # nothing of the program, and a library that knows no such name isn't
+      # changed by it.
+      IOS_DEFINES = "-DSQLITE_NOHAVE_SYSTEM"
+
       # Creates the finder, which writes its toolchain files and unpacks
       # the AAR in +work+, a folder of the build's own.
       def initialize(work:)
@@ -128,7 +137,7 @@ module Fledge
         cxx = xcrun(sdk, "--find", "clang++")
         aim = [*IOSTriple.parse(triple).clang_flags, "-isysroot", sysroot].join(" ")
         environment = {
-          "FLEDGE_CC" => "#{cc} #{aim}",
+          "FLEDGE_CC" => "#{cc} #{aim} #{IOS_DEFINES}",
           "FLEDGE_CXX" => "#{cxx} #{aim}",
           **ios_ruby(root),
           "FLEDGE_DLDFLAGS" => IOS_DLDFLAGS,

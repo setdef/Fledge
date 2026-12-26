@@ -21,7 +21,7 @@ $ fledge ios vendor
 ```
 <!-- SPDX-SnippetEnd -->
 
-`fledge vendor` is for the Mac app, and `fledge ios vendor` for the iPhone and iPad app, for devices and the Simulator both; it needs Xcode, as [Build for iPhone and Android](phones.md) does. Each writes a file for each gem into `vendor/fledge`, and prints the files' paths. When no gem has to be compiled, the command says so and writes nothing.
+`fledge vendor` is for the Mac app, and `fledge ios vendor` for the iPhone and iPad app, for devices and the Simulator both; it needs Xcode, as [Build for iPhone and Android](phones.md) does. The `sqlite3` gem of this example also needs `pkg-config`, as it does for a Mac app ([A gem that builds a C library](phones.md#a-gem-that-builds-a-c-library)). Each writes a file for each gem into `vendor/fledge`, and prints the files' paths. When no gem has to be compiled, the command says so and writes nothing.
 
 Commit `vendor/fledge`, or copy it into the project on the other computer. When git ignores the folder, the command warns you, since a commit would leave the files out.
 
@@ -40,8 +40,11 @@ Build as you would for any other platform. No flag is needed:
 ```console
 $ fledge build --target arm64-darwin
 Using sqlite3 2.10.2 from vendor/fledge/arm64-darwin, compiled earlier
+/home/you/basket/dist/Basket-arm64-darwin.tar.gz
 $ fledge ios project
 Using sqlite3 2.10.2 from vendor/fledge/ios, compiled earlier
+/home/you/basket/dist/Basket-ios
+fledge ios project: To build the app, copy /home/you/basket/dist/Basket-ios to a Mac, and open Basket.xcodeproj there in Xcode.
 ```
 <!-- SPDX-SnippetEnd -->
 

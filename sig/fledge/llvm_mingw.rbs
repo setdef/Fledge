@@ -1,0 +1,52 @@
+module Fledge
+  # The compilers and linker that make a gem's extension for Windows on a
+  # computer of another platform.
+  class LlvmMingw
+    PINS: String
+    GLIBC: String
+    UNUSED: Array[String]
+    SHARED: Array[String]
+    LEFT_PACKED: Array[String]
+
+    @computer: Platform
+
+    # Why no build of llvm-mingw runs on +computer+, or +nil+ when one does.
+    def self.problem: (Platform computer, ?glibc: String?) -> String?
+
+    # The llvm-mingw for +computer+, downloaded through +runtimes+ and
+    # unpacked into the cache, once.
+    def self.fetch: (Platform computer, runtimes: Runtimes, ?log: CLI::_Output?, ?pins: String) -> LlvmMingw
+
+    private def self.unpack: (Pin pin, String folder, Runtimes runtimes, CLI::_Output? log) -> void
+
+    # What PINS has for one computer.
+    class Pin < Data
+      attr_reader version: String
+      attr_reader url: String
+      attr_reader sha256: String
+      attr_reader size: Integer
+
+      def self.new: (version: String, url: String, sha256: String, size: Integer) -> instance
+
+      # The Pin in the file +pins+ for +computer+.
+      def self.of: (Platform computer, String pins) -> Pin
+
+      # What a person is told of the download.
+      def note: () -> String
+    end
+
+    # The release, which is named for its day.
+    attr_reader version: String
+
+    # The folder it is unpacked in.
+    attr_reader folder: String
+
+    def initialize: (String folder, version: String, computer: Platform) -> void
+
+    # The path of its program +name+.
+    def program: (String name) -> String
+
+    # Runs its compiler, to see that it runs.
+    def check: () -> void
+  end
+end

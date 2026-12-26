@@ -1,0 +1,32 @@
+# llvm-mingw, which fledge build downloads from its project's release to
+# compile a gem's extension for Windows on another computer
+# (lib/fledge/llvm_mingw.rb). Fledge publishes no copy of it. It is the
+# release that runtime/sources.yml pins to compile a Windows runtime's
+# launcher, and the pin watch moves both in one commit
+# (runtime/upstreams.yml). It is pinned here too because lib/ ships in the
+# gem and runtime/ doesn't. Each build has its archive's SHA-256, as GitHub
+# records it for the release's file, and its size in bytes, which fledge
+# says before it downloads it.
+llvm-mingw-for-gems:
+  version: "20261215"
+  hosts:
+    arm64-darwin:
+      url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-macos-universal.tar.xz
+      sha256: b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c
+      size: 125039136
+    x86_64-linux:
+      url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz
+      sha256: 7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be
+      size: 84086044
+    aarch64-linux:
+      url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-aarch64.tar.xz
+      sha256: 8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5
+      size: 78065192
+    x64-mingw-ucrt:
+      url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
+      sha256: 3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797
+      size: 190743735
+    aarch64-mingw-ucrt:
+      url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-aarch64.zip
+      sha256: 229e7ee3a76c1a8a1814691508bbd1671976262f7b63b9c260aeac3bad047bc6
+      size: 185840583

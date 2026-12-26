@@ -201,13 +201,15 @@ class PinMoveTest < Minitest::Test
   LLVM_MINGW_SHA256 = "e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701"
 
   # Moves llvm-mingw from 20261020 to 20261117 in a checkout whose
-  # mise.toml pins it too, and yields the move.
+  # mise.toml, and the file fledge build reads, pin it too, and yields the
+  # move.
   def move_llvm_mingw
+    gems = "llvm-mingw-for-gems:\n  version: \"20261020\"\n  hosts:\n    x86_64-linux:\n      url: #{LLVM_MINGW_OLD}\n      sha256: #{'5c' * 32}\n      size: 1\n"
     sources = "llvm-mingw:\n  version: \"20261020\"\n  hosts:\n    x86_64-linux:\n      url: #{LLVM_MINGW_OLD}\n      sha256: #{'5c' * 32}\n"
     mise = "[tools.\"http:llvm-mingw\"]\nversion = \"20261020\"\n" \
       "platforms.linux-x64 = { url = \"#{LLVM_MINGW_OLD}\", checksum = \"sha256:#{'5c' * 32}\" }\n"
-    releases = JSON.generate([{ "tag_name" => "20261117", "assets" => [{ "browser_download_url" => LLVM_MINGW_NEW, "digest" => "sha256:#{LLVM_MINGW_SHA256}" }] }])
-    files = { "runtime/sources.yml" => sources, "runtime/licenses.yml" => "  - id: compiler-rt\n    version: \"20261020\"\n", "mise.toml" => mise }
+    releases = JSON.generate([{ "tag_name" => "20261117", "assets" => [{ "browser_download_url" => LLVM_MINGW_NEW, "digest" => "sha256:#{LLVM_MINGW_SHA256}", "size" => 2 }] }])
+    files = { "runtime/sources.yml" => sources, "lib/fledge/llvm_mingw.yml" => gems, "runtime/licenses.yml" => "  - id: compiler-rt\n    version: \"20261020\"\n", "mise.toml" => mise }
     checkout(files) do |root|
       move = mover(root, Answers.new("https://api.github.com/repos/mstorsjo/llvm-mingw/releases?per_page=100" => releases))
       move.call(finding("llvm-mingw", "20261020", "20261117"))
@@ -219,6 +221,13 @@ class PinMoveTest < Minitest::Test
     move_llvm_mingw do |move|
       assert_equal "llvm-mingw:\n  version: \"20261117\"\n  hosts:\n    x86_64-linux:\n      url: #{LLVM_MINGW_NEW}\n" \
         "      sha256: #{LLVM_MINGW_SHA256}\n", move.read("runtime/sources.yml")
+    end
+  end
+
+  def test_the_llvm_mingw_that_compiles_gems_moves_with_the_launchers
+    move_llvm_mingw do |move|
+      assert_equal "llvm-mingw-for-gems:\n  version: \"20261117\"\n  hosts:\n    x86_64-linux:\n      url: #{LLVM_MINGW_NEW}\n" \
+        "      sha256: #{LLVM_MINGW_SHA256}\n      size: 2\n", move.read("lib/fledge/llvm_mingw.yml")
     end
   end
 

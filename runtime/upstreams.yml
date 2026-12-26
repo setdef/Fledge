@@ -376,8 +376,10 @@ watched:
     names: [mise]
     ships: false
     named: [mise.toml, .github/scripts/mise-install.sh, test/contributor_tools_test.rb]
+  # The compiler of a Windows runtime's launcher, and of gems for Windows
+  # on other computers (lib/fledge/llvm_mingw.yml), at one release.
   llvm-mingw:
-    pins: [llvm-mingw]
+    pins: [llvm-mingw, llvm-mingw-for-gems]
     github: mstorsjo/llvm-mingw
     tag: '\A(?<version>\d{8})\z'
     licenses: [compiler-rt]

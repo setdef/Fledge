@@ -15,10 +15,11 @@ require "yaml"
 #
 # lib/fledge/rcodesign.yml pins the program fledge build downloads to seal
 # a Mac app. It is in lib/, so that it ships in the gem, since fledge build
-# reads it.
+# reads it. lib/fledge/llvm_mingw.yml is there for the same reason, and pins
+# the compiler that makes a gem's extension for Windows elsewhere.
 module Pins
   # The files, runtime/sources.yml first.
-  FILES = %w[runtime/sources.yml .config/ci-pins.yml lib/fledge/rcodesign.yml].freeze
+  FILES = %w[runtime/sources.yml .config/ci-pins.yml lib/fledge/rcodesign.yml lib/fledge/llvm_mingw.yml].freeze
 
   # Every pin of the checkout at +root+, as one mapping, from each of
   # FILES the checkout has. Raises ArgumentError when two files pin one

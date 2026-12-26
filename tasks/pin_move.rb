@@ -333,13 +333,20 @@ class PinMove
   end
 
   # Moves each pin of +upstream+ in the file of Pins::FILES that holds
-  # it: its version, and each file's URL and SHA-256 in the file's own
-  # mapping, so that two files which share a SHA-256 now can each take
-  # another. Returns each old value the move replaced with its new one,
-  # for the files beside the pins that record them, which have no mapping
-  # to write into.
+  # it. Returns each old value the move replaced with its new one, for the
+  # files beside the pins that record them, which have no mapping to write
+  # into.
   private def move_sources(upstream, entry, from, to, changed)
-    pins = Pins.file_of(@root, upstream.pins.first.split(".").first)
+    files = upstream.pins.group_by { |pin| Pins.file_of(@root, pin.split(".").first) }
+    files.reduce({}) { |swaps, (path, pins)| swaps.merge(move_file(path, upstream.with(pins:), entry, from, to, changed)) }
+  end
+
+  # Moves each pin of +upstream+, all of them in the file +pins+: its
+  # version, and each file's URL and SHA-256 in the file's own mapping, so
+  # that two files which share a SHA-256 now can each take another.
+  # Returns each old value it replaced with its new one, but for sizes,
+  # whose digits could be part of any number in another file.
+  private def move_file(pins, upstream, entry, from, to, changed)
     text = read(pins)
     sources = YAML.safe_load(text)
     swaps = {}
@@ -350,7 +357,7 @@ class PinMove
       urls(node, path).each do |keys, mapping|
         moves = swap(mapping, entry, upstream, from, to)
         text = place(text, keys, moves)
-        swaps.merge!(moves.values.to_h)
+        swaps.merge!(moves.except("size").values.to_h)
       end
       images(node).each do |reference|
         retagged = retag(reference, from, to)

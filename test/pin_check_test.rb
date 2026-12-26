@@ -237,10 +237,9 @@ class PinCheckTest < Minitest::Test
   end
 
   def test_a_builder_whose_set_the_ruby_spec_check_reads_passes
-    failing = [*RubySpec::OutfitSet::PHONES, *RubySpec::OutfitSet::DESKTOPS].to_h { |platform| [platform, {}] }
-    left_out = RubySpec::OutfitSet::PHONES.to_h { |phone| [phone, []] }
+    failing = RubySpec::OutfitSet::PLATFORMS.to_h { |platform| [platform, {}] }
 
-    assert_empty check_builder("module RubySpec\n  FAILING = #{failing.inspect}\n  module Phone\n    LEFT_OUT = #{left_out.inspect}\n  end\nend\n")
+    assert_empty check_builder("module RubySpec\n  FAILING = #{failing.inspect}\nend\n")
   end
 
   # The NDK's entries name the release its pins carry beside the

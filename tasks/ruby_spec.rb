@@ -53,15 +53,21 @@ class RubySpec
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "ruby-spec-work"),
     out: ENV.fetch("RUBY_SPEC_OUT", File.join(ROOT, "tmp", "ruby-spec")),
-    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), log: $stdout, lists: nil
+    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), log: $stdout, may_fail: nil
   )
     @platform = platform
-    @lists = lists
+    @may_fail = may_fail
     @work = File.expand_path(work)
     @out = File.expand_path(out)
     @runtimes = runtimes
     @log = log
     @downloads = DownloadCache.new
+  end
+
+  # How many spec files each of DIRECTORIES holds in the project at
+  # +path+.
+  def self.held(path)
+    DIRECTORIES.to_h { |directory| [directory, Dir.glob(File.join(path, "spec", directory, "**", "*_spec.rb")).size] }
   end
 
   # Runs ruby/spec in the built app and returns true when every directory
@@ -74,7 +80,7 @@ class RubySpec
     folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision)
     parity = Parity.new(platform:, work: File.join(@work, "parity"), runtimes: @runtimes, out: @log)
     FileUtils.mkdir_p(File.join(@work, "parity"))
-    held = held(folder)
+    held = RubySpec.held(folder)
     runs = run("app", [parity.build_app(folder, "RubySpec")], @work)
     found = problems(runs, held)
     report(runs, found)
@@ -91,15 +97,15 @@ class RubySpec
   # for a musl Linux platform, and none for any other desktop, where
   # every example passes.
   private def excused(run)
-    platform.musl? ? run.failures.keys & lists.failing : []
+    platform.musl? ? run.failures.keys & may_fail : []
   end
 
   # What Outfit's set says of this platform, read once from the archive of
   # the pinned commit of its builder (OutfitSet).
-  private def lists
-    @lists ||= begin
+  private def may_fail
+    @may_fail ||= begin
       set = OutfitSet.for
-      set.lists(unpack(set, "outfit-set")).fetch(outfit_platform)
+      set.may_fail(unpack(set, "outfit-set")).fetch(outfit_platform)
     end
   end
 
@@ -134,12 +140,6 @@ class RubySpec
     FileUtils.rm_rf(File.join(into, "mspec", "spec"))
     File.write(File.join(into, "fledge.kdl"), "name \"RubySpec\"\n")
     into
-  end
-
-  # How many spec files each of DIRECTORIES holds in the project at
-  # +path+.
-  private def held(path)
-    DIRECTORIES.to_h { |directory| [directory, Dir.glob(File.join(path, "spec", directory, "**", "*_spec.rb")).size] }
   end
 
   # Runs +command+ once per directory of DIRECTORIES from +chdir+, in the

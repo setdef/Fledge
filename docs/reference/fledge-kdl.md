@@ -682,7 +682,7 @@ fledge.kdl's accept-additional-license-obligations puts this in the app or its i
 ```
 <!-- SPDX-SnippetEnd -->
 
-A build on an opt-in runtime that contains no component under such a license names the platform and says `opt-in-components: PLATFORM's opt-in runtime, which holds no component under a license Outfit rules "opt-in only"`.
+With a release that you choose with [`ruby`](#ruby), the opt-in runtime for macOS, iOS, or Android can contain no component under such a license, as with `release="0.3.0"` for macOS. A build then names the platform and says `opt-in-components: PLATFORM's opt-in runtime, which holds no component under a license Outfit rules "opt-in only"`.
 
 ## ios
 

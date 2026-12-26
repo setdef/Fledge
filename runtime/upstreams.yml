@@ -562,6 +562,8 @@ watched:
 unwatched:
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; a person moves it with the ruby pin.
+  debian-for-gems.x86_64-linux: Debian 10's packages, whose old glibc and libstdc++ are why they are pinned. archive.debian.org keeps the release as its last update left it, so it has no newer one.
+  debian-for-gems.aarch64-linux: The same packages of Debian 10 for ARM64.
 
 # The moves of pins that were reverted on trunk, which the pin watch writes
 # from trunk's history (tasks/pin_hold.rb) and nobody edits: each upstream,

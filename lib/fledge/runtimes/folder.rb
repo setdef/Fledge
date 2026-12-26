@@ -83,6 +83,20 @@ module Fledge
         raise Error, "#{about} whose #{name} has SHA-256 #{actual}, not #{sha256}. Copy it again from #{url}."
       end
 
+      # The paths of +files+, each a Hash of what #tool takes.
+      def tools(files)
+        problems = [] # : Array[String]
+        paths = files.filter_map do |file|
+          tool(file.fetch(:url), sha256: file.fetch(:sha256), note: file.fetch(:note))
+        rescue Error => e
+          problems << e.message
+          nil
+        end
+        raise Error, problems.join("\n") unless problems.empty?
+
+        paths
+      end
+
       private def about
         "FLEDGE_RUNTIME_DIR is #{@given},"
       end

@@ -336,6 +336,15 @@ class RuntimesTest < Minitest::Test
       "Upgrade Fledge: its releases are listed at #{Fledge::Runtimes::RELEASES_PAGE}.", error.message
   end
 
+  # A tool in several files is downloaded a file at a time.
+  def test_the_files_of_a_tool_are_each_downloaded_and_checked
+    host = server("/one.deb" => [200, {}, TOOL], "/two.deb" => [200, {}, "other"])
+    files = { "one.deb" => TOOL_SHA256, "two.deb" => Digest::SHA256.hexdigest("other") }
+      .map { |name, sha256| { url: host.url("/#{name}"), sha256:, note: "a part" } }
+
+    assert_equal(files.map { |file| File.join(@cache, "tools", file[:sha256], File.basename(file[:url])) }, finder.tools(files))
+  end
+
   COMPANION = "fledge-tool-#{Fledge::VERSION}-arm64-darwin.tar.gz".freeze
 
   # Another file of Fledge's release is taken and checked as a kit is.

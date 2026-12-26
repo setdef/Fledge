@@ -30,6 +30,9 @@ module Fledge
 
       def tool: (String url, sha256: String, note: String) -> String
 
+      # The paths of +files+.
+      def tools: (Array[Runtimes::tool] files) -> Array[String]
+
       private def outfit_path: (RuntimeJoin::Kit kit) -> String
 
       private def cached?: (String path, String sha256, String pinned_by) -> bool

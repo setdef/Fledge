@@ -1,0 +1,33 @@
+module Fledge
+  class LinuxSystemFiles
+    # Writes what a compiler and a linker read of a system's archives into a
+    # folder, the same files on every computer.
+    class Unpacking
+      STATIC: Array[String]
+      FOLDERS: Regexp
+      GCC_HEADERS: Regexp
+      LIBM: Regexp
+
+      @folder: String
+      @links: Hash[String, String]
+      @written: Hash[String, String]
+
+      def initialize: (String folder) -> void
+
+      # Writes the files of the tar that +tar+ gives, which a message calls
+      # +name+, and notes its links.
+      def add: (IO | StringIO | Zlib::GzipReader tar, String name) -> void
+
+      # Copies what each link leads to into its place.
+      def finish: () -> void
+
+      private def wanted?: (String path) -> bool
+
+      private def file: (String path, Gem::Package::TarReader::Entry block) -> void
+
+      private def follow: (String path) -> String?
+
+      private def copy: (String from, String to) -> void
+    end
+  end
+end

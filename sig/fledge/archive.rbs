@@ -12,6 +12,9 @@ module Fledge
 
     def self.read: (String archive, String name) -> String
 
+    # The tar in +archive+, a <tt>.tar.xz</tt>, as bytes.
+    def self.unxz: (String archive, ?xz: String) -> String
+
     def self.tar: () -> String
   end
 end

@@ -48,6 +48,13 @@ module Fledge
     # needs beyond its runtime, which +note+ describes.
     def tool: (String url, sha256: String, note: String) -> String
 
+    # What #tool takes, for one of several files.
+    type tool = { url: String, sha256: String, note: String }
+
+    # The path of each of +files+, naming every one that FLEDGE_RUNTIME_DIR
+    # lacks.
+    def tools: (Array[tool] files) -> Array[String]
+
     # The path of the file +name+ of this Fledge's release, a program a
     # build needs beyond its runtime, which +note+ describes.
     def companion: (String name, note: String) -> String

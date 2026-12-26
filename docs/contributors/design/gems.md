@@ -21,7 +21,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `GemDependencies` | the app's gems that others need when they run, at any depth, whose code a build may require |
 | `NativeBuild` | compiles packages with extensions, by running a script on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
 | `NativeBuild::CrossRuby`, `::TargetRuby`, `::CrossTools`, `::Sought` | the same script on the same Ruby, for another platform: the environment it runs in, what each Ruby loads first, the compilers, and what is said of the libraries a gem looked for ([Compiling for another platform](#compiling-for-another-platform)) |
-| `LlvmMingw` | downloads and unpacks llvm-mingw, once for a cache |
+| `LlvmMingw`, `LinuxSystemFiles` | download and unpack llvm-mingw, and the files of a Linux that a gem compiles against, once for a cache |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
 | `VendoredGems` | the compiled gems a project keeps in `vendor/fledge`, a file for each ([Compiled gems kept in a project](#compiled-gems-kept-in-a-project)) |
 | `VendoredGems::Origin`, `VendoredGems::Record` | what a gem was compiled from and for, and one gem's file |

@@ -152,6 +152,30 @@ module Fledge
       Command.read(tar, "-xOf", archive, name, install: INSTALL)
     end
 
+    # The tar in +archive+, a <tt>.tar.xz</tt>, as bytes, for a reader that
+    # chooses what of it to write, as Archive::TarEntries does. The program
+    # +xz+ unpacks it, which GNU tar runs too. A computer without one has a
+    # bsdtar, which writes the entries of an archive again as a tar.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Archive.unxz("data.tar.xz").byteslice(257, 5) # => "ustar"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.unxz(archive, xz: "xz")
+      Command.read(xz, "-dc", input: archive, install: "Install xz, such as with apt-get install xz-utils.")
+    rescue Command::Missing
+      raise unless Command.read(tar, "--version", install: INSTALL).include?("bsdtar")
+
+      Command.read(tar, "-cf", "-", "--format=gnutar", "@-", input: archive, install: INSTALL)
+    end
+
     # The tar to run: Windows' own, or the first on the +PATH+.
     #
     # === Example

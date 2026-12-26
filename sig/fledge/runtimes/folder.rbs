@@ -22,6 +22,9 @@ module Fledge
 
       def tool: (String url, sha256: String, note: String) -> String
 
+      # The paths of +files+.
+      def tools: (Array[Runtimes::tool] files) -> Array[String]
+
       private def about: () -> String
 
       private def missing: (String name, String runtime) -> String

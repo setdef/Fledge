@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/debian_package"
 require "etc"
 
 # What Fledge::Archive packs, unpacked and read by the computer's own
@@ -40,6 +41,32 @@ class ArchiveTest < Minitest::Test
       into = Fledge::Archive.unpack(archive, into: File.join(dir, "out"), only: %w[runtime/launcher runtime/tools])
 
       assert_equal %w[launcher tools tools/nsis tools/nsis/makensis], Dir.glob("**/*", base: File.join(into, "runtime")).sort
+    end
+  end
+
+  # The names in DebianPackage::DATA, read with the program +xz+.
+  def names_unpacked_by(xz)
+    Dir.mktmpdir do |dir|
+      archive = File.join(dir, "data.tar.xz")
+      File.binwrite(archive, DebianPackage::DATA)
+      names = []
+      Fledge::Archive::TarEntries.new(StringIO.new(Fledge::Archive.unxz(archive, xz:)), archive).each { |name, _, _| names << name }
+      names
+    end
+  end
+
+  def test_a_tar_compressed_by_xz_is_read
+    assert_equal ["usr/include/one.h"], names_unpacked_by("xz")
+  end
+
+  # The tar of macOS and Windows takes the place of xz, which they lack. GNU
+  # tar can't: it runs xz itself.
+  def test_a_computer_without_xz_reads_it_with_its_tar_or_is_told_to_install_xz
+    if IO.popen([Fledge::Archive.tar, "--version"], &:read).include?("bsdtar")
+      assert_equal ["usr/include/one.h"], names_unpacked_by("no-such-xz")
+    else
+      error = assert_raises(Fledge::Command::Missing) { names_unpacked_by("no-such-xz") }
+      assert_includes error.message, "Install xz"
     end
   end
 

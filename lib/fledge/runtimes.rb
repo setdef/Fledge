@@ -292,6 +292,26 @@ module Fledge
       source.tool(url, sha256:, note:)
     end
 
+    # The path of each of +files+, a Hash of what #tool takes. When they come
+    # from FLEDGE_RUNTIME_DIR, the error names every one that is missing
+    # there.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.tools([{ url: "https://example.com/part-1.0.tar.gz", sha256: "9e3944ad...", note: "a part of tool 1.0" }])
+    #   # => ["/home/you/.cache/fledge/runtimes/tools/9e3944ad.../part-1.0.tar.gz"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def tools(files)
+      source.tools(files)
+    end
+
     # The path of the file +name+ of this Fledge's release: a program a
     # build needs beyond its runtime, which +note+ describes to a person. It
     # comes from where a kit does, and is checked as one is. Raises

@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "support/debian_package"
+require "fledge/linux_system_files"
+require "fledge/llvm_mingw"
+require "yaml"
+
+# Fledge::LinuxSystemFiles: where the system's files that a gem for Linux
+# compiles against come from, and that they are unpacked once, with a
+# stand-in for the packages and for llvm-mingw's ar.
+class LinuxSystemFilesTest < Minitest::Test
+  def setup
+    @dir = File.realpath(Dir.mktmpdir)
+    @folder = File.join(@dir, "folder")
+    @platform = Fledge::Platform.find("x86_64-linux")
+    computer = Fledge::Platform.local
+    StandInProgram.write(File.join(@dir, "mingw", "bin", computer.executable("llvm-ar")), DebianPackage::LLVM_AR)
+    @llvm_mingw = Fledge::LlvmMingw.new(File.join(@dir, "mingw"), version: "1", computer:)
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
+  def fetch(pins)
+    runtimes = Fledge::Runtimes.new(folder: @folder, cache_home: File.join(@dir, "cache"))
+    Fledge::LinuxSystemFiles.fetch(@platform, llvm_mingw: @llvm_mingw, runtimes:, pins:)
+  end
+
+  def test_the_packages_are_unpacked_once_into_the_cache
+    pins = DebianPackage.write(@folder, @platform)
+    first = fetch(pins)
+    FileUtils.rm(File.join(@folder, "one.deb"))
+
+    assert_equal "int one;\n", File.read(File.join(first.folder, "usr", "include", "one.h"))
+    assert_equal first.folder, fetch(pins).folder
+    assert first.folder.start_with?(File.join(@dir, "cache", "fledge", "runtimes", "tools"))
+  end
+
+  # A person copies them all at once.
+  def test_the_folder_that_lacks_them_says_each_to_copy_and_how_much_they_are
+    pins = DebianPackage.write(@folder, @platform, names: %w[one.deb two.deb three.deb])
+    %w[one.deb three.deb].each { |name| FileUtils.rm(File.join(@folder, name)) }
+
+    error = assert_raises(Fledge::Error) { fetch(pins) }
+
+    assert_equal(%w[one.deb three.deb].map do |name|
+      "FLEDGE_RUNTIME_DIR is #{@folder}, which has no #{name}: copy it there from https://example.com/pool/#{name}. " \
+        "It is 1.5 MB of the 4.5 MB of Debian 10's files that gems for x86_64-linux compile against."
+    end, error.message.lines(chomp: true))
+  end
+
+  # The packages of both processors have to come from one release of Debian,
+  # over HTTPS, and only one of each is taken.
+  def test_each_platform_has_the_same_packages_of_debian
+    pins = YAML.safe_load_file(Fledge::LinuxSystemFiles::PINS).fetch("debian-for-gems")
+
+    names = pins.transform_values { |files| files.map { |file| File.basename(file.fetch("url")).sub(/_(?:amd64|arm64)\.deb\z/, "") } }
+    assert_equal 1, names.values.uniq.size, names.inspect
+    assert_equal %w[libc6 libc6-dev libgcc-8-dev libgcc1 libstdc++-8-dev libstdc++6 linux-libc-dev], names.values.first.map { |name| name[/\A[^_]+/] }.sort
+    files = pins.values.flatten
+    assert(files.all? { |file| file.fetch("url").start_with?("https://archive.debian.org/debian/pool/main/") && file.fetch("sha256").match?(/\A\h{64}\z/) })
+  end
+end

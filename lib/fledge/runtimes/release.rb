@@ -104,6 +104,11 @@ module Fledge
         end
       end
 
+      # The paths of +files+, each a Hash of what #tool takes.
+      def tools(files)
+        files.map { |file| tool(file.fetch(:url), sha256: file.fetch(:sha256), note: file.fetch(:note)) }
+      end
+
       private def outfit_path(kit)
         File.join(@cache, "outfit", kit.sha256, kit.name)
       end

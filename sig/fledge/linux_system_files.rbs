@@ -1,0 +1,36 @@
+module Fledge
+  # The system's files that a gem's extension for Linux is compiled and
+  # linked against on another computer.
+  class LinuxSystemFiles
+    PINS: String
+    FORMAT: Integer
+    DATA: String
+
+    # One archive of a platform's.
+    class Pin < Data
+      attr_reader url: String
+      attr_reader sha256: String
+      attr_reader size: Integer
+
+      def self.new: (url: String, sha256: String, size: Integer) -> instance
+
+      # Every Pin in the file +pins+ for +platform+.
+      def self.of: (Platform platform, String pins) -> Array[Pin]
+    end
+
+    # The files for +platform+, downloaded through +runtimes+ and unpacked
+    # into the cache, once.
+    def self.fetch: (Platform platform, llvm_mingw: LlvmMingw, runtimes: Runtimes, ?log: CLI::_Output?, ?pins: String) -> LinuxSystemFiles
+
+    private def self.archives: (Array[Pin] files, Platform platform, Runtimes runtimes) -> Array[String]
+
+    private def self.megabytes: (Integer bytes) -> String
+
+    private def self.unpack: (Array[String] archives, String folder, LlvmMingw llvm_mingw) -> String
+
+    # The folder they are unpacked in, which is laid out as the system's top.
+    attr_reader folder: String
+
+    def initialize: (String folder) -> void
+  end
+end

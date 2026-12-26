@@ -28,9 +28,20 @@ module Fledge
 
       def write(members)
         Zlib::GzipWriter.open(@path) do |gzip|
+          start(gzip)
           members.each { |member| add(gzip, member) }
           gzip.write("\0" * 1024)
         end
+      end
+
+      # Sets what the gzip header records, before anything is written.
+      private def start(gzip)
+      end
+
+      # The name of the user and group that own each member: none, beside
+      # their number 0.
+      private def owner
+        ""
       end
 
       private def add(io, member)
@@ -42,7 +53,7 @@ module Fledge
         extend_header(io, member, name, split)
         short, prefix = split || [name.byteslice(0, 100).to_s, "".b]
         io.write(Gem::Package::TarHeader.new(name: short, prefix:, mode: member.mode, size: member.size, mtime: member.time,
-          typeflag: TYPEFLAGS[member.type], linkname: member.link.b.byteslice(0, 100).to_s, uname: "", gname: "").to_s)
+          typeflag: TYPEFLAGS[member.type], linkname: member.link.b.byteslice(0, 100).to_s, uname: owner, gname: owner).to_s)
         copy(io, member.source, member.size) if member.type == :file
       end
 
@@ -57,7 +68,7 @@ module Fledge
 
         short = "PaxHeader/#{File.basename(member.name).b}".b.byteslice(0, 100).to_s
         io.write(Gem::Package::TarHeader.new(name: short, prefix: "".b, mode: 0o644, size: records.bytesize, mtime: member.time, typeflag: "x",
-          uname: "", gname: "").to_s)
+          uname: owner, gname: owner).to_s)
         io.write(records, "\0" * (-records.bytesize % 512))
       end
 

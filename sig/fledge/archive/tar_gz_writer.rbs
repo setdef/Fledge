@@ -10,6 +10,10 @@ module Fledge
 
       def write: (Array[Members::Member] members) -> void
 
+      private def start: (Zlib::GzipWriter gzip) -> void
+
+      private def owner: () -> String
+
       private def add: (Zlib::GzipWriter io, Members::Member member) -> void
 
       private def extend_header: (Zlib::GzipWriter io, Members::Member member, String name, [String, String]? split) -> void

@@ -262,14 +262,14 @@ class MobileExtensionsProjectTest < Minitest::Test
     assert_empty named, "these files name a folder of the build's"
   end
 
-  # Writes test/fixtures/+name+'s project for +phone+ with fledge PHONE project, from
-  # the runtimes in +runtimes+, and returns the project's folder, named
-  # +project+.
+  # Writes test/fixtures/+name+'s project, locked to the gems the runtimes
+  # carry (#carried), for +phone+ with fledge PHONE project, from the runtimes
+  # in +runtimes+, and returns the project's folder, named +project+.
   def build_example(phone, name, runtimes, project)
     out = StringIO.new
     err = StringIO.new
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
-    status = Fledge::CLI::Build.new(out:, err:, env:, phone: Fledge::MobilePlatform.find(phone)).call(["-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/#{name}", __dir__)])
+    status = Fledge::CLI::Build.new(out:, err:, env:, phone: Fledge::MobilePlatform.find(phone)).call(["-o", File.join(@dir, "dist"), carried(name, runtimes)])
 
     assert_equal 0, status, err.string
     File.join(@dir, "dist", project)

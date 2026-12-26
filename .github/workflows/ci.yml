@@ -1192,12 +1192,14 @@ jobs:
         if: matrix.leg == 'macos' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true' || (steps.compare-ios.outputs.differs == 'true' && steps.plan.outputs.runtime-ios == 'true'))
         run: |
           mkdir -p "$RUNNER_TEMP/runtimes/phone"
-          cp "$RUNNER_TEMP"/runtimes/ios/* "$RUNNER_TEMP"/runtimes/arm64-darwin/* "$RUNNER_TEMP/runtimes/phone/"
+          # With the folder of other releases' rubies, where a step before
+          # this put one there.
+          cp -R "$RUNNER_TEMP"/runtimes/ios/* "$RUNNER_TEMP"/runtimes/arm64-darwin/* "$RUNNER_TEMP/runtimes/phone/"
 
       # As on the desktops' legs, for test/integration/phone_chosen_ruby_test.rb,
       # whose gem compiles on the Mac's ruby of the same release.
       - name: Gather the rubies of other releases of Outfit's (ios)
-        if: matrix.leg == 'ios' && steps.plan.outputs.ios-tests == 'true'
+        if: matrix.leg == 'macos' && steps.plan.outputs.ios-tests == 'true'
         timeout-minutes: 5
         run: ruby tasks/chosen_rubies.rb "$RUNNER_TEMP/runtimes/phone"
 
@@ -1616,7 +1618,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      # As on the iOS leg: the emulator's tests compile on x86_64 Linux's.
+      # As for iOS: the emulator's tests compile on x86_64 Linux's.
       - if: steps.android.outputs.ready == 'true' && steps.plan.outputs.android-tests == 'true'
         name: Gather the rubies of other releases of Outfit's (android)
         timeout-minutes: 5

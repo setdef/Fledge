@@ -174,7 +174,7 @@ class MobileParity
       also: [/\ASdlDemo recurses [1-9]\d{3} levels deep\z/, SDL_TOUCH, /\ASdlDemo drew \d+ frames in all, after a touch\z/]),
     # Not on iOS yet: Lota 0.8.0's host there is for the iOS runtime of Fledge
     # v0.16.0, whose Ruby is not a framework, and fledge ios project refuses it. Pop
-    # joins the iOS job when Lota has a host for this runtime.
+    # runs on iOS too when Lota has a host for this runtime.
     App.new(path: "examples/lota_pop", name: "Pop", identifier: "com.setdef.fledge.Pop", prepare: [".github/scripts/lota-pop.sh", "examples/lota_pop", "phone"],
       build_options: { "lota" => "--with-rice-dir=%<app>s/vendor/cache/rice-4.12.0" },
       prints: /\APop: 3 dots, \d+ popped\z/, stays_open: true, fullscreen: true, phones: %w[android]),

@@ -51,14 +51,9 @@ The options weighed for iOS, against ADR 111's rule that the audit takes Outfit'
 - **The C compiled into the app's own target:** a host's `@import FledgeRuby` would find no module, and the app's executable would export the embedding API's names beside its own.
 - **A framework of Fledge's built by the runtime, in an XCFramework:** the runtime would hold a binary built by one Xcode, and writing the project would need it.
 - **Outfit's files repacked under Fledge's names:** the SBOM lists Outfit's names and SHA-256s, so the audit couldn't match a renamed or relinked file, and each move of Outfit's pin would repack again.
+- **A static library of Fledge's on iOS alone, linked into each app:** the two phones would have two shapes, a library of its own on Android and a static one on iOS.
 
 The ruby program is Fledge's own because Outfit's `librubyexe.so` is Ruby's `main.c`: it doesn't run an app's program through Fledge's start or read gems' commands.
-
-The options weighed for iOS, against ADR 111's rule that the audit takes Outfit's files by Outfit's SBOM and against a host that calls the embedding API by name:
-
-- **Fledge's framework in an XCFramework of its own, linked against Outfit's,** chosen: Outfit's files are as released, and a host's `@import FledgeRuby` and `fledge_ruby_run_app` work as before.
-- **Outfit's files repacked under Fledge's names:** the SBOM lists Outfit's names and SHA-256s, so the audit couldn't match a renamed or relinked file, and each move of Outfit's pin would repack again.
-- **A static library of Fledge's on iOS alone, linked into each app:** the two phones would have two shapes, a library of its own on Android and a static one on iOS.
 
 An extension that Fledge builds defines `ruby_abi_version` itself, as one for a desktop does: a development build of Ruby asks each extension for it (`dln.c`), and Outfit's `libruby.so` doesn't supply it.
 

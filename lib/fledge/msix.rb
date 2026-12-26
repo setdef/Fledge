@@ -2,16 +2,16 @@
 
 require "fileutils"
 require "tmpdir"
-require_relative "command"
 require_relative "config"
 require_relative "error"
-require_relative "nsis"
+require_relative "msix/make_appx"
+require_relative "msix/package"
 require_relative "windows_resources"
-require_relative "windows_sdk"
 
 module Fledge
   # A Windows app's MSIX package, which the Microsoft Store takes, made
-  # by Microsoft's MakeAppx from the built app's folder.
+  # from the built app's folder: by Microsoft's MakeAppx on Windows, and
+  # by Fledge's own writer on macOS and Linux (Msix::Package).
   #
   # The Store re-signs an MSIX package with Microsoft's own certificate
   # once the app passes certification, so a developer who ships through
@@ -42,7 +42,7 @@ module Fledge
   # logos are the developer's own PNGs (Icon::MSIX), and each extension
   # the app opens is a file type association, which lists the app in
   # the extension's "Open with" and never makes it the default.
-  # MakeAppx packs the folder through a mapping file, with that manifest,
+  # The package holds the folder's files, with that manifest,
   # the logos, and the app's <tt>fledge.cfg</tt> with no identifier: in a
   # package the app is known by the package's own AppUserModelID, which
   # the identifier made the process's own would override, as Microsoft's
@@ -134,31 +134,27 @@ module Fledge
     # [platform] The Fledge::Platform the app is built for.
     # [signing] The signer that signs the package once it is written
     #           (Fledge::WindowsSigning or Fledge::SignCommand), or +nil+.
-    # [env] The environment to find MakeAppx through.
-    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, env: ENV)
+    # [writer] What writes the package's file (Msix::MakeAppx or
+    #          Msix::Package).
+    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, writer: (Gem.win_platform? ? MakeAppx.new(ENV) : Package.new))
       @identity = identity
       @windows = windows
       @folder = folder
       @platform = platform
       @to = to
       @signing = signing
-      @env = env
+      @writer = writer
     end
 
-    # Writes the package with MakeAppx, signs it when there is a signer,
-    # and returns its path. Raises Fledge::Error when the identity cannot
-    # make a package, when MakeAppx is missing or fails, or when signing
-    # fails.
+    # Writes the package, signs it when there is a signer, and returns its
+    # path. Raises Fledge::Error when the identity cannot make a package,
+    # when the writer cannot write it, or when signing fails.
     def write
       text = manifest
-      makeappx = WindowsSdk.tool("makeappx.exe", @env, needed_by: "an msix installer")
       Dir.mktmpdir("fledge-msix") do |work|
-        File.binwrite(File.join(work, "AppxManifest.xml"), text)
-        File.binwrite(File.join(work, CONFIG), Msix.packaged_config(File.binread(File.join(@folder, CONFIG))))
-        File.binwrite(File.join(work, "mapping.txt"), mapping(work))
+        files = contents(work, text)
         FileUtils.rm_f(@to)
-        Command.run(makeappx, "pack", "/o", "/h", "SHA256", "/f", Nsis.host_path(File.join(work, "mapping.txt")), "/p", Nsis.host_path(@to),
-          install: WindowsSdk::INSTALL)
+        @writer.pack(files, to: @to, work:)
       end
       @signing&.sign(@to)
       @to
@@ -218,33 +214,6 @@ module Fledge
       ].join("\r\n")
     end
 
-    # MakeAppx's mapping file: every file of the app's folder at its path
-    # in the package, but <tt>fledge.cfg</tt>, which is +work+'s, with
-    # the manifest and the logos.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   msix.mapping("C:/Temp/work").lines.first(2)
-    #   # => ["[Files]\r\n", "\"C:\\Temp\\work\\AppxManifest.xml\" \"AppxManifest.xml\"\r\n"]
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def mapping(work)
-      files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @folder).sort.select do |path|
-        path != CONFIG && File.file?(File.join(@folder, path))
-      end
-      inside = { "AppxManifest.xml" => File.join(work, "AppxManifest.xml"), CONFIG => File.join(work, CONFIG) }
-      logos.each { |name, path| inside["#{ASSETS}/#{name}.png"] = path }
-      files.each { |path| inside[path] = File.join(@folder, path) }
-      lines = inside.map { |to, from| %("#{Nsis.host_path(from)}" "#{to.tr('/', '\\')}") }
-      ["[Files]", *lines, ""].join("\r\n")
-    end
-
     # The text of +config+, a <tt>fledge.cfg</tt>, without its
     # identifiers, so that the launcher in a package leaves the process
     # the package's AppUserModelID, and without the Visual C++ runtime's
@@ -265,6 +234,23 @@ module Fledge
     #++
     def self.packaged_config(config)
       config.gsub(/^(?:identifier|visual_c_runtime) = [^\n]*\n/, "")
+    end
+
+    # The file on this computer of each path in the package: every file of
+    # the app's folder at its path, but <tt>fledge.cfg</tt>, which is
+    # written into +work+ as the manifest +text+ is, and the logos.
+    private def contents(work, text)
+      manifest = File.join(work, "AppxManifest.xml")
+      File.binwrite(manifest, text)
+      config = File.join(work, CONFIG)
+      File.binwrite(config, Msix.packaged_config(File.binread(File.join(@folder, CONFIG))))
+      files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @folder).sort.select do |path|
+        path != CONFIG && File.file?(File.join(@folder, path))
+      end
+      inside = { "AppxManifest.xml" => manifest, CONFIG => config }
+      logos.each { |name, path| inside["#{ASSETS}/#{name}.png"] = path }
+      files.each { |path| inside[path] = File.join(@folder, path) }
+      inside
     end
 
     # Whether the app's gems need Microsoft's Visual C++ runtime and the

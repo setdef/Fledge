@@ -3,7 +3,8 @@
 require_relative "test_helper"
 require "rexml/document"
 
-# Fledge::Msix: the manifest and the mapping file it gives MakeAppx.
+# Fledge::Msix: the manifest, and what goes into the package it gives a
+# writer. test/msix_package_test.rb covers Fledge's writer.
 # test/integration/msix_test.rb has the Windows SDK's MakeAppx pack one
 # on Windows.
 class MsixTest < Minitest::Test
@@ -43,8 +44,20 @@ class MsixTest < Minitest::Test
     Fledge::Config::Windows.new(msix_name:, msix_publisher:, msix_dependencies:, msix_allow_unsigned:, visual_c_runtime: nil)
   end
 
-  def msix(identity: self.identity, windows: self.windows, platform: X64, env: {}, signing: nil)
-    Fledge::Msix.new(identity:, windows:, folder: @folder, platform:, to: "#{@folder}.msix", env:, signing:)
+  # A writer that keeps what it was given to pack, and writes nothing
+  # but the file.
+  class Writer
+    attr_reader :files, :mapping
+
+    def pack(files, to:, work:)
+      @files = files.to_h { |path, source| [path, source.start_with?(work) ? File.binread(source) : source] }
+      @mapping = Fledge::Msix::MakeAppx.new({}).mapping(files)
+      File.write(to, "packed")
+    end
+  end
+
+  def msix(identity: self.identity, windows: self.windows, platform: X64, signing: nil, writer: Writer.new)
+    Fledge::Msix.new(identity:, windows:, folder: @folder, platform:, to: "#{@folder}.msix", signing:, writer:)
   end
 
   def manifest(**) = REXML::Document.new(msix(**).manifest)
@@ -118,26 +131,41 @@ class MsixTest < Minitest::Test
     assert_nil first(manifest, "//m:Extensions")
   end
 
-  # MakeAppx packs every file of the folder at its path, with the
-  # manifest, the logos, and a fledge.cfg with no identifier, so that the
-  # launcher leaves the process the package's own AppUserModelID.
-  def test_the_mapping_puts_the_folder_in_the_package
-    lines = msix.mapping(File.join(@dist, "work")).split("\r\n")
+  # A writer gets every file of the folder at its path, with the manifest,
+  # the logos, and a fledge.cfg with no identifier, so that the launcher
+  # leaves the process the package's own AppUserModelID.
+  def test_the_package_holds_the_folder_with_the_manifest_and_the_logos
+    writer = Writer.new
+
+    assert_equal "#{@folder}.msix", msix(writer:).write
+    assert_equal msix.manifest, writer.files.fetch("AppxManifest.xml")
+    assert_equal "# Written by fledge build\nentry = main.rb\n", writer.files.fetch("fledge.cfg")
+    assert_equal ["#{@icon.base}-44.png", "#{@icon.base}-50.png", "#{@icon.base}-150.png"],
+      %w[Square44x44Logo StoreLogo Square150x150Logo].map { |name| writer.files.fetch("Assets/#{name}.png") }
+    assert_equal File.join(@folder, "ruby/bin/x64-ucrt-ruby410.dll"), writer.files.fetch("ruby/bin/x64-ucrt-ruby410.dll")
+    assert_equal "[main]\nentry = a.rb\n[gui]\nentry = b.rb\n",
+      Fledge::Msix.packaged_config("[main]\nentry = a.rb\nidentifier = com.example.A\n[gui]\nentry = b.rb\nidentifier = com.example.B\n")
+  end
+
+  # MakeAppx takes each file of the package from a mapping file.
+  def test_makeappx_takes_a_mapping_of_the_package
+    writer = Writer.new
+    msix(writer:).write
+    lines = writer.mapping.split("\r\n")
     host = -> (path) { Fledge::Nsis.host_path(path) }
 
     assert_equal "[Files]", lines.first
-    assert_equal %("#{host.(File.join(@dist, 'work', 'AppxManifest.xml'))}" "AppxManifest.xml"), lines[1]
-    assert_equal %("#{host.(File.join(@dist, 'work', 'fledge.cfg'))}" "fledge.cfg"), lines[2]
     assert_includes lines, %("#{host.("#{@icon.base}-44.png")}" "Assets\\Square44x44Logo.png")
-    assert_includes lines, %("#{host.("#{@icon.base}-50.png")}" "Assets\\StoreLogo.png")
-    assert_includes lines, %("#{host.("#{@icon.base}-150.png")}" "Assets\\Square150x150Logo.png")
-    assert_includes lines, %("#{host.(File.join(@folder, 'ruby/bin/x64-ucrt-ruby410.dll'))}" "ruby\\bin\\x64-ucrt-ruby410.dll")
     assert_includes lines, %("#{host.(File.join(@folder, 'My App.exe'))}" "My App.exe")
     assert_equal 1, lines.count { |line| line.end_with?(%("fledge.cfg")) }
-    assert_equal "# Written by fledge build\nentry = main.rb\n",
-      Fledge::Msix.packaged_config(File.read(File.join(@folder, "fledge.cfg")))
-    assert_equal "[main]\nentry = a.rb\n[gui]\nentry = b.rb\n",
-      Fledge::Msix.packaged_config("[main]\nentry = a.rb\nidentifier = com.example.A\n[gui]\nentry = b.rb\nidentifier = com.example.B\n")
+  end
+
+  def test_a_package_is_signed_once_it_is_written
+    signer = SIGNER.new([])
+
+    msix(signing: signer).write
+
+    assert_equal ["#{@folder}.msix"], signer.signed
   end
 
   # An app whose gems need Microsoft's Visual C++ runtime and carry none
@@ -208,7 +236,8 @@ class MsixTest < Minitest::Test
   # get it, and leaves no package behind.
   def test_it_needs_makeappx
     File.write("#{@folder}.msix", "old")
-    error = assert_raises(Fledge::Error) { msix(env: { "PATH" => "", "ProgramFiles(x86)" => @dist }).write }
+    makeappx = Fledge::Msix::MakeAppx.new({ "PATH" => "", "ProgramFiles(x86)" => @dist })
+    error = assert_raises(Fledge::Error) { msix(writer: makeappx).write }
 
     assert_match(/\Aan msix installer needs makeappx, which is on no PATH and in no Windows SDK\. Install the Windows SDK/, error.message)
     refute_path_exists "#{@folder}.msix"

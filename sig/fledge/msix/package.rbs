@@ -1,0 +1,34 @@
+module Fledge
+  class Msix
+    class Package
+      BLOCK: Integer
+      MANIFEST: String
+      BLOCK_MAP: String
+      CONTENT_TYPES: String
+      ENCODED: Regexp
+      TYPES: Hash[String, String]
+
+      @time: Integer
+
+      def self.part_name: (String name) -> String
+
+      def initialize: (?time: Integer) -> void
+
+      def pack: (Hash[String, String] files, to: String, ?work: String?) -> void
+
+      private def check_names: (Array[String] names) -> void
+
+      private def add: (ZipRecords zip, String name, String source) -> String
+
+      private def add_text: (ZipRecords zip, String name, String text) -> String
+
+      private def entry: (ZipRecords zip, String name, String part, (File | StringIO) io, Integer size) -> String
+
+      private def block_map: (Array[String] files) -> String
+
+      private def content_types: (Array[String] names) -> String
+
+      private def xml: (String text) -> String
+    end
+  end
+end

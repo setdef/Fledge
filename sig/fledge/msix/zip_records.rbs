@@ -1,0 +1,28 @@
+module Fledge
+  class Msix
+    class ZipRecords
+      STORED: Integer
+      DEFLATED: Integer
+      VERSION: Integer
+      FLAGS: Integer
+      ELSEWHERE: Integer
+
+      @io: IO
+      @date: Integer
+      @time: Integer
+      @directory: String
+      @count: Integer
+      @offset: Integer
+
+      def initialize: (IO io, time: Integer) -> void
+
+      def add: (String name, Integer method) { (^(String) -> void) -> [Integer, Integer] } -> Integer
+
+      def close: () -> void
+
+      private def record: (String name, Integer method, Integer crc, Integer compressed, Integer size, Integer start) -> void
+
+      private def write: (String bytes) -> Integer
+    end
+  end
+end

@@ -146,6 +146,8 @@ class StepInputs
   # them; the runtime is left out, as for a .deb.
   MSIX_INSTALL = %w[
     lib/fledge/msix.rb
+    lib/fledge/msix/**/*
+    lib/fledge/repeatable_tar_gz.rb
     lib/fledge/installers.rb
     lib/fledge/icon.rb
     lib/fledge/identity.rb
@@ -159,6 +161,7 @@ class StepInputs
     test/fixtures/windowed_app/**/*
     .github/scripts/check-msix.ps1
     .github/scripts/deliver-msix.ps1
+    .github/scripts/msix-own.rb
     .github/scripts/app-ruby.ps1
   ].freeze
 

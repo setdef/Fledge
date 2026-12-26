@@ -17,17 +17,17 @@ module Fledge
     @platform: Platform
     @to: String
     @signing: (WindowsSigning | SignCommand)?
-    @env: Runtimes::_Env
+    @writer: (MakeAppx | Package)
 
-    def initialize: (identity: Identity, windows: Config::Windows?, folder: String, platform: Platform, to: String, ?signing: (WindowsSigning | SignCommand)?, ?env: Runtimes::_Env) -> void
+    def initialize: (identity: Identity, windows: Config::Windows?, folder: String, platform: Platform, to: String, ?signing: (WindowsSigning | SignCommand)?, ?writer: (MakeAppx | Package)) -> void
 
     def write: () -> String
 
     def manifest: () -> String
 
-    def mapping: (String work) -> String
-
     def self.packaged_config: (String config) -> String
+
+    private def contents: (String work, String text) -> Hash[String, String]
 
     private def assumes_visual_c_runtime?: () -> bool
 

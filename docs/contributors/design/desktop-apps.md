@@ -19,7 +19,8 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Npm`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
-| `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Msix` | one installer each, written with that system's tool |
+| `Dmg`, `Nsis` and `Nsis::Script`, `AppImage` | one installer each, written with that system's tool |
+| `Msix`, `Msix::MakeAppx`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its two writers ([Writing an MSIX package](#writing-an-msix-package)) |
 | `Deb`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
 | `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
@@ -79,7 +80,24 @@ Options that lost:
 - **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, or on macOS and Linux with [Fledge's build of it](#a-setup-program-written-on-macos-or-linux), with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
 - **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
 - **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
-- **`Msix`** writes the package manifest and a mapping of the folder, and packs with the Windows SDK's `makeappx`. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
+- **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to a writer: the Windows SDK's `makeappx` on Windows, and `Msix::Package` elsewhere. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
+
+### Writing an MSIX package
+
+`Msix::Package` writes a package with no tool of Microsoft's: a ZIP whose names are [Open Packaging Conventions](https://learn.microsoft.com/en-us/windows/win32/opc/open-packaging-conventions-overview) part names, with `AppxBlockMap.xml` ([Microsoft's schema](https://learn.microsoft.com/en-us/uwp/schemas/blockmapschema/element-blockmap)) and `[Content_Types].xml`. `signtool` signs it as it signs `makeappx`'s. CI's Windows legs install the packages of both writers (`.github/scripts/check-msix.ps1`).
+
+Traps:
+
+- **The block map is of compressed blocks.** Each 64 KiB of a file is deflated up to a full flush, and the block map gives each block's compressed size, so that Windows can expand one without those before it. The bytes that end the stream are in no block's size.
+- **A part's name is percent-encoded, and the block map's name isn't.** A space is `%20` in the ZIP and a space in the block map, which also separates folders with `\`. `[Content_Types].xml` keeps its brackets.
+- **Windows' file names ignore case,** so two files of an app built on Linux that differ only in case are refused.
+- **The bytes rest on zlib,** as a `.deb`'s do.
+
+Options that lost:
+
+- **rubyzip,** which writes Fledge's other ZIPs. It compresses what it is given itself, as one stream, with no flush between blocks, and it takes no bytes compressed already, so `Msix::ZipRecords` writes the records.
+- **[Microsoft's MSIX SDK](https://github.com/microsoft/msix-packaging)** (MIT): its releases hold no build of it, its latest commits are of its pipeline and its owners, and it vendors OpenSSL 1.1.1.
+- **Storing every file uncompressed,** which rubyzip can write, and which makes an app's package about as large as its folder.
 
 ### Writing a `.deb`
 

@@ -144,7 +144,8 @@ class DeliverNoticesTest < Minitest::Test
     bill = File.join(root, "notices", "outfit", "sbom.spdx.json")
     File.binwrite(bill, File.binread(bill).gsub("SPDXRef-Package-libxcrypt-source", "SPDXRef-Package-libxcrypt-sauce"))
 
-    assert_refused root, "lists libxcrypt under LGPL-2.1-or-later, and no package for its source, from https://example.invalid/libxcrypt-1.0.tar.xz", loading: ["libcrypt.so.2"]
+    license = outfit_libraries("x86_64-linux", true).find { |library| library.fetch("id") == "libxcrypt" }.fetch("license")
+    assert_refused root, "lists libxcrypt under #{license}, and no package for its source, from https://example.invalid/libxcrypt-1.0.tar.xz", loading: ["libcrypt.so.2"]
   end
 
   def test_a_bill_that_refers_to_outfits_is_refused_when_the_app_holds_no_such_bill

@@ -1870,7 +1870,7 @@ jobs:
   # The version this run would release, which the release job checks
   # against what it releases (Cutter's docs/reference/version.md); Cutter
   # releases nothing from a run without it. It comes after the checks, so
-  # that a run never holds more than five runners at once. The checks don't
+  # that a run never holds more runners at once than it has legs. The checks don't
   # read it: Cutter releases only a commit whose files state its version
   # already, so every leg builds with the version the tree states.
   version:
@@ -1889,7 +1889,7 @@ jobs:
   # First, the Actions cache entries no step restores any more, which
   # the legs just made older entries of, are deleted, so that GitHub's
   # 10 GiB evicts no live one (tasks/stale_caches.rb): here, since its
-  # token may delete caches and a sixth job would hold another runner.
+  # token may delete caches and a job of its own would hold another runner.
   release-files:
     name: The release's files
     needs: [plan, check]

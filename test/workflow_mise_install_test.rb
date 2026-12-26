@@ -21,6 +21,14 @@ class WorkflowMiseInstallTest < Minitest::Test
     end
   end
 
+  # mise-action installs every tool mise.toml pins unless told not to, so
+  # a job would fetch tools it never runs (issue 589).
+  def test_every_mise_action_step_leaves_the_tools_to_the_script
+    mise_actions.each do |where, step|
+      assert_equal false, step.dig("with", "install"), "#{where} has mise-action install every tool"
+    end
+  end
+
   def test_no_step_runs_mise_install_but_the_script
     steps.each do |where, step|
       refute_match(/\bmise install\b/, step["run"].to_s, "#{where} runs mise install")

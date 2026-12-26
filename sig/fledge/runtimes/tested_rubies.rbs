@@ -1,0 +1,25 @@
+module Fledge
+  class Runtimes
+    class Found < Data
+      attr_reader ruby: RuntimeJoin::Ruby
+      attr_reader path: String
+      attr_reader mark: String?
+
+      def self.new: (ruby: RuntimeJoin::Ruby, path: String, mark: String?) -> instance
+    end
+
+    class TestedRubies
+      @source: Folder | Release
+
+      def initialize: (Folder | Release source) -> void
+
+      def ruby: (RuntimeJoin::Kit kit, target platform) -> RuntimeJoin::Ruby
+
+      def archive: (RuntimeJoin::Kit kit, target platform) -> Found
+
+      def at_hand: (RuntimeJoin::Kit kit, target platform) -> Found?
+
+      def check: (RuntimeJoin::Kit kit, target platform, String stage) -> void
+    end
+  end
+end

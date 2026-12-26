@@ -7,6 +7,8 @@ require_relative "version"
 require_relative "runtimes/folder"
 require_relative "runtimes/joined"
 require_relative "runtimes/release"
+require_relative "runtimes/tested_rubies"
+require_relative "runtimes/chosen_rubies"
 
 module Fledge
   # Finds the runtime archive for each platform you build for.
@@ -47,6 +49,13 @@ module Fledge
   # A finder made with +opt_in+ finds each platform's opt-in runtime
   # (ADR 111), published beside the default one under a name of its own,
   # and never the default runtime in its place, whose Ruby may differ.
+  #
+  # A finder made with a +chosen+ release of Outfit's joins this version's
+  # kits with that release's rubies in place of the ones they were tested
+  # with. Outfit's archive must then have the SHA-256 that its release's
+  # SUMS lists, which this class reads from GitHub as it does Fledge's.
+  # A folder and a mirror have the archive in a subfolder named for the
+  # release, as in <tt>outfit-rb/builds/v1.0.2</tt>.
   #
   # Use it to get the archive Fledge::Assembly copies an app into.
   #
@@ -175,7 +184,12 @@ module Fledge
     #         that failed for a moment (default: Download::WAITS).
     # [opt_in] Whether to find each platform's opt-in runtime in place
     #            of its default one (default: +false+).
-    def initialize(folder: nil, unchecked: false, mirror: nil, cache_home: nil, releases: RELEASES, log: nil, sums: nil, waits: Download::WAITS, opt_in: false, env: ENV)
+    # [chosen] The Fledge::ChosenRuby whose rubies to build on, or +nil+
+    #          for the ones this version was tested with (the default).
+    def initialize(folder: nil, unchecked: false, mirror: nil, cache_home: nil, releases: RELEASES, log: nil, sums: nil, waits: Download::WAITS, opt_in: false, env: ENV,
+      chosen: nil
+    )
+      @chosen = chosen
       @env = env
       @folder = folder.to_s
       @unchecked = unchecked
@@ -191,9 +205,9 @@ module Fledge
     end
 
     # A finder like this one, that finds each platform's opt-in runtime
-    # with +opt_in+, and its default one without: for an app whose
-    # runtime is known only once it is read, as Fledge::BuiltApp reads
-    # one.
+    # with +opt_in+, and its default one without, on the rubies of the
+    # release +chosen+, when there is one: for an app whose runtime is
+    # known only once it is read, as Fledge::BuiltApp reads one.
     #
     # === Example
     #
@@ -207,9 +221,9 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def with(opt_in:)
+    def with(opt_in:, chosen: nil)
       self.class.new(folder: @folder, unchecked: @unchecked, mirror: @mirror, cache_home: @cache_home, releases: @releases, log: @log, sums: @sums,
-        waits: @waits, opt_in:, env: @env)
+        waits: @waits, opt_in:, env: @env, chosen:)
     end
 
     # The oldest Linux that apps run on when they are built on the runtime
@@ -232,9 +246,10 @@ module Fledge
     end
 
     # The path of the runtime archive for +platform+: its kit and the
-    # archive of Outfit's ruby that the kit was tested with, joined into the
-    # cache, downloading each first if it is not there. Raises Fledge::Error
-    # when either cannot be found, downloaded, or checked.
+    # archive of Outfit's ruby that the kit was tested with, or that was
+    # chosen, joined into the cache, downloading each first if it is not
+    # there. Raises Fledge::Error when either cannot be found, downloaded, or
+    # checked, or when no app may be built on the chosen ruby.
     #
     # === Example
     #
@@ -248,7 +263,29 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def archive(platform)
-      @archives[platform.to_s] ||= kit(platform).then { |kit| join(platform, kit.path, source.outfit(kit)) }
+      @archives[platform.to_s] ||= begin
+        kit = kit(platform)
+        join(platform, kit, rubies.archive(kit, platform))
+      end
+    end
+
+    # Which archive of Outfit's holds the ruby of the runtime #archive gives
+    # for +platform+: a Fledge::RuntimeJoin::Ruby. Raises Fledge::Error when
+    # the chosen release has none that this version's kit can run.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new.ruby(Fledge::Platform.local).name # => "ruby-4.1.0.macos.tar.gz"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def ruby(platform)
+      rubies.ruby(kit(platform), platform)
     end
 
     # The kit of the runtime #archive gives for +platform+, which says which
@@ -351,9 +388,10 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def at_hand(platform)
-      kit = source.kit_at_hand(kit_name(platform))
-      outfit = kit && source.outfit_at_hand(RuntimeJoin::Kit.read(kit))
-      join(platform, kit.to_s, outfit) if outfit
+      path = source.kit_at_hand(kit_name(platform)) or return
+      kit = RuntimeJoin::Kit.read(path)
+      found = rubies.at_hand(kit, platform)
+      join(platform, kit, found) if found
     end
 
     # The folder downloaded kits are kept in, with Outfit's archives in
@@ -400,8 +438,18 @@ module Fledge
       @release ||= Release.new(releases: @releases, mirror: @mirror, cache:, sums: @sums, waits: @waits, log: @log, env: @env)
     end
 
-    private def join(platform, kit, outfit)
-      Joined.new(cache, log: @log).call(platform, kit:, outfit:, name: file_name(platform))
+    # Which rubies the kits are joined with.
+    private def rubies
+      @rubies ||= if (chosen = @chosen)
+        ChosenRubies.new(chosen, source:, sums: release.sums_of(chosen.url, chosen.choice.folder), opt_in: @opt_in)
+      else
+        TestedRubies.new(source)
+      end
+    end
+
+    # The runtime of +kit+ and the ruby that +found+ is.
+    private def join(platform, kit, found)
+      Joined.new(cache, log: @log).call(platform, kit:, found:, name: file_name(platform)) { |stage| rubies.check(kit, platform, stage) }
     end
 
     private def released_kit(platform)

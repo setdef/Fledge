@@ -26,6 +26,8 @@ module Fledge
     @kits: Hash[String, RuntimeJoin::Kit]
     @release: Release?
     @parts_folder: Folder?
+    @chosen: ChosenRuby?
+    @rubies: TestedRubies | ChosenRubies
 
     def self.file_name: (target platform, ?version: String, ?opt_in: bool) -> String
 
@@ -33,13 +35,16 @@ module Fledge
 
     def self.makensis_name: (Platform computer, ?version: String) -> String
 
-    def initialize: (?folder: String?, ?unchecked: bool, ?mirror: String?, ?cache_home: String?, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool, ?env: _Env) -> void
+    def initialize: (?folder: String?, ?unchecked: bool, ?mirror: String?, ?cache_home: String?, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool, ?env: _Env, ?chosen: ChosenRuby?) -> void
 
-    def with: (opt_in: bool) -> Runtimes
+    def with: (opt_in: bool, ?chosen: ChosenRuby?) -> Runtimes
 
     def linux_floor: (Platform platform) -> LinuxFloor?
 
     def archive: (target platform) -> String
+
+    # Which archive of Outfit's holds the ruby of that runtime.
+    def ruby: (target platform) -> RuntimeJoin::Ruby
 
     # The kit of the runtime for +platform+.
     def kit: (target platform) -> RuntimeJoin::Kit
@@ -73,7 +78,9 @@ module Fledge
 
     private def release: () -> Release
 
-    private def join: (target platform, String kit, String outfit) -> String
+    private def rubies: () -> (TestedRubies | ChosenRubies)
+
+    private def join: (target platform, RuntimeJoin::Kit kit, Found found) -> String
 
     private def released_kit: (target platform) -> String
 

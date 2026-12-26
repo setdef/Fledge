@@ -1,0 +1,29 @@
+module Fledge
+  class ChosenRuby
+    ARCHIVE: Regexp
+
+    @host: String
+
+    attr_reader choice: RubyChoice
+
+    def initialize: (RubyChoice choice, ?host: String) -> void
+
+    def url: () -> String
+
+    def ruby: (target platform, RuntimeJoin::Ruby tested) { () -> Hash[String, String] } -> RuntimeJoin::Ruby
+
+    def check: (RuntimeJoin::Ruby ruby, target platform, String stage, opt_in: bool) -> void
+
+    def mark: (RuntimeJoin::Ruby ruby, target platform, opt_in: bool) -> String
+
+    def note: (RuntimeJoin::Ruby ruby, RuntimeJoin::Ruby tested) -> String?
+
+    private def version: (RuntimeJoin::Ruby ruby) -> String
+
+    private def listed: () { () -> Hash[String, String] } -> Hash[String, String]
+
+    private def named: (Array[String] names, target platform, String tested) -> String
+
+    private def advice: () -> String
+  end
+end

@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require "digest"
-require "fileutils"
 require_relative "../download"
 require_relative "../error"
 require_relative "../version"
+require_relative "sums"
 
 module Fledge
   class Runtimes
@@ -42,8 +42,13 @@ module Fledge
       # Every SHA-256 the release lists, by the file's name, read without
       # the network, or +nil+ when this computer has no SHA256SUMS of it.
       def kept_sums
-        path = @sums || kept
-        parse(File.read(path), path) if File.file?(path)
+        published.kept
+      end
+
+      # The SHA256SUMS of the release whose files are at +folder+, which the
+      # cache keeps in its folder +kept+, or which is at +path+.
+      def sums_of(folder, kept, path: nil)
+        Sums.new(folder, path: path || File.join(@cache, kept, SUMS), waits: @waits, log: @log, env: @env)
       end
 
       # The kit +name+, whose SHA-256 is +sha256+, in the cache. The log
@@ -85,10 +90,27 @@ module Fledge
         end
       end
 
-      # #outfit when the cache has it, or +nil+.
-      def outfit_at_hand(kit)
-        cached = outfit_path(kit)
-        cached if File.file?(cached) && Digest::SHA256.file(cached).hexdigest == kit.sha256
+      # The archive of Outfit's that is +ruby+ (a Fledge::RuntimeJoin::Ruby),
+      # in the cache as #outfit's is, so that every project and version of
+      # Fledge on that ruby takes it from there. A mirror has it in
+      # +folder+.
+      def chosen(ruby, folder)
+        cached = outfit_path(ruby)
+        return cached if cached?(cached, ruby.sha256, "its release's #{SUMS}")
+
+        fetch(ruby.name, cached, ruby.sha256, File.dirname(ruby.url), ruby.pinned_by, place: folder) { |error| "#{error.message}. #{ruby.advice}" }
+      end
+
+      # The archive of +outfit+, a kit or a Fledge::RuntimeJoin::Ruby, when
+      # the cache has it, or +nil+.
+      def outfit_at_hand(outfit)
+        cached = outfit_path(outfit)
+        cached if File.file?(cached) && Digest::SHA256.file(cached).hexdigest == outfit.sha256
+      end
+
+      # #outfit_at_hand, for a ruby that a mirror has in +folder+.
+      def chosen_at_hand(ruby, _folder)
+        outfit_at_hand(ruby)
       end
 
       # The program at +url+, which +note+ describes, in the cache, under
@@ -109,8 +131,8 @@ module Fledge
         files.map { |file| tool(file.fetch(:url), sha256: file.fetch(:sha256), note: file.fetch(:note)) }
       end
 
-      private def outfit_path(kit)
-        File.join(@cache, "outfit", kit.sha256, kit.name)
+      private def outfit_path(outfit)
+        File.join(@cache, "outfit", outfit.sha256, outfit.name)
       end
 
       private def cached?(path, sha256, pinned_by)
@@ -121,12 +143,12 @@ module Fledge
         false
       end
 
-      # Downloads +name+ to +destination+ from the mirror, where the release
-      # that holds the kit keeps both parts, or else from +origin+. A mirror
-      # that fails is not passed over. The block gives the message for a
-      # file that +origin+ answers is not there.
-      private def fetch(name, destination, sha256, origin, expected, as: name)
-        folder = @mirror.empty? ? origin : "#{@mirror}/v#{VERSION}"
+      # Downloads +name+ to +destination+ from the folder +place+ of the
+      # mirror, by default the one of this version, or else from +origin+. A
+      # mirror that fails is not passed over. The block gives the message for
+      # a file that +origin+ answers is not there.
+      private def fetch(name, destination, sha256, origin, expected, as: name, place: "v#{VERSION}")
+        folder = @mirror.empty? ? origin : "#{@mirror}/#{place}"
         @log&.puts "Downloading #{as} from #{folder}"
         Download.save("#{folder}/#{name}", to: destination, sha256:, waits: @waits, log: @log, env: @env)
       rescue Download::Mismatch => e
@@ -153,45 +175,14 @@ module Fledge
       end
 
       private def released
-        @released ||= kept_sums || fetched_sums
+        @released ||= kept_sums || published.listed
+      rescue Download::Missing => e
+        raise Error, no_longer_available(SUMS, e)
       end
 
-      # Where the cache keeps this version's release's SHA256SUMS.
-      private def kept
-        File.join(@cache, "v#{VERSION}", SUMS)
-      end
-
-      private def fetched_sums
-        folder = "#{@releases}/v#{VERSION}"
-        @log&.puts "Downloading #{SUMS} from #{folder}"
-        url = "#{folder}/#{SUMS}"
-        text = begin
-          Download.read(url, waits: @waits, log: @log, env: @env)
-        rescue Download::Missing => e
-          raise Error, no_longer_available(SUMS, e)
-        end
-        parse(text, url).tap { keep(text) }
-      end
-
-      # Writes +text+ where the cache keeps the release's SHA256SUMS, whole
-      # or not at all, since a build after this one trusts it.
-      private def keep(text)
-        FileUtils.mkdir_p(File.dirname(kept))
-        partial = "#{kept}.#{Process.pid}.part"
-        File.write(partial, text)
-        File.rename(partial, kept)
-      end
-
-      # The SHA-256 of each file +text+ (read from +source+) lists.
-      private def parse(text, source)
-        sums = {} # : Hash[String, String]
-        text.each_line(chomp: true).with_index(1) do |line, number|
-          next if line.strip.empty?
-
-          sum = SUM.match(line) or raise Error, "#{source} is not a #{SUMS} file: its line #{number} is not a SHA-256 and a file name."
-          sums[sum[:name].to_s] = sum[:sha256].to_s.downcase
-        end
-        sums
+      # This version's release's SHA256SUMS, or the file given in its place.
+      private def published
+        @published ||= sums_of("#{@releases}/v#{VERSION}", "v#{VERSION}", path: @sums)
       end
     end
   end

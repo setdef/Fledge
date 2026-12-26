@@ -15,9 +15,9 @@ module Fledge
 
     def unpack: (String outfit, into: String) -> void
 
-    def call: (kit: String, outfit: String, to: String, ?ruby: Ruby?) -> String
+    def call: (kit: String, outfit: String, to: String, ?ruby: Ruby?) ?{ (String stage) -> void } -> String
 
-    private def write: (String work, Kit kit, Ruby ruby, String outfit, String to) -> void
+    private def write: (String work, Kit kit, Ruby ruby, String outfit, String to) ?{ (String stage) -> void } -> void
 
     private def fit: (Kit kit, Ruby ruby, LaidOut laid_out) -> void
 

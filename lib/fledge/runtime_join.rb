@@ -86,7 +86,8 @@ module Fledge
     # MODES) and links are those the two archives' headers give, and +to+
     # is written whole or left as it was. +ruby+ says which ruby +outfit+
     # is, when it isn't the one the kit was built on (the default), and the
-    # kit is fitted to it.
+    # kit is fitted to it. The block, if there is one, gets the folder that
+    # the runtime is laid out in, before it is written.
     #
     # Raises Fledge::Error when +outfit+ is not the archive that +ruby+, or
     # else the kit, says it is, when the kit doesn't fit it, or when either
@@ -101,12 +102,12 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def call(kit:, outfit:, to:, ruby: nil)
+    def call(kit:, outfit:, to:, ruby: nil, &)
       read = Kit.read(kit)
       ruby ||= read.ruby
       refuse_another(ruby, outfit)
       FileUtils.mkdir_p(File.dirname(to))
-      Dir.mktmpdir(WORK, LongPath.of(Dir.tmpdir)) { |work| write(work, read, ruby, outfit, to) }
+      Dir.mktmpdir(WORK, LongPath.of(Dir.tmpdir)) { |work| write(work, read, ruby, outfit, to, &) }
       to
     end
 
@@ -120,6 +121,7 @@ module Fledge
       FileUtils.rm(File.join(stage, MANIFEST))
       laid_out = LaidOut.new(stage, held: held(outfit), added: below_top(kit.path).to_h)
       fit(kit, ruby, laid_out)
+      yield stage if block_given?
       part = "#{to}.#{Process.pid}.part#{Archive::TAR_GZ}"
       begin
         Archive.pack(stage, to: part, known: laid_out.entries.transform_values { |entry| within(entry) })

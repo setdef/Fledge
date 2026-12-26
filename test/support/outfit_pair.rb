@@ -14,6 +14,7 @@ require "fledge/runtime_join"
 class OutfitPair
   TOP = "fledge-runtime-x86_64-linux"
   LIBRUBY = "SPDXRef-File-libruby"
+  CHECKSUMS = [{ "algorithm" => "SHA256", "checksumValue" => "0" * 64 }].freeze
 
   # The address of the archive +name+ of the +release+ of outfit-rb/builds.
   def self.url(release, name = "ruby-4.1.0.x86_64_linux.tar.gz")
@@ -46,7 +47,7 @@ class OutfitPair
     {
       "documentNamespace" => "#{url}/bill",
       "packages" => [{ "SPDXID" => "SPDXRef-Ruby-#{File.basename(File.dirname(url))}", "name" => "ruby", "licenseConcluded" => "Ruby" }],
-      "files" => [{ "fileName" => "./#{libruby}", "SPDXID" => "SPDXRef-File-#{File.basename(libruby)}" }],
+      "files" => [{ "fileName" => "./#{libruby}", "SPDXID" => "SPDXRef-File-#{File.basename(libruby)}", "checksums" => CHECKSUMS }],
       "relationships" => [
         { "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Ruby-#{File.basename(File.dirname(url))}" },
       ],
@@ -89,7 +90,7 @@ class OutfitPair
       },
 ],
       "packages" => [{ "SPDXID" => "SPDXRef-Package-fledge", "name" => "Fledge", "licenseConcluded" => "MIT" }],
-      "files" => [{ "SPDXID" => "SPDXRef-File-defaults", "fileName" => "./lib/ruby/4.1.0/rubygems/defaults/operating_system.rb" }],
+      "files" => [{ "SPDXID" => "SPDXRef-File-defaults", "fileName" => "./lib/ruby/4.1.0/rubygems/defaults/operating_system.rb", "checksums" => CHECKSUMS }],
       "relationships" => [
         relationship("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-Package-runtime"),
         relationship("SPDXRef-Package-runtime", "CONTAINS", "DocumentRef-outfit-ruby:SPDXRef-Ruby-#{File.basename(File.dirname(url))}"),
@@ -116,8 +117,15 @@ class OutfitPair
 
   # Packs +files+ (a path to its text, or to a Hash of its bytes and mode,
   # or its link) under +top+, saying in its headers what the disk here may
-  # not keep.
+  # not keep. The same files are the same archive each time, bytes and all.
   private def pack(name, top, files)
+    path = File.join(@dir, name)
+    packed = ((@packed ||= {})[[name, files]] ||= File.binread(write(name, top, files)))
+    File.binwrite(path, packed)
+    path
+  end
+
+  private def write(name, top, files)
     folder = File.join(@dir, "#{name}-files", top)
     known = files.to_h { |path, file| [path, entry(path, file)] }
     FileUtils.rm_rf(folder)

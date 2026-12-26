@@ -1,0 +1,24 @@
+module Fledge
+  class Runtimes
+    class Sums
+      @folder: String
+      @path: String
+      @waits: Array[Integer]
+      @log: CLI::_Output?
+      @env: _Env
+      @listed: Hash[String, String]?
+
+      def initialize: (String folder, path: String, waits: Array[Integer], log: CLI::_Output?, env: _Env) -> void
+
+      def listed: () -> Hash[String, String]
+
+      def kept: () -> Hash[String, String]?
+
+      private def fetched: () -> Hash[String, String]
+
+      private def keep: (String text) -> void
+
+      private def parse: (String text, String source) -> Hash[String, String]
+    end
+  end
+end

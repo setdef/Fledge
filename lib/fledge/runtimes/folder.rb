@@ -69,13 +69,28 @@ module Fledge
         outfit(kit) if File.file?(File.join(@directory, kit.name))
       end
 
+      # The archive of Outfit's that is +ruby+ (a Fledge::RuntimeJoin::Ruby),
+      # in the subfolder +folder+, since each of Outfit's releases gives its
+      # archives the same names.
+      def chosen(ruby, folder)
+        pinned("#{folder}/#{ruby.name}", ruby.url, ruby.sha256)
+      end
+
+      # #chosen when the folder has a file of its name, or +nil+.
+      def chosen_at_hand(ruby, folder)
+        chosen(ruby, folder) if File.file?(File.join(@directory, folder, ruby.name))
+      end
+
       # The program at +url+, which +note+ describes, under its name there.
-      # Like Outfit's archive, it must always have the SHA-256 it is pinned
-      # to.
       def tool(url, sha256:, note:)
-        name = File.basename(url)
+        pinned(File.basename(url), url, sha256, " It is #{note}.")
+      end
+
+      # The file +name+, a copy of the one at +url+. Like the archive a kit
+      # was tested with, it must always have the SHA-256 it is pinned to.
+      private def pinned(name, url, sha256, note = "")
         path = File.join(@directory, name)
-        raise Error, "#{about} which has no #{name}: copy it there from #{url}. It is #{note}." unless File.file?(path)
+        raise Error, "#{about} which has no #{name}: copy it there from #{url}.#{note}" unless File.file?(path)
 
         actual = Digest::SHA256.file(path).hexdigest
         return path if actual == sha256

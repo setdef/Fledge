@@ -20,6 +20,12 @@ module Fledge
 
       def outfit_at_hand: (RuntimeJoin::Kit kit) -> String?
 
+      def chosen: (RuntimeJoin::Ruby ruby, String folder) -> String
+
+      def chosen_at_hand: (RuntimeJoin::Ruby ruby, String folder) -> String?
+
+      private def pinned: (String name, String url, String sha256, ?String note) -> String
+
       def tool: (String url, sha256: String, note: String) -> String
 
       # The paths of +files+.

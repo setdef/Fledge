@@ -1,0 +1,22 @@
+module Fledge
+  class RubyChoice < Data
+    REPOSITORIES: Array[String]
+    RELEASE: Regexp
+    HOST: String
+
+    attr_reader repository: String
+    attr_reader release: String
+
+    def self.new: (repository: String, release: String) -> instance
+
+    def folder: () -> String
+
+    def url: (?String host) -> String
+
+    def releases: () -> String
+
+    def node: () -> String
+
+    def to_s: () -> String
+  end
+end

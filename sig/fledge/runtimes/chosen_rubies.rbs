@@ -1,0 +1,23 @@
+module Fledge
+  class Runtimes
+    class ChosenRubies
+      @chosen: ChosenRuby
+      @source: Folder | Release
+      @sums: Sums
+      @opt_in: bool
+      @tested: TestedRubies
+
+      def initialize: (ChosenRuby chosen, source: Folder | Release, sums: Sums, opt_in: bool, ?tested: TestedRubies) -> void
+
+      def ruby: (RuntimeJoin::Kit kit, target platform) -> RuntimeJoin::Ruby
+
+      def archive: (RuntimeJoin::Kit kit, target platform) -> Found
+
+      def at_hand: (RuntimeJoin::Kit kit, target platform) -> Found?
+
+      def check: (RuntimeJoin::Kit kit, target platform, String stage) -> void
+
+      private def found: (RuntimeJoin::Ruby ruby, target platform, String path) -> Found
+    end
+  end
+end

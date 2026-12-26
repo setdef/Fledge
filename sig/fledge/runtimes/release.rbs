@@ -9,6 +9,7 @@ module Fledge
       @log: CLI::_Output?
       @env: _Env
       @released: Hash[String, String]?
+      @published: Sums?
 
       def initialize: (releases: String, mirror: String, cache: String, sums: String?, waits: Array[Integer], log: CLI::_Output?, env: _Env) -> void
 
@@ -26,30 +27,30 @@ module Fledge
 
       def outfit: (RuntimeJoin::Kit kit) -> String
 
-      def outfit_at_hand: (RuntimeJoin::Kit kit) -> String?
+      def chosen: (RuntimeJoin::Ruby ruby, String folder) -> String
+
+      def outfit_at_hand: (RuntimeJoin::Kit | RuntimeJoin::Ruby outfit) -> String?
+
+      def chosen_at_hand: (RuntimeJoin::Ruby ruby, String folder) -> String?
+
+      def sums_of: (String folder, String kept, ?path: String?) -> Sums
 
       def tool: (String url, sha256: String, note: String) -> String
 
       # The paths of +files+.
       def tools: (Array[Runtimes::tool] files) -> Array[String]
 
-      private def outfit_path: (RuntimeJoin::Kit kit) -> String
+      private def outfit_path: (RuntimeJoin::Kit | RuntimeJoin::Ruby outfit) -> String
 
       private def cached?: (String path, String sha256, String pinned_by) -> bool
 
-      private def fetch: (String name, String destination, String sha256, String origin, String expected, ?as: String) { (Download::Missing error) -> String } -> String
+      private def fetch: (String name, String destination, String sha256, String origin, String expected, ?as: String, ?place: String) { (Download::Missing error) -> String } -> String
 
       private def no_longer_available: (String name, Download::Missing error) -> String
 
       private def released: () -> Hash[String, String]
 
-      private def kept: () -> String
-
-      private def fetched_sums: () -> Hash[String, String]
-
-      private def keep: (String text) -> void
-
-      private def parse: (String text, String source) -> Hash[String, String]
+      private def published: () -> Sums
     end
   end
 end

@@ -60,6 +60,10 @@ if ON_MAC
     KEY_DOWN = 10
     # NSDeleteCharacter, which the Delete key types
     DELETE = "\u007f"
+    # NSDeleteFunctionKey, which Forward Delete types
+    FORWARD_DELETE = "\uF728"
+    # NSDownArrowFunctionKey
+    DOWN_ARROW = "\uF701"
 
     # The app, which AppKit needs before it makes a view.
     def setup
@@ -179,15 +183,38 @@ if ON_MAC
       assert_equal ["Milk"], @list.items
     end
 
-    # The Delete key, which AppKit hands the table as deleteBackward:,
-    # takes the selected row away.
-    def test_the_delete_key_removes_the_selected_row
-      %w[Milk Eggs].each { |item| @list.add(item) }
-      select_row(1)
-      capture_io { screen.table.interpretKeyEvents([key_event(DELETE)]) }
+    # Types +characters+ with the list focused, as the window hands a
+    # person's key press to it.
+    def type_in_the_list(characters)
+      screen.window.makeFirstResponder(screen.table)
+      capture_io { screen.window.sendEvent(key_event(characters)) }
+    end
 
-      assert_equal ["Milk"], @list.items
+    # The Delete key takes the selected row away, and so does Forward
+    # Delete.
+    def test_the_delete_keys_remove_the_selected_row
+      %w[Milk Eggs Tea].each { |item| @list.add(item) }
+      select_row(1)
+      type_in_the_list(DELETE)
+
+      assert_equal %w[Milk Tea], @list.items
+
+      select_row(0)
+      type_in_the_list(FORWARD_DELETE)
+
+      assert_equal ["Tea"], @list.items
       assert_equal 1, screen.rows
+    end
+
+    # Every other key is the table's to handle, as the arrows that move the
+    # selection are.
+    def test_other_keys_are_the_tables
+      %w[Milk Eggs].each { |item| @list.add(item) }
+      select_row(0)
+      type_in_the_list(DOWN_ARROW)
+
+      assert_equal 1, screen.table.selectedRow
+      assert_equal %w[Milk Eggs], @list.items
     end
 
     # The menu bar has the menus Apple's guidelines list, in order, and

@@ -115,7 +115,7 @@ module Basket
 
       # objc_msgSend, whose C signature differs for each method.
       MSG_SEND = LIBRARY["objc_msgSend"]
-      # objc_msgSendSuper, for a Ruby class's dealloc.
+      # objc_msgSendSuper, which runs a superclass's method.
       MSG_SEND_SUPER = LIBRARY["objc_msgSendSuper"]
       # objc_release, which the main queue calls for an object Ruby let go.
       RELEASE = LIBRARY["objc_release"]
@@ -286,8 +286,9 @@ module Basket
       end
 
       # Sends +selector+ to the object at +receiver+, with +arguments+
-      # converted by the method's encoding, and converts its result.
-      def send_message(receiver, selector, arguments)
+      # converted by the method's encoding, and converts its result. With
+      # a +superclass+, the method that runs is that class's.
+      def send_message(receiver, selector, arguments, superclass: nil)
         sel = selector(selector)
         encoding = encoding_of(receiver, sel) || raise(NoMethodError,
           "#{class_name(Runtime::OBJECT_CLASS.call(receiver).to_i)} does not answer #{selector}")
@@ -307,7 +308,14 @@ module Basket
             values << to_c(type, value, kept)
           end
         end
-        result = function(returns, types).call(receiver, sel, *values)
+        result = if superclass
+          # objc_msgSendSuper takes a struct in the receiver's place: the
+          # receiver, then the class whose method runs.
+          target = [receiver, superclass.objc_pointer].pack("J2")
+          function(returns, types, Runtime::MSG_SEND_SUPER).call(Fiddle::Pointer[target], sel, *values)
+        else
+          function(returns, types).call(receiver, sel, *values)
+        end
         kept.clear
         from_c(returns, result, owned: owning?(selector))
       end
@@ -458,9 +466,9 @@ module Basket
         OWNING_FAMILIES.any? { |family| family?(selector, family) }
       end
 
-      private def function(returns, parameters)
-        key = [returns, *parameters].join(",")
-        @functions[key] ||= Fiddle::Function.new(Runtime::MSG_SEND,
+      private def function(returns, parameters, entry = Runtime::MSG_SEND)
+        key = [entry.to_i, returns, *parameters].join(",")
+        @functions[key] ||= Fiddle::Function.new(entry,
           [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, *parameters.map { |type| fiddle_type(type) }], fiddle_type(returns))
       end
 
@@ -681,6 +689,13 @@ module Basket
       # An init method consumes the reference this object held.
       def objc_send(selector, *arguments)
         ObjC.send_message(objc_pointer, selector, arguments).tap { disown if ObjC.init?(selector) }
+      end
+
+      # Sends +selector+ on to the superclass of this object's class, which
+      # was written in Ruby, as <tt>[super ...]</tt> does in the method
+      # that class defines.
+      def objc_super(selector, *arguments)
+        ObjC.send_message(objc_pointer, selector, arguments, superclass: self.class.superclass)
       end
 
       # The objects of an NSArray, as a Ruby Array.

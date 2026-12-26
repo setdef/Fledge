@@ -36,6 +36,9 @@ module Basket
     REGULAR = 0
     # NSBackspaceCharacter, the Delete key's key equivalent
     BACKSPACE = "\b"
+    # NSDeleteCharacter and NSDeleteFunctionKey, which the Delete and
+    # Forward Delete keys type
+    DELETE_KEYS = ["\u007F", "\uF728"].freeze
     # The distance of a window's content from its edges, which Apple's
     # guidelines give a window.
     MARGIN = 20.0
@@ -94,15 +97,16 @@ module Basket
       end
     end
 
-    # A table whose Delete key deletes the selected row: NSTableView's
-    # keyDown: hands a key to interpretKeyEvents:, which sends the
-    # responder chain deleteBackward: or deleteForward:.
+    # A table whose Delete keys delete the selected row. NSTableView's
+    # keyDown: does nothing with them, so this one does, and leaves
+    # every other key to it.
     class Table < ObjC::NSTableView
       # The Screen whose rows these are.
       attr_accessor :screen
 
-      objc_method("deleteBackward:", "v24@0:8@16") { |_sender| screen.remove }
-      objc_method("deleteForward:", "v24@0:8@16") { |_sender| screen.remove }
+      objc_method("keyDown:", "v24@0:8@16") do |event|
+        DELETE_KEYS.include?(event.characters.to_s) ? screen.remove : objc_super("keyDown:", event)
+      end
     end
 
     # The screen's window, and what adding and removing do to it.

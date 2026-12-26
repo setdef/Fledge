@@ -68,6 +68,13 @@ class ObjCTest < Minitest::Test
     assert_equal 9, string.length, "NSString counts UTF-16 units, the emoji two"
   end
 
+  # A method written in Ruby can send its message on to its superclass.
+  def test_a_ruby_method_sends_its_message_to_its_superclass
+    greeter = BasketBridgeTestGreeter.new
+
+    assert_includes greeter.objc_super("description").to_s, "<BasketBridgeTestGreeter:"
+  end
+
   # A keyword argument is the next part of the selector.
   def test_keywords_spell_the_rest_of_a_selector
     list = objc::NSMutableArray.new

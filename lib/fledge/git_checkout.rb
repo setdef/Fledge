@@ -3,6 +3,7 @@
 require "digest"
 require "fileutils"
 require "open3"
+require_relative "entry"
 require_relative "error"
 require_relative "evaluation"
 
@@ -150,16 +151,20 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2010-2019 André Arko, 2009 Engine Yard
     # SPDX-SnippetComment: Bundler::Source::Git#serialize_gemspecs_in,
     #   adapted from bundler/source/git.rb at Bundler 4.0.20 (lines 321 to
-    #   332).
+    #   332), and changed to write nothing through a link.
     #++
     # Evaluates each gemspec +glob+ finds in +folder+ and writes it back as
-    # the Ruby it evaluates to.
+    # the Ruby it evaluates to: not one in a folder outside, where a link of
+    # the repository can lead, and in place of a link, not through it.
     private def serialize_gemspecs(folder, glob)
       require "bundler"
       Dir.glob(glob, base: folder).each do |relative|
+        next if Entry.leads_out?(folder, File.dirname(relative))
+
         path = File.join(folder, relative)
         spec = Evaluation.to_stderr { Bundler.load_gemspec(path) } or next
         spec.installed_by_version = Gem::VERSION
+        File.unlink(path) if File.symlink?(path)
         File.binwrite(path, spec.to_ruby)
       end
     end

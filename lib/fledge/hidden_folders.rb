@@ -80,11 +80,15 @@ module Fledge
 
     # Hides the folders in the file at +path+, a library built for a phone,
     # and takes out its run paths that are absolute, which lead nowhere on a
-    # phone.
+    # phone. A link there becomes a file of the build's, since what it leads
+    # to may not be.
     def hide_in_library(path)
       held = File.binread(path)
       hidden, = MachoEdit.delete_run_paths(hide(held, name: path), name: path) { |rpath| rpath.start_with?("/") }
-      File.binwrite(path, hidden) unless hidden == held
+      return if hidden == held
+
+      File.unlink(path) if File.symlink?(path)
+      File.binwrite(path, hidden)
     end
 
     # Whether +content+ holds the path of one of the folders.

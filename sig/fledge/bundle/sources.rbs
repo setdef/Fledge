@@ -9,6 +9,9 @@ module Fledge
 
       def gem_for: (Bundler::LazySpecification spec, target platform) -> locked_gem?
 
+      # Raises Fledge::Error for a name that can't be one file's or folder's.
+      private def check_name: (Bundler::LazySpecification spec) -> void
+
       private def rubygem: (Bundler::LazySpecification spec, Bundler::Source::Rubygems source, target platform) -> LockedGem
 
       def bundler: (String version) -> LockedGem

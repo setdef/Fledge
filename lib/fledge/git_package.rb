@@ -239,6 +239,8 @@ module Fledge
     def copy_to(destination)
       FileUtils.rm_rf(destination)
       ((folder == ".") ? @files : GemFolder.new(checkout)).copy_to(destination)
+      GemFolder.refuse_outside(destination, [gemspec, *spec.extensions.map { |path| File.join(File.dirname(gemspec), path) }], gem: @gem)
+      destination
     end
 
     # Whether the gem's folder holds the file or link at +path+ of +copy+

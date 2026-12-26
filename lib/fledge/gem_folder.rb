@@ -6,6 +6,7 @@ require_relative "app"
 require_relative "cache_tag"
 require_relative "disk"
 require_relative "entry"
+require_relative "error"
 require_relative "ignored_files"
 
 module Fledge
@@ -53,6 +54,15 @@ module Fledge
     # which marks the folder that holds it as one: a gem's own build's,
     # such as Lota's <tt>ext/lota/build</tt>, or a dependency's.
     BUILD_TREE = "CMakeCache.txt"
+
+    # Raises Fledge::Error when the folder of one of +paths+, files of
+    # +gem+ that a build reads or writes beside, is outside the copy of the
+    # gem at +copy+, where a link of the gem's can lead: the build would
+    # write in a folder that is not its own.
+    def self.refuse_outside(copy, paths, gem:)
+      path = paths.find { |each| Entry.leads_out?(copy, File.dirname(each)) } or return
+      raise Error, "#{gem}'s #{path.delete_prefix('./')} is outside the gem, where a link leads, and a build would write there. Put the file in the gem's folder."
+    end
 
     # The folder, on this computer.
     attr_reader :root

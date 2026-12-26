@@ -7,6 +7,7 @@ require "stringio"
 require "zlib"
 require_relative "entry"
 require_relative "error"
+require_relative "locked_gem"
 
 module Fledge
   # A <tt>.gem</tt> file, installed into a runtime's gem folder for
@@ -89,6 +90,8 @@ module Fledge
       package = Gem::Package.new(path)
       package.verify
       @spec = package.spec
+      raise Error, "#{path} says it is #{spec.full_name.inspect}, which can't be the name of a gem" unless LockedGem.name?(spec.full_name)
+
       @files = data_files
     rescue Gem::Package::FormatError, Gem::Security::Exception, Zlib::Error => e
       raise Error, "#{path} is not a gem RubyGems can install: #{e.message}"

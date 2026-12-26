@@ -641,6 +641,17 @@ class BundleTest < Minitest::Test
     root
   end
 
+  # A gem's name is a file's in the cache, and a folder's in a build.
+  def test_a_locked_name_that_would_be_a_path_is_refused
+    root = FakeProject.write(@dir, dependencies: { "foo" => ">= 0" }, locked: [@foo, @bar], locked_dependencies: { @foo.lock_name => ["bar (>= 0)"] })
+    lock = File.join(root, "Gemfile.lock")
+    File.write(lock, File.read(lock).gsub("bar", "../../bar"))
+
+    error = assert_raises(Fledge::Error) { names(bundle_at(root), LINUX) }
+
+    assert_equal "Gemfile.lock locks \"../../bar-2.0.0\", which can't be the name of a gem. Run fledge bundle lock, then build again.", error.message
+  end
+
   # The lockfile's revision pins a git gem, as its checksum pins a .gem.
   def test_a_gem_from_git_is_taken_at_the_revision_the_lockfile_locks
     gems = gems(bundle_at(git_project), LINUX)

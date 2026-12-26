@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "rubygems"
+
 module Fledge
   # One gem an app's Gemfile.lock locks for one platform, as RubyGems
   # serves it.
@@ -55,6 +57,26 @@ module Fledge
     ##
     # :attr_reader: sha256
     # The SHA-256 of its <tt>.gem</tt> file, from the lockfile.
+
+    # Whether +full_name+, a gem's name, version, and platform, is one that
+    # RubyGems lets a gem have, and so one that names a file or a folder and
+    # never a path to another.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::LockedGem.name?("sqlite3-2.10.2") # => true
+    #   Fledge::LockedGem.name?("../sqlite3-2.10.2") # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.name?(full_name)
+      full_name.match?(Gem::Specification::VALID_NAME_PATTERN)
+    end
 
     # The name RubyGems gives the gem's files and folders:
     # <tt>NAME-VERSION</tt>, then <tt>-PLATFORM</tt> unless it is +ruby+.

@@ -265,7 +265,10 @@ module Fledge
     def copy_to(destination)
       FileUtils.rm_rf(destination)
       @files.copy_to(destination)
-      File.binwrite(File.join(destination, gemspec), spec.to_ruby)
+      GemFolder.refuse_outside(destination, [gemspec, *spec.extensions.map { |path| File.join(File.dirname(gemspec), path) }], gem: @gem)
+      written = File.join(destination, gemspec)
+      File.unlink(written) if File.symlink?(written)
+      File.binwrite(written, spec.to_ruby)
       destination
     end
 

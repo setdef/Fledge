@@ -13,6 +13,10 @@ module Fledge
     @found: Hash[String, kind]?
     @build_trees: Array[String]?
 
+    # Raises Fledge::Error when the folder of one of +paths+, files of +gem+,
+    # is outside the copy of the gem at +copy+.
+    def self.refuse_outside: (String copy, Array[String] paths, gem: GitGem | PathGem) -> void
+
     attr_reader root: String
 
     def initialize: (String root, ?leave_out: ^(String path) -> boolish, ?disk: Disk) -> void

@@ -28,6 +28,7 @@ module Fledge
       # it may hold a compiled file (Fledge::Bundle#project_gems lists it, for
       # the part of the build that knows which files ship).
       def gem_for(spec, platform)
+        check_name(spec)
         source = spec.source
         case source
         when Bundler::Source::Rubygems then rubygem(spec, source, platform)
@@ -35,6 +36,15 @@ module Fledge
         when Bundler::Source::Path then own_gem(spec, source)
         else raise Error, "#{@lockfile_name} takes #{spec.name} from #{source}, and Fledge ships only gems from a gem server or from the project."
         end
+      end
+
+      # Raises Fledge::Error for a name that can't be one file's or folder's,
+      # which a build gives a gem's in its folders and the cache: Bundler
+      # reads any from a lockfile.
+      private def check_name(spec)
+        return if LockedGem.name?(spec.full_name)
+
+        raise Error, "#{@lockfile_name} locks #{spec.full_name.inspect}, which can't be the name of a gem. Run fledge bundle lock, then build again."
       end
 
       # A gem from a gem server, asked as Bundler asks it:
@@ -124,6 +134,7 @@ module Fledge
         source = spec.source
         return nil if !source.is_a?(Bundler::Source::Path) || source.is_a?(Bundler::Source::Git)
 
+        check_name(spec)
         folder = own_folder(spec)
         path_gem(spec, source, folder:, app_path: relative_to_root(folder), inside: true) if folder
       end

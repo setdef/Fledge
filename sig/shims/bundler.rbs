@@ -64,6 +64,8 @@ module Bundler
 
     def version: () -> Gem::Version
 
+    def full_name: () -> String
+
     def platform: () -> (Gem::Platform | String)
 
     def source: () -> Source

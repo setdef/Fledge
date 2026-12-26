@@ -9,6 +9,9 @@ module Fledge
 
     def self.new: (name: String, version: String, platform: String, remote: String, sha256: String, credentials: String?) -> instance
 
+    # Whether RubyGems lets a gem have +full_name+.
+    def self.name?: (String full_name) -> bool
+
     def full_name: () -> String
 
     def file_name: () -> String

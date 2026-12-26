@@ -10,7 +10,7 @@
 ---
 arm64-darwin:
   prefix: ''
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent:
   - blake3
   files: {}
@@ -109,7 +109,7 @@ arm64-darwin:
       source: notices/outfit/sources/gmp/
 x86_64-linux:
   prefix: ''
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent:
   - blake3
   - appimage-runtime
@@ -125,7 +125,7 @@ x86_64-linux:
   files:
     fledge:
     - launcher
-    - lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb
+    - lib/ruby/4.1.0/rubygems/defaults/operating_system.rb
   embedded:
     fledge:
     - bin/ruby
@@ -229,7 +229,7 @@ x86_64-linux:
       source: notices/outfit/sources/gmp/
 aarch64-linux:
   prefix: ''
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent:
   - glibc-start
   - blake3
@@ -352,7 +352,7 @@ aarch64-linux:
       source: notices/outfit/sources/glibc/
 x86_64-linux-musl:
   prefix: ''
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent:
   - blake3
   - appimage-runtime
@@ -461,7 +461,7 @@ x86_64-linux-musl:
       source: notices/outfit/sources/gmp/
 aarch64-linux-musl:
   prefix: ''
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent:
   - blake3
   - appimage-runtime
@@ -570,7 +570,7 @@ aarch64-linux-musl:
       source: notices/outfit/sources/gmp/
 x64-mingw-ucrt:
   prefix: ruby/
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent:
   - blake3
   - nsis-lzma-stub
@@ -671,7 +671,7 @@ x64-mingw-ucrt:
       source: notices/outfit/sources/gmp/
 aarch64-mingw-ucrt:
   prefix: ruby/
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent:
   - blake3
   - nsis-lzma-stub
@@ -772,7 +772,7 @@ aarch64-mingw-ucrt:
       source: notices/outfit/sources/gmp/
 ios:
   prefix: "{OutfittedRuby.xcframework/ios-arm64/,OutfittedRuby.xcframework/ios-arm64-simulator/}"
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent: []
   files: {}
   embedded: {}
@@ -870,7 +870,7 @@ ios:
       source: notices/outfit/sources/gmp/
 android:
   prefix: ''
-  abi: 4.1.0+8
+  abi: 4.1.0
   absent: []
   files: {}
   embedded: {}

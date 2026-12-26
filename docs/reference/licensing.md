@@ -26,7 +26,7 @@ Each platform's section lists its default runtime's components. A project choose
 
 **What a build adds outside the runtime** comes from what `fledge build` compiles your gems with. On x64 Windows and on Linux with musl, it links GCC's C++ and unwinding libraries (`GPL-3.0-or-later WITH GCC-exception-3.1`) into a gem's extension that needs them, and on x64 Windows MinGW-w64's thread library (`LicenseRef-MinGW-w64-runtime`) too. In an Android app whose gem needs it, it puts the NDK's `libc++_shared.so` (`Apache-2.0 WITH LLVM-exception`), with its license in `notices/libc++_shared.txt`. An app whose `fledge.kdl` sets `build-tools` holds Fledge in `tools/fledge/`, with the licenses of Fledge's gems beside them.
 
-**Fledge's own files** in an app are `launcher`, the program your app's users run, renamed for your app; `bin/ruby`, the Ruby that `RbConfig.ruby` names, which is Ruby's `main.c` with Fledge's code compiled in; and `lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb`. Fledge's code in them is Fledge's work, copyright 2026 setdef, under the MIT License. `notices/NOTICES.txt` lists those files and holds that license's text.
+**Fledge's own files** in an app are `launcher`, the program your app's users run, renamed for your app; `bin/ruby`, the Ruby that `RbConfig.ruby` names, which is Ruby's `main.c` with Fledge's code compiled in; and `lib/ruby/4.1.0/rubygems/defaults/operating_system.rb`. Fledge's code in them is Fledge's work, copyright 2026 setdef, under the MIT License. `notices/NOTICES.txt` lists those files and holds that license's text.
 
 ## On iOS and Android
 
@@ -46,7 +46,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0/rubygems/defaults/operating_system.rb |
 | Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
@@ -68,7 +68,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0/rubygems/defaults/operating_system.rb |
 | GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc) | 14.2.1, and 14.4.1 in ARM64's default runtime | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the launcher and bin/ruby |
 | Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 
@@ -91,7 +91,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0/rubygems/defaults/operating_system.rb |
 | GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc) | 14.2.1, and 14.4.1 in ARM64's default runtime | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the launcher and bin/ruby |
 | Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 
@@ -114,7 +114,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0/rubygems/defaults/operating_system.rb |
 | GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc) | 15.2.0 | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the launcher and bin/ruby |
 | Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 
@@ -137,7 +137,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0/rubygems/defaults/operating_system.rb |
 | GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc) | 15.2.0 | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the launcher and bin/ruby |
 | Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 
@@ -160,7 +160,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0/rubygems/defaults/operating_system.rb |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261215 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
 | llvm-readobj, which reads the DLLs a compiled file imports | 23.1.7 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, in the runtime alone, and never in an app's folder or archive |
 | NSIS's bzip2 and zlib stubs, plug-ins, and Modern UI, which an app's setup program is made of | 3.13 | `Zlib AND bzip2-1.0.6` | the setup program fledge build compiles from tools/nsis/, but for its compiler |
@@ -190,7 +190,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0/rubygems/defaults/operating_system.rb |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261215 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
 | llvm-readobj, which reads the DLLs a compiled file imports | 23.1.7 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, in the runtime alone, and never in an app's folder or archive |
 | NSIS's bzip2 and zlib stubs, plug-ins, and Modern UI, which an app's setup program is made of | 3.13 | `Zlib AND bzip2-1.0.6` | the setup program fledge build compiles from tools/nsis/, but for its compiler |
@@ -221,7 +221,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 | Component | Version | License | How it ships |
 |---|---|---|---|
 | Fledge's embedding API, as C source | VERSION | `MIT` | FledgeRuby/, the C that an app's Xcode project compiles into its FledgeRuby.framework |
-| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in each slice of Outfit's XCFramework, which RubyGems loads as the app's Ruby starts |
+| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0/rubygems/defaults/operating_system.rb in each slice of Outfit's XCFramework, which RubyGems loads as the app's Ruby starts |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
@@ -243,7 +243,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 | Component | Version | License | How it ships |
 |---|---|---|---|
 | Fledge's embedding API, and the libraries and package it is built into | VERSION | `MIT` | libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar |
-| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby, which RubyGems loads as the app's Ruby starts |
+| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0/rubygems/defaults/operating_system.rb in the runtime's Ruby, which RubyGems loads as the app's Ruby starts |
 | LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK | r30 | `Apache-2.0 WITH LLVM-exception` | compiled into libfledgeruby.so and the ruby program libfledgerubyexe.so |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:

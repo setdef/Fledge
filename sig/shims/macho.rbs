@@ -11,6 +11,44 @@ module MachO
     def header: () -> Headers::MachHeader
 
     def command: (Symbol name) -> Array[LoadCommands::_Command]
+
+    def rpaths: () -> Array[String]
+
+    def delete_rpath: (String path, ?uniq: bool) -> void
+
+    def linked_dylibs: () -> Array[String]
+
+    def change_install_name: (String old_name, String new_name) -> void
+
+    def delete_command: (LoadCommands::_Command command) -> void
+
+    def serialize: () -> String
+
+    def codesign!: (?identifier: String?) -> void
+  end
+
+  class FatFile
+    def self.new_from_machos: (*MachOFile files) -> FatFile
+
+    def serialize: () -> String
+  end
+
+  class MachOError < StandardError
+  end
+
+  class HeaderPadError < MachOError
+  end
+
+  module CodeSigning
+    CSMAGIC_EMBEDDED_SIGNATURE: Integer
+
+    CSSLOT_CODEDIRECTORY: Integer
+
+    class CodeDirectory
+      def self.new: (String data) -> CodeDirectory
+
+      def identifier: () -> String
+    end
   end
 
   module LoadCommands
@@ -28,6 +66,10 @@ module MachO
       def minos: () -> Integer
 
       def version: () -> Integer
+
+      def dataoff: () -> Integer
+
+      def datasize: () -> Integer
     end
   end
 

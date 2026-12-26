@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require "json"
 require_relative "command"
 require_relative "entry"
 require_relative "platform"
@@ -35,9 +34,9 @@ module Fledge
   # +Resources+, and LINKED names symbolic links in +MacOS+ that point at
   # them. The launcher runs the app by its real path, in +Resources+, so
   # <tt>$0</tt>, <tt>__FILE__</tt>, and <tt>__dir__</tt> name the folder
-  # Ruby's prefix is in. Then it writes <tt>Info.plist</tt> with
-  # +plutil+ and signs the bundle ad hoc with +codesign+, which seals every file; both come with
-  # macOS.
+  # Ruby's prefix is in. Then it writes <tt>Info.plist</tt> with the plist
+  # gem and signs the bundle ad hoc with +codesign+, which seals every file
+  # and comes with macOS.
   #
   # Use it through Fledge::Assembly.
   #
@@ -59,8 +58,8 @@ module Fledge
     # +MacOS+ to +Resources+ when the runtime or the build has them.
     LINKED = %w[app bin fledge.cfg lib libexec].freeze
 
-    # What to say when this Mac has no codesign or plutil, which every
-    # macOS has in /usr/bin.
+    # What to say when this Mac has no codesign, which every macOS has in
+    # /usr/bin.
     INSTALL = "It comes with macOS, in /usr/bin."
 
     # The bundle an app with +identity+ is on +platform+, built in
@@ -251,8 +250,8 @@ module Fledge
     # signs the bundle: ad hoc, or with +signing+'s identity
     # (Fledge::MacSigning#sign_bundle), which signs each of +helpers+, the
     # console programs already in #executables, first. Comes last: the
-    # signature seals everything else. Raises Fledge::Error when plutil or
-    # codesign fails.
+    # signature seals everything else. Raises Fledge::Error when codesign
+    # fails.
     #
     # === Example
     #
@@ -278,14 +277,12 @@ module Fledge
       Command.run("codesign", "--force", "--sign", "-", "--identifier", @identity.identifier.to_s, path, install: INSTALL)
     end
 
-    # Writes the keys as XML, as +plutil+ converts them from JSON.
+    # Writes the keys as XML.
     private def write_info_plist
-      plist = File.join(path, "Contents", "Info.plist")
-      json = "#{plist}.json"
-      File.write(json, JSON.generate(info))
-      Command.run("plutil", "-convert", "xml1", "-o", plist, json, install: INSTALL)
-    ensure
-      FileUtils.rm_f(json) if json
+      # Required here, where a build writes a bundle: code that loads lib/
+      # without the bundle, as a runtime's build does, has no gem.
+      require "plist"
+      File.binwrite(File.join(path, "Contents", "Info.plist"), Plist::Emit.dump(info))
     end
 
     private def icon_file

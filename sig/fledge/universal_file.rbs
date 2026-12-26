@@ -1,7 +1,0 @@
-module Fledge
-  module UniversalFile
-    def self.split: (String content, name: String) -> Hash[String, String]
-
-    def self.join: (Hash[String, String] parts, name: String) -> String
-  end
-end

@@ -97,7 +97,7 @@ A project with a `Gemfile` needs Ruby and Bundler to lock its gems, since a buil
 
 ### macOS
 
-Xcode's command line tools (`xcode-select --install`): `codesign` signs, `plutil` writes `Info.plist`, `hdiutil` and `ditto` make the disk image, `install_name_tool` points carried libraries at their copies, and `notarytool` and `stapler` notarize.
+Xcode's command line tools (`xcode-select --install`): `codesign` signs, `hdiutil` and `ditto` make the disk image, and `notarytool` and `stapler` notarize.
 
 ### Linux
 

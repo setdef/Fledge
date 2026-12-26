@@ -5,8 +5,7 @@ require "tmpdir"
 require_relative "binary"
 require_relative "entry"
 require_relative "error"
-require_relative "install_name_tool"
-require_relative "universal_file"
+require_relative "macho_edit"
 
 module Fledge
   # The run paths of the compiled files an app's gems and shipped
@@ -29,9 +28,9 @@ module Fledge
   # the file, not from the file.
   #
   # An ELF file is edited with the patchelf gem, and a Mach-O file with
-  # Xcode's <tt>install_name_tool</tt>, then signed ad hoc, as Apple
-  # Silicon runs only signed code (Fledge::InstallNameTool). A file with
-  # nothing to take out is left as it came.
+  # the ruby-macho gem, then signed ad hoc, as Apple Silicon runs only
+  # signed code (Fledge::MachoEdit). A file with nothing to take out is
+  # left as it came.
   #
   # Use one for all the files of one build, so that a file's bytes are
   # edited once whichever of its places asks.
@@ -68,7 +67,6 @@ module Fledge
     def initialize(os:)
       @format = Binary::LOADED_BY.fetch(os)
       @done = {} # : Hash[String, [String, Array[String]]]
-      @rpaths = {} # : Hash[String, Array[String]]
     end
 
     # +entries+, with each compiled file's run paths holding only the
@@ -86,7 +84,6 @@ module Fledge
     # +files+ (bytes by path), each compiled file cleaned as #relative
     # does.
     def clean(files)
-      read_rpaths(files)
       files.to_h { |path, content| [path, settle(path, content).first] }
     end
 
@@ -110,67 +107,17 @@ module Fledge
     private def settle(path, content)
       case loaded?(content) && @format
       when :elf then elf(path, content)
-      when :macho then @done[Digest::SHA256.digest(content)] ||= universal?(content) ? universal(path, content) : macho(path, content)
+      when :macho then @done[Digest::SHA256.digest(content)] ||= macho(path, content)
       else [content, []]
       end
-    end
-
-    # Reads the run paths of every Mach-O file of +files+ not yet seen,
-    # when the app's system loads Mach-O files.
-    private def read_rpaths(files)
-      return unless @format == :macho
-
-      fresh = files.select { |_, content| loaded?(content) && !universal?(content) }
-        .to_h { |path, content| [Digest::SHA256.digest(content), [path, content]] }
-        .reject { |digest, _| @rpaths.key?(digest) }
-      return if fresh.empty?
-
-      parsed = Binary.parse(fresh.values.to_h)
-      fresh.each { |digest, (path, _)| @rpaths[digest] = parsed.fetch(path).rpaths }
     end
 
     # +content+, a Mach-O file, with each run path that is not
     # relative to the file deleted, and the paths it deleted.
     private def macho(path, content)
-      gone = @rpaths.fetch(Digest::SHA256.digest(content)).grep_v(LOADER_RELATIVE)
-      return [content, []] if gone.empty?
-
-      [InstallNameTool.edit(content, *gone.flat_map { |rpath| ["-delete_rpath", rpath] }, name: File.basename(path)), gone]
+      MachoEdit.delete_run_paths(content, name: path) { |rpath| !LOADER_RELATIVE.match?(rpath) }
     rescue Error => e
       raise Error, "#{path} is a Mach-O file that Fledge could not edit to take other computers' folders out of its run paths: #{e.message}"
-    end
-
-    # +content+, a universal Mach-O file, with each part's run paths that
-    # are not relative to the file deleted, and the paths it deleted. Each
-    # part is read and edited as the thin file it is, since the parts
-    # may list different run paths and install_name_tool fails when a
-    # part lacks one it is told to delete.
-    private def universal(path, content)
-      name = File.basename(path)
-      parts = UniversalFile.split(content, name:)
-      read = Binary.parse(parts)
-      gone = parts.to_h { |arch, _| [arch, read.fetch(arch).rpaths.grep_v(LOADER_RELATIVE)] }
-      return [content, []] if gone.values.all?(&:empty?)
-
-      [join(path, parts, gone), gone.values.flatten.uniq]
-    end
-
-    # The universal file of +parts+ with +gone+ (run paths by part) deleted
-    # from each.
-    private def join(path, parts, gone)
-      name = File.basename(path)
-      edited = parts.to_h do |arch, thin|
-        [arch, gone.fetch(arch).empty? ? thin : InstallNameTool.edit(thin, *gone.fetch(arch).flat_map { |rpath| ["-delete_rpath", rpath] }, name:)]
-      end
-      UniversalFile.join(edited, name:)
-    rescue Error => e
-      raise Error, "#{path} is a Mach-O file that Fledge could not edit to take other computers' folders out of its run paths: #{e.message}"
-    end
-
-    # Whether +content+ is a universal Mach-O file, whose parts each list
-    # their own run paths.
-    private def universal?(content)
-      Binary.format_of(content.byteslice(0, 8).to_s) == :macho && content.start_with?(Binary::UNIVERSAL)
     end
 
     private def elf(path, content)

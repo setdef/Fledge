@@ -39,7 +39,7 @@ class AssemblyFledgeToolTest < Minitest::Test
     assert File.executable?(File.join(tool, "fledge")) unless Gem.win_platform?
     assert_equal ["entry = main.rb", "ruby = ../.."], File.readlines(File.join(tool, "fledge.cfg"), chomp: true).grep_v(/\A#/)
     specifications = Dir.children(File.join(tool, "app", "specifications")).map { |name| name[/\A(.+)-[^-]+\.gemspec\z/, 1] }.sort
-    assert_equal %w[bindata elftools ferro-kdl ferro-usage_lib fiddle fledge logger patchelf rake-compiler-dock rb_sys ruby-macho rubyzip], specifications
+    assert_equal %w[bindata elftools ferro-kdl ferro-usage_lib fiddle fledge logger patchelf plist rake-compiler-dock rb_sys ruby-macho rubyzip], specifications
     copy = File.join(tool, "app", "gems", "fledge-#{Fledge::VERSION}")
     %w[exe/fledge lib/fledge/cli.rb docs/reference/fledge.usage.kdl LICENSE NOTICES.txt].each { |path| assert_path_exists File.join(copy, path) }
     %w[Gemfile fledge.gemspec sig].each { |path| refute_path_exists File.join(copy, path) }

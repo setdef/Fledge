@@ -26,7 +26,7 @@ module Fledge
 
     def finish: (String launcher, ?helpers: Array[String], ?signing: MacSigning?) -> String
 
-    private def write_info_plist: () -> String
+    private def write_info_plist: () -> void
 
     private def icon_file: () -> String
   end

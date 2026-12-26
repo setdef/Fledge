@@ -60,17 +60,43 @@ class MacBundleTest < Minitest::Test
     assert_equal info([]).fetch("LSMinimumSystemVersion"), expected
   end
 
-  # plutil, which writes the bundle's Info.plist, reads them back.
+  # A signer that leaves a bundle as it is, so that the test needs no
+  # codesign.
+  Unsigned = Object.new
+  def Unsigned.sign_bundle(*, **) = nil
+
+  # The Info.plist that finishing a bundle of +identity+ writes into +dir+.
+  def written(dir, identity)
+    launcher = File.join(dir, "launcher")
+    File.write(launcher, "")
+    bundle = Fledge::MacBundle.new(identity, folder: dir)
+    bundle.finish(launcher, signing: Unsigned)
+    File.binread(File.join(bundle.path, "Contents", "Info.plist"))
+  end
+
+  # XML, written in Ruby, so that every computer writes the same bytes.
+  def test_writes_the_keys_as_an_xml_property_list
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "Hello Window.app", "Contents", "Resources"))
+
+      plist = written(dir, identity([]).with(name: "Hello Window", copyright: "\u00A9 <2026> & co"))
+
+      assert plist.start_with?('<?xml version="1.0" encoding="UTF-8"?>'), plist
+      assert_includes plist, "\t<key>NSHighResolutionCapable</key>\n\t<true/>\n"
+      assert_includes plist.dup.force_encoding(Encoding::UTF_8), "<string>\u00A9 &lt;2026&gt; &amp; co</string>"
+    end
+  end
+
+  # Apple's plutil reads them back.
   def test_plutil_reads_them_back
     skip "plutil is macOS's" unless RUBY_PLATFORM.include?("darwin")
 
     Dir.mktmpdir do |dir|
-      json = File.join(dir, "Info.plist.json")
-      plist = File.join(dir, "Info.plist")
+      FileUtils.mkdir_p(File.join(dir, "Hello Window.app", "Contents", "Resources"))
       folder = ASSOCIATION.new(name: "Project folder", role: "viewer", extensions: [], mime_types: [], content_types: [], folders: true, defines_type: false)
-      File.write(json, JSON.generate(info([folder])))
-      _, status = Open3.capture2e("plutil", "-convert", "xml1", "-o", plist, json)
-      assert_predicate status, :success?
+      written(dir, identity([folder]))
+      plist = File.join(dir, "Hello Window.app", "Contents", "Info.plist")
+
       out, = Open3.capture2("plutil", "-extract", "CFBundleDocumentTypes.0.LSItemContentTypes.0", "raw", "-o", "-", plist)
       assert_equal "public.folder\n", out
       out, = Open3.capture2("plutil", "-extract", "CFBundleDocumentTypes.0.LSHandlerRank", "raw", "-o", "-", plist)

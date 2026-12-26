@@ -59,6 +59,17 @@ class BinaryMachoTest < Minitest::Test
     assert_equal %w[x86_64], binary.architectures
   end
 
+  # A table can list a processor no name is known for, and a part for a
+  # PowerPC is big-endian.
+  def test_every_processor_a_universal_file_lists_is_named
+    powerpc = [0xFEEDFACE, 18, 0, 6, 0, 0, 0].pack("N7")
+    table = [0xCAFEBABE, 2, 18, 0, 64, powerpc.bytesize, 0, 99, 0, 96, powerpc.bytesize, 0].pack("N12")
+
+    binary = read(table.ljust(64, "\0") + powerpc.ljust(32, "\0") + powerpc)
+
+    assert_equal ["ppc", "cputype 99"], binary.architectures
+  end
+
   # lipo joins static libraries too, which are code that links nothing.
   def test_a_universal_static_library_is_an_archive
     table = [0xCAFEBABE, 1, 0x0100000C, 0, 32, 8, 3].pack("N7")

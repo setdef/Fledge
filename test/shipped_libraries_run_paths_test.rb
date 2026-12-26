@@ -16,7 +16,7 @@ class ShippedLibrariesRunPathsTest < Minitest::Test
   NAME = "libpunct.1.dylib"
 
   def setup
-    skip "clang, install_name_tool, and codesign come with a Mac's Xcode command line tools" unless %w[clang install_name_tool codesign].all? { |tool| tool_here?(tool) }
+    skip "clang and codesign come with a Mac's Xcode command line tools" unless %w[clang codesign].all? { |tool| tool_here?(tool) }
     @root = Dir.mktmpdir
     @work = Dir.mktmpdir
   end

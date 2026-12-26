@@ -520,7 +520,7 @@ class AssemblyTest < Minitest::Test
     end
   end
 
-  # A Mac app's links are what the build says they are, with plutil and
+  # A Mac app's links are what the build says they are, with
   # codesign recorded rather than run, so that every computer whose disk
   # takes a link checks the archive they go into.
   def test_a_windowed_macos_apps_archive_has_the_bundles_links_and_each_programs
@@ -530,7 +530,7 @@ class AssemblyTest < Minitest::Test
       run = Fledge::Command.method(:run)
       archive = nil # : String?
 
-      recording_commands(answer: -> (*command) { %w[codesign plutil].include?(command.first) ? "" : run.call(*command, install: nil) }) do
+      recording_commands(answer: -> (*command) { (command.first == "codesign") ? "" : run.call(*command, install: nil) }) do
         archive = assemble(dir, root, platform: MACOS)
       end
 

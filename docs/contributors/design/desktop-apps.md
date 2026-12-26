@@ -111,7 +111,7 @@ Fledge writes both formats itself, so that a macOS or Linux app's archive is rig
 
 - **The runtime's files** have what the runtime's archive lists for them. `Archive::Headers` reads its headers, and `Assembly::RuntimeFolder`, which unpacks it and moves its files, says where they went. Unpacking stays `tar`'s.
 - **What the build adds** has its `Fledge::Entry`'s: the project's files, the gems', the desktop entry, Fledge's in `tools`, and a Mac bundle's links.
-- **What a tool writes,** such as `Info.plist` and a signature, is a file of mode 0644 that nothing needs to say.
+- **What has no entry,** such as `Info.plist` and a signature, is a file of mode 0644 that nothing needs to say.
 
 `Assembly::Record` collects them as the build goes, and `Archive::Members` lays them over the folder. A link the disk has and the record lacks stops the build, since a step that made it did not record it, and `AssemblyTest` holds an archive to the folder's modes and links on macOS and Linux, where the disk keeps them.
 

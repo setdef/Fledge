@@ -7,7 +7,7 @@ module Fledge
   # Runs one of the tools a build hands its work to.
   #
   # Each platform's app is made with that platform's own tools:
-  # tar packs and unpacks archives everywhere, codesign, plutil, and
+  # tar packs and unpacks archives everywhere, codesign and
   # hdiutil make a Mac's bundle and disk image, makensis a
   # Windows program and its installer, and mksquashfs a Linux AppImage. A
   # tool that fails says why on its own output, and one that is missing

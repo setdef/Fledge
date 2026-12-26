@@ -1,0 +1,21 @@
+module Fledge
+  # Changes a Mach-O file's load commands and signs the result ad hoc.
+  module MachoEdit
+    # The most entries a signature's index is read for.
+    BLOBS: Integer
+
+    # +content+ without the run paths the block picks, and those it took out.
+    def self.delete_run_paths: (String content, name: String) { (String rpath) -> boolish } -> [String, Array[String]]
+
+    # +content+ with the libraries it needs that +changes+ lists renamed.
+    def self.change_needed: (String content, Hash[String, String] changes, name: String) -> String
+
+    private def self.edit: (String content, String name) { (MachO::MachOFile part) -> bool } -> String
+
+    private def self.sign: (MachO::MachOFile part, String name) -> void
+
+    private def self.unsign: (MachO::MachOFile part, String name) -> String?
+
+    private def self.identifier: (String data) -> String?
+  end
+end

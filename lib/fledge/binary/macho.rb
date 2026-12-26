@@ -49,12 +49,23 @@ module Fledge
         reading(bytes.b, name) { |parts, _| parts && newest(parts, IOS, nil) }
       end
 
+      # Every part of the file, as ruby-macho reads it, for an edit: none
+      # for a static library.
+      def self.files(bytes, name)
+        reading(bytes.b, name, every: true) { |parts, _| parts.to_a }
+      end
+
+      # +string+, a name ruby-macho read, as text.
+      def self.text(string)
+        string.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+      end
+
       # Yields the parts an app loads, or +nil+ for static libraries, and
       # the processors the file holds code for.
-      private_class_method def self.reading(bytes, name) # :nodoc:
+      private_class_method def self.reading(bytes, name, every: false) # :nodoc:
         require "macho"
 
-        slices, processors = bytes.start_with?(UNIVERSAL) ? universal(bytes) : [[bytes], nil]
+        slices, processors = bytes.start_with?(UNIVERSAL) ? universal(bytes, every) : [[bytes], nil]
         parts = slices.map { |slice| part(slice) } unless slices.all? { |slice| slice.start_with?(*MAGICS.fetch(:archive)) }
         yield parts, processors || parts.to_a.map { |part| processor(part.header.cputype) }
       rescue Unsound => e
@@ -65,7 +76,7 @@ module Fledge
 
       # The bytes of each part an app loads, and the processors of all. The
       # table is checked first, since each part it lists is copied.
-      private_class_method def self.universal(bytes) # :nodoc:
+      private_class_method def self.universal(bytes, every) # :nodoc:
         size = MachO::Headers::FatArch.bytesize
         table = Array.new(bytes.unpack1("N", offset: 4).to_i) do |index|
           MachO::Headers::FatArch.new_from_bin(:big, bytes.byteslice(8 + (index * size), size))
@@ -75,7 +86,7 @@ module Fledge
 
         processors = table.map { |part| processor(part.cputype) }
         apps = table.zip(processors).filter_map { |part, cpu| part if cpu == APP_CPU }
-        [(apps.empty? ? table : apps).map { |part| bytes.byteslice(part.offset, part.size).to_s }, processors.uniq]
+        [((every || apps.empty?) ? table : apps).map { |part| bytes.byteslice(part.offset, part.size).to_s }, processors.uniq]
       end
 
       private_class_method def self.part(bytes) # :nodoc:
@@ -101,10 +112,6 @@ module Fledge
       private_class_method def self.soname(part) # :nodoc:
         command = part.command(:LC_ID_DYLIB).first
         command && text(command.name)
-      end
-
-      private_class_method def self.text(string) # :nodoc:
-        string.to_s.dup.force_encoding(Encoding::UTF_8).scrub
       end
 
       # The newest version the parts say they need of +platforms+, by an

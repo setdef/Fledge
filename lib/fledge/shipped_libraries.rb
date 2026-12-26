@@ -2,8 +2,8 @@
 
 require_relative "binary"
 require_relative "error"
-require_relative "install_name_tool"
 require_relative "linkage"
+require_relative "macho_edit"
 require_relative "run_paths"
 
 module Fledge
@@ -36,10 +36,9 @@ module Fledge
   # a listed one nothing needs. It copies each into FOLDER, one copy for
   # the whole app, so a library two gems need is loaded once; and changes
   # each need of a shipped library, in the gems' files and in the copies,
-  # to its <tt>@loader_path</tt> path to the copy, with
-  # <tt>install_name_tool -change</tt>, which leaves every other load
+  # to its <tt>@loader_path</tt> path to the copy, leaving every other load
   # command as it was, then signs each changed file ad hoc, as Apple
-  # Silicon runs only signed code. The copies in the app change; the
+  # Silicon runs only signed code (Fledge::MachoEdit). The copies in the app change; the
   # gems the developer's <tt>bundle exec</tt> loads do not.
   #
   # Use it through Fledge::AppGems.
@@ -123,13 +122,12 @@ module Fledge
     # The files the app ships or changes, by path in its folder: a copy
     # of each library in FOLDER, with the folders of other computers
     # taken out of its run paths, and each of the gems' files that
-    # #changes names, changed with install_name_tool and signed ad hoc
-    # with codesign, in a temporary folder. Raises Fledge::Error when a
-    # tool fails, as when a file has no room for a longer name.
+    # #changes names, changed and signed ad hoc. Raises Fledge::Error when
+    # a file can't be changed, as when it has no room for a longer name.
     def files
       copies = @run_paths.clean(@sources.to_h { |name, source| ["#{FOLDER}/#{name}", File.binread(host(source))] })
       changed = changes.to_h do |path, list|
-        [path, InstallNameTool.edit(copies[path] || @files.fetch(path), *list.flat_map { |from, to| ["-change", from, to] }, name: File.basename(path))]
+        [path, MachoEdit.change_needed(copies[path] || @files.fetch(path), list.to_h, name: path)]
       end
       copies.merge(changed)
     end

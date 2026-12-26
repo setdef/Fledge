@@ -55,7 +55,6 @@ aarch64-linux:
   test/gradle_dependencies_test.rb: 0.1
   test/hide_typelib_script_test.rb: 0.0
   test/identity_test.rb: 0.0
-  test/install_name_tool_test.rb: 0.0
   test/installers_test.rb: 1.1
   test/integration/alpine_packages_script_test.rb: 0.9
   test/integration/appkit_document_test.rb: 0.0
@@ -314,7 +313,6 @@ aarch64-mingw-ucrt:
   test/gradle_dependencies_test.rb: 0.3
   test/hide_typelib_script_test.rb: 0.2
   test/identity_test.rb: 0.0
-  test/install_name_tool_test.rb: 0.0
   test/installers_test.rb: 3.9
   test/integration/alpine_packages_script_test.rb: 5.9
   test/integration/appkit_document_test.rb: 0.0
@@ -573,7 +571,6 @@ arm64-darwin:
   test/gradle_dependencies_test.rb: 0.4
   test/hide_typelib_script_test.rb: 0.0
   test/identity_test.rb: 0.0
-  test/install_name_tool_test.rb: 0.1
   test/installers_test.rb: 0.6
   test/integration/alpine_packages_script_test.rb: 0.7
   test/integration/appkit_document_test.rb: 6.5
@@ -832,7 +829,6 @@ x64-mingw-ucrt:
   test/gradle_dependencies_test.rb: 0.5
   test/hide_typelib_script_test.rb: 0.1
   test/identity_test.rb: 0.0
-  test/install_name_tool_test.rb: 0.0
   test/installers_test.rb: 1.1
   test/integration/alpine_packages_script_test.rb: 3.2
   test/integration/appkit_document_test.rb: 0.0
@@ -1091,7 +1087,6 @@ x86_64-linux:
   test/gradle_dependencies_test.rb: 0.0
   test/hide_typelib_script_test.rb: 0.0
   test/identity_test.rb: 0.0
-  test/install_name_tool_test.rb: 0.0
   test/installers_test.rb: 0.5
   test/integration/alpine_packages_script_test.rb: 0.9
   test/integration/appkit_document_test.rb: 0.0
@@ -1350,7 +1345,6 @@ x86_64-linux-musl:
   test/gradle_dependencies_test.rb: 0.2
   test/hide_typelib_script_test.rb: 0.0
   test/identity_test.rb: 0.0
-  test/install_name_tool_test.rb: 0.0
   test/installers_test.rb: 1.0
   test/integration/alpine_packages_script_test.rb: 0.1
   test/integration/appkit_document_test.rb: 0.0

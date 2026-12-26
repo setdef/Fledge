@@ -11,7 +11,7 @@ require "open3"
 # as a gem's build does, so the test needs a Mac's Xcode tools.
 class RunPathsMachOTest < Minitest::Test
   def setup
-    skip "clang, install_name_tool, and codesign come with a Mac's Xcode command line tools" unless %w[clang install_name_tool codesign].all? { |tool| tool_here?(tool) }
+    skip "clang and codesign come with a Mac's Xcode command line tools" unless %w[clang codesign].all? { |tool| tool_here?(tool) }
     @dir = Dir.mktmpdir
   end
 
@@ -107,14 +107,13 @@ class RunPathsMachOTest < Minitest::Test
   def parts_run_paths(content)
     path = File.join(@dir, "cleaned.bundle")
     File.binwrite(path, content)
-    Fledge::UniversalFile.split(content, name: "cleaned.bundle").transform_values { |thin| run_paths(thin) }.tap do
+    Fledge::Binary::Macho.files(content, "cleaned.bundle").to_h { |part| [(part.cputype == :arm64) ? "arm64" : "x86_64", run_paths(part.serialize)] }.tap do
       _, status = Open3.capture2e("codesign", "--verify", "--strict", path)
       assert_predicate status, :success?, "the universal file is signed"
     end
   end
 
-  # A part that lacks a run path another lists made install_name_tool
-  # fail, which stopped the build.
+  # Parts may list different run paths.
   def test_each_part_of_a_universal_file_loses_its_own_run_paths
     differing = universal("arm64" => ["/abs/one", "@loader_path/ok"], "x86_64" => ["/other/abs", "@loader_path/ok"])
     tool = cleaner

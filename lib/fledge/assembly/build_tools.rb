@@ -10,7 +10,7 @@ module Fledge
     # itself where no runtime is at hand.
     #
     # <tt>fledge build --from</tt> runs nothing a system lacks on macOS,
-    # whose plutil, codesign, ditto, and hdiutil are in /usr/bin, and whose
+    # whose codesign, ditto, and hdiutil are in /usr/bin, and whose
     # app's program is the runtime's launcher. On Windows it needs a fresh
     # launcher of each kind, since a program keeps its app's resources,
     # and NSIS; on Linux, AppImage's runtime, for an AppImage.

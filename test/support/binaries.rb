@@ -53,6 +53,7 @@ module Binaries
     { format: "elf", needed: %w[libc.so.6], versions: %w[GLIBC_2.99] },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib] },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], rpaths: %w[@loader_path/a /opt/b] },
+    { format: "macho", cpu: "x86_64", needed: %w[/usr/lib/libSystem.B.dylib], rpaths: %w[@loader_path/a /opt/b] },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib] },
     {
 format: "macho",

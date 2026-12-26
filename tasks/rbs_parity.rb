@@ -271,6 +271,9 @@ if $PROGRAM_NAME == __FILE__
   # Fledge loads the ruby-macho gem with the first Mach-O file it reads, and
   # sig/shims/macho.rbs declares it, so it loads here too.
   require "macho"
+  # Fledge loads the plist gem with the first bundle a build writes, and
+  # sig/shims/plist.rbs declares it, so it loads here too.
+  require "plist"
   # Fledge loads the rubyzip gem with the first wheel a build writes, and
   # sig/shims/rubyzip.rbs declares it, so it loads here too.
   require "zip"

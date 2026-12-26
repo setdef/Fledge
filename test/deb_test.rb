@@ -244,8 +244,9 @@ class DebTest < Minitest::Test
       build_with = lambda do |exit_status, cross:, log: nil|
         bin = shlibdeps(dir, exit_status)
         with_path(bin) do
-          build(File.join(dir, "#{exit_status}-#{cross}"), files: { "wrapper.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) },
-            system_libraries: ["libxml2.so.2"], cross:, log:)
+          shipped = [Fledge::Entry.file("lib/libraylib.so.600", Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600"))]
+          build(File.join(dir, "#{exit_status}-#{cross}-#{!log.nil?}"), files: { "wrapper.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) },
+            shipped:, system_libraries: ["libxml2.so.2"], cross:, log:)
         end
       end
 
@@ -253,6 +254,7 @@ class DebTest < Minitest::Test
       error = assert_raises(Fledge::Error) { build_with.call(3, cross: false) }
       assert_includes error.message, "dpkg-shlibdeps failed"
 
+      assert_equal "libc6 (>= 2.28)", field(build_with.call(3, cross: true), "Depends")
       log = StringIO.new
       assert_equal "libc6 (>= 2.28)", field(build_with.call(3, cross: true, log:), "Depends")
       assert_includes log.string, "lacks the packages of libxml2.so.2, since dpkg-shlibdeps couldn't work them out on this computer: dpkg-shlibdeps failed"

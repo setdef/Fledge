@@ -518,6 +518,16 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     assert_equal "Left out the appimage installer, which fledge build writes for x86_64-linux only on an x86_64-linux computer.", target.left_out(app)
   end
 
+  def test_several_installers_left_out_are_named_together
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"nsis\" \"msix\"\nwindows { msix publisher=\"CN=Example\" }\n")
+    target = Fledge::CrossBuild.new(computer: Fledge::Platform.find("x86_64-linux"), target: Fledge::Platform.find(WINDOWS))
+
+    said = target.left_out(Fledge::App.at(File.join(root, "exe/my_app")))
+
+    assert_equal "Left out the nsis and msix installers, which fledge build writes for #{WINDOWS} only on an #{WINDOWS} computer.", said
+  end
+
   def test_a_signature_asked_for_a_linux_app_is_refused_not_left_out
     root = pure_project
     {

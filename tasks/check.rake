@@ -19,62 +19,71 @@
 # names the failed steps last. Stopping the check stops everything it started
 # (tasks/process_tree.rb).
 #
-# The lints and tests share one time limit (CHECK_SECONDS). It is a safety
-# net: what the check chooses is meant to end within it. When it ends, the
-# check stops what still runs, names what it didn't finish, and passes when
-# nothing had failed. CI runs all of it after the push, with the integration
-# tests and RubyCritic, on every system.
+# The check ends within CheckTime::LIMIT seconds of when bin/check started,
+# however busy the computer is (tasks/check_time.rb). When the time runs
+# out, it stops what still runs, names what it didn't finish, which CI runs
+# after the push, and passes when nothing had failed. CI runs all of it,
+# with the integration tests and RubyCritic, on every system.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
+  require "timeout"
   require "yaml"
   require_relative "check_steps"
+  require_relative "check_time"
   require_relative "chosen_tests"
   require_relative "fast_check"
   require_relative "released_notes"
   require_relative "ruby_header"
   require_relative "untracked_excludes"
 
-  # The hook's 60 seconds, less what setup takes before the check starts.
-  check_seconds = 40
+  time = CheckTime.new
+  # A test of the check that starts one of its own counts from its start.
+  ENV.delete(CheckTime::STARTED)
 
   root = File.expand_path("..", __dir__)
   check = FastCheck.new(root:, base: arguments[:base])
+  failures = []
+  chosen = left_out = nil
   begin
-    puts "Checking #{check.commits.size} commit(s) since #{check.base[0, 12]}"
+    # A busy computer may take the whole time to read what changed.
+    Timeout.timeout([time.left, 0.001].max) do
+      puts "Checking #{check.commits.size} commit(s) since #{check.base[0, 12]}"
+
+      # The gate's lint:fix rewrites a header the check leaves be, and the
+      # step "Fail if the gate changed a file" then fails the run.
+      failures.concat(RubyHeader.check(root, check.present))
+
+      changelog = File.join(root, ReleasedNotes::CHANGELOG)
+      if check.changed.include?(ReleasedNotes::CHANGELOG)
+        after = File.exist?(changelog) ? File.read(changelog, encoding: Encoding::UTF_8) : ""
+        failures.concat(ReleasedNotes.check(check.at_base(ReleasedNotes::CHANGELOG).to_s, after) do |version|
+          check.as_first_written(ReleasedNotes::CHANGELOG, "## [#{version}]")
+        end)
+      end
+
+      left_out = check.untracked
+      puts "Leaving out what git neither tracks nor ignores (git add it to check it):\n#{left_out.map { |path| "  #{path}" }.join("\n")}" unless left_out.empty?
+
+      durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
+      chosen = ChosenTests.new(root:, changed: check.changed, durations:, untracked: left_out)
+      puts "Running #{chosen.files.size} unit test file(s)"
+      puts "Leaving #{chosen.slow.size} slow one(s) to CI: #{chosen.slow.join(' ')}" unless chosen.slow.empty?
+    end
   rescue FastCheck::Error => e
     abort "❌ #{e.message}"
-  end
-
-  # The gate's lint:fix rewrites a header the check leaves be, and the
-  # step "Fail if the gate changed a file" then fails the run.
-  failures = RubyHeader.check(root, check.present)
-
-  changelog = File.join(root, ReleasedNotes::CHANGELOG)
-  if check.changed.include?(ReleasedNotes::CHANGELOG)
-    after = File.exist?(changelog) ? File.read(changelog, encoding: Encoding::UTF_8) : ""
-    failures.concat(ReleasedNotes.check(check.at_base(ReleasedNotes::CHANGELOG).to_s, after) do |version|
-      check.as_first_written(ReleasedNotes::CHANGELOG, "## [#{version}]")
-    end)
-  end
-
-  left_out = check.untracked
-  puts "Leaving out what git neither tracks nor ignores (git add it to check it):\n#{left_out.map { |path| "  #{path}" }.join("\n")}" unless left_out.empty?
-
-  durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
-  chosen = ChosenTests.new(root:, changed: check.changed, durations:, untracked: left_out)
-  tests = chosen.files
-  puts "Running #{tests.size} unit test file(s)"
-  puts "Leaving #{chosen.slow.size} slow one(s) to CI: #{chosen.slow.join(' ')}" unless chosen.slow.empty?
-  results, unfinished = UntrackedExcludes.environment(root, left_out) do |environment|
-    steps = CheckSteps.new(check:, root:, tests:, environment:)
-    failures.concat(steps.problems)
-    steps.run(ParallelRuns.new(grouped: false), check_seconds)
-  end
-  failures.concat(results.reject(&:passed).map { |result| result.job.name })
-  unless unfinished.empty?
-    puts "⏱ Not finished within #{check_seconds} s, which CI runs after the push:\n#{unfinished.map { |job| "  #{job.name}" }.join("\n")}"
-    puts "The check is meant to end within its limit: report this as a fault, to be fixed by a faster test, or by moving one that starts processes to test/integration."
-    puts "Run a test file with: mise x -- bundle exec rake test TEST=test/a_test.rb"
+  rescue Timeout::Error
+    puts "⏱ Time ran out before the check had read what changed: CI runs every lint and unit test after the push."
+  else
+    results, unfinished = UntrackedExcludes.environment(root, left_out) do |environment|
+      steps = CheckSteps.new(check:, root:, tests: chosen.files, environment:)
+      failures.concat(steps.problems)
+      steps.run(ParallelRuns.new(grouped: false), time.left)
+    end
+    failures.concat(results.reject(&:passed).map { |result| result.job.name })
+    unless unfinished.empty?
+      puts "⏱ Time ran out. CI runs what didn't finish after the push:\n#{unfinished.map { |job| "  #{job.name}" }.join("\n")}"
+      puts "Run a test file with: mise x -- bundle exec rake test TEST=test/a_test.rb"
+    end
   end
 
   abort "❌ bin/check failed:\n#{failures.map { |failure| "  #{failure}" }.join("\n")}" unless failures.empty?

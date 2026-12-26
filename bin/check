@@ -29,6 +29,9 @@
 # checks of apps built from them that the files changed since BASE reach.
 require_relative "../tasks/check_setup"
 
+# The check's time starts here, setup included (tasks/check_time.rb).
+time = CheckTime.new(env: {})
+
 Dir.chdir(File.expand_path("..", __dir__))
 
 proof, arguments = ARGV.partition { |argument| argument.start_with?("--runtime") }
@@ -40,8 +43,18 @@ unless proof.empty?
   tasks << "runtime:prove[#{platform},#{arguments.first}]"
 end
 
-CheckSetup.run(root: Dir.pwd) or
+case CheckSetup.run(root: Dir.pwd, time:)
+when false
   abort "❌ bin/check: mise run setup failed. It runs Bundler frozen: for a Gemfile.lock Bundler would write another way, " \
     "run bin/setup, and commit the file."
+when nil
+  # The proof, which no time limits, still runs.
+  if proof.empty?
+    puts "⏱ Time ran out during setup: CI runs every lint and unit test after the push.\n✅ bin/check passed"
+    exit
+  end
+end
+
+ENV.update(time.to_env)
 
 exec "mise", "x", "--", "bundle", "exec", "rake", *tasks

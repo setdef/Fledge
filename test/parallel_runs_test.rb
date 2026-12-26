@@ -155,6 +155,19 @@ class ParallelRunsTest < Minitest::Test
     assert_equal %w[good hang hang], Array.new(ran.size) { ran.pop }.sort
   end
 
+  def test_with_no_time_left_no_job_starts
+    ran = Queue.new
+    # The clock takes a moment to answer, in which a job that was going to
+    # start would.
+    clock = -> { sleep(0.05).then { 0 } }
+    runner = -> (command) { [(ran << command.first).to_s, true] }
+    results, unfinished = ParallelRuns.new(out: StringIO.new, runner:, clock:).run_within(0, [job("lint", "good")])
+
+    assert_empty results
+    assert_equal %w[lint], unfinished.map(&:name)
+    assert_empty ran
+  end
+
   def test_a_job_that_failed_before_the_limit_stays_failed
     results, unfinished = limited.run_within(40, [job("a", "bad"), job("steep", "hang")])
 

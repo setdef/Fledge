@@ -8,6 +8,7 @@
 | - | - |
 | the `setup` task of `mise.toml` (`bin/setup`, which `bin/check` runs first) | installs the gems `Gemfile.lock` locks with `bundle install`, after `mise run` has installed the tools `mise.toml` pins ([Setting up](#setting-up)) |
 | `check_setup.rb` (`bin/check`) | runs the setup the check starts with, with Bundler frozen ([Setting up](#setting-up)) |
+| `check_time.rb` (`bin/check`, `rake check`) | the time the check has, from when `bin/check` started ([How long the check takes](#how-long-the-check-takes)) |
 | `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), which files they changed, and which files git neither tracks nor ignores |
 | `untracked_excludes.rb` | has git ignore, for the check's lints, the files git neither tracks nor ignores ([Files git doesn't track](#files-git-doesnt-track)) |
 | `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
@@ -70,7 +71,7 @@ For a file outside `lib/`, the rule of mentions follows `require_relative` and r
 
 A file whose seconds on any system, as `test/durations.yml` records them, are over `ChosenTests::SLOW` is left to CI, and the check names it. The same files are left out on every system, so a push meets the same check everywhere. A slow file stays a unit test, so pym verifies with it ([Running pym](#running-pym)). The threshold is chosen so that every fast file together ends within the limit on x64 Windows, since a change to a file such as `test/test_helper.rb` calls for all of them. `tasks/test_durations.rb` writes the record from the logs of trunk's runs.
 
-The check starts the lints first and then each test file, each in a process of its own, as many at once as the computer has processors. The lints ran one after another until a change to a file of `lib/` on x64 Windows left Steep, the RBS checks, and RDoc's coverage waiting behind 24 seconds of other lints when the limit ended. The lints and the tests share one time limit, `check_seconds` in `check.rake`, which leaves room for setup in the minute. The limit is a safety net: what the check chooses is meant to end within it. When it ends, the check stops what still runs, names what it didn't finish, and passes when nothing had failed. A check that meets the limit says that this is a fault to fix, by a faster test, or by moving one that starts processes to `test/integration`.
+The check starts the lints first and then each test file, each in a process of its own, as many at once as the computer has processors. The lints ran one after another until a change to a file of `lib/` on x64 Windows left Steep, the RBS checks, and RDoc's coverage waiting behind 24 seconds of other lints when the time ran out.
 
 Rejected:
 
@@ -78,7 +79,19 @@ Rejected:
 - **Letting the limit cut the slow files:** it would name the same files at most pushes from Windows.
 - **Every unit test in several processes:** 34 to 69 seconds of tests alone on a Windows computer that does nothing else, and more on one that does (issue 423).
 - **Reusing each file's pass on the systems that fork,** as the check did: it gives two kinds of check, and leaves Windows with every test.
+
+### How long the check takes
+
+The check ends within 60 seconds of `bin/check`'s start, however busy the computer is (`CheckTime`). When the time runs out, it stops what still runs, names what it didn't finish, and passes when nothing had failed, since CI runs everything after the push.
+
+The time covers setup, reading git, choosing tests, and the steps, with the last 10 seconds kept for stopping. Setup that finds everything installed counts, and is ended with the rest. When `mise ls --missing` lists a tool or `bundle check` misses a gem, the check says so and counts from when setup ends: an install takes as long as the network does, and a check that ended during one would check nothing.
+
+A setup or a reading of git that takes the whole time leaves every lint and test to CI.
+
+Rejected:
+
 - **A limit that fails the push:** a busy computer would then refuse a good one.
+- **A limit on the steps alone:** what comes before them took up to a minute on a busy Mac.
 
 ### What each lint reads
 

@@ -184,8 +184,10 @@ class ParallelRuns
   # running and what each started, and starts no other. A job that fails
   # leaves the rest to run. Prints each job's output when it ends; returns
   # the results of the jobs that ended in time, and the jobs that didn't,
-  # each in the order given.
+  # each in the order given. With no seconds left, none starts.
   def run_within(seconds, jobs)
+    return [[], jobs] unless seconds.positive?
+
     deadline = @clock.call + seconds
     queue = jobs.each_with_object(Queue.new) { |job, waiting| waiting << job }.tap(&:close)
     results = {}

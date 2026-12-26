@@ -9,9 +9,10 @@ require_relative "kept_folder"
 require_relative "linux_floor"
 
 module Fledge
-  # The compilers and linker that make a gem's extension for Windows on a
-  # computer of another platform: llvm-mingw (mstorsjo/llvm-mingw), pinned
-  # in PINS, whose one download compiles for both of Windows' processors.
+  # The compilers and linker that make a gem's extension for another platform
+  # than the computer's: llvm-mingw (mstorsjo/llvm-mingw), pinned in PINS,
+  # whose one download compiles for Windows, and, with the system's files
+  # (Fledge::LinuxSystemFiles), for Linux.
   # This is the one class that knows where it comes from and how it is laid
   # out.
   #
@@ -50,10 +51,10 @@ module Fledge
     # Why no build of the release runs on +computer+, a Fledge::Platform
     # with +glibc+ (default: this computer's), or +nil+ when one does.
     def self.problem(computer, glibc: LinuxFloor.local_glibc)
-      return "llvm-mingw, which compiles for Windows, has no build that runs on Linux with musl." if computer.musl?
+      return "llvm-mingw, which compiles gems for other platforms, has no build that runs on Linux with musl." if computer.musl?
       return unless computer.os == "linux" && glibc && Gem::Version.new(glibc) < Gem::Version.new(GLIBC)
 
-      "llvm-mingw, which compiles for Windows, needs glibc #{GLIBC} or newer, and this computer has glibc #{glibc}."
+      "llvm-mingw, which compiles gems for other platforms, needs glibc #{GLIBC} or newer, and this computer has glibc #{glibc}."
     end
 
     # What PINS has for one computer: the +version+ of the release, and the
@@ -68,7 +69,7 @@ module Fledge
 
       # What a person is told of the download.
       def note
-        "llvm-mingw #{version} (#{format('%.1f MB', size / 1_000_000.0)}), which compiles gems for Windows on x64 and ARM64"
+        "llvm-mingw #{version} (#{format('%.1f MB', size / 1_000_000.0)}), which compiles gems for Windows and Linux"
       end
     end
 

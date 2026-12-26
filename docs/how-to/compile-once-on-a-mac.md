@@ -119,6 +119,6 @@ jobs:
 
 ## What it doesn't do
 
-- **Compile for Windows, Linux, or Android.** Build those apps on [a computer that compiles for them](../reference/platforms.md).
+- **Compile for Windows, Linux, or Android.** Build those apps on [a computer that compiles for them](native-gems.md#compile-for-another-platform).
 - **Compile for an app that ships macOS libraries of yours.** An app whose `fledge.kdl` lists `libraries` in [`accept-additional-license-obligations`](../reference/fledge-kdl.md#accept-additional-license-obligations) is built only on a Mac, where those libraries are, so `fledge vendor` refuses it, and a build there compiles every gem.
 - **Tell you anything of the Mac.** The files hold neither your user's name nor a folder of the Mac's: fledge takes out [what a compiler records](../reference/differences.md#what-a-gems-build-writes-for-itself). A gem's build that writes such a thing itself, such as the computer's name, still does.

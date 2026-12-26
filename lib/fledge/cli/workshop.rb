@@ -14,6 +14,7 @@ require_relative "../long_path"
 require_relative "../mobile_extensions"
 require_relative "../native_build"
 require_relative "../native_build/cross_ruby"
+require_relative "../native_build/linux_tools"
 require_relative "../native_build/windows_tools"
 require_relative "../platform"
 require_relative "../runtime_contents"
@@ -100,7 +101,7 @@ module Fledge
       # What compiles the gems of +app+ for +platform+ (default: this
       # computer's).
       def compiler(app, runtimes, work, platform: computer)
-        return cross_compiler(app, platform, runtimes, work) if platform != computer && platform.windows?
+        return cross_compiler(app, platform, runtimes, work) if platform != computer && platform.os != "darwin"
 
         NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env,
           hidden: (computer.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
@@ -165,7 +166,7 @@ module Fledge
       # than this computer's.
       private def cross_compiler(app, platform, runtimes, work)
         folder = File.join(work, "cross-#{platform}")
-        tools = NativeBuild::WindowsTools.new(platform:, computer:, runtimes:, work: folder, log: @err)
+        tools = (platform.windows? ? NativeBuild::WindowsTools : NativeBuild::LinuxTools).new(platform:, computer:, runtimes:, work: folder, log: @err)
         ruby = NativeBuild::CrossRuby.new(target: platform, computer:, tools:, runtimes:, work: folder, log: @err, env: @env,
           logs: File.join(File.dirname(runtimes.cache), "logs"))
         NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, hidden: hidden(app, work).with(runtimes.cache), ruby:)

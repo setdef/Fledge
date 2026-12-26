@@ -1,0 +1,25 @@
+module Fledge
+  class NativeBuild
+    # The tools of a gem's build for Linux on another computer.
+    class LinuxTools < CrossTools
+      FORMATS: Hash[String, String]
+      TOOLS: Array[String]
+      GCC: Array[String]
+      UNWANTED: String
+
+      @files: String
+      @system_files: LinuxSystemFiles?
+
+      def initialize: (platform: Platform, computer: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?pins: String, ?files: String) -> void
+
+      # The variables a build runs with.
+      def environment: (String ruby, String path) -> Hash[String, String]
+
+      private def system_files: () -> LinuxSystemFiles
+
+      private def write_tools: () -> void
+
+      private def compiler: (String name) -> Array[String]
+    end
+  end
+end

@@ -77,17 +77,19 @@ To seal a windowed Mac app [built on Linux or Windows](../reference/platforms.md
 
 A build that makes no windowed Mac app, or runs on a Mac, never looks for it.
 
-## llvm-mingw, for gems compiled for Windows
+<a id="llvm-mingw-for-gems-compiled-for-windows"></a>
 
-To [compile a gem for Windows on another computer](native-gems.md#compile-for-windows-on-another-computer), fledge takes llvm-mingw from the same places as a runtime's files, and checks it against the SHA-256 it pins:
+## llvm-mingw, for gems compiled for another platform
 
-- **In `FLEDGE_RUNTIME_DIR`,** when that is set, under the name its release gives it. When the folder lacks it, fledge says the file's name and the address to copy it from.
-- **In the cache,** in `fledge/runtimes/tools`, where fledge also unpacks it. To fill it for an offline computer, build an app once on an online computer with the same system and processor, and copy the cache.
+To [compile a gem for another platform](native-gems.md#compile-for-another-platform), fledge takes llvm-mingw, and for a Linux app the system's files too, from the same places as a runtime's files, and checks each against the SHA-256 it pins:
+
+- **In `FLEDGE_RUNTIME_DIR`,** when that is set, under the name its release gives it. When the folder lacks one, fledge says the file's name and the address to copy it from.
+- **In the cache,** in `fledge/runtimes/tools`, where fledge also unpacks them. To fill it for an offline computer, build an app for the platform once on an online computer with the same system and processor, and copy the cache.
 - **On `FLEDGE_RUNTIME_MIRROR`,** as `MIRROR/vVERSION/NAME`, beside the runtime's files.
 
-Such a build also needs the runtime's files for the computer it runs on, whose Ruby compiles the gem, beside those for Windows.
+Such a build also needs the runtime's files for the computer it runs on, whose Ruby compiles the gem, beside those for the app's platform.
 
-A build that compiles nothing for another platform never looks for it.
+A build that compiles nothing for another platform never looks for them.
 
 ## makensis, for a Windows app
 

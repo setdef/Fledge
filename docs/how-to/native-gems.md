@@ -23,11 +23,20 @@ When a gem's extension fails to compile, fledge prints the compiler's output and
 > [!WARNING]
 > Some gems' `extconf.rb` skips the build and exits successfully when a library it needs is missing. The app would then carry the gem without its extension, and fail when the program requires it. fledge warns when a gem that lists an extension leaves no shared library: read the build's output above the warning, and install what it names.
 
-Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app, `fledge build` also [compiles them on another computer](#compile-for-windows-on-another-computer).
+Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app, and a Linux app on x86-64, `fledge build` also [compiles them on another computer](#compile-for-another-platform).
 
-## Compile for Windows on another computer
+<a id="compile-for-windows-on-another-computer"></a>
 
-`fledge build --target x64-mingw-ucrt` and `fledge build --target aarch64-mingw-ucrt` compile each gem that has a C or C++ extension and no build locked for the platform:
+## Compile for another platform
+
+`fledge build --target` compiles each gem that has a C or C++ extension and no build locked for the platform, on these computers:
+
+| Platform | Computers that compile its gems |
+| - | - |
+| `x64-mingw-ucrt`, `aarch64-mingw-ucrt` | a Mac, Linux with glibc, and Windows with the other processor |
+| `x86_64-linux` | a Mac, and Linux with glibc on ARM64 |
+
+For Windows on x64:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -40,7 +49,7 @@ $ fledge build --target x64-mingw-ucrt
 ```
 <!-- SPDX-SnippetEnd -->
 
-You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer, which compiles this way for the other processor, needs the MSYS2 that it [compiles its own gems with](#compile-from-source). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves both Windows platforms:
+You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer, which compiles this way for the other processor, needs the MSYS2 that it [compiles its own gems with](#compile-from-source). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves every platform:
 
 | Computer | Download | Once unpacked |
 | - | - | - |
@@ -52,7 +61,15 @@ You need `make`, which a Mac has with Xcode's command line tools and Linux has i
 
 A Linux computer needs glibc 2.34 or later. llvm-mingw has no build that runs on Linux with musl.
 
-fledge keeps the download and what it unpacks in its cache, in `~/.cache/fledge/runtimes/tools`, or below `XDG_CACHE_HOME` when that is set. You can delete the folder: the next build that needs it downloads it again. A computer that can't reach GitHub takes it [from a folder, a mirror, or a copied cache](runtimes.md#llvm-mingw-for-gems-compiled-for-windows).
+For a Linux app, the first build also downloads the system's files that a gem compiles against: the C library's headers and link files, and GCC's C++ library. fledge takes them from who publishes them, and checks each by SHA-256:
+
+| Platform | Files | Download | Once unpacked |
+| - | - | - | - |
+| `x86_64-linux` | seven packages of Debian 10, from `archive.debian.org` | 11 MB | 50 MB |
+
+A gem compiled with them needs glibc 2.28 at most, the oldest that Fledge's runtime runs on.
+
+fledge keeps the downloads and what it unpacks in its cache, in `~/.cache/fledge/runtimes/tools`, or below `XDG_CACHE_HOME` when that is set. You can delete the folder: the next build that needs one downloads it again. A computer that can't reach the internet takes them [from a folder, a mirror, or a copied cache](runtimes.md#llvm-mingw-for-gems-compiled-for-another-platform).
 
 ### What compiles
 
@@ -60,13 +77,13 @@ A gem compiles whether an `extconf.rb`, a Rakefile, CMake, or a `configure` scri
 
 - is written in Rust, and your Rust lacks the platform's standard library ([Gems written in Rust](#gems-written-in-rust));
 - has a library that the `ffi-compiler` gem builds;
-- has a build option in Bundler's settings that leads to a folder of your computer, such as `--with-xml2-dir=/opt/homebrew/opt/libxml2`. The libraries there are for your computer. Other build options hold as they do on Windows.
+- has a build option in Bundler's settings that leads to a folder of your computer, such as `--with-xml2-dir=/opt/homebrew/opt/libxml2`. The libraries there are for your computer. Other build options hold as they do on the platform.
 
-For such a gem, lock a build for the platform when the gem publishes one, or build the app on Windows.
+For such a gem, lock a build for the platform when the gem publishes one, or build the app on that platform.
 
 ### Gems written in Rust
 
-A gem written in Rust compiles with your Rust, given Rust's standard library for the platform:
+A gem written in Rust compiles with your Rust, given Rust's standard library for the platform. For Windows on x64:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -78,14 +95,14 @@ $ rustup target add x86_64-pc-windows-gnullvm
 ```
 <!-- SPDX-SnippetEnd -->
 
-For Windows on ARM64, add `aarch64-pc-windows-gnullvm`. A gem that uses `rb_sys` also needs `libclang`, as it does when it compiles for your computer.
+For Windows on ARM64, add `aarch64-pc-windows-gnullvm`, and for Linux on x86-64, `x86_64-unknown-linux-gnu`. A gem that uses `rb_sys` also needs `libclang`, as it does when it compiles for your computer.
 
 ### Libraries
 
-A gem compiled this way never links a library of your computer's. It finds the ones that the app's Ruby is built with (OpenSSL and libyaml), Windows' own, and whatever the gem builds. When its `extconf.rb` looks for another, one of two things happens:
+A gem compiled this way never links a library of your computer's. It finds the ones that the app's Ruby is built with (OpenSSL and libyaml), the system's own, and whatever the gem builds. When its `extconf.rb` looks for another, one of two things happens:
 
 - The gem doesn't compile. fledge says which library it looked for.
-- The gem compiles without it. fledge prints a warning that names the gem and the library, since the gem may lack a feature that it has when it is compiled on a Windows computer where that library is installed.
+- The gem compiles without it. fledge prints a warning that names the gem and the library, since the gem may lack a feature that it has when it is compiled on a computer of the platform where that library is installed.
 
 ### When a gem doesn't compile
 
@@ -93,8 +110,9 @@ The message has the last lines of the build's output, and the path of a file in 
 
 ### How such a gem differs
 
-- On x64, a C++ exception that one gem's extension throws and another's catches is caught by its type when both were compiled this way, or both on Windows. Between a gem compiled this way and one that arrived compiled with GCC, only `catch (...)` catches the other's exception.
-- An `extconf.rb` that asks what the compiler can do can get another answer from llvm-mingw's Clang than from the GCC of MSYS2, and compile another version of a function.
+- On x64 Windows, a C++ exception that one gem's extension throws and another's catches is caught by its type when both were compiled this way, or both on Windows. Between a gem compiled this way and one that arrived compiled with GCC, only `catch (...)` catches the other's exception.
+- An `extconf.rb` that asks what the compiler can do can get another answer from llvm-mingw's Clang than from the platform's GCC, and compile another version of a function.
+- For Linux, a C++ extension is compiled with the C++ library of GCC 8. A gem that needs a newer one, such as for C++20's `<span>`, doesn't compile.
 
 ## Use a precompiled build
 
@@ -133,7 +151,8 @@ A compiled file needs the glibc it was compiled against, or a newer one. Fledge'
 
 To keep an app running on older distributions:
 
-- For a gem compiled from source, build on a Linux with an older glibc, such as AlmaLinux 8, whose glibc is 2.28. For the default runtime on ARM64, the oldest is AlmaLinux 10, whose glibc is 2.39, since the runtime's Ruby compiles the gem and doesn't start on an older one.
+- For a gem compiled from source, [compile it on another computer](#compile-for-another-platform) when you build for x86-64. It then needs glibc 2.28 at most.
+- Or build on a Linux with an older glibc, such as AlmaLinux 8, whose glibc is 2.28. For the default runtime on ARM64, the oldest is AlmaLinux 10, whose glibc is 2.39, since the runtime's Ruby compiles the gem and doesn't start on an older one.
 - For a precompiled gem, lock a build for an older glibc if the gem has one, or compile it from source on an old-glibc Linux, with `force_ruby_platform: true` on its line in the `Gemfile`.
 
 A `.deb` depends on the glibc the build recorded.

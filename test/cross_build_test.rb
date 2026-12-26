@@ -507,21 +507,35 @@ class CrossBuildTest < Minitest::Test
     project(dependencies: gems.keys.to_h { |name| [name, ">= 0"] }, locked: sources)
   end
 
-  # Nothing here compiles for Linux on another computer, so the build stops
-  # and names every gem that needs it.
-  def test_the_gems_that_need_compiling_for_linux_are_named_at_once
+  # Some platforms' gems compile on no other computer, or not on Windows, so
+  # the build stops and names every gem that needs it.
+  def test_the_gems_that_need_compiling_for_linux_are_named_at_once_where_none_compiles
     root = compiled_project("one" => {}, "two" => {})
+    {
+      %w[aarch64-linux arm64-darwin-25] => "for aarch64-linux only on an aarch64-linux computer.",
+      %w[x86_64-linux x64-mingw-ucrt] => "for x86_64-linux on Linux and macOS, and not on Windows.",
+    }.each do |(target, host), where|
+      out, err, status = cross(root, target, host:)
 
-    out, err, status = cross(root, "x86_64-linux", host: "arm64-darwin-25")
-
-    assert_equal [1, ""], [status, out]
-    assert_includes err, "fledge build: x86_64-linux apps with these gems can't be built on this computer:\n"
-    %w[one two].each do |name|
-      assert_includes err, "  #{name} 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
+      assert_equal [1, ""], [status, out]
+      assert_includes err, "fledge build: #{target} apps with these gems can't be built on this computer:\n"
+      %w[one two].each { |name| assert_includes err, "  #{name} 1.0.0 has an extension to compile, which fledge build does #{where}\n" }
+      assert_includes err, "Lock a build of each for #{target} if it publishes one (fledge bundle lock --add-platform #{target}), " \
+        "or build the app on an #{target} computer.\n"
+      refute_includes err, "Compiling"
     end
-    assert_includes err, "Lock a build of each for x86_64-linux if it publishes one (fledge bundle lock --add-platform x86_64-linux), " \
-      "or build the app on an x86_64-linux computer.\n"
-    refute_includes err, "Compiling"
+  end
+
+  # llvm-mingw comes first, whose tools unpack the system's files.
+  def test_a_gem_for_linux_compiles_on_another_computer
+    root = compiled_project("one" => {})
+
+    %w[arm64-darwin-25 aarch64-linux].each do |host|
+      _, err, status = cross(root, "x86_64-linux", host:)
+
+      assert_equal 1, status
+      assert_match(/has no llvm-mingw-\S+: copy it there from https:\S+\. It is llvm-mingw \d+ \(\d+\.\d MB\), which compiles gems for Windows and Linux/, err)
+    end
   end
 
   # What can't be compiled here is known from the gem alone, and from the
@@ -560,7 +574,7 @@ class CrossBuildTest < Minitest::Test
     _, err, status = cross(root, WINDOWS, host: "x86_64-linux-musl")
 
     assert_equal 1, status
-    assert_includes err, "  one 1.0.0 has an extension to compile. llvm-mingw, which compiles for Windows, has no build that runs on Linux with musl.\n"
+    assert_includes err, "  one 1.0.0 has an extension to compile. llvm-mingw, which compiles gems for other platforms, has no build that runs on Linux with musl.\n"
   end
 
   # A gem would link that folder's libraries, which are this computer's.

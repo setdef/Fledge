@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.34.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them for Windows](../how-to/native-gems.md#compile-for-windows-on-another-computer), and for a Mac app, a Mac [compiles them once](../how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
+Fledge 0.34.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them](../how-to/native-gems.md#compile-for-another-platform) for Windows and for Linux on x86-64 with glibc, and for a Mac app, a Mac [compiles them once](../how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -76,7 +76,7 @@ A Mac app built on Linux or Windows is signed ad hoc, and the person who downloa
 - **A windowed app:** macOS says that Apple could not verify it is free of malware, and opens it only after they choose **Open Anyway** in System Settings, under Privacy & Security.
 - **A console app downloaded in a web browser:** macOS ends the program before it prints anything, until they run `xattr -dr com.apple.quarantine` on the app's folder.
 
-A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and `fledge build` [compiles a gem's extension for a Windows app](../how-to/native-gems.md#compile-for-windows-on-another-computer). The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
+A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and `fledge build` [compiles a gem's extension](../how-to/native-gems.md#compile-for-another-platform) for a Windows app, and on macOS and Linux for an `x86_64-linux` app. The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
 
 - `--from` and `--notarize`;
 - `--sign`, unless a Windows computer builds a Windows app;
@@ -93,7 +93,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 - A Mac app built on Linux or Windows is signed ad hoc, and can't be signed with your identity or notarized there. In a windowed one, rcodesign signs the program in `Contents/MacOS` and seals the bundle, so that program's signature differs from the one `codesign` writes on a Mac. `_CodeSignature/CodeResources` differs too when a symbolic link of yours is in a `.lproj` folder, which `codesign` marks as one the app can lack.
 - A Windows computer keeps neither executable files nor, for most accounts, symbolic links. In a macOS or Linux app it builds, a file of your project, or of a git or path gem, is executable or a link when git records it so, and a file git doesn't track is neither. To mark a script executable, run `git update-index --chmod=+x FILE`. Hand people the archive, which holds the links and the executable files: the folder on Windows lacks them.
 - Your project's files ship as your checkout has them, line endings included.
-- A gem compiled for Windows on another computer is compiled with llvm-mingw's Clang, and one compiled on that Windows with MSYS2's compiler. Its file differs, and so can [what it does](../how-to/native-gems.md#how-such-a-gem-differs).
+- A gem compiled on another computer is compiled with llvm-mingw's Clang, and one compiled on its own platform with that computer's compiler. Its file differs, and so can [what it does](../how-to/native-gems.md#how-such-a-gem-differs).
 - A Mac's disk usually can't keep two files whose names differ only by case, which a Linux app can hold.
 
 ## What each installer and signature takes
@@ -144,7 +144,7 @@ Xcode's command line tools (`xcode-select --install`): `codesign` signs, `hdiuti
 
 ### Linux
 
-- To compile a gem for Windows, glibc 2.34 or later, `make`, and the libraries `libz.so.1`, `libzstd.so.1`, and `libstdc++.so.6`: see [Compile for Windows on another computer](../how-to/native-gems.md#compile-for-windows-on-another-computer).
+- To compile a gem for another platform, glibc 2.34 or later, `make`, `xz`, and the libraries `libz.so.1`, `libzstd.so.1`, and `libstdc++.so.6`: see [Compile for another platform](../how-to/native-gems.md#compile-for-another-platform).
 - `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage, which only a project that [opts in](fledge-kdl.md#opt-in-components) gets.
 - `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries a `.deb` depends on: see [`linux`](fledge-kdl.md#linux). fledge writes the `.deb` itself. An app for Linux with musl gets no `.deb`.
 - On Linux with glibc, the glibc of the runtime you build on, or a newer one, to compile a gem or write its commands, since the runtime's Ruby does both: for the default runtime on ARM64, 2.39, and for every other, 2.28.

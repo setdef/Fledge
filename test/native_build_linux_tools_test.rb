@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "support/debian_package"
+require_relative "support/llvm_mingw_release"
+require "fledge/native_build/linux_tools"
+require "json"
+require "open3"
+
+# The tools that Fledge::NativeBuild::LinuxTools gives a gem's build for
+# Linux, with stand-ins for llvm-mingw's that print what they are run with.
+# A shell runs each, as a Makefile's recipe does.
+class NativeBuildLinuxToolsTest < Minitest::Test
+  PRINT = "require \"json\"\nputs JSON.generate([File.basename($0, \".rb\"), ARGV])\n"
+
+  def setup
+    @dir = File.realpath(Dir.mktmpdir)
+    @folder = File.join(@dir, "folder")
+    # macOS and Linux run scripts.
+    @computer = Fledge::Platform.find("arm64-darwin")
+    printing = %w[clang++ ld.lld llvm-nm llvm-ranlib llvm-strip].to_h { |name| [name, PRINT] }
+    @pins = LlvmMingwRelease.write(@folder, @computer, programs: { "clang" => PRINT, "llvm-ar" => DebianPackage::LLVM_AR, **printing })
+    @ruby = File.join(@dir, "target")
+    @platform = Fledge::Platform.find("x86_64-linux")
+    @files = DebianPackage.write(@folder, @platform)
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
+  def environment
+    runtimes = Fledge::Runtimes.new(folder: @folder, cache_home: File.join(@dir, "cache"))
+    @environment ||= Fledge::NativeBuild::LinuxTools.new(platform: @platform, computer: @computer, runtimes:, work: File.join(@dir, "work"),
+      log: StringIO.new, pins: @pins, files: @files).environment(@ruby, ENV.fetch("PATH"))
+  end
+
+  # What the tool +name+ is started as, by a shell that finds it on the
+  # build's PATH.
+  def started(name, *)
+    folder = environment.fetch("PATH").split(File::PATH_SEPARATOR).first
+    out, err, status = Open3.capture3("sh", File.join(folder, name), *)
+    assert_predicate status, :success?, err
+    JSON.parse(out)
+  end
+
+  def system_files
+    Dir.glob(File.join(@dir, "cache", "fledge", "runtimes", "tools", "*", "unpacked")).first
+  end
+
+  # llvm-mingw's clang would take Windows' C++ library and unwinder.
+  def test_each_compiler_compiles_for_the_platform_with_gccs_libraries_and_the_systems_files
+    { "clang" => %w[cc gcc x86_64-linux-gnu-gcc], "clang++" => %w[c++ g++ x86_64-linux-gnu-g++] }.each do |compiler, names|
+      names.each do |name|
+        program, arguments = started(name, "-c", "a b.c")
+
+        assert_equal compiler, program, name
+        assert_equal ["--target=x86_64-linux-gnu", "--sysroot=#{system_files}", "-fuse-ld=lld", "-rtlib=libgcc", "-unwindlib=libgcc", "-stdlib=libstdc++"], arguments.first(6)
+        assert_includes arguments, "-ffile-prefix-map=#{File.join(@dir, 'work')}=/build"
+        assert_equal ["-c", "a b.c"], arguments.last(2)
+      end
+    end
+  end
+
+  # rbconfig.rb records gcc-ar, gcc-nm, and gcc-ranlib.
+  def test_the_other_tools_have_the_names_that_gcc_gives_them
+    { "gcc-nm" => "llvm-nm", "x86_64-linux-gnu-gcc-ranlib" => "llvm-ranlib", "strip" => "llvm-strip", "x86_64-linux-gnu-strip" => "llvm-strip" }.each do |name, program|
+      assert_equal [program, ["a.o"]], started(name, "a.o"), name
+    end
+  end
+
+  # libtool and a kernel module's Makefile call the linker themselves.
+  def test_the_linker_is_told_the_platforms_format
+    assert_equal %w[x86_64-linux-gnu-ld x86_64-linux-gnu-as x86_64-linux-gnu], environment.values_at("LD", "AS", "FLEDGE_TRIPLE")
+    assert_equal ["ld.lld", ["-m", "elf_x86_64", "--sysroot=#{system_files}", "a.o"]], started("x86_64-linux-gnu-ld", "a.o")
+  end
+
+  # llvm-mingw's linker for Windows has no zlib, and a link leaves debugging
+  # information out.
+  def test_debugging_information_is_not_compressed_and_an_empty_argument_stays
+    _, arguments = started("cc", "a.o", "-Wl,--compress-debug-sections=zlib", "-DEMPTY=", "", "-Wl,--no-as-needed")
+
+    assert_equal ["a.o", "-DEMPTY=", "", "-Wl,--no-as-needed"], arguments.last(4)
+    assert_includes arguments, "-Wl,--strip-debug"
+  end
+
+  def test_cmake_and_cargo_build_for_the_platform
+    toolchain = File.read(environment.fetch("CMAKE_TOOLCHAIN_FILE"))
+
+    assert_includes toolchain, "set(CMAKE_SYSTEM_NAME Linux)\nset(CMAKE_SYSTEM_PROCESSOR x86_64)\n"
+    assert_includes toolchain, "set(CMAKE_FIND_ROOT_PATH \"#{@ruby}\" \"#{system_files}\" "
+    assert_equal "x86_64-unknown-linux-gnu", environment["CARGO_BUILD_TARGET"]
+    assert_equal "--target=x86_64-linux-gnu --sysroot=#{system_files}", environment["BINDGEN_EXTRA_CLANG_ARGS_x86_64_unknown_linux_gnu"]
+  end
+end

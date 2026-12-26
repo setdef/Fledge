@@ -122,7 +122,16 @@ An extension must not need a DLL that the app lacks. A link takes a DLL from the
 
 What the script can't know, it is told, or it tells: a gem that was compiled without a library its `extconf.rb` looked for gets a warning, because at home a developer may have installed that library, and the gem would lose a feature in silence.
 
-The shapes weighed, against a gem doing what it does when it is compiled at home, and Linux as the next target:
+For Linux, `LinuxTools` gives llvm-mingw's clang and lld the files of a Linux, which `LinuxSystemFiles` downloads: Debian 10's packages, whose glibc is the oldest that an app runs on. What a link takes from them is what one on such a Linux takes, GCC's `libgcc` and its shared `libstdc++`, so an exception passes from one gem's extension to another's as it does there, and the compiled files need no newer system. `LinuxSystemFiles::Unpacking` has the rules for what is written of a package. The options that lost:
+
+- **zig, or LLVM's C++ library.** Two extensions with different C++ libraries can end the process when an exception passes between them.
+- **AlmaLinux's packages,** which are more than three times as large, and in a format that GNU tar doesn't read.
+- **The manylinux images,** hundreds of megabytes each, which lack parts.
+- **conda-forge's packages.** Whoever downloads them takes on the terms of the site that serves them.
+- **Files that Fledge publishes.** It would become the distributor of files under the GPL and the LGPL.
+- **Every static library of a package, and a check of what a link took.** The check would refuse a gem for a file that needn't have been there. With the ones an app may not hold left out, a link that asks for one fails, or takes the shared library.
+
+The shapes weighed, against a gem doing what it does when it is compiled at home:
 
 - **RubyGems' build on this computer's Ruby, made to answer for the target,** chosen. One script compiles for every platform, and what a target adds is its tools.
 - **`MobileExtensions` with desktops among its targets.** It builds each kind of extension itself, since a phone's files go elsewhere than RubyGems puts them. A desktop's go where RubyGems puts them, so Fledge would write again, and keep in step, what RubyGems does. It also can't build a gem that has CMake or `configure` without an `extconf.rb`.
@@ -130,7 +139,7 @@ The shapes weighed, against a gem doing what it does when it is compiled at home
 - **A class of its own beside `NativeBuild`.** It would repeat the order of the gems, the plan, and the judging.
 - **The target's Ruby in an emulator.** Wine or QEMU would be another program for a developer to install, and slower.
 
-A Rust extension compiles for Rust's `gnullvm` targets, whose standard library links against LLVM's tools as they come, with the Rust the developer has, since a gem's `Cargo.toml` can ask for a version of its own. It takes a second install, by `rustup`, so a gem is refused with the command when Rust lacks the target. Refusing every Rust extension lost: rb-sys builds for Windows here with no change but the variables `WindowsTools` sets.
+A Rust extension compiles for the target that Rust has for the platform (on Windows, a `gnullvm` one, whose standard library links against LLVM's tools as they come), with the Rust the developer has, since a gem's `Cargo.toml` can ask for a version of its own. It takes a second install, by `rustup`, so a gem is refused with the command when Rust lacks the target. Refusing every Rust extension lost: rb-sys builds for another platform with no change but the variables `CrossTools` sets.
 
 ### GCC's runtime on x64 Windows and musl Linux
 

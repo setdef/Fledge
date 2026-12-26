@@ -108,7 +108,7 @@ class LlvmMingwTest < Minitest::Test
 
     error = assert_raises(Fledge::Error) { fetch(pins) }
 
-    assert_includes error.message, "copy it there from https://example.com/llvm-mingw-1.tar.gz. It is llvm-mingw 1 (84.1 MB), which compiles gems for Windows"
+    assert_includes error.message, "copy it there from https://example.com/llvm-mingw-1.tar.gz. It is llvm-mingw 1 (84.1 MB), which compiles gems for Windows and Linux"
   end
 
   # The release's programs for Linux were built on Ubuntu 22.04.
@@ -119,8 +119,8 @@ class LlvmMingwTest < Minitest::Test
 
     assert_equal [
       nil,
-      "llvm-mingw, which compiles for Windows, needs glibc 2.34 or newer, and this computer has glibc 2.28.",
-      "llvm-mingw, which compiles for Windows, has no build that runs on Linux with musl.",
+      "llvm-mingw, which compiles gems for other platforms, needs glibc 2.34 or newer, and this computer has glibc 2.28.",
+      "llvm-mingw, which compiles gems for other platforms, has no build that runs on Linux with musl.",
       nil,
       nil,
     ], answers

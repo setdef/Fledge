@@ -11,7 +11,7 @@
 | `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), which files they changed, and which files git neither tracks nor ignores |
 | `untracked_excludes.rb` | has git ignore, for the check's lints, the files git neither tracks nor ignores ([Files git doesn't track](#files-git-doesnt-track)) |
 | `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
-| `check_steps.rb`, `chosen_tests.rb` | the steps of that check, each a command: the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, and Alibi; and each unit test file the change calls for, but the slow ones ([Which unit tests the check runs](#which-unit-tests-the-check-runs)) |
+| `check_steps.rb`, `chosen_tests.rb` | the steps of that check, each a command: the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, and Alibi; and each unit test file the change calls for, but the slow ones ([What each lint reads](#what-each-lint-reads), [Which unit tests the check runs](#which-unit-tests-the-check-runs)) |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
 | `released_notes.rb` | the check that a push changes no released version's notes in `CHANGELOG.md`. A section put back as the commit that dated it wrote it passes, which `fast_check.rb` finds in git's history, so that a wrong edit that reached `trunk` can be undone |
 | `lint_files.rb`, `ruby_header.rb`, `rbs_parity.rb` | the lint tasks: which files each linter reads, the Ruby header's form, and that every public method has an RBS signature |
@@ -80,6 +80,20 @@ Rejected:
 - **Reusing each file's pass on the systems that fork,** as the check did: it gives two kinds of check, and leaves Windows with every test.
 - **A limit that fails the push:** a busy computer would then refuse a good one.
 
+### What each lint reads
+
+A lint reads the changed files alone wherever a change to one file can't change what it finds in another, and everything wherever it can.
+
+- **Steep** takes every type from `sig/`, so a file of `lib/` can break its own types alone. A change to `sig/` or the `Steepfile` checks every file, since checking the changed files misses a signature that is wrong for a caller elsewhere.
+- **RBS parity** compares all of `lib/` with `sig/` for any change to either, and RBS validates the signatures only when they change.
+- **REUSE** reads each changed file with `reuse lint-file`. A change to `REUSE.toml` or `LICENSES/`, or one that deletes or moves a file, runs `reuse lint`, since it can leave a license unused. An edit that removes a license's last user passes, and CI finds it.
+- **RuboCop** is given every changed file and picks the Ruby among them (`--only-recognized-file-types`). Listing the files it inspects first, to give it only those, takes seconds on a busy computer.
+- **RDoc's coverage and Alibi** read everything. A module reopened in several files is documented in one of them, and Alibi takes its files from its configuration.
+
+Windows limits a command to 32,767 characters, so a list of files that would make one longer than 8,000 also has a tool read everything.
+
+Rejected: Steep's daemon, which keeps a process running after the check, and leaving types to CI.
+
 ### Files git doesn't track
 
 The check leaves out what git neither tracks nor ignores, and lists it, by folder where git tracks nothing in one. A folder of build output can hold thousands of such files, and choosing tests for each takes the time the tests need. Listing them means that a new file nobody has added is noticed, and the hook refuses a push while there is one.
@@ -98,7 +112,6 @@ Rejected:
 Each step is a command of its own and not a rake task run in the check's process, so that its output goes to a file and is printed whole when it ends, never among another's, and so that stopping the check can end it. A step that fails leaves the rest to run, and the check names the failed steps last. A test file prints its output only when it fails.
 
 - **A stopped check ends what it started.** Each step starts in a process group of its own. A terminal sends Ctrl-C only to its foreground group, so the check's process ends the groups itself, with TERM and then, five seconds later, KILL; on Windows a group takes no signal, and `taskkill /T /F` ends the tree. A process that leaves its group, and SIGKILL of the check itself, leave what they started running.
-- **A long list of files goes to rake.** RuboCop names each changed file on its command line, and Windows limits a command to 32,767 characters, so a list longer than 8,000 characters has RuboCop's rake task inspect every file git tracks, as it does when RuboCop's configuration changes.
 
 ### The check before every push
 

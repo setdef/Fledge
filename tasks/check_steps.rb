@@ -15,25 +15,23 @@ require_relative "parallel_runs"
 # (tasks/fast_check.rb), and a step that needs a tool this computer lacks
 # is a problem, named in the check's failures, instead of a step.
 class CheckSteps
-  # The longest list of files, in characters, that a RuboCop command may
-  # name. Windows allows a command line 32,767 characters, so a longer list
-  # leaves it to RuboCop's rake task, which inspects every file git tracks.
-  RUBOCOP_ARGUMENTS = 8000
+  # The longest command, in characters, that names the changed files to a
+  # tool. Windows allows a command line 32,767 characters, so for a longer
+  # list the tool reads every file.
+  COMMAND = 8000
 
   # What the steps answer to: +check+ (a FastCheck) says what changed, and
   # +lint_files+ (LintFiles) which files in +root+, the repository, each
-  # lint reads, the files RuboCop inspects (+rubocop_inspects+) among
-  # them, and where an executable is on the PATH, if it is. +tests+ are
+  # lint reads, and where an executable is on the PATH, if it is. +tests+ are
   # the unit test files to run (ChosenTests#files). +environment+ is what
   # the lints that read every file git doesn't ignore start in
   # (UntrackedExcludes).
-  def initialize(check:, root:, tests:, lint_files: LintFiles, rubocop_inspects: nil, environment: {})
+  def initialize(check:, root:, tests:, lint_files: LintFiles, environment: {})
     @environment = environment
     @check = check
     @root = root
     @test_files = tests
     @lint_files = lint_files
-    @rubocop_inspects = rubocop_inspects
 
     @problems = []
   end
@@ -51,7 +49,7 @@ class CheckSteps
 
   # Every other step, in the order they start.
   def lints
-    @lints ||= [*rubocop, *shellcheck, *clang_format, *usage, reuse, alibi, *typed, *documented]
+    @lints ||= [*rubocop, *shellcheck, *clang_format, *usage, *reuse, alibi, *steep, *rbs, *documented]
   end
 
   # What stops the check from running a step it would run, as sentences
@@ -67,14 +65,22 @@ class CheckSteps
   # program and its arguments alone.
   private def job(name, *command) = ParallelRuns::Job.new(name:, command: command - [{}])
 
+  # RuboCop picks the Ruby out of the files it is given as its
+  # configuration says, so the check doesn't first list every file it
+  # inspects.
   private def rubocop
-    inspected = @rubocop_inspects || @lint_files.rubocop_inspects
-    files = @check.restyled? ? inspected : @check.among(inspected)
+    every = job("RuboCop on every file", *rake("rubocop"))
+    return [every] if @check.restyled?
+
+    narrowed("RuboCop on the changed files", %w[bundle exec rubocop --force-exclusion --only-recognized-file-types], @check.present, every)
+  end
+
+  # The step that runs +command+ on +files+, none for no files, and
+  # +every+ instead where the command would be too long.
+  private def narrowed(name, command, files, every)
     return [] if files.empty?
 
-    narrowed = ["bundle", "exec", "rubocop", "--force-exclusion", *files]
-    command = (@check.restyled? || narrowed.join(" ").size > RUBOCOP_ARGUMENTS) ? rake("rubocop") : narrowed
-    [job("RuboCop on #{files.size} changed file(s)", *command)]
+    ((command + files).join(" ").size > COMMAND) ? [every] : [job(name, *command, *files)]
   end
 
   # actionlint passes without a word when it finds no shellcheck, so a
@@ -104,14 +110,30 @@ class CheckSteps
   # gate's task, which lints each.
   private def usage = @check.among(@lint_files.usage_specs(@root)).empty? ? [] : [job("rake usage:lint", *rake("usage:lint"))]
 
-  private def reuse = job("reuse lint", @environment, "reuse", "lint")
+  # REUSE reads each changed file alone, unless the change can leave a
+  # license unused or changes what every file may hold.
+  private def reuse
+    every = job("reuse lint", @environment, "reuse", "lint")
+    return [every] if @check.relicensed? || @check.removed?
+
+    narrowed("reuse lint-file on the changed files", %w[reuse lint-file], @check.present, every)
+  end
 
   private def alibi = job("rake lint:alibi", @environment, *rake("lint:alibi"))
 
-  private def typed
-    return [] unless @check.typed?
+  # Steep reads the types of every file from sig/, so a file of lib/ can
+  # break its own alone.
+  private def steep
+    every = job("steep check", "bundle", "exec", "steep", "check")
+    return [every] if @check.signed?
 
-    [job("steep check", "bundle", "exec", "steep", "check"), job("rake lint:rbs", *rake("lint:rbs"))]
+    narrowed("steep check on the changed files", %w[bundle exec steep check], @check.among(@lint_files.library(@root)), every)
+  end
+
+  private def rbs
+    return [job("rake lint:rbs", *rake("lint:rbs"))] if @check.signed?
+
+    @check.library? ? [job("rake rbs:parity", *rake("rbs:parity"))] : []
   end
 
   private def documented

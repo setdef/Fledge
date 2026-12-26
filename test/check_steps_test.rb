@@ -7,14 +7,17 @@ require_relative "../tasks/check_steps"
 # change (tasks/check_steps.rb), and how each is started, with a stand-in
 # for what git says changed.
 class CheckStepsTest < Minitest::Test
-  # What FastCheck answers, for +changed+ files: that they are among a
-  # lint's files, and whether they touch what Steep, RDoc, or RuboCop's
-  # configuration read.
-  Change = Struct.new(:changed, :typed, :documented, :restyled) do
+  # What FastCheck answers, for +changed+ files, of which +deleted+ are
+  # gone: that they are among a lint's files, and what they touch.
+  Change = Struct.new(:changed, :deleted, :signed, :documented, :restyled, :relicensed) do
     def among(targets) = changed & targets
-    alias_method :typed?, :typed
+    def present = changed - deleted
+    def removed? = !deleted.empty?
+    def library? = changed.any? { |path| path.match?(%r{\Alib/.*\.rb\z}) }
+    alias_method :signed?, :signed
     alias_method :documented?, :documented
     alias_method :restyled?, :restyled
+    alias_method :relicensed?, :relicensed
   end
 
   # The files each lint reads, and where shellcheck is, if it is.
@@ -24,7 +27,7 @@ class CheckStepsTest < Minitest::Test
     def c(_root) = %w[launcher.c]
     def usage_specs(_root) = %w[fledge.usage.kdl]
     def which(_name) = shellcheck
-    def rubocop_inspects = %w[lib/a.rb lib/b.rb]
+    def library(_root) = Array.new(400) { |index| "lib/#{'a' * 30}#{index}.rb" } + %w[lib/a.rb lib/b.rb]
   end
 
   # A ParallelRuns that records what it is given to run, and within how
@@ -42,9 +45,11 @@ class CheckStepsTest < Minitest::Test
 
   ROOT = File.expand_path("..", __dir__)
 
-  def steps(changed: [], typed: false, documented: false, restyled: false, shellcheck: "/bin/shellcheck", rubocop_inspects: nil, tests: [], environment: {})
-    change = Change.new(changed, typed, documented, restyled)
-    CheckSteps.new(check: change, root: ROOT, tests:, lint_files: Files.new(shellcheck), rubocop_inspects:, environment:)
+  def steps(changed: [], deleted: [], signed: false, documented: false, restyled: false, relicensed: false, shellcheck: "/bin/shellcheck",
+    tests: [], environment: {}
+  )
+    change = Change.new(changed, deleted, signed, documented, restyled, relicensed)
+    CheckSteps.new(check: change, root: ROOT, tests:, lint_files: Files.new(shellcheck), environment:)
   end
 
   def commands(jobs) = jobs.to_h { |job| [job.name, job.command] }
@@ -67,32 +72,73 @@ class CheckStepsTest < Minitest::Test
     assert_empty unfinished
   end
 
-  def test_a_change_to_nothing_runs_only_the_checks_that_read_the_whole_repository
-    assert_equal ["reuse lint", "rake lint:alibi"], steps.lints.map(&:name)
+  def test_a_change_to_nothing_runs_only_the_check_that_reads_the_whole_repository
+    assert_equal ["rake lint:alibi"], steps.lints.map(&:name)
   end
 
-  def test_rubocop_reads_only_the_ruby_files_a_change_touches
-    jobs = commands(steps(changed: %w[lib/a.rb README.md]).lints)
+  def long = Array.new(300) { |index| "lib/#{'a' * 30}#{index}.rb" }
 
-    assert_equal %w[bundle exec rubocop --force-exclusion lib/a.rb], jobs.fetch("RuboCop on 1 changed file(s)")
+  # RuboCop picks the Ruby out of the files it is given, so that the check
+  # doesn't spend time listing every file it inspects.
+  def test_rubocop_is_given_the_changed_files_and_reads_those_it_knows_as_ruby
+    jobs = commands(steps(changed: %w[lib/a.rb README.md gone.rb], deleted: %w[gone.rb]).lints)
+
+    assert_equal %w[bundle exec rubocop --force-exclusion --only-recognized-file-types lib/a.rb README.md], jobs.fetch("RuboCop on the changed files")
   end
 
   def test_a_change_to_rubocops_configuration_has_it_read_every_file_git_tracks
-    jobs = commands(steps(restyled: true).lints)
-
-    assert_equal %w[bundle exec rake rubocop], jobs.fetch("RuboCop on 2 changed file(s)")
+    assert_equal %w[bundle exec rake rubocop], commands(steps(restyled: true).lints).fetch("RuboCop on every file")
   end
 
   # A command line is limited to 32,767 characters on Windows.
-  def test_a_list_of_files_too_long_for_a_command_line_has_rake_read_every_file
-    long = Array.new(300) { |index| "lib/#{'a' * 30}#{index}.rb" }
-    steps = steps(changed: long, rubocop_inspects: long)
+  def test_a_list_of_files_too_long_for_a_command_line_has_each_tool_read_every_file
+    jobs = commands(steps(changed: long).lints)
 
-    assert_equal %w[bundle exec rake rubocop], commands(steps.lints).fetch("RuboCop on 300 changed file(s)")
+    assert_equal %w[bundle exec rake rubocop], jobs.fetch("RuboCop on every file")
+    assert_equal %w[reuse lint], jobs.fetch("reuse lint")
+    assert_equal %w[bundle exec steep check], jobs.fetch("steep check")
   end
 
-  def test_typed_code_adds_steep_and_the_rbs_checks_and_documented_code_adds_rdocs_coverage
-    jobs = commands(steps(typed: true, documented: true).lints)
+  def test_reuse_reads_only_the_files_a_change_leaves
+    jobs = commands(steps(changed: %w[README.md lib/a.rb]).lints)
+
+    assert_equal %w[reuse lint-file README.md lib/a.rb], jobs.fetch("reuse lint-file on the changed files")
+  end
+
+  # A license's last user may be gone, and REUSE.toml and LICENSES/ say
+  # what every file may hold.
+  def test_a_deleted_file_or_a_change_to_the_licensing_has_reuse_read_every_file
+    [steps(changed: %w[gone.rb], deleted: %w[gone.rb]), steps(changed: %w[REUSE.toml], relicensed: true)].each do |steps|
+      assert_equal %w[reuse lint], commands(steps.lints).fetch("reuse lint")
+    end
+  end
+
+  # A file of lib/ can break its own types alone, since Steep reads every
+  # other file's from sig/; signatures and implementations are compared
+  # over all of lib/.
+  def test_a_change_to_lib_alone_type_checks_the_files_it_changes_and_compares_the_signatures
+    jobs = commands(steps(changed: %w[lib/a.rb lib/fledge/data.yml gone.rb]).lints)
+
+    assert_equal %w[bundle exec steep check lib/a.rb], jobs.fetch("steep check on the changed files")
+    assert_equal %w[bundle exec rake rbs:parity], jobs.fetch("rake rbs:parity")
+    refute jobs.key?("rake lint:rbs")
+  end
+
+  # A file of lib/ that is gone leaves nothing to type check, but its
+  # signatures without an implementation.
+  def test_a_deleted_file_of_lib_compares_the_signatures_alone
+    jobs = commands(steps(changed: %w[lib/gone.rb], deleted: %w[lib/gone.rb]).lints)
+
+    assert_equal %w[bundle exec rake rbs:parity], jobs.fetch("rake rbs:parity")
+    assert_empty jobs.keys.grep(/steep/)
+  end
+
+  def test_a_change_to_a_file_of_lib_that_is_no_ruby_runs_neither
+    assert_empty commands(steps(changed: %w[lib/fledge/data.yml]).lints).keys.grep(/steep|rbs/)
+  end
+
+  def test_a_changed_signature_type_checks_everything_and_runs_every_rbs_check
+    jobs = commands(steps(changed: %w[sig/a.rbs lib/a.rb], signed: true, documented: true).lints)
 
     assert_equal %w[bundle exec steep check], jobs.fetch("steep check")
     assert_equal %w[bundle exec rake lint:rbs], jobs.fetch("rake lint:rbs")
@@ -126,7 +172,7 @@ class CheckStepsTest < Minitest::Test
   # through the environment to ignore what the check leaves out.
   def test_the_lints_that_read_every_file_start_in_the_environment_given
     env = { "GIT_CONFIG_COUNT" => "1" }
-    jobs = commands(steps(environment: env).lints)
+    jobs = commands(steps(changed: %w[REUSE.toml], relicensed: true, environment: env).lints)
 
     assert_equal [env, "reuse", "lint"], jobs.fetch("reuse lint")
     assert_equal [env, "bundle", "exec", "rake", "lint:alibi"], jobs.fetch("rake lint:alibi")

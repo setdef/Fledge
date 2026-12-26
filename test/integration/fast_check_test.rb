@@ -66,9 +66,12 @@ class FastCheckTest < Minitest::Test
     check = FastCheck.new(root: @root)
 
     assert_equal %w[README.md gone.rb lib/new.rb sig/old.rbs], check.changed
-    assert_predicate check, :typed?
+    assert_predicate check, :signed?
+    assert_predicate check, :library?
     assert_predicate check, :documented?
     refute_predicate check, :restyled?
+    assert_predicate check, :removed?
+    refute_predicate check, :relicensed?
     assert_equal %w[lib/new.rb], check.among(%w[lib/new.rb Rakefile])
   end
 
@@ -84,7 +87,9 @@ class FastCheckTest < Minitest::Test
 
     assert_equal %w[README.md docs.md sig/old.rbs], check.changed
     assert_equal %w[docs.md], check.present
-    assert_predicate check, :typed?
+    assert_predicate check, :signed?
+    assert_predicate check, :removed?
+    refute_predicate check, :library?
   end
 
   # A file git neither tracks nor ignores is left out, so that a folder of
@@ -133,6 +138,17 @@ class FastCheckTest < Minitest::Test
       [check.among(LintFiles.shell(@root)), check.among(LintFiles.workflows(@root)), check.among(LintFiles.c(@root))]
     assert_predicate check, :restyled?
     refute_predicate check, :documented?
+  end
+
+  def test_reuse_toml_and_the_licenses_texts_are_the_licensing
+    %w[REUSE.toml examples/x/REUSE.toml LICENSES/MIT.txt].each do |path|
+      write(path => "#{path}\n")
+      git("add", path)
+
+      assert_predicate FastCheck.new(root: @root, base: @base), :relicensed?, path
+      git("rm", "-q", "--cached", path)
+      File.delete(File.join(@root, path))
+    end
   end
 
   # What the check of the released notes reads (tasks/released_notes.rb).

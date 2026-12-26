@@ -17,8 +17,13 @@ class FastCheck
   # Raised for a base that names no commit, and when none is known.
   class Error < StandardError; end
 
-  # The files Steep and the RBS checks read.
-  TYPED = %r{\A(?:lib/|sig/|Steepfile\z)}
+  # The files that say what every file of lib/ is typed as: the
+  # signatures, and Steep's configuration.
+  SIGNED = %r{\A(?:sig/|Steepfile\z)}
+  # Fledge's Ruby, which Steep checks and RBS parity compares with sig/.
+  LIBRARY = %r{\Alib/.*\.rb\z}
+  # The files that say what REUSE accepts of every other file.
+  LICENSING = %r{(?:\A|/)REUSE\.toml\z|\ALICENSES/}
   # The files RDoc's coverage counts (Rakefile, RDoc::Task).
   DOCUMENTED = LintFiles::DOCUMENTED
   # The files that change what RuboCop asks of every file: its
@@ -89,8 +94,17 @@ class FastCheck
     changed.select { |path| File.exist?(File.join(@root, path)) }
   end
 
-  # Whether a changed file is one Steep or the RBS checks read.
-  def typed? = touches?(TYPED)
+  # Whether a change deletes or moves a file.
+  def removed? = changed.size > present.size
+
+  # Whether a change can break the types of files it doesn't touch.
+  def signed? = touches?(SIGNED)
+
+  # Whether a changed file is one of Fledge's Ruby.
+  def library? = touches?(LIBRARY)
+
+  # Whether a change can change what REUSE finds in files it doesn't touch.
+  def relicensed? = touches?(LICENSING)
 
   # Whether a changed file is one RDoc's coverage counts.
   def documented? = touches?(DOCUMENTED)

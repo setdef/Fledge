@@ -9,7 +9,8 @@
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
 # clang-format; that no released version's notes change
 # (tasks/released_notes.rb); then usage lint when the Usage spec changes, REUSE, Alibi, Steep
-# and the RBS checks when typed code changes, RDoc's coverage when
+# and the RBS checks when typed code changes (over the changed files of
+# lib/ alone where no signature does), RDoc's coverage when
 # documented code changes; and the unit test files the change calls for
 # (tasks/chosen_tests.rb), but the slow ones. They all run at once, each in
 # a process of its own, the lints first (tasks/check_steps.rb). Each step

@@ -8,6 +8,7 @@ require_relative "command"
 require_relative "desktop_entry"
 require_relative "error"
 require_relative "platform"
+require_relative "repeatable_tar_gz"
 require_relative "deb/ar"
 require_relative "deb/system_libraries"
 require_relative "deb/tar"
@@ -70,7 +71,8 @@ module Fledge
     # write. When the computer is of another platform than +platform+,
     # +cross+, dpkg-shlibdeps may lack that platform's libraries, so one
     # that fails is told to +log+ too. Raises Fledge::Error when it fails
-    # otherwise.
+    # otherwise. +time+, in seconds since 1970, is the one time every part of
+    # the package records.
     #
     # === Example
     #
@@ -84,19 +86,19 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.write(identity:, folder:, platform:, to:, glibc:, system_libraries: [], system_typelibs: [], deb_depends: [], license: nil, changelog: nil, known: nil,
-      log: nil, cross: false
+      log: nil, cross: false, time: RepeatableTarGz::TIME
     )
       package = package_name(identity)
       Dir.mktmpdir("fledge-deb") do |work|
-        data = Tree.new(work)
+        data = Tree.new(work, time:)
         lay_out(data, folder, known, identity, package)
         documents(data, package, license:, changelog:)
         libraries = SystemLibraries.new(folder:, package:, cpu: platform.cpu, listed: system_libraries)
         found = packages_of(libraries, File.join(work, "libraries"), log, cross:)
         depends = ["libc6 (>= #{glibc})", *found, *typelib_packages(system_typelibs), *deb_depends].uniq
-        control = Tree.new(work)
+        control = Tree.new(work, time:)
         control.file("control", control_file(identity, package, ARCHITECTURES.fetch(platform.name), data.kibibytes, depends))
-        write_archive(to, work, control:, data:)
+        write_archive(to, work, control:, data:, time:)
       end
       to
     end
@@ -125,15 +127,15 @@ module Fledge
 
     # Writes the ar archive of deb(5): the format's version, then the tars
     # of the control file and of what the package installs.
-    private_class_method def self.write_archive(to, work, control:, data:)
+    private_class_method def self.write_archive(to, work, control:, data:, time:)
       version = File.join(work, "debian-binary")
       File.binwrite(version, "2.0\n")
       tars = { "control.tar.gz" => control, "data.tar.gz" => data }.to_h do |name, tree|
         path = File.join(work, name)
-        Tar.new(path).write(tree.members)
+        Tar.new(path, time:).write(tree.members)
         [name, path]
       end
-      Ar.write(to, { "debian-binary" => version, **tars })
+      Ar.write(to, { "debian-binary" => version, **tars }, time:)
     end
 
     # The package's name: the app's identifier in lower case, which Debian

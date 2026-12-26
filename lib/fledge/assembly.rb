@@ -15,6 +15,7 @@ require_relative "native_build/floors"
 require_relative "packages"
 require_relative "platform"
 require_relative "project_files"
+require_relative "repeatable_tar_gz"
 require_relative "signing"
 require_relative "version"
 require_relative "windows_resources"
@@ -154,6 +155,8 @@ module Fledge
     #         them (Fledge::AppGems#needs).
     # [fledge] The Fledge an app that sets +build-tools+ gets
     #          (Fledge::Assembly::FledgeTool).
+    # [time] The time, in seconds since 1970, that the installers Fledge
+    #        writes record (Installers.write).
     # [installers] Which of the app's installers to write
     #              (Installers.formats, CrossBuild#installers).
     # [cross] Whether the computer that builds is of another platform than
@@ -164,7 +167,7 @@ module Fledge
     # [seal] What signs a Mac bundle ad hoc when +signing+ is +nil+
     #        (Fledge::MacBundle#finish).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, makensis: nil, disk: Disk.new,
+      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, time: RepeatableTarGz::TIME, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, makensis: nil, disk: Disk.new,
       seal: MacBundle::Codesign
     )
       @app = app
@@ -173,6 +176,7 @@ module Fledge
       @log = log
       @from = from
       @timestamped = timestamped
+      @time = time
       @installers = installers
       @cross = cross
       @makensis = makensis
@@ -484,7 +488,7 @@ module Fledge
     # with the runtime's +tools+ and in the folder +work+, and returns
     # their paths.
     private def write_beside_archive(tools, work)
-      installers = Installers.write_all(@app, @platform, formats: @installers, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, known: @record.to_h, log: @log, cross: @cross, makensis: @makensis)
+      installers = Installers.write_all(@app, @platform, formats: @installers, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, time: @time, known: @record.to_h, log: @log, cross: @cross, makensis: @makensis)
       [*installers, *packages.write(folder, work:, glibc:)]
     end
 

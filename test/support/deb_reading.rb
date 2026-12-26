@@ -9,7 +9,7 @@ require "zlib"
 module DebReading
   # One entry of a .deb's tar: its name, its type as tar flags it, its
   # mode, its owner, where a link leads, and a file's bytes.
-  Packed = Data.define(:name, :type, :mode, :owner, :link, :content)
+  Packed = Data.define(:name, :type, :mode, :owner, :link, :content, :time)
 
   # The members of the ar archive at +path+, by name.
   def ar(path)
@@ -40,7 +40,7 @@ module DebReading
 
       name = long.delete("L") || [header.prefix, header.name].reject(&:empty?).join("/")
       Packed.new(name: name.dup.force_encoding(Encoding::UTF_8), type: header.typeflag, mode: header.mode, owner: "#{header.uname}/#{header.gname}",
-        link: (long.delete("K") || header.linkname).dup.force_encoding(Encoding::UTF_8), content: entry.read.to_s)
+        link: (long.delete("K") || header.linkname).dup.force_encoding(Encoding::UTF_8), content: entry.read.to_s, time: header.mtime)
     end
   end
 

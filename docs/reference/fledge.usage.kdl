@@ -76,10 +76,12 @@ config {
             A build of a Windows app that has neither --sign nor --sign-command signs with this command, as --sign-command would, on any computer. fledge ignores it for other apps.
             """
     }
-    prop "appimage.timestamp" type="int" help="The time, in seconds since 1970, that an AppImage's file system records" {
+    prop "installer.time" type="int" help="The time, in seconds since 1970, that installers record" {
         env "SOURCE_DATE_EPOCH"
         long_help """
-            When SOURCE_DATE_EPOCH is set, fledge leaves the AppImage's times to mksquashfs, which reads the variable itself. When it is unset, fledge gives the file system a creation time of 0, and the files keep the times they have in the app's folder.
+            A .deb records this time. When SOURCE_DATE_EPOCH is unset, it records October 26, 1985, so that the same app gives the same bytes whenever it is built.
+
+            fledge leaves an AppImage's times to mksquashfs, which reads the variable itself. When it is unset, fledge gives the AppImage's file system a creation time of 0, and the files keep the times they have in the app's folder.
             """
     }
     prop "android.sdk" type="path" help="The Android SDK, whose adb runs a phone's app" {

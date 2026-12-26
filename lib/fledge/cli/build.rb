@@ -215,7 +215,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.appimage, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.installers, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
             seal: @cross.seal(app, runtimes:, work:)), out_dir, app, signed: !signing.nil?)
         end
       end
@@ -226,7 +226,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.appimage, fledge: @fledge), out_dir, app, signed: !signing.nil?)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.installers, fledge: @fledge), out_dir, app, signed: !signing.nil?)
       end
 
       # Says what the project's accept-additional-license-obligations

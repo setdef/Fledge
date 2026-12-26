@@ -207,6 +207,22 @@ class DebTest < Minitest::Test
     end
   end
 
+  # A package says one time in every place deb(5) has one: the one
+  # SOURCE_DATE_EPOCH gives a build.
+  def test_the_time_a_build_is_given_dates_every_entry_and_header
+    Dir.mktmpdir do |dir|
+      deb = build(dir, time: 1_700_000_000)
+      bytes = File.binread(deb)
+      members = ar(deb)
+
+      assert_equal ["1700000000"] * 3, bytes.scan(/(?:debian-binary|control\.tar\.gz|data\.tar\.gz) +(\d+)/n).flatten
+      %w[control.tar.gz data.tar.gz].each do |member|
+        assert_equal 1_700_000_000, members.fetch(member).byteslice(4, 4).unpack1("V"), "#{member}'s gzip header"
+        assert_equal [1_700_000_000], entries(deb, member).map(&:time).uniq, member
+      end
+    end
+  end
+
   def test_the_desktop_entry_runs_the_program_by_its_installed_path
     Dir.mktmpdir do |dir|
       FakeRuntime.icons(dir)

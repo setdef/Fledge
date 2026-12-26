@@ -45,7 +45,7 @@ module DebHelpers
   # Fledge::Assembly reads it for an app on +platform+'s default runtime,
   # or with +opt_in+ its opt-in one.
   def build(dir, identity: self.identity, platform: X86, system_libraries: [], system_typelibs: [], deb_depends: [], extension: nil, files: {},
-    shipped: [], glibc: nil, opt_in: false, log: nil, cross: false
+    shipped: [], glibc: nil, opt_in: false, log: nil, cross: false, **dating
   )
     gem = "lib/ruby/gems/4.0.0/gems/wrapper-1.0.0/lib"
     added = files.map { |name, content| Fledge::Entry.file("#{gem}/#{name}", content) }
@@ -54,6 +54,6 @@ module DebHelpers
     shipped.select { |entry| entry.type == :symlink }.each { |entry| entry.write_into(folder) } unless Gem.win_platform?
     glibc ||= Fledge::NativeBuild::Floors.glibc(added, platform, floor: platform.linux_floor(opt_in:).glibc)
     Fledge::Deb.write(identity:, folder:, known:, platform:, to: File.join(dir, "My App-#{platform.name}.deb"), glibc:, system_libraries:,
-      system_typelibs:, deb_depends:, log:, cross:)
+      system_typelibs:, deb_depends:, log:, cross:, **dating)
   end
 end

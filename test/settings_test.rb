@@ -42,7 +42,7 @@ class SettingsTest < Minitest::Test
 
     assert_equal "false", found["runtime.unchecked"]
     refute found.on?("runtime.unchecked")
-    %w[runtime.dir runtime.mirror cache.home sign.command android.sdk android.ndk appimage.timestamp].each do |key|
+    %w[runtime.dir runtime.mirror cache.home sign.command android.sdk android.ndk installer.time].each do |key|
       assert_nil found[key], key
     end
   end
@@ -50,8 +50,8 @@ class SettingsTest < Minitest::Test
   # mksquashfs reads SOURCE_DATE_EPOCH itself, so whether it is there at all
   # is what matters.
   def test_a_variable_set_to_nothing_is_still_set
-    assert settings({ "SOURCE_DATE_EPOCH" => "" }).set?("appimage.timestamp")
-    refute settings.set?("appimage.timestamp")
+    assert settings({ "SOURCE_DATE_EPOCH" => "" }).set?("installer.time")
+    refute settings.set?("installer.time")
   end
 
   # One of its variables is enough for a setting to be set.
@@ -65,11 +65,22 @@ class SettingsTest < Minitest::Test
     assert_nil settings.sign_command
   end
 
-  def test_what_a_build_is_handed_for_an_appimage_and_for_android
+  def test_what_a_build_is_handed_for_its_installers_and_for_android
     found = settings({ "SOURCE_DATE_EPOCH" => "1", "ANDROID_NDK_HOME" => "/ndk", "ANDROID_HOME" => "/sdk" })
 
-    assert_equal({ timestamped: true }, found.appimage)
+    assert_equal({ timestamped: true, time: 1 }, found.installers)
     assert_equal({ ndk_places: Fledge::MobileExtensions::NDK::Places.new(folder: "/ndk", variable: "ANDROID_NDK_HOME", sdks: ["/sdk"]) }, found.android)
-    assert_equal({ timestamped: false }, settings.appimage)
+    assert_equal({ timestamped: false, time: Fledge::RepeatableTarGz::TIME }, settings.installers)
+  end
+
+  # An installer dated another way than the variable says would look right
+  # and not be what was asked for.
+  def test_a_source_date_epoch_that_is_no_time_is_refused
+    ["yesterday", "-1", "1.5"].each do |value|
+      error = assert_raises(Fledge::Error) { settings({ "SOURCE_DATE_EPOCH" => value }).installers }
+
+      assert_equal "SOURCE_DATE_EPOCH is #{value.inspect}, which is not a number of seconds since 1970. Set it to one, such as " \
+        "what git log -1 --format=%ct prints, or unset it.", error.message
+    end
   end
 end

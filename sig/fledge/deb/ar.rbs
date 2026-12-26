@@ -1,7 +1,7 @@
 module Fledge
   module Deb
     module Ar
-      def self.write: (String path, Hash[String, String] files) -> void
+      def self.write: (String path, Hash[String, String] files, time: Integer) -> void
     end
   end
 end

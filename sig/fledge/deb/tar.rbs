@@ -1,6 +1,10 @@
 module Fledge
   module Deb
     class Tar < Archive::TarGzWriter
+      @time: Integer
+
+      def initialize: (String path, time: Integer) -> void
+
       def write: (Array[Archive::Members::Member] members) -> void
 
       private def start: (Zlib::GzipWriter gzip) -> void

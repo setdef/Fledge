@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "../archive/tar_gz_writer"
-require_relative "../repeatable_tar_gz"
 
 module Fledge
   module Deb
@@ -10,6 +9,12 @@ module Fledge
     # Fledge's archives, root as every entry's owner, and a gzip header that
     # records neither the time nor the system of the computer that writes it.
     class Tar < Archive::TarGzWriter # :nodoc:
+      # A writer of the tar at +path+, whose gzip header records +time+.
+      def initialize(path, time:)
+        super(path)
+        @time = time
+      end
+
       def write(members)
         super
         # The gzip header's byte for the system that wrote it (RFC 1952), as
@@ -21,7 +26,7 @@ module Fledge
       end
 
       private def start(gzip)
-        gzip.mtime = RepeatableTarGz::TIME
+        gzip.mtime = @time
       end
 
       private def owner

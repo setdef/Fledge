@@ -101,7 +101,7 @@ Options that lost:
 
 ### Writing a `.deb`
 
-Every computer writes a `.deb`, so a build for another platform does too (`CrossBuild::ANYWHERE`). Fledge writes it as [deb(5)](https://manpages.debian.org/trixie/dpkg-dev/deb.5.en.html) describes it, on every system, Linux included, so that an app's package has the same bytes wherever it is built. `Deb::Tree` takes each file's mode and each link from what the build knows ([Archives](#archives)), since a Windows disk keeps neither, and `Deb::Tar` writes the two tars.
+Every computer writes a `.deb`, so a build for another platform does too (`CrossBuild::ANYWHERE`). Fledge writes it as [deb(5)](https://manpages.debian.org/trixie/dpkg-dev/deb.5.en.html) describes it, on every system, Linux included, so that an app's package has the same bytes wherever it is built. Every time in it is one, `SOURCE_DATE_EPOCH`'s or else `RepeatableTarGz::TIME`, so that it has the same bytes whenever it is built. `Deb::Tree` takes each file's mode and each link from what the build knows ([Archives](#archives)), since a Windows disk keeps neither, and `Deb::Tar` writes the two tars.
 
 Traps:
 

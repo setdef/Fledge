@@ -20,9 +20,11 @@ module Fledge
 
       def sign_command: () -> String?
 
-      def appimage: () -> { timestamped: bool }
+      def installers: () -> { timestamped: bool, time: Integer }
 
       def android: () -> { ndk_places: MobileExtensions::NDK::Places }
+
+      private def installer_time: () -> Integer
 
       private def variables: (String key) -> Array[String]
     end

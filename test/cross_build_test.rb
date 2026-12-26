@@ -589,6 +589,8 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     end
 
     assert_equal(*built)
+    cross(root, "x86_64-linux", env: { "SOURCE_DATE_EPOCH" => "1700000000" })
+    assert_equal [1_700_000_000], entries(File.join(@dir, "dist/MyApp-x86_64-linux.deb")).map(&:time).uniq
   end
 
   # A Windows disk keeps no executable bit and no link, so the package takes

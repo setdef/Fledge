@@ -19,7 +19,7 @@ module Fledge
     @signing: (WindowsSigning | SignCommand)?
     @writer: (MakeAppx | Package)
 
-    def initialize: (identity: Identity, windows: Config::Windows?, folder: String, platform: Platform, to: String, ?signing: (WindowsSigning | SignCommand)?, ?writer: (MakeAppx | Package)) -> void
+    def initialize: (identity: Identity, windows: Config::Windows?, folder: String, platform: Platform, to: String, ?signing: (WindowsSigning | SignCommand)?, ?time: Integer, ?writer: (MakeAppx | Package)) -> void
 
     def write: () -> String
 

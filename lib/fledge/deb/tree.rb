@@ -2,7 +2,6 @@
 
 require "tmpdir"
 require_relative "../archive/members"
-require_relative "../repeatable_tar_gz"
 
 module Fledge
   module Deb
@@ -11,8 +10,9 @@ module Fledge
     # one time, so that the same app makes the same bytes on every computer.
     class Tree # :nodoc:
       # A tree whose generated files are written into a folder of its own in
-      # +work+.
-      def initialize(work)
+      # +work+, and whose members all have +time+.
+      def initialize(work, time:)
+        @time = time
         @generated = Dir.mktmpdir("tree", work)
         @members = {} # : Hash[String, Archive::Members::Member]
       end
@@ -20,7 +20,7 @@ module Fledge
       # Puts +member+, one of an app folder's (Archive::Members), at +path+.
       def put(path, member)
         above(path)
-        @members[path] = member.with(name: name(path), time: RepeatableTarGz::TIME)
+        @members[path] = member.with(name: name(path), time: @time)
       end
 
       # Puts a file that holds +content+ at +path+, with +mode+.
@@ -51,7 +51,7 @@ module Fledge
 
         above(parent)
         @members[parent] = Archive::Members::Member.new(name: name(parent), type: :directory, mode: 0o755, link: "", source: "", size: 0,
-          time: RepeatableTarGz::TIME)
+          time: @time)
       end
 
       private def name(path)

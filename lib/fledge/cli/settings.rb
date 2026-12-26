@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require_relative "command_line"
+require_relative "../error"
 require_relative "../mobile_extensions/ndk"
+require_relative "../repeatable_tar_gz"
 
 module Fledge
   class CLI
@@ -75,10 +77,22 @@ module Fledge
         command unless command.to_s.strip.empty?
       end
 
-      # What a build hands Fledge::Assembly of the settings of an AppImage:
-      # whether SOURCE_DATE_EPOCH is set, which mksquashfs reads itself.
-      def appimage
-        { timestamped: set?("appimage.timestamp") }
+      # What a build hands Fledge::Assembly of the settings of its
+      # installers: whether SOURCE_DATE_EPOCH is set, which an AppImage's
+      # mksquashfs reads itself, and the time that the installers Fledge
+      # writes record, which is SOURCE_DATE_EPOCH's or else
+      # RepeatableTarGz::TIME. Raises Fledge::Error when the variable holds
+      # no time.
+      def installers
+        { timestamped: set?("installer.time"), time: installer_time }
+      end
+
+      private def installer_time
+        value = self["installer.time"] or return RepeatableTarGz::TIME
+        return value.to_i if value.match?(/\A\d+\z/)
+
+        raise Error, "#{variable('installer.time')} is #{value.inspect}, which is not a number of seconds since 1970. Set it to one, " \
+          "such as what git log -1 --format=%ct prints, or unset it."
       end
 
       # What a build hands Fledge::MobileExtensions of the settings of

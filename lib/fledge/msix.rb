@@ -6,6 +6,7 @@ require_relative "config"
 require_relative "error"
 require_relative "msix/make_appx"
 require_relative "msix/package"
+require_relative "repeatable_tar_gz"
 require_relative "windows_resources"
 
 module Fledge
@@ -134,9 +135,11 @@ module Fledge
     # [platform] The Fledge::Platform the app is built for.
     # [signing] The signer that signs the package once it is written
     #           (Fledge::WindowsSigning or Fledge::SignCommand), or +nil+.
+    # [time] The time, in seconds since 1970, that the package of Fledge's
+    #        writer records.
     # [writer] What writes the package's file (Msix::MakeAppx or
     #          Msix::Package).
-    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, writer: (Gem.win_platform? ? MakeAppx.new(ENV) : Package.new))
+    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, time: RepeatableTarGz::TIME, writer: (Gem.win_platform? ? MakeAppx.new(ENV) : Package.new(time:)))
       @identity = identity
       @windows = windows
       @folder = folder

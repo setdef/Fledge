@@ -2,9 +2,10 @@ module Fledge
   module Deb
     class Tree
       @members: Hash[String, Archive::Members::Member]
+      @time: Integer
       @generated: String
 
-      def initialize: (String work) -> void
+      def initialize: (String work, time: Integer) -> void
 
       def put: (String path, Archive::Members::Member member) -> void
 

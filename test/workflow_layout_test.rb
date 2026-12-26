@@ -4,12 +4,11 @@ require_relative "test_helper"
 require "yaml"
 
 # ci.yml holds at most one job on each kind of runner, so that a run never
-# holds more than one of setdef's five macOS runners (issue 307): before
-# them, on Linux, the plan; the checks are one matrix with a leg on each
-# of five kinds, and fail-fast on, so that the first failing step fails
-# its leg and the run, and GitHub cancels the other legs; after them, on
-# Linux, the licensing page's check, Cutter's version workflow, the
-# release's files, and the release.
+# holds more than one of setdef's five macOS runners (ADR 114): the checks
+# are one matrix with a leg on each of five kinds, and fail-fast on, so
+# that the first failing step fails its leg and the run, and GitHub cancels
+# the other legs; before them, on Linux, the plan; after them, on Linux,
+# Cutter's version workflow, the release's files, and the release.
 class WorkflowLayoutTest < Minitest::Test
   CI = YAML.load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
   KINDS = { "ubuntu-24.04" => "Linux", "ubuntu-24.04-arm" => "Linux", "macos-26" => "macOS", "windows-latest" => "Windows", "windows-11-arm" => "Windows" }.freeze
@@ -73,8 +72,8 @@ class WorkflowLayoutTest < Minitest::Test
   PLATFORMS = /\$\{\{ matrix\.(?:platform|musl) \}\}|\$\{\{ steps\.plan\.outputs\.audits \}\}|\b(x86_64-linux|aarch64-linux|arm64-darwin|x64-mingw-ucrt|aarch64-mingw-ucrt|ios|android)\b/
 
   # A failed step's name is what a run's page and the build cop show, so
-  # it says what the step checks and on which platform (issue 307,
-  # requirement 10), not the action it uses.
+  # it says what the step checks and on which platform, not the action it
+  # uses.
   def test_every_step_of_a_leg_has_a_name_that_gives_its_platform
     jobs.dig("check", "steps").each_with_index do |step, index|
       name = step["name"]

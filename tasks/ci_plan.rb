@@ -11,7 +11,7 @@ require_relative "suspects/report"
 require_relative "unreleased_entries"
 
 # Which of ci.yml's checks a leg of the run does, as often as each one's
-# risk calls for and no more (issue 307, requirements 6 and 27).
+# risk calls for and no more.
 #
 # One job before the legs plans every leg, from the commits since the one
 # the run is compared with (PlanBase), on trunk its newest green run's,
@@ -58,8 +58,8 @@ require_relative "unreleased_entries"
 #
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
-# runs on Linux instead of its own kind of runner (issue 307, requirement
-# 17): a run that changes nothing a macOS check reads starts no Mac.
+# runs on Linux instead of its own kind of runner (ADR 114): a run that
+# changes nothing a macOS check reads starts no Mac.
 #
 #   ruby tasks/ci_plan.rb plan
 #
@@ -94,7 +94,7 @@ class CIPlan
   # x86_64 Linux leg audits every platform's runtime, so it asks whether
   # each was built. Each glibc Linux leg builds and tests the musl Linux
   # runtimes of its processor in Alpine too, since a leg of their own
-  # would take a runner of a kind the run already holds (issue 307).
+  # would take a runner of a kind the run already holds (ADR 114).
   LEGS = {
     "linux-x64" => %w[
       runtime-x64-mingw-ucrt

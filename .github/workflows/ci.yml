@@ -1,26 +1,38 @@
 # The pipeline, on every push to trunk, every pull request, and the push
 # of the tag v1.0.0: a job on Linux that plans the run, then one job on
-# each of five kinds of runner, one matrix (issue 307), then the
-# release's files and Cutter's release. The plan says which of each leg's checks the run calls for
-# (tasks/ci_plan.rb), from what changed since trunk's newest green run
-# (tasks/plan_base.rb), and the job's summary lists the commits that could
-# have broken each check (tasks/suspects.rb):
+# each of five kinds of runner, one matrix (ADR 114), then the release's
+# files and Cutter's release. The plan says which of each leg's checks
+# the run calls for (tasks/ci_plan.rb), from what changed since trunk's
+# newest green run (tasks/plan_base.rb), and the job's summary lists the
+# commits that could have broken each check (tasks/suspects.rb):
 #
 # - a check whose files have not changed since a run for trunk where it
 #   passed is not done again, and the plan names that run: a test suite,
 #   a runtime (taken from the run that built it), the iOS and Android
 #   integration tests, an Android project on a desktop host, the license
-#   checks of a runtime, and the install of windowed_app's .deb with apt
-#   on each Linux leg and of its MSIX packages on each Windows leg, and
-#   the C and C++ gems that another system compiles for a platform;
+#   checks of a runtime, the installs with apt of windowed_app's and
+#   system_library's .deb files on each Linux leg, the install of
+#   windowed_app's MSIX packages on each Windows leg, the C and C++ gems
+#   that another system compiles for a platform, a Mac's check of the apps
+#   that each system's rcodesign seals, and the comparison of the setup
+#   programs that each computer's makensis writes;
 # - the lint gate, the licensing page, and the test suites of x86_64
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
-#   Linux, x86_64 musl Linux, and ARM64 Windows, in a releasing run, whose
-#   commit Cutter would release, or one that moves the Ruby Fledge
-#   releases with;
+#   Linux, both musl Linux platforms, and ARM64 Windows, in a releasing
+#   run, whose commit Cutter would release, or one that moves the Ruby
+#   Fledge releases with;
+# - the iOS and Android integration tests, and the Android project on a
+#   macOS and a Windows host, also whatever their files when a breaking
+#   changelog entry was added since trunk's newest green run;
+# - a runtime's license checks also when the runtime is built, and the
+#   parity check with a platform's integration tests, and on Linux and
+#   macOS also when its runtime is built;
 # - an app's build, and its run in the Simulator or an emulator, for an
 #   app whose files changed, and hello in a breaking release's
-#   run, but never an example that locks a third party's gem;
+#   run, but never an example that locks a third party's gem. A phone's
+#   changed apps run on its opt-in runtime too when that differs from the
+#   default one, and all its apps do when that runtime is built and none
+#   changed;
 # - ruby/spec's comparison when its pin moves or the Ruby Fledge releases
 #   with does.
 # - Fledge built as an app on each platform, and tested, in a releasing
@@ -31,7 +43,7 @@
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind
 # of runner, and a run whose changes reach no macOS check starts no Mac
-# and waits in no queue for one (issue 307, requirement 17). GitHub
+# and waits in no queue for one (ADR 114). GitHub
 # chooses a job's runner before its steps run, so the plan is a job of
 # its own, before the matrix.
 #
@@ -279,10 +291,9 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
     # After the setup, each leg's checks run in the order of how often each
     # failed on trunk per minute it took, highest first, over the 877 runs
-    # of 2026-11-07 to 2026-12-07 (issue 307, requirement 3), each after
-    # the steps it needs. A failure then cancels the run as early as it
-    # can. The order was set once, to be weighed again from three months
-    # of history, not each run.
+    # of 2026-11-07 to 2026-12-07, each after the steps it needs. A
+    # failure then cancels the run as early as it can. The order was set
+    # once, to be weighed again from three months of history, not each run.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         name: Check out the commit (${{ matrix.platform }})
@@ -380,8 +391,7 @@ jobs:
       # its version (ImageOS and ImageVersion), and is fast.yml's, so each
       # restores what the other saved. On Windows the MSYS2 mise.toml pins
       # builds them, for the Ruby it installs, so the key names mise.toml
-      # and that Ruby's version and revision, and no image (issue 307,
-      # requirement 19).
+      # and that Ruby's version and revision, and no image.
       - name: Place Bundler outside the checkout (${{ matrix.platform }})
         if: steps.plan.outputs.works == 'true'
         id: paths
@@ -735,8 +745,7 @@ jobs:
       # remove it (.github/scripts/check-msix.ps1 and deliver-msix.ps1).
       # It runs before the step that trusts the tests' certificate, whose
       # subject is the same, and early, since the delivery jobs it stands
-      # in for failed more often per minute than ruby/spec and the tests
-      # (issue 307, requirement 3).
+      # in for failed more often per minute than ruby/spec and the tests.
       - name: Install windowed_app's MSIX packages with Windows' installer, run them, and remove them (${{ matrix.platform }})
         if: steps.plan.outputs[format('msix-install-{0}', matrix.platform)] == 'true'
         run: pwsh -NoProfile -File .github/scripts/check-msix.ps1 -Runtimes "$RUNNER_TEMP/runtimes/$PLATFORM" -Work "$RUNNER_TEMP/msix" -Install
@@ -882,10 +891,9 @@ jobs:
       # it starts a Windows program, unless its name is in
       # MSYS2_ENV_CONV_EXCL. On Linux the tests' temporary files go in
       # /dev/shm when it is mounted without noexec and has room, so that
-      # the processes running at once don't wait on one disk (issue 307,
-      # requirement 14); the script says in the step's output which it
-      # chose. The setting is in the script, since a step's env would set
-      # TMPDIR to nothing on Windows.
+      # the processes running at once don't wait on one disk; the script
+      # says in the step's output which it chose. The setting is in the
+      # script, since a step's env would set TMPDIR to nothing on Windows.
       - name: Run the integration tests (${{ matrix.platform }})
         if: steps.plan.outputs[format('integration-{0}', matrix.platform)] == 'true'
         timeout-minutes: 45
@@ -1326,8 +1334,8 @@ jobs:
       # its dependency on glibc from the image, the app runs from /usr/lib
       # as root, as nobody, and in a hostile Ruby environment, and removing
       # the package leaves nothing of it (.github/scripts/deliver-deb.sh).
-      # The containers have no network, as no check reaches the internet
-      # (issue 307, requirement 30), so apt installs the package from its
+      # The containers have no network, as no check reaches the internet,
+      # so apt installs the package from its
       # file alone, after the files of desktop-file-utils and
       # shared-mime-info that the checks of the desktop entry and the MIME
       # database need, which runtime/sources.yml pins for each image and
@@ -1650,8 +1658,7 @@ jobs:
       # v2.38.0), so each line decides for itself. Both emulators' runs of
       # the device's integration tests keep the APKs they build in one
       # folder (FLEDGE_TEST_BUILDS, test/support/shared_builds.rb), so the
-      # second installs what the first built (issue 307, requirement 16),
-      # as the phone apps and ruby/spec's app were built once above.
+      # second installs what the first built, as the phone apps and ruby/spec's app were built once above.
       - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)
         if: steps.android.outputs.ready == 'true'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0

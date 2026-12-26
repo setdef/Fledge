@@ -7,10 +7,10 @@ require "yaml"
 require_relative "process_tree"
 require_relative "test_tiers"
 
-# Runs a job's tests or builds in one process per CPU (issue 307,
-# requirements 12 and 13), each process's output in a file of its own,
-# printed whole when it ends, so that one process's lines never land among
-# another's. It fails when any process failed, naming each.
+# Runs a job's tests or builds in one process per CPU, each process's
+# output in a file of its own, printed whole when it ends, so that one
+# process's lines never land among another's. It fails when any process
+# failed, naming each.
 #
 #   ruby tasks/parallel_runs.rb unit PLATFORM [-- MINITEST_OPTIONS]
 #   ruby tasks/parallel_runs.rb integration PLATFORM [-- MINITEST_OPTIONS]

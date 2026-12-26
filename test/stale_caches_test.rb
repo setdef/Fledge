@@ -58,8 +58,8 @@ class StaleCachesTest < Minitest::Test
     assert_equal [old_ruby, new_ruby], StaleCaches.stale([old_ruby, new_ruby, new_image, other_image])
   end
 
-  # A Windows bundle names no image (issue 307, requirement 19), so its
-  # slot is its system and processor, whatever its Ruby.
+  # A Windows bundle names no image, since the MSYS2 mise.toml pins builds
+  # it, so its slot is its system and processor, whatever its Ruby.
   def test_a_windows_bundle_s_slot_is_its_system_and_processor
     old_ruby = cache("gems-Windows-X64-4.0.0-#{OLD_REVISION}-x64-mingw-ucrt-#{DIGEST}", created: "2026-12-07T00:00:00Z")
     new_ruby = cache("gems-Windows-X64-4.1.0-#{NEW_REVISION}-x64-mingw-ucrt-#{DIGEST}")
@@ -68,9 +68,8 @@ class StaleCachesTest < Minitest::Test
     assert_equal [old_ruby], StaleCaches.stale([old_ruby, new_ruby, arm])
   end
 
-  # A Windows bundle's key once named the runner's image (requirement
-  # 19 dropped it), so an entry of that shape is one no step writes, and
-  # is stale though it is the newest of its slot.
+  # No step writes a Windows bundle's key that names the runner's image, so
+  # an entry of that shape is stale though it is the newest of its slot.
   def test_a_windows_bundle_that_names_an_image_is_stale_though_no_newer_one_exists
     arm = cache("gems-Windows-ARM64-win11-vs2026-20261201.1-4.1.0-#{NEW_REVISION}-aarch64-mingw-ucrt-#{DIGEST}")
     x64 = cache("gems-Windows-X64-win25-vs2026-20261201.1-4.1.0-#{NEW_REVISION}-x64-mingw-ucrt-#{DIGEST}")

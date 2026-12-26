@@ -14,8 +14,7 @@ require_relative "test_helper"
 # Every Gemfile and Gemfile.lock of a fixture names a gem server only by
 # the host no name server answers for. A fixture that named RubyGems.org,
 # even with no gem locked from it, would let a bundle command reach the
-# internet, where a third party's server could turn a check red
-# (setdef/Fledge#307, requirement 30).
+# internet, where a third party's server could turn a check red.
 class FixtureLockfilesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   NO_SERVER = "https://gems.fledge.invalid"

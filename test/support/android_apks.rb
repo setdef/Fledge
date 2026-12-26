@@ -13,8 +13,7 @@ require_relative "shared_builds"
 # CI runs these tests on two emulators, one with 4 KB pages and one with
 # 16 KB, from one runtime and one checkout, and names one folder for
 # both runs' builds (ParallelRuns::BUILDS), so each app is built once a
-# run and installed on both (issue 307, requirement 16); the pages
-# differ only where the app runs.
+# run and installed on both; the pages differ only where the app runs.
 module AndroidAPKs
   # The debug APK of +app+ (a MobileParity::App), built from the
   # runtimes in +runtimes+, and the Gradle project it was built in: the

@@ -5,11 +5,12 @@ require "open3"
 require "tmpdir"
 require "yaml"
 
-# On Linux the legs' integration tests keep their temporary files in /dev/shm
-# (issue 307, requirement 14), but only when it is mounted without noexec
-# and has room, which GitHub does not document for its runners, so
-# .github/scripts/shm-tmpdir.sh asks each time and the step leaves TMPDIR
-# on disk, saying so, when /dev/shm cannot hold them. Each test runs the
+# On Linux the legs' integration tests keep their temporary files in
+# /dev/shm, so that the processes running at once don't wait on one disk,
+# but only when it is mounted without noexec and has room, which GitHub
+# does not document for its runners, so .github/scripts/shm-tmpdir.sh asks
+# each time and the step leaves TMPDIR on disk, saying so, when /dev/shm
+# cannot hold them. Each test runs the
 # script, or the step's own commands, with stand-in findmnt, df, and
 # bundle first on PATH, and a folder of its own in place of /dev/shm.
 class ShmTmpdirTest < Minitest::Test

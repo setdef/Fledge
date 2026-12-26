@@ -112,8 +112,7 @@ class StepInputsTest < Minitest::Test
   end
 
   # A change to the commands of a check's own steps in ci.yml runs that
-  # check again, and a change to another step's does not (issue 307,
-  # requirement 18).
+  # check again, and a change to another step's does not.
   def test_the_digest_reads_the_check_s_own_steps_of_ci_yml
     write(StepInputs::WORKFLOW, workflow("bundle exec rake test", "make audit"))
     sh("git", "add", "-A")

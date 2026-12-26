@@ -160,7 +160,7 @@ class CIPlanTest < Minitest::Test
   end
 
   # A move of the Ruby Fledge releases with runs every platform's suite,
-  # as a scheduled full run would (issue 307, requirement 7).
+  # which is why ci.yml has no full run on a schedule.
   def test_a_move_of_ruby_runs_the_suites_a_releasing_run_runs
     write("runtime/sources.yml", SOURCES.gsub("v0.1.0", "v0.2.0"))
     commit("move")
@@ -221,7 +221,7 @@ class CIPlanTest < Minitest::Test
   end
 
   # A leg whose every check passed on the same files has nothing to do
-  # but hand on runtimes, so it runs on Linux (issue 307, requirement 17);
+  # but hand on runtimes, so it runs on Linux (ADR 114);
   # the x86_64 Linux leg runs the gate on every push.
   def test_a_leg_whose_every_check_is_reused_is_idle_but_the_gates
     answers = CIPlan.every_leg(**context(passed: every_check_passed))

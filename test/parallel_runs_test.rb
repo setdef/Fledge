@@ -20,7 +20,7 @@ class ParallelRunsTest < Minitest::Test
   end
 
   # One file that takes more than a process's share would set the floor
-  # for every number of processes (issue 307, requirement 31).
+  # for every number of processes.
   def test_a_file_longer_than_a_process_s_share_is_split_into_its_tests
     tests = { "big" => %w[Big#test_a Big#test_b Big#test_c Big#test_d], "small" => %w[Small#test_a Small#test_b] }
     units = ParallelRuns.units(%w[big small other], { "big" => 8.0, "small" => 2.0, "other" => 2.0 }, 3, tests)

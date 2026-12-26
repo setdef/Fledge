@@ -6,16 +6,15 @@ require "json"
 require "tmpdir"
 require_relative "../../tasks/parallel_runs"
 
-# The builds that the test processes of one run make once and share
-# (issue 307, requirement 29). tasks/parallel_runs.rb runs one file's
-# tests in several processes at once and names one folder for all of them
-# in ParallelRuns::BUILDS; a process run on its own gets a folder of its
-# own, removed when it ends. Each build is kept under a key its callers
-# choose: the first process to ask for a key builds while it holds the
-# key's lock, and every other waits on that lock, then takes the paths
-# the first recorded. A lock, not a build made before the processes
-# start, since only the tests know what they build, and a process builds
-# only what its own tests ask for.
+# The builds that the test processes of one run make once and share.
+# tasks/parallel_runs.rb runs one file's tests in several processes at once
+# and names one folder for all of them in ParallelRuns::BUILDS; a process
+# run on its own gets a folder of its own, removed when it ends. Each build
+# is kept under a key its callers choose: the first process to ask for a
+# key builds while it holds the key's lock, and every other waits on that
+# lock, then takes the paths the first recorded. A lock, not a build made
+# before the processes start, since only the tests know what they build,
+# and a process builds only what its own tests ask for.
 class SharedBuilds
   # The folder the builds are kept in.
   attr_reader :root

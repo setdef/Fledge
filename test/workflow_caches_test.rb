@@ -9,7 +9,7 @@ require "yaml"
 # and libraries built them, so its key names the image and its version
 # there, and a bundle compiled on one image is never restored on
 # another; on Windows mise.toml's MSYS2 builds them, and the key names
-# no image (issue 307, requirement 19). A set of pinned downloads is
+# no image. A set of pinned downloads is
 # keyed by the files it holds.
 class WorkflowCachesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)

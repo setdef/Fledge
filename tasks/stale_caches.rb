@@ -4,7 +4,7 @@ require_relative "ci_plan"
 require_relative "github_api"
 
 # The repository's Actions caches that no workflow step reads any more,
-# and their deletion (issue 307, requirements 8 and 21).
+# and their deletion.
 #
 # GitHub keeps 10 GiB of caches for a repository, and evicts the least
 # recently used entry once a new one passes that. An entry no step can

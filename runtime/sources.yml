@@ -32,179 +32,179 @@ ruby:
 # SHA256SUMS lists. Fledge's license audit takes a file of the runtime as
 # Outfit's by that SBOM (LicenseAudit::OutfitRuby).
 outfit:
-  version: 1.0.0
+  version: 1.0.1
   platforms:
     arm64-darwin:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.macos.tar.gz
-        sha256: 901c57efb9f77be11b730c9b06dde7788a02f85ea43446bf03fd17ec8620fd81
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.macos.tar.gz
+        sha256: 3a55dd80317baf5e696a36b6b1883944a3515102a2d2fb3a653ce2072352f127
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.macos.notices.txt
-          sha256: 71b07e3946fe5c9657aeddc7d042c7183b8f89e832ed53144f53a304a15d8b5e
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.macos.notices.txt
+          sha256: 739ce3dcb4e7b09df149470c68164ece3e02476a65485399a44a3c0c98f09261
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.macos.spdx.json
-          sha256: 60a4bce7e1f027d70959f0fb0f72521f8e78a9e74ff9610dddd8e500029d7e69
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.macos.spdx.json
+          sha256: 5ad53f8bb3961cc5c28bfab9b30d059e2b507487914ab9ecdb1a3d0725c97265
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.macos_optin.tar.gz
-        sha256: a2de31bc5eefae0dd3554962cde9435e6e4b65e259e3cc92412fe02431fbecbe
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.macos_optin.tar.gz
+        sha256: e0d6effe7877fba20194760c5895d99206fc7a9115bac4f3d07d70ac5803ab10
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.macos_optin.notices.txt
-          sha256: 7a64a53ac87b128e34d3c0bc5e559a6f0e0560d3281a281ebd83d943375ababb
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.macos_optin.notices.txt
+          sha256: 889562e37073471f34b1791f3e2f19aea6facb798873c9d6bcb29679583d1708
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.macos_optin.spdx.json
-          sha256: c7054d94fa51bdec2851344b8ad8b86c409afb3d5fca12bab84ed05703aeb50c
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.macos_optin.spdx.json
+          sha256: 8d0479d275ced91389a6cf92a6a07f068faa208187e16f055463bac1e6b9bebd
     x86_64-linux:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux.tar.gz
-        sha256: 791ac8cdc6e718b732f9283848073f130d3779186bdca497262c438f8192a325
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux.tar.gz
+        sha256: b032aaf51c8ec9ffe57fc357874332ddd09d2c641314e130462d4e38ca4c6d02
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux.notices.txt
-          sha256: b26b671e1217cecf405d3bc6fa231c053530fad181b7ae9d6af7d8284c505697
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux.notices.txt
+          sha256: 98fc29a4455f0a026ef008a6dc86c2f57ae1552c006ce96e777845835e768fec
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux.spdx.json
-          sha256: d809c6486ad1ec3f5726e3fae3ef2aeb536f72a10b1dca30e52f2d5944673f3d
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux.spdx.json
+          sha256: 6185c75407772a73b9842c465f1b4f774a59d1482e7042136e254c6a5de36add
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_optin.tar.gz
-        sha256: 24aee10db028e8794b3e659d105023ba7e3e6b85a35a9ad7a626a749610d1ceb
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_optin.tar.gz
+        sha256: 791a98c066661b7eb2dbdb0fb5960821461a7bf1cb6a53e33560bcbadb66cb08
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_optin.notices.txt
-          sha256: 46e3451b973a266b79f9b09e4e4c6552476820b9b877b5c375d91412b5dbdc67
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_optin.notices.txt
+          sha256: b98524893606b590abe7d3edf8bacfe1dc1275bc9b763c9e4e4bca6db8ffcc2b
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_optin.spdx.json
-          sha256: 6db085b78d18f046aea6fd07f74561ed08dbb041c478f8b3fb05881f6921d287
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_optin.spdx.json
+          sha256: 6efed11b6b621973c98a92d47243b18781eb280c39fb2a5c1e0ab9e8b456129b
     aarch64-linux:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux.tar.gz
-        sha256: 1b332d1bf9947d9c14b152ad0a942cd88f6841e2faae15b4cfe72d5a888d7b47
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux.tar.gz
+        sha256: 25cdde4343511921a2f05a285743eb5699a7a77f5a9cf6c93b39b232382ffe1c
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux.notices.txt
-          sha256: e36af6b74226b603e8a79bac7af389b89a10315aba6c170bb8f9022e1970f985
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux.notices.txt
+          sha256: 889f5409acf6a2821796199d1511038f0ed1e45c7a3d67934b7cb78e93e778c3
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux.spdx.json
-          sha256: c9aa57ac56bab900978e34ca80d29747f663f0f16bdcbe60ebfbe0537dde703f
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux.spdx.json
+          sha256: 31a6908c1bb27d6ea0ddaee5e2dfe5ca427c051b3fe4f77361c6dc11f25293ce
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_optin.tar.gz
-        sha256: 4fc154d0d0c72f2530cbdcb8b865f9e1fca92a324baf0978771c4649b4d5c1fe
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_optin.tar.gz
+        sha256: cfb7cf61a6d23e976735b0edf28b87263f7b96eeb7de773d21b20794eea6c0de
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_optin.notices.txt
-          sha256: 1e546f3505db2ecb74ab6a9d9b839a621fe5ce56f200b9ac84e7819bd29fa244
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_optin.notices.txt
+          sha256: 910422f8187eaba32bb856aef0a532c169f5b1e76ca0bb8389d5a832042ca1ce
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_optin.spdx.json
-          sha256: ad2c594852419b1832d3141c9a101596a684e47621599f28a68eb4f8d4dcf4e0
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_optin.spdx.json
+          sha256: 9e396202722ec1f4cdfb42fa61e5c7d2b744b99e9a4be60113f2b2983e092314
     x86_64-linux-musl:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_musl.tar.gz
-        sha256: c928c4d52ccbd586c88838d9d4d7621724dc7dd78e04350f0fa730fea431a0a0
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_musl.tar.gz
+        sha256: 8be9c8f51fe916da6a453c02507facbeecab12be424f48287be9d969ac5a32c7
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_musl.notices.txt
-          sha256: eedc4adaaa9e4a1f859056f8724ea51d01c1ee5c3922f09a85714be275d2a0cb
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_musl.notices.txt
+          sha256: 7c8e0ddc3eaceec7298dc9abe07b1a0c641f323338aecf5eb6fe1d632eeff193
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_musl.spdx.json
-          sha256: 20c7a95a11cade2c2b7898c0b0ab5b681b75959fd4d8898da53ef01e077f9dcc
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_musl.spdx.json
+          sha256: 49d98596f3142befdb8caf1101458cce76fcb298d46409723ea71433a0820084
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_musl_optin.tar.gz
-        sha256: 591be2772d614fe4958f7baad0c739cb3dec68061a7300ea028ed4c7888079a3
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_musl_optin.tar.gz
+        sha256: ccd4a50472afe15c136f39ab164c470a40832ce4aca5c1b4890c964cb582ad89
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_musl_optin.notices.txt
-          sha256: ca731b9a6459793d88f3f08cb1b000573dc11a528eb8573a7037c0ba4e1fc18c
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_musl_optin.notices.txt
+          sha256: 25ce1e0c726370a3fa4cb4909abeebd4cfc485d386d243427e93a87ec7bb4c96
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_linux_musl_optin.spdx.json
-          sha256: fcb3005e7f1ccc88a63cdeaeb4b997b2a4215f39bf62f177339af974066b7786
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_linux_musl_optin.spdx.json
+          sha256: 785e4d5f9562dd022969ad4b4e05c798568978f89595855ee6e775b3162a1da1
     aarch64-linux-musl:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_musl.tar.gz
-        sha256: 93ba3c0d1e0fd0a9d0ce20992ad16248fee9738b8fabbeffcba9b557ccda69f4
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_musl.tar.gz
+        sha256: ce8a75a83cc411394d5bf58fcf2cf884159e375718fc2a9c19cc2f5f8baef2f3
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_musl.notices.txt
-          sha256: a64f3282a1e5ee08c2de1a9ef13b39a074bea2295aafc78ff05c2a4f20af3f6e
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_musl.notices.txt
+          sha256: 4e2c2d0290bdb52a1d5fac6383647891fe022f98b1de04a9d29db3dae1806f31
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_musl.spdx.json
-          sha256: d5b6bcb416f766bd0082a94bb59ce5d9188a60efb9be09a72f064655a370d509
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_musl.spdx.json
+          sha256: 35d30c321f0a4a4d2944ea1d340a226aada609cd2a19d390b2b8799a375e9565
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_musl_optin.tar.gz
-        sha256: 6df1579cedba5df4ab8f5336ce1e7d617a27e0d8270896fb407ade0e232c503c
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_musl_optin.tar.gz
+        sha256: da9ff2076928c48ac56e69f2944e05b5d5a1c5fab1d06f0f813603c8d3457190
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_musl_optin.notices.txt
-          sha256: 1ba5f51a0bf9c93dc6b390c7ef6f777a85e07bc0fbd0d95c13516fae2f1120bc
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_musl_optin.notices.txt
+          sha256: edfab621bfef05fc1b56aaa46de47add94643f5bde2a206f1c5b6f0e1819d42e
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_linux_musl_optin.spdx.json
-          sha256: 3f59b20770ec3d684ea9df09a10728c274c7c4f4bbebb65f2b77db3c56f4c649
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_linux_musl_optin.spdx.json
+          sha256: 3ef4805898ba98822df2347cddc736d89f6a250b78760d5d84436793e1ecb58d
     x64-mingw-ucrt:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_windows.tar.gz
-        sha256: 7c91cb76420976e031467608aae2cb1a9e64015a5fe3e409978d42a4304d0dd9
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_windows.tar.gz
+        sha256: 6d8eb091e225b008200732d13eff4defe274d4987b0f7285601209117bed1e2e
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_windows.notices.txt
-          sha256: 1edaa365667e518d99e53138ffb7867d8c51193c6de04fcf2d68e48e9502c005
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_windows.notices.txt
+          sha256: 10c54a282d3e5637dbf26066a05e330cd1959eaafd523383e97d2a1004c6ad76
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_windows.spdx.json
-          sha256: 37c0ab37c8159a7244c7078b5c1cff9835b0081d5771be3fee63c00c8805e705
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_windows.spdx.json
+          sha256: 8855497206a91362f257b3caa20dd6e1bcb8c0e845dc2741145caacac4238faf
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_windows_optin.tar.gz
-        sha256: ec9bd034399679cd771916cb997494f0629f746d58e492dd69ed9624db2d6043
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_windows_optin.tar.gz
+        sha256: 71ce92e5a2270d41b8652d190d51056c6468cda901df28e8c1b1aed3cc050100
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_windows_optin.notices.txt
-          sha256: bb3373ae06e21330c90e6f1dd926b673f491ffa4c3b913e6a137d0cee82c236d
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_windows_optin.notices.txt
+          sha256: f2173813a4be67f8ee8e35556eaed50c7a9645f320fee2d5620a07a35da6dd3f
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.x86_64_windows_optin.spdx.json
-          sha256: 05a236d048440b78b532ec07d2bdd46399f30f2dafdb71f8e31ebc4e6dffc496
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.x86_64_windows_optin.spdx.json
+          sha256: f8b92c6844851c6acbf630a65d86abc3411364529cc1e46ca0c8ca3434b459eb
     aarch64-mingw-ucrt:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_windows.tar.gz
-        sha256: dbe34cba862302ad2da5019914820363683b47d11080315c757d60aacf2713ba
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_windows.tar.gz
+        sha256: 173a14b34cf16f08270d33dc0db2475b70e5c7cc1ca5a0393ae4411d73ac3ad8
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_windows.notices.txt
-          sha256: 53b38abe0dcfef90ea17179ab189f113d9af8f35595691468f82c53cf95ab17f
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_windows.notices.txt
+          sha256: f44868f4bf476e491ccb9f1d4efe6248d275b6cdcce53d2b9d2039c0633e2feb
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_windows.spdx.json
-          sha256: 4bafad31c6c1c657120ea9b130333971306ac967c50f0ae84b6eb3f619ffc86d
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_windows.spdx.json
+          sha256: e38d49b06e416b180d3af5b047cdfdd6278204d9600b86669cf393cc4e2cf177
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_windows_optin.tar.gz
-        sha256: 95bebe4854293d89b8be5d9beaf9cfe8b2dd9e3d8e85315416ccdb4eb6548a67
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_windows_optin.tar.gz
+        sha256: 1f3cb47ba892d1d514c9b34b78e47d6d465fbabe147db2216f537cc74fb364f0
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_windows_optin.notices.txt
-          sha256: d72d1f715afad93d3a7984a4d942972eea72f525d623fa7761126867d01fc3ee
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_windows_optin.notices.txt
+          sha256: ffdef3b8beb7e2bcc5939bd07044ed68c4843e5d3fdf7dfb800d4d7b99fb8539
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.arm64_windows_optin.spdx.json
-          sha256: 2e3e225f554f5bfa8a474b25c9c3b8f15b91534bc6e959ed67555af7039c6dbe
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.arm64_windows_optin.spdx.json
+          sha256: 910f1efa6e73232c2654aef4a5bd49de2bc200a31a0fb5b65aa8eb117d6bb3bc
     android:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.android.tar.gz
-        sha256: 74f3a671f39c0e2607f62c69e89ba57db1d747e0e771f24019bb99a942afcf9f
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.android.tar.gz
+        sha256: c5cc834db43c739f05c584862e25d3ec37e37612d85747fab0214d448ad632e6
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.android.notices.txt
-          sha256: 69a3fbcac8a109a30dae8bf9d857a37effb76fc177b6198c09bac1e994431ff1
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.android.notices.txt
+          sha256: f6c525599163315379316de2210a1c39c0d004b637aa10d826d38a63dc56d20b
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.android.spdx.json
-          sha256: 29701b91fdde7434086c3695374e158c8ec030b3fdc2135db7da465510384459
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.android.spdx.json
+          sha256: 3dea373b79066f391e9913604c85fc243620d82b50a887e26d2442fbd5b8d333
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.android_optin.tar.gz
-        sha256: c00cd0ab0790f530a925131b15171845076451c90e95c3b15a67745913a4b525
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.android_optin.tar.gz
+        sha256: cd3b20954a33e84540999caba7d20643c8d5fe23f998306a80e4923c0dae12b8
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.android_optin.notices.txt
-          sha256: 9faa272c3b6b39644790873cb66aedb4a675383e5938e31279aa2de01ffb5d81
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.android_optin.notices.txt
+          sha256: 66198221706055ce3c26a8d687d6be4e1704af879e6cfa857e3c3ba103825303
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.android_optin.spdx.json
-          sha256: ead941c1c571f9628fee65113a1a795a335d01466a3c5be2d9fc9cd038982587
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.android_optin.spdx.json
+          sha256: 188ff12af37112363ae7f88176c3a833fca41a500890747d523d98ae808953d4
     ios:
       default:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.ios.tar.gz
-        sha256: 46712f68ce20d09020ac64a9ba786eae85f8b9455c33388997443ceb6dbb91cb
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.ios.tar.gz
+        sha256: 7346d59e0b8bdfcd8561b286afd44818ab24881483ae19550f84104d8db66ff4
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.ios.notices.txt
-          sha256: 5ef3ad21bf219f3d02b16ebcfe1d4a2e6a0c35bc9cfba75e884de2b5299d6aa1
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.ios.notices.txt
+          sha256: d40fcf508a22372ca1fdc3d6769974411b7b2a0992dd6c00b32b070df320e9ad
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.ios.spdx.json
-          sha256: 3b86701a13f8439e40b165b6279eeb9d7510c3130c2dd0134ed28f2c8a2cdca7
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.ios.spdx.json
+          sha256: 75c0b92a866f083db98001fe72670f695ef4cd8f87c05d3bffbe51f14d163950
       optin:
-        url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.ios_optin.tar.gz
-        sha256: 66ff841837451c58d7c22e73fa501699d65a660aeae8dbda879065c93a20af2f
+        url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.ios_optin.tar.gz
+        sha256: ed3be66b79e3fca72e161b0814eb5400786093de5cf76c61dfee5ad0ba4befc0
         notices:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.ios_optin.notices.txt
-          sha256: 7c5a502d8f73db1bc5057063249a63d37240e943507a8786c926dfcdfff6bdf5
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.ios_optin.notices.txt
+          sha256: 82a3bc9cbf9a844b3880150f26c43ca0a2f7a9938427ec9bf5c6648b3e348252
         sbom:
-          url: https://github.com/outfit-rb/builds/releases/download/v1.0.0/ruby-4.1.0.ios_optin.spdx.json
-          sha256: 54c8a349df70870be5faac255616dfd10f8524d75659722e044ec5c83932467a
+          url: https://github.com/outfit-rb/builds/releases/download/v1.0.1/ruby-4.1.0.ios_optin.spdx.json
+          sha256: 7ac7d9428509ebd297a89769662e4f96d9488b49f22a49decc566077566c40d3
 
 # The source of the Ruby that Outfit's release holds, which the ruby/spec
 # check takes its specs from (spec/ruby and spec/mspec in it; tasks/
@@ -217,7 +217,7 @@ outfit:
 # a developer to install it give (test/bundler_pages_test.rb). Nothing of
 # it ships.
 outfit-ruby-source:
-  version: 1.0.0
+  version: 1.0.1
   revision: "149c31e378"
   bundler: 4.1.4
   url: https://github.com/ruby/ruby/archive/149c31e378.tar.gz
@@ -231,10 +231,10 @@ outfit-ruby-source:
 # it is copied into this repository, since it is AGPL-3.0-or-later. The pin
 # watch moves it with outfit.
 outfit-build-tools:
-  version: 1.0.0
-  revision: "2d0fdc2274930de3adb4847def3490309e4cd307"
-  url: https://github.com/outfit-rb/build-tools/archive/2d0fdc2274930de3adb4847def3490309e4cd307.tar.gz
-  sha256: 82576ca12f7a39a87b28c2310d2af2edf91c568180d8421a2d330d3e27e5cd1d
+  version: 1.0.1
+  revision: "a62be2514c8ca83a16bd562f377e0a11b1eb26fe"
+  url: https://github.com/outfit-rb/build-tools/archive/a62be2514c8ca83a16bd562f377e0a11b1eb26fe.tar.gz
+  sha256: e7c65fac7fd897a1231320bec67a8e05ff13c158c101f0a68e980d91d90b9239
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a

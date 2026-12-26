@@ -38,6 +38,21 @@ module Fledge
       # CMake's names for the processors.
       PROCESSORS = { "x64-mingw-ucrt" => "AMD64", "aarch64-mingw-ucrt" => "ARM64" }.freeze
 
+      # Rust's name for each platform whose libraries LLVM's tools link.
+      RUST = { "x64-mingw-ucrt" => "x86_64-pc-windows-gnullvm", "aarch64-mingw-ucrt" => "aarch64-pc-windows-gnullvm" }.freeze
+
+      # Rust's name for each computer, whose own compiler links what a build
+      # makes to run, such as a crate's build script.
+      HOSTS = {
+        "arm64-darwin" => "aarch64-apple-darwin",
+        "x86_64-linux" => "x86_64-unknown-linux-gnu",
+        "aarch64-linux" => "aarch64-unknown-linux-gnu",
+        "x86_64-linux-musl" => "x86_64-unknown-linux-musl",
+        "aarch64-linux-musl" => "aarch64-unknown-linux-musl",
+        "x64-mingw-ucrt" => "x86_64-pc-windows-gnu",
+        "aarch64-mingw-ucrt" => "aarch64-pc-windows-gnullvm",
+      }.freeze
+
       # The tools for +platform+ on +computer+, two Fledge::Platform values.
       # +runtimes+ (Fledge::Runtimes) has the llvm-mingw that the file +pins+
       # gives, or downloads it, +work+ is the build's folder, and +log+ is
@@ -59,7 +74,7 @@ module Fledge
       # The variables a build runs with, given its +path+ (PATH) and the
       # folder of the target's Ruby, +ruby+: the tools first on PATH, CMake's
       # toolchain file, and this computer's C compiler, when it has one, for
-      # a build that makes a program to run.
+      # a build that makes a program to run, Cargo's among them.
       def environment(ruby, path)
         folder = write_drivers(File.join(ruby, "bin"), path)
         own = which("cc", path)
@@ -67,8 +82,20 @@ module Fledge
           "PATH" => [folder, path].join(File::PATH_SEPARATOR),
           "CMAKE_TOOLCHAIN_FILE" => write_cmake(folder, ruby),
           **LINKING.to_h { |name| [name.upcase, "#{triple}-#{name}"] },
-          **(own ? { "CC_FOR_BUILD" => own } : {}),
+          **rust,
+          **(own ? { "CC_FOR_BUILD" => own, "HOST_CC" => own, "CARGO_TARGET_#{HOSTS.fetch(@computer.name).tr('-', '_').upcase}_LINKER" => own } : {}),
         }
+      end
+
+      # What aims Cargo at the platform, and bindgen, which reads C headers,
+      # at llvm-mingw's. bindgen reads them with the developer's libclang,
+      # which stops at the headers of x64's vector instructions that come with
+      # another version of Clang, as llvm-mingw's do. Ruby's functions take
+      # none of their types, so two guards have those headers passed over.
+      private def rust
+        target = RUST.fetch(@platform.name)
+        sysroot = File.join(llvm_mingw.folder, triple)
+        { "CARGO_BUILD_TARGET" => target, "BINDGEN_EXTRA_CLANG_ARGS_#{target.tr('-', '_')}" => "--target=#{triple} --sysroot=#{sysroot.shellescape} -D__IMMINTRIN_H -D__X86INTRIN_H" }
       end
 
       private def llvm_mingw

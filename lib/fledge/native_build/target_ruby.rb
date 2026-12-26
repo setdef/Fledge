@@ -60,6 +60,12 @@ module Fledge
                 super.tap { |found| fledge_note(library, found) }
               end
 
+              # rb_sys runs Apple's tool on what it built wherever it finds
+              # the tool, as on every Mac.
+              def find_executable(name, *)
+                super unless name == "install_name_tool"
+              end
+
               private def fledge_note(library, found)
                 name = library.to_s
                 File.write(ENV.fetch("FLEDGE_SOUGHT"), "#{found ? 'found' : 'missed'} #{name}\n", mode: "a") unless name.empty?

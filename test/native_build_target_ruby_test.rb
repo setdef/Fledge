@@ -70,6 +70,20 @@ class NativeBuildTargetRubyTest < Minitest::Test
     assert_equal [3, 3], answer(source)
   end
 
+  # rb_sys changes what it built with the tool when it finds one, and every
+  # Mac has it.
+  def test_apples_tool_is_not_found_and_others_are
+    found = answer(<<~RUBY)
+      module MakeMakefile
+        def find_executable(name, path = nil) = "/usr/bin/\#{name}"
+      end
+      include MakeMakefile
+      puts JSON.generate([find_executable("install_name_tool"), find_executable("cmake")])
+    RUBY
+
+    assert_equal [nil, "/usr/bin/cmake"], found
+  end
+
   # mkmf defines have_library after this is loaded, in a module it reopens.
   def test_each_library_a_build_looks_for_is_noted
     answer(<<~RUBY)

@@ -118,6 +118,19 @@ class NativeBuildWindowsToolsTest < Minitest::Test
     refute environment(path: File.join(@dir, "none")).key?("CC_FOR_BUILD")
   end
 
+  # Cargo builds for the platform, and links a crate's build script, which it
+  # runs, with this computer's compiler.
+  def test_cargo_builds_for_windows_and_links_what_it_runs_for_this_computer
+    own = File.join(@dir, "own")
+    cc = StandInProgram.write(File.join(own, @computer.executable("cc")), "")
+
+    found = environment("aarch64-mingw-ucrt", path: own)
+
+    assert_equal "aarch64-pc-windows-gnullvm", found["CARGO_BUILD_TARGET"]
+    assert_match(/\A--target=aarch64-w64-mingw32 --sysroot=/, found["BINDGEN_EXTRA_CLANG_ARGS_aarch64_pc_windows_gnullvm"])
+    assert_equal [cc], found.select { |name, _| name.match?(/\ACARGO_TARGET_\w+_LINKER\z/) }.values
+  end
+
   def test_cmake_builds_for_windows_with_the_same_compilers
     text = File.read(environment("aarch64-mingw-ucrt").fetch("CMAKE_TOOLCHAIN_FILE"))
 

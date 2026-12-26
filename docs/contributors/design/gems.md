@@ -130,6 +130,8 @@ The shapes weighed, against a gem doing what it does when it is compiled at home
 - **A class of its own beside `NativeBuild`.** It would repeat the order of the gems, the plan, and the judging.
 - **The target's Ruby in an emulator.** Wine or QEMU would be another program for a developer to install, and slower.
 
+A Rust extension compiles for Rust's `gnullvm` targets, whose standard library links against LLVM's tools as they come, with the Rust the developer has, since a gem's `Cargo.toml` can ask for a version of its own. It takes a second install, by `rustup`, so a gem is refused with the command when Rust lacks the target. Refusing every Rust extension lost: rb-sys builds for Windows here with no change but the variables `WindowsTools` sets.
+
 ### GCC's runtime on x64 Windows and musl Linux
 
 MSYS2's `g++` links an extension against `libstdc++-6.dll`, which no computer without MSYS2 has and no runtime contains: a DLL shipped on its own isn't covered by the GCC Runtime Library Exception, so it is under the GPL (outfit-rb/build-tools#11). Linked into the extension, the runtime is covered. So before the gems compile, `NativeBuild::GccRuntime` copies `libstdc++.a`, `libwinpthread.a`, and `libpthread.a` from the developer's MSYS2 into the `lib` folder of the build's copy of the runtime. mkmf has the linker search that folder before the compiler's, and the linker takes a static library from the first folder that has the name, so the extension imports only Ruby's DLL and Windows'. Each extension grows by about 2.6 MB (GCC 16.2.0). The libraries come from the developer's MSYS2 because a static libstdc++ has to match the headers the gem compiles with. No app gets them: `Assembly` unpacks the runtime again from its archive.

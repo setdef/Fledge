@@ -198,14 +198,34 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.check(rust, gem:, env:)
+        why = lacking(rust, env:)
+        raise Error, "#{gem} #{why}" if why
+      end
+
+      # What of Rust a gem's extension lacks here to compile for the Rust
+      # target +rust+, with what to install, to follow the gem's name in a
+      # sentence, or +nil+ when it lacks nothing.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   Fledge::MobileExtensions::Rust.lacking("aarch64-apple-ios", env: {}) # => nil
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def self.lacking(rust, env:)
         folder, _, status = Open3.capture3(env, "rustc", "--print", "target-libdir", "--target", rust)
         return if status.success? && Dir.exist?(folder.strip)
 
-        raise Error, "#{gem} is a Rust extension, and compiling it for #{rust} needs Rust and Cargo with Rust's standard " \
+        "is a Rust extension, and compiling it for #{rust} needs Rust and Cargo with Rust's standard " \
           "library for #{rust}, which this computer's Rust does not have. Install Rust, and add the target with " \
           "rustup target add #{rust}."
       rescue SystemCallError
-        raise Error, "#{gem} is a Rust extension, and compiling it needs Rust and Cargo, which fledge could not run " \
+        "is a Rust extension, and compiling it needs Rust and Cargo, which fledge could not run " \
           "here. Install Rust, and add the target with rustup target add #{rust}."
       end
     end

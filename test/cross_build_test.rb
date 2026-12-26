@@ -452,19 +452,34 @@ class CrossBuildTest < Minitest::Test
     refute_includes err, "Compiling"
   end
 
-  # What llvm-mingw can't compile is known from the gem alone, so every
-  # such gem is named before any gem compiles, or llvm-mingw is looked for.
+  # What can't be compiled here is known from the gem alone, and from the
+  # Rust that is installed, so every such gem is named before any gem
+  # compiles, or llvm-mingw is looked for.
   def test_the_gems_that_do_not_compile_for_windows_from_another_computer_are_named_at_once
-    root = compiled_project("fine" => {}, "ferrous" => { extensions: ["ext/Cargo.toml"], files: { "ext/Cargo.toml" => "[package]\n" } })
+    library = { extensions: ["ext/Rakefile"], files: { "ext/Rakefile" => "" }, dependencies: { "ffi-compiler" => ">= 0" } }
+    root = compiled_project("fine" => {}, "ferrous" => { extensions: ["ext/Cargo.toml"], files: { "ext/Cargo.toml" => "[package]\n" } },
+      "ffi-compiler" => { extensions: [], files: { "lib/ffi-compiler.rb" => "" } }, "library" => library)
 
-    out, err, status = cross(root)
+    out, err, status = without_rust { cross(root) }
 
     assert_equal [1, ""], [status, out]
     assert_includes err, "fledge build: #{WINDOWS} apps with these gems can't be built on this computer:\n"
-    assert_includes err, "  ferrous 1.0.0 has an extension written in Rust, which fledge build compiles only for the computer it runs on.\n"
+    assert_includes err, "  ferrous 1.0.0 is a Rust extension, and compiling it needs Rust and Cargo, which fledge could not run here. Install " \
+      "Rust, and add the target with rustup target add x86_64-pc-windows-gnullvm.\n"
+    assert_includes err, "  library 1.0.0 has a library that ffi-compiler builds"
     assert_includes err, "or build the app on an #{WINDOWS} computer.\n"
     refute_includes err, "fine 1.0.0"
     refute_includes err, "llvm-mingw"
+  end
+
+  # Runs the block with a PATH that has no rustc.
+  def without_rust
+    path = ENV.fetch("PATH")
+    ENV["PATH"] = path.split(File::PATH_SEPARATOR).reject { |folder| %w[rustc rustc.exe].any? { |name| File.exist?(File.join(folder, name)) } }
+      .join(File::PATH_SEPARATOR)
+    yield
+  ensure
+    ENV["PATH"] = path
   end
 
   def test_a_computer_that_llvm_mingw_has_no_build_for_is_told_so

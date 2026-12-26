@@ -13,6 +13,8 @@ module Fledge
       private def self.bindgen: (String rust) -> String
 
       def self.check: (String rust, gem: String, env: Hash[String, String?]) -> void
+
+      def self.lacking: (String rust, env: Hash[String, String?]) -> String?
     end
   end
 end

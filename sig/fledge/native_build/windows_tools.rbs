@@ -9,6 +9,8 @@ module Fledge
       TOOLS: Array[String]
       LINKING: Array[String]
       PROCESSORS: Hash[String, String]
+      RUST: Hash[String, String]
+      HOSTS: Hash[String, String]
 
       @platform: Platform
       @computer: Platform
@@ -25,6 +27,8 @@ module Fledge
 
       # The variables a build runs with.
       def environment: (String ruby, String path) -> Hash[String, String]
+
+      private def rust: () -> Hash[String, String]
 
       private def llvm_mingw: () -> LlvmMingw
 

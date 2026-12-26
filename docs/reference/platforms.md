@@ -68,7 +68,7 @@ A Mac app built on Linux or Windows is signed ad hoc, and the person who downloa
 - **A windowed app:** macOS says that Apple could not verify it is free of malware, and opens it only after they choose **Open Anyway** in System Settings, under Privacy & Security.
 - **A console app downloaded in a web browser:** macOS ends the program before it prints anything, until they run `xattr -dr com.apple.quarantine` on the app's folder.
 
-A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and on macOS and on Linux with glibc 2.34 or later, `fledge build` [compiles a gem's C or C++ extension for a Windows app](../how-to/native-gems.md#compile-for-windows-on-macos-or-linux). The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
+A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and on macOS and on Linux with glibc 2.34 or later, `fledge build` [compiles a gem's extension for a Windows app](../how-to/native-gems.md#compile-for-windows-on-macos-or-linux). The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
 
 - `--from` and `--notarize`;
 - `--sign`, unless a Windows computer builds a Windows app;

@@ -56,11 +56,27 @@ fledge keeps the download and what it unpacks in its cache, in `~/.cache/fledge/
 
 A gem compiles whether an `extconf.rb`, a Rakefile, CMake, or a `configure` script builds it, and so does a C library that the gem builds with `mini_portile2`, as `nokogiri` and `sqlite3` do. The build stops before it compiles anything, naming each such gem, when a gem:
 
-- is written in Rust;
+- is written in Rust, and your Rust lacks the platform's standard library ([Gems written in Rust](#gems-written-in-rust));
 - has a library that the `ffi-compiler` gem builds;
 - has a build option in Bundler's settings that leads to a folder of your computer, such as `--with-xml2-dir=/opt/homebrew/opt/libxml2`. The libraries there are for your computer. Other build options hold as they do on Windows.
 
 For such a gem, lock a build for the platform when the gem publishes one, or build the app on Windows.
+
+### Gems written in Rust
+
+A gem written in Rust compiles with your Rust, given Rust's standard library for the platform:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ rustup target add x86_64-pc-windows-gnullvm
+```
+<!-- SPDX-SnippetEnd -->
+
+For Windows on ARM64, add `aarch64-pc-windows-gnullvm`. A gem that uses `rb_sys` also needs `libclang`, as it does when it compiles for your computer.
 
 ### Libraries
 

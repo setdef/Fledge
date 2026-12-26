@@ -204,8 +204,8 @@ class StepInputs
     "tasks/cross_gems.rb",
     "test/fixtures/cross_gems/**/*",
     "test/fixtures/cpp_extension/gems/census/**/*",
-    "lib/fledge/{llvm_mingw.rb,llvm_mingw.yml,kept_folder.rb,native_build.rb,cross_build.rb,app_gems.rb,hidden_folders.rb}",
-    "lib/fledge/{native_build,cross_build}/**/*",
+    "lib/fledge/{llvm_mingw.rb,llvm_mingw.yml,linux_system_files.rb,linux_system_files.yml,kept_folder.rb,archive.rb,native_build.rb,cross_build.rb,app_gems.rb,hidden_folders.rb}",
+    "lib/fledge/{archive,cross_build,linux_system_files,native_build}/**/*",
     "lib/fledge/cli/workshop.rb",
     *RUNTIME,
   ].freeze

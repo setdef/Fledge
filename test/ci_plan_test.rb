@@ -316,7 +316,7 @@ class CIPlanTest < Minitest::Test
 
     CIPlan::CROSS_COMPILERS.each do |compiler, platforms|
       platforms.each do |platform|
-        loader = legs.find { |leg| leg.fetch("platform") == platform }
+        loader = legs.find { |leg| leg.values_at("platform", "musl").include?(platform) }
 
         assert_includes CIPlan::LEGS.fetch(loader.fetch("leg")), "cross-gems-#{platform}"
         refute_equal legs.find { |leg| leg.fetch("leg") == compiler }.fetch("system"), loader.fetch("system"), platform

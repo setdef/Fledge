@@ -9,9 +9,13 @@ GEM
     tally (1.0.0)
 
 PLATFORMS
+  aarch64-linux
+  aarch64-linux-musl
   aarch64-mingw-ucrt
   ruby
   x64-mingw-ucrt
+  x86_64-linux
+  x86_64-linux-musl
 
 DEPENDENCIES
   census!

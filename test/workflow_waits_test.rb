@@ -66,7 +66,7 @@ class WorkflowWaitsTest < Minitest::Test
       compiled = LEGS.find { |leg| leg.fetch("leg") == compiler }.fetch("platform")
       platforms.each do |platform|
         runtime = taken.find { |each| each.fetch("name") == "runtime-#{platform}" }
-        assert_equal leg_job(platform), runtime&.fetch("job"), platform
+        assert_equal leg_job(platform.delete_suffix("-musl")), runtime&.fetch("job"), platform
       end
       apps = taken.find { |each| each.fetch("name") == "cross-gems-#{compiled}" }
       assert_equal leg_job(compiled), apps&.fetch("job"), compiled

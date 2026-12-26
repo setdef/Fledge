@@ -249,9 +249,9 @@ Options that lost:
 
 ### Gems compiled for another system
 
-`fledge build --target` compiles gems with a toolchain that a pin moves, and only the target's system can say whether what it wrote loads. So the leg of one system builds `test/fixtures/cross_gems`, an app with a C gem and a C++ gem, for each platform of `CIPlan::CROSS_COMPILERS` (`tasks/cross_gems.rb`), and the platform's own leg runs the app with no compiler or DLL of the runner's on `PATH`. x86_64 Linux compiles for both Windows platforms. Its build takes the runtimes, Outfit's rubies, and llvm-mingw from a folder, as a build takes them from `FLEDGE_RUNTIME_DIR`, and steps before it fill the folder.
+`fledge build --target` compiles gems with a toolchain that a pin moves, and only the target's system can say whether what it wrote loads. So the leg of one system builds `test/fixtures/cross_gems`, an app with a C gem and a C++ gem, for each platform of `CIPlan::CROSS_COMPILERS` (`tasks/cross_gems.rb`), and the platform's own leg runs the app with no compiler or DLL of the runner's on `PATH`. x86_64 Linux compiles for both Windows platforms, and arm64 macOS for the four Linux ones, of which the musl ones run in the pinned Alpine image. A build takes the runtimes, Outfit's rubies, llvm-mingw, and a Linux's system files from a folder, as a build takes them from `FLEDGE_RUNTIME_DIR`, and steps before it fill the folder.
 
-A platform's leg records that its apps loaded, so each platform is compiled for and loaded again only when the files of its check (`StepInputs::CROSS_GEMS`) change, on every push that changes them, releasing or not. The files are the ones that decide what gets compiled and how, the pins of llvm-mingw and of the Ruby among them, and not all of `lib/`: a change elsewhere there would start an ARM64 Windows runner on almost every push. The compiling leg waits for each platform's runtime, and the platform's leg waits for the apps.
+A platform's leg records that its apps loaded, so each platform is compiled for and loaded again only when the files of its check (`StepInputs::CROSS_GEMS`) change, on every push that changes them, releasing or not. The files are the ones that decide what gets compiled and how, the pins of llvm-mingw, of the system files, and of the Ruby among them, and not all of `lib/`: a change elsewhere there would start an ARM64 Windows runner on almost every push. The compiling leg waits for each platform's runtime, and the platform's leg waits for the apps.
 
 The test tier compiles a C++ gem with the real llvm-mingw too (`test/integration/cross_compile_test.rb`), which reads the compiled file and loads nothing.
 
@@ -259,6 +259,7 @@ Options that lost:
 
 - **Compiling on a Windows leg for the other processor,** so that one system does it all. It shows nothing of a build on another system than the target's.
 - **Loading the compiled files alone in the target runtime's Ruby.** The app is what a developer ships, and it needs no runtime, bundle, or gem on the loading leg.
+- **Compiling for Linux on x86_64 Linux too.** It would be a build on the target's system, of another processor or C library, and the Mac's leg runs on every push as well.
 - **A job of its own to load on Windows.** A run gives each kind of runner one job.
 - **A C gem and a C++ gem from RubyGems.org,** such as sqlite3. A third party's release or server could turn the run red.
 

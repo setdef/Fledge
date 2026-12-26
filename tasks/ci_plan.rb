@@ -109,8 +109,10 @@ class CIPlan
       audit-linux-x64
       deb-install-x86_64-linux
       system-library-install-x86_64-linux
+      cross-gems-x86_64-linux
+      cross-gems-x86_64-linux-musl
     ],
-    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux tests-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux],
+    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux tests-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux cross-gems-aarch64-linux cross-gems-aarch64-linux-musl],
     "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin seal],
     "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt setup-program cross-gems-x64-mingw-ucrt],
     "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt cross-gems-aarch64-mingw-ucrt],
@@ -143,7 +145,10 @@ class CIPlan
   # The platforms whose gems each leg compiles, on another system than
   # theirs (tasks/cross_gems.rb). Each platform's check is in its own
   # leg's list, which loads the gems and records the pass.
-  CROSS_COMPILERS = { "linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt] }.freeze
+  CROSS_COMPILERS = {
+    "linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt],
+    "macos" => %w[x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl],
+  }.freeze
 
   # The leg that runs the lint gate on every push, whatever its checks.
   GATE = "linux-x64"

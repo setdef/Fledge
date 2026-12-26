@@ -640,9 +640,9 @@ jobs:
       # test/fixtures/cross_gems, an app with a C gem and a C++ gem, which
       # fledge build --target compiles here for each platform whose own leg
       # is to load them (tasks/cross_gems.rb, issue 600). It takes the
-      # platform's runtime from that leg, and Outfit's archive and
-      # llvm-mingw in steps of their own, so that the compiling reaches no
-      # server.
+      # platform's runtime from that leg, and Outfit's archive, llvm-mingw,
+      # and a Linux's system files in steps of their own, so that the
+      # compiling reaches no server.
       - name: Take the runtime to compile x64-mingw-ucrt's gems with (x64-mingw-ucrt)
         if: contains(format(' {0} ', steps.plan.outputs.cross-gems), ' x64-mingw-ucrt ')
         uses: ./.github/actions/from-leg
@@ -659,13 +659,48 @@ jobs:
           job: Check (ARM64 Windows)
           path: ${{ runner.temp }}/cross-gems-parts
 
+      - name: Take the runtime to compile x86_64-linux's gems with (x86_64-linux)
+        if: contains(format(' {0} ', steps.plan.outputs.cross-gems), ' x86_64-linux ')
+        uses: ./.github/actions/from-leg
+        with:
+          name: runtime-x86_64-linux
+          job: Check (x86_64 Linux)
+          path: ${{ runner.temp }}/cross-gems-parts
+
+      - name: Take the runtime to compile aarch64-linux's gems with (aarch64-linux)
+        if: contains(format(' {0} ', steps.plan.outputs.cross-gems), ' aarch64-linux ')
+        uses: ./.github/actions/from-leg
+        with:
+          name: runtime-aarch64-linux
+          job: Check (aarch64 Linux)
+          path: ${{ runner.temp }}/cross-gems-parts
+
+      - name: Take the runtime to compile x86_64-linux-musl's gems with (x86_64-linux-musl)
+        if: contains(format(' {0} ', steps.plan.outputs.cross-gems), ' x86_64-linux-musl ')
+        uses: ./.github/actions/from-leg
+        with:
+          name: runtime-x86_64-linux-musl
+          job: Check (x86_64 Linux)
+          path: ${{ runner.temp }}/cross-gems-parts
+
+      - name: Take the runtime to compile aarch64-linux-musl's gems with (aarch64-linux-musl)
+        if: contains(format(' {0} ', steps.plan.outputs.cross-gems), ' aarch64-linux-musl ')
+        uses: ./.github/actions/from-leg
+        with:
+          name: runtime-aarch64-linux-musl
+          job: Check (aarch64 Linux)
+          path: ${{ runner.temp }}/cross-gems-parts
+
       - name: Gather what compiles gems for other platforms (${{ matrix.platform }})
         if: steps.plan.outputs.cross-gems != ''
         timeout-minutes: 10
+        env:
+          TARGETS: ${{ steps.plan.outputs.cross-gems }}
         run: |
+          read -ra targets <<< "$TARGETS"
           cp "$RUNNER_TEMP/runtimes/$PLATFORM"/* "$RUNNER_TEMP/cross-gems-parts/"
           ruby tasks/runtime_builder.rb outfit "$RUNNER_TEMP/cross-gems-parts"
-          bundle exec ruby tasks/cross_gems.rb fetch "$RUNNER_TEMP/cross-gems-parts"
+          bundle exec ruby tasks/cross_gems.rb fetch "$RUNNER_TEMP/cross-gems-parts" "${targets[@]}"
 
       - name: Compile a C gem and a C++ gem for other platforms (${{ matrix.platform }})
         if: steps.plan.outputs.cross-gems != ''
@@ -1039,6 +1074,43 @@ jobs:
         uses: ./.github/actions/passed
         with:
           marker: ${{ steps.plan.outputs[format('cross-gems-{0}-marker', matrix.platform)] }}
+
+      # The same of the apps that arm64 macOS compiled gems for: the one for
+      # this leg's platform, and the one for its musl Linux platform in the
+      # pinned Alpine image.
+      - name: Take the apps arm64 macOS compiled gems for (${{ matrix.platform }})
+        if: matrix.system == 'Linux' && (steps.plan.outputs[format('cross-gems-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('cross-gems-{0}', matrix.musl)] == 'true')
+        uses: ./.github/actions/from-leg
+        with:
+          name: cross-gems-arm64-darwin
+          job: Check (arm64 macOS)
+          path: ${{ runner.temp }}/loaded-cross-gems
+
+      - name: Load the C gem and the C++ gem compiled on arm64 macOS (${{ matrix.platform }})
+        if: matrix.system == 'Linux' && steps.plan.outputs[format('cross-gems-{0}', matrix.platform)] == 'true'
+        timeout-minutes: 5
+        run: bundle exec ruby tasks/cross_gems.rb load "$RUNNER_TEMP/loaded-cross-gems/CrossGems-$PLATFORM.tar.gz"
+
+      - if: matrix.system == 'Linux' && steps.plan.outputs[format('cross-gems-{0}', matrix.platform)] == 'true'
+        name: Record that the gems compiled on arm64 macOS loaded (${{ matrix.platform }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('cross-gems-{0}-marker', matrix.platform)] }}
+
+      - name: Load the C gem and the C++ gem compiled on arm64 macOS in Alpine (${{ matrix.musl }})
+        if: matrix.musl && steps.plan.outputs[format('cross-gems-{0}', matrix.musl)] == 'true'
+        timeout-minutes: 5
+        env:
+          MUSL: ${{ matrix.musl }}
+        run: |
+          docker pull --quiet "$ALPINE_RUBY"
+          bundle exec ruby tasks/cross_gems.rb load "$RUNNER_TEMP/loaded-cross-gems/CrossGems-$MUSL.tar.gz" "$ALPINE_RUBY"
+
+      - if: matrix.musl && steps.plan.outputs[format('cross-gems-{0}', matrix.musl)] == 'true'
+        name: Record that the gems compiled on arm64 macOS loaded in Alpine (${{ matrix.musl }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('cross-gems-{0}-marker', matrix.musl)] }}
 
       # The iOS runtime (ADR 110): Outfit's ruby for iOS and iPadOS, with
       # Fledge's library built beside it with the pinned Xcode, audited

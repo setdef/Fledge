@@ -44,20 +44,26 @@ class CrossGemsTest < Minitest::Test
     archive
   end
 
-  def test_fetching_puts_llvm_mingws_pinned_archive_for_this_computer_in_the_folder
-    bytes = "llvm-mingw"
-    sha256 = Digest::SHA256.hexdigest(bytes)
-    cache = File.join(@dir, "cache")
-    FileUtils.mkdir_p(File.join(cache, sha256))
-    File.write(File.join(cache, sha256, "llvm-mingw-1.tar.xz"), bytes)
+  # Puts the file +name+ into the cache of downloads, and returns its pin.
+  def cached(name)
+    sha256 = Digest::SHA256.hexdigest(name)
+    FileUtils.mkdir_p(File.join(@dir, "cache", sha256))
+    File.write(File.join(@dir, "cache", sha256, name), name)
+    { "url" => "https://example.invalid/#{name}", "sha256" => sha256, "size" => 1 }
+  end
+
+  def test_fetching_puts_llvm_mingw_and_the_system_files_of_each_linux_in_the_folder
     pins = File.join(@dir, "pins.yml")
-    build = { "url" => "https://example.invalid/llvm-mingw-1.tar.xz", "sha256" => sha256, "size" => 1 }
-    File.write(pins, { "llvm-mingw-for-gems" => { "version" => "1", "hosts" => { @computer.name => build } } }.to_yaml)
+    system_files = File.join(@dir, "system_files.yml")
+    File.write(pins, { "llvm-mingw-for-gems" => { "version" => "1", "hosts" => { @computer.name => cached("llvm-mingw-1.tar.xz") } } }.to_yaml)
+    musl = { "version" => "1", "targets" => { "aarch64-linux-musl" => cached("musl.tar.gz"), "x86_64-linux-musl" => cached("other.tar.gz") } }
+    File.write(system_files, { "debian-for-gems" => { "x86_64-linux" => [cached("libc6.deb"), cached("libgcc1.deb")] }, "musl-for-gems" => musl }.to_yaml)
     folder = File.join(@dir, "folder")
 
-    cross_gems.fetch(folder, pins:, cache: DownloadCache.new(cache))
+    cross_gems.fetch(folder, "x64-mingw-ucrt", "x86_64-linux", "aarch64-linux-musl", pins:, system_files:, cache: DownloadCache.new(File.join(@dir, "cache")))
 
-    assert_equal bytes, File.read(File.join(folder, "llvm-mingw-1.tar.xz"))
+    assert_equal %w[libc6.deb libgcc1.deb llvm-mingw-1.tar.xz musl.tar.gz], Dir.children(folder).sort
+    Dir.children(folder).each { |name| assert_equal name, File.read(File.join(folder, name)) }
   end
 
   # FLEDGE_RUNTIME_DIR keeps the build from every server Fledge itself
@@ -92,6 +98,21 @@ class CrossGemsTest < Minitest::Test
     refute_includes File.read(seen).tr("\\", "/"), File.dirname(RbConfig.ruby)
   end
 
+  # An app for musl runs on a Linux with glibc in a container.
+  def test_an_app_loads_in_a_container_of_the_image_it_is_given
+    archive = app("raise 'on this computer'")
+    bin = File.join(@dir, "bin")
+    asked = File.join(@dir, "asked")
+    StandInProgram.write(File.join(bin, @computer.executable("docker")), "File.write(#{asked.dump}, ARGV.join(\"\\n\"))\nputs #{CrossGems::SAYS.dump}\n")
+
+    CrossGems.new(computer: @computer, log: @log, docker: File.join(bin, @computer.executable("docker"))).load(archive, "alpine@sha256:1")
+
+    options = File.readlines(asked, chomp: true)
+    assert_equal ["run", "--rm", "-v"], options.first(3)
+    assert_match(%r{:/app:ro\z}, options[3])
+    assert_equal ["alpine@sha256:1", "/app/CrossGems-#{@computer}/#{@computer.executable('CrossGems')}"], options.last(2)
+  end
+
   def test_an_app_that_fails_to_load_a_gem_is_refused_with_what_it_said
     archive = app("warn 'cannot load such file -- census/census'\nexit 1\n")
 
@@ -123,6 +144,9 @@ class CrossGemsTest < Minitest::Test
     assert_empty %w[
       tasks/cross_gems.rb
       lib/fledge/llvm_mingw.yml
+      lib/fledge/linux_system_files.yml
+      lib/fledge/linux_system_files/unpacking.rb
+      lib/fledge/native_build/linux_tools.rb
       lib/fledge/native_build/windows_tools.rb
       lib/fledge/cross_build/windows.rb
       runtime/sources.yml

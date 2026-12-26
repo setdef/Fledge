@@ -32,6 +32,12 @@ module Fledge
         "an #{platform} computer"
       end
 
+      # What the developer is told of the signature a build here gives
+      # +app+, or +nil+ for an app that needs none to open.
+      def signature(app)
+        nil
+      end
+
       # The disk the build reads the app's files from: a Windows computer's
       # keeps neither an executable bit nor a link, which the app has.
       def disk

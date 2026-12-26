@@ -333,7 +333,7 @@ class RuntimesTest < Minitest::Test
     error = assert_raises(Fledge::Error) { finder.tool(url, sha256: TOOL_SHA256, note: "tool 1.0") }
 
     assert_equal "could not download #{url}: 404 X. It is tool 1.0, which Fledge #{Fledge::VERSION} downloads from there. " \
-      "Upgrade Fledge: its releases are listed at #{Fledge::Runtimes::RELEASES_PAGE}. A Mac builds a Mac app without it.", error.message
+      "Upgrade Fledge: its releases are listed at #{Fledge::Runtimes::RELEASES_PAGE}.", error.message
   end
 
   # FLEDGE_RUNTIME_DIR is the only place looked, and what it holds must

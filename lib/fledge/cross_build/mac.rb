@@ -20,6 +20,22 @@ module Fledge
 
       WITHOUT = "Build without it, or build on a Mac."
 
+      AD_HOC = "Signed the app ad hoc: only a Mac signs it with your identity and has Apple notarize it."
+
+      # What the person who downloads the app sees: macOS asks of a
+      # windowed app what it does of any it can't check, and ends a program
+      # started from a terminal.
+      def signature(app)
+        seen = if app.main.identity.windowed?
+          "A Mac that downloads it says that Apple could not verify it is free of malware, and opens it only after its " \
+            "person chooses Open Anyway in System Settings, under Privacy & Security."
+        else
+          "A Mac that downloads it in a web browser ends the program before it prints anything, until its person runs " \
+            "xattr -dr com.apple.quarantine on the app's folder."
+        end
+        "#{AD_HOC} #{seen}"
+      end
+
       # Why FLEDGE_SIGN_COMMAND, when it is set, can't be left unused.
       def environment_problem
         "FLEDGE_SIGN_COMMAND is set, and it signs only Windows apps, so the Mac app would go unsigned. " \

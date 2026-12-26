@@ -175,6 +175,32 @@ class CrossBuildTest < Minitest::Test
     refute_includes err, "installer"
   end
 
+  # A build that can't sign as a Mac would says what it did, and what that
+  # means for the person who gets the app.
+  def test_a_mac_app_built_elsewhere_says_how_it_is_signed_and_what_its_person_sees
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"console\"\n")
+
+    _, err, status = cross(root, "arm64-darwin")
+
+    assert_equal 0, status, err
+    assert_equal "fledge build: Signed the app ad hoc: only a Mac signs it with your identity and has Apple notarize it. " \
+      "A Mac that downloads it in a web browser ends the program before it prints anything, until its person runs " \
+      "xattr -dr com.apple.quarantine on the app's folder.\n", err.lines.grep(/ad hoc/).join
+    _, err, = cross(root, "x86_64-linux", host: WINDOWS)
+    refute_includes err, "ad hoc"
+  end
+
+  def test_a_windowed_mac_app_says_what_macos_says_of_it
+    target = Fledge::CrossBuild.new(computer: Fledge::Platform.find("x86_64-linux"), target: Fledge::Platform.find("arm64-darwin"))
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n")
+
+    said = target.signature(Fledge::App.at(File.join(root, "exe/my_app")))
+
+    assert_includes said, "Open Anyway in System Settings, under Privacy & Security"
+  end
+
   # A stand-in for the pinned rcodesign in the folder of runtimes, which
   # the build takes as it takes a runtime: what it is asked to do is
   # RcodesignTest's.

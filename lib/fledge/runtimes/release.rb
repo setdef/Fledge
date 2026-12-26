@@ -92,7 +92,7 @@ module Fledge
 
         fetch(name, cached, sha256, File.dirname(url), "Fledge #{VERSION} pins", as: "#{name}, #{note},") do |error|
           "#{error.message}. It is #{note}, which Fledge #{VERSION} downloads from there. Upgrade Fledge: " \
-            "its releases are listed at #{RELEASES_PAGE}. A Mac builds a Mac app without it."
+            "its releases are listed at #{RELEASES_PAGE}."
         end
       end
 

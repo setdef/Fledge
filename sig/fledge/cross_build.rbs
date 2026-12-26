@@ -40,6 +40,9 @@ module Fledge
     # leaves out, or +nil+ when it leaves out none.
     def left_out: (App app) -> String?
 
+    # What the developer is told of +app+'s signature, or +nil+.
+    def signature: (App app) -> String?
+
     private def system: () -> system_target
 
     private def option_problems: (CLI::Build::Options options, String? sign_command) -> Array[String?]

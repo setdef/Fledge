@@ -5,12 +5,14 @@ module Fledge
     PINS: String
     VARIABLES: Regexp
     INSTALL: String
+    GUIDE: String
 
     interface _Env
       def keys: () -> Array[String]
     end
 
     @program: String
+    @computer: Platform
     @work: String
     @env: _Env
 
@@ -18,14 +20,24 @@ module Fledge
     # into +work+.
     def self.fetch: (Platform computer, runtimes: Runtimes, work: String, ?env: _Env, ?pins: String) -> Rcodesign
 
+    private def self.unpack: (Platform computer, runtimes: Runtimes, work: String, pins: String) -> String
+
+    # What the block returns, or its Fledge::Error with what is left to do.
+    def self.advising: [T] (Platform computer) { () -> T } -> T
+
     # The key in PINS of the build that runs on +computer+.
     def self.build_for: (Platform computer) -> String
 
-    def initialize: (String program, work: String, ?env: _Env) -> void
+    def initialize: (String program, computer: Platform, work: String, ?env: _Env) -> void
+
+    # Runs rcodesign, to see that it runs.
+    def check: () -> void
 
     # Signs +bundle+ ad hoc, and lists +unwritten+, the links it holds that
     # the disk lacks.
     def call: (MacBundle bundle, ?unwritten: Hash[String, String]) -> void
+
+    private def seal: (MacBundle bundle, Hash[String, String] unwritten) -> void
 
     private def sign: (*String arguments, ?from: String) -> String
   end

@@ -271,8 +271,7 @@ module Fledge
       # absolute, since the person may use it from another folder than the build ran in.
       private def written(assembly, out_dir, app)
         paths = [assembly.call, *assembly.beside_archive]
-        left_out = @cross.left_out(app)
-        @err.puts "#{@name}: #{left_out}" if left_out
+        [@cross.signature(app), @cross.left_out(app)].compact.each { |line| @err.puts "#{@name}: #{line}" }
         paths.each do |path|
           Checksum.write(path)
           @out.puts File.join(out_dir, File.basename(path))

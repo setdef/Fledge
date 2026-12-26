@@ -5,6 +5,7 @@ require_relative "archive"
 require_relative "code_resources"
 require_relative "command"
 require_relative "error"
+require_relative "nsis"
 
 module Fledge
   # Seals a Mac app's bundle ad hoc on a computer that isn't a Mac, with
@@ -26,12 +27,28 @@ module Fledge
     # begin with.
     VARIABLES = /\ARCODESIGN_/i
 
-    INSTALL = "fledge build downloads it to seal a Mac app. Build on a Mac, where fledge seals with codesign."
+    INSTALL = "Its releases are listed at https://github.com/indygreg/apple-platform-rs/releases."
+
+    # How to have rcodesign where its download or its folder doesn't give
+    # it.
+    GUIDE = "https://github.com/setdef/Fledge/blob/trunk/docs/how-to/runtimes.md#rcodesign-for-a-mac-app"
 
     # The rcodesign for +computer+, a Fledge::Platform, fetched through
-    # +runtimes+ (Fledge::Runtimes) and unpacked into +work+. Raises
-    # Fledge::Error when it cannot be had.
+    # +runtimes+ (Fledge::Runtimes), unpacked into +work+, and run once, so
+    # that a build stops before it writes the app when it can't seal it.
+    # Raises Fledge::Error, which says what failed and what is left to do,
+    # when rcodesign can't be had or can't run.
     def self.fetch(computer, runtimes:, work:, env: ENV, pins: PINS)
+      advising(computer) do
+        rcodesign = new(unpack(computer, runtimes:, work:, pins:), computer:, work:, env:)
+        rcodesign.check
+        rcodesign
+      end
+    end
+
+    # The path of the program of the build for +computer+, unpacked into
+    # +work+.
+    private_class_method def self.unpack(computer, runtimes:, work:, pins:)
       pin = YAML.safe_load_file(pins).fetch("rcodesign")
       build = pin.fetch("hosts").fetch(build_for(computer))
       note = "rcodesign #{pin.fetch('version')} (#{format('%.1f MB', build.fetch('size') / 1_000_000.0)}), which seals a Mac app built without a Mac"
@@ -39,7 +56,20 @@ module Fledge
       folder = Archive.unpack(archive, into: File.join(work, "rcodesign"))
       name = Dir.glob("*/#{computer.executable('rcodesign')}", base: folder).first or
         raise Error, "#{archive} holds no #{computer.executable('rcodesign')}"
-      new(File.join(folder, name), work:, env:)
+      File.join(folder, name)
+    end
+
+    # What the block returns. A Fledge::Error it raises gains what is left
+    # to do on +computer+, where no app is written without rcodesign.
+    def self.advising(computer)
+      yield
+    rescue Error => e
+      redistributable = "rcodesign needs Microsoft's Visual C++ Redistributable for x64, which not every Windows computer has: " \
+        "install it from #{Nsis::REDISTRIBUTABLES.fetch('x64-mingw-ucrt')}."
+      left = "fledge build wrote no app, since it seals a Mac app's bundle with rcodesign. Build again once this computer can " \
+        "get and run it (#{GUIDE}), or build on a Mac."
+      lines = [e.message, (redistributable if computer.windows?), left] # : Array[String?]
+      raise Error, lines.compact.join("\n")
     end
 
     # The key in PINS of the build that runs on +computer+. The builds for
@@ -52,11 +82,19 @@ module Fledge
       "#{computer.cpu}-#{computer.os}"
     end
 
-    # The rcodesign at +program+, which runs in the folder +work+.
-    def initialize(program, work:, env: ENV)
+    # The rcodesign at +program+, which runs on +computer+, in the folder
+    # +work+.
+    def initialize(program, computer:, work:, env: ENV)
       @program = program
+      @computer = computer
       @work = work
       @env = env
+    end
+
+    # Runs rcodesign, to see that it runs. Raises Fledge::Error when it
+    # doesn't.
+    def check
+      Command.run(@program, "--version", install: INSTALL)
     end
 
     # Signs +bundle+, a Fledge::MacBundle, ad hoc, which seals its files.
@@ -66,6 +104,10 @@ module Fledge
     # are added to the list it wrote, and the bundle's program is signed
     # again, since its signature names that list by its hash.
     def call(bundle, unwritten: {})
+      Rcodesign.advising(@computer) { seal(bundle, unwritten) }
+    end
+
+    private def seal(bundle, unwritten)
       sign("--exclude=**", bundle.path)
       return if unwritten.empty?
 

@@ -19,6 +19,7 @@ class RcodesignTest < Minitest::Test
   STAND_IN = <<~'RUBY'
     require "fileutils"
     require "json"
+    exit(ENV["STAND_IN_FAILS"] ? 3 : 0) if ARGV == ["--version"]
     config = ARGV[ARGV.index("--config-file") + 1]
     log = File.join(File.dirname(config), "runs.json")
     runs = File.exist?(log) ? JSON.parse(File.read(log)) : []
@@ -112,7 +113,32 @@ class RcodesignTest < Minitest::Test
   def test_an_archive_without_the_program_is_refused
     error = assert_raises(Fledge::Error) { fetch(release("other")) }
 
-    assert_equal "#{File.join(@folder, 'rcodesign-9.9.9.tar.gz')} holds no #{@computer.executable('rcodesign')}", error.message
+    assert_includes error.message, "#{File.join(@folder, 'rcodesign-9.9.9.tar.gz')} holds no #{@computer.executable('rcodesign')}\n"
+    assert_includes error.message, "\nfledge build wrote no app, since it seals a Mac app's bundle with rcodesign."
+  end
+
+  # A build stops before it writes the app when the program can't run.
+  def test_a_program_that_cannot_run_is_refused_as_it_is_fetched
+    ENV["STAND_IN_FAILS"] = "1"
+
+    error = assert_raises(Fledge::Error) { fetch(release) }
+
+    assert_match(/\Arcodesign(\.exe)? failed/, error.message)
+    assert_includes error.message, "or build on a Mac."
+  ensure
+    ENV.delete("STAND_IN_FAILS")
+  end
+
+  # rcodesign's Windows build needs a DLL that not every computer has.
+  def test_windows_is_told_of_the_redistributable_and_no_other_computer_is
+    windows = Fledge::Platform.find("aarch64-mingw-ucrt")
+
+    there, here = [windows, LINUX].map do |computer|
+      assert_raises(Fledge::Error) { Fledge::Rcodesign.advising(computer) { raise Fledge::Error, "failed" } }.message
+    end
+
+    assert_includes there, "https://aka.ms/vc14/vc_redist.x64.exe"
+    refute_includes here, "Redistributable"
   end
 
   def test_the_folder_that_lacks_it_says_what_to_copy_there
@@ -122,7 +148,8 @@ class RcodesignTest < Minitest::Test
     error = assert_raises(Fledge::Error) { fetch(pins) }
 
     assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, which has no rcodesign-9.9.9.tar.gz: copy it there from " \
-      "https://example.com/rcodesign-9.9.9.tar.gz. It is rcodesign 9.9.9 (10.7 MB), which seals a Mac app built without a Mac.", error.message
+      "https://example.com/rcodesign-9.9.9.tar.gz. It is rcodesign 9.9.9 (10.7 MB), which seals a Mac app built without a Mac.",
+      error.message.lines.first.chomp
   end
 
   # Every computer Fledge builds on but a Mac has a pinned build.

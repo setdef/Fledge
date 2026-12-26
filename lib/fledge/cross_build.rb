@@ -100,6 +100,12 @@ module Fledge
       "Left out the #{formats.join(' and ')} #{noun}, which fledge build writes for #{target} only on #{system.computer}."
     end
 
+    # What the developer is told of the signature of +app+ when this build
+    # gave it another than its own system would, or +nil+.
+    def signature(app)
+      system.signature(app) if cross?
+    end
+
     private def system
       Target.for(target, host: computer)
     end

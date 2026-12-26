@@ -47,12 +47,14 @@ module Fledge
         @environment = environment
         @run = run
         @foreign = {} # : Hash[[String, String], ForeignLibrary]
+        @linked = {} # : Hash[[String, String], Array[ForeignLibrary]]
       end
 
-      # The ForeignLibrary of each static library the extensions built
-      # for +target+ link from outside their gems, made once each.
-      def foreign_libraries(target)
-        @foreign.filter_map { |(name, _), library| library if name == target.name }
+      # The ForeignLibrary of each static library that the extensions of
+      # +gem+ built for +target+ link from outside the gem. Each is made
+      # once, for every gem that links it.
+      def foreign_libraries(target, gem)
+        @linked.fetch([target.name, gem.name], []).uniq
       end
 
       # Compiles the extension the +extconf+ in +folder+ builds for
@@ -109,6 +111,7 @@ module Fledge
         libraries = Linking.foreign_archives(flags, within:).to_h do |archive|
           made = @foreign[[target.name, archive]] ||= ForeignLibrary.build(target, archive, flags, gem: gem.name, run: @run, env: @environment,
             into: File.join(@work, "foreign"), cxx: Linking.cxx_runtime?(libs))
+          (@linked[[target.name, gem.name]] ||= []) << made
           [archive, made.path]
         end
         return [] if libraries.empty?

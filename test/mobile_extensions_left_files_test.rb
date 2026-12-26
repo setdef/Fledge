@@ -95,4 +95,29 @@ class MobileExtensionsLeftFilesTest < Minitest::Test
   def test_the_files_fledges_build_writes_are_not_carried
     assert_empty carried("ext/tabled/fledge-report.json" => -> (_) { "[]" })
   end
+
+  # An app's gems together: a library that two gems link is one library of
+  # the app's, and what each gem's targets left alike ships once.
+  def test_the_builds_of_several_gems_come_together_by_target
+    shared = Fledge::MobileExtensions::ForeignLibrary.new(gem: "one", file: "libSDL3.a", path: "/work/sdl", links: [])
+    gems = %w[one two].map do |name|
+      library = Fledge::MobileExtensions::Library.new(gem: name, feature: name, path: "/work/#{name}.bundle", flags: [], links: [])
+      TARGETS.to_h do |target|
+        left = [Fledge::Entry.file("#{name}/table", "same"), Fledge::Entry.file("#{name}/target", target)]
+        [target, Fledge::MobileExtensions::GemBuild.new(libraries: [library], ffi_libraries: [], foreign_libraries: [shared], left:)]
+      end
+    end
+    targets = TARGETS.map { |name| Fledge::MobileExtensions::Target.new(name:, root: "", arch_dir: "", libdir: "", environment: {}, abi: nil) }
+
+    built = Fledge::MobileExtensions::Built.of(gems, targets:)
+
+    assert_equal TARGETS, built.targets.keys
+    built.targets.each_value do |build|
+      assert_equal %w[one two], build.libraries.map(&:feature)
+      assert_equal [shared], build.foreign_libraries
+    end
+    assert_equal %w[one/table two/table], built.left.map(&:path)
+    assert_equal TARGETS.to_h { |target| [target, [["one/target", target], ["two/target", target]]] },
+      built.apart.transform_values { |entries| entries.map { |entry| [entry.path, entry.content] } }
+  end
 end

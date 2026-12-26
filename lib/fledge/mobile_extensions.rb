@@ -274,6 +274,28 @@ module Fledge
       end
     end
 
+    # What one gem's extensions came to for one target.
+    class GemBuild < Data.define(:libraries, :ffi_libraries, :foreign_libraries, :left)
+      ##
+      # :attr_reader: libraries
+      # The Library of each extension.
+
+      ##
+      # :attr_reader: ffi_libraries
+      # The FfiLibrary of each shared library that is no extension of
+      # Ruby's.
+
+      ##
+      # :attr_reader: foreign_libraries
+      # The ForeignLibrary of each static library from outside the gem that
+      # an extension links.
+
+      ##
+      # :attr_reader: left
+      # The Entry of each file the build left in the gem's folder
+      # (LeftFiles.of), with paths relative to the app's Ruby root.
+    end
+
     # What #call returns: what each target compiled to, and the
     # files the gems' builds left alike for every target and those each
     # target's left for itself (LeftFiles).
@@ -298,6 +320,22 @@ module Fledge
       # gem's folder that not every target's left alike
       # (LeftFiles.apart), by the target's name, with paths relative to
       # the app's Ruby root.
+
+      # What +gems+ came to together: each gem's GemBuild by the name of its
+      # target. +targets+ are the Target of each name.
+      def self.of(gems, targets:, ndk: nil)
+        builds = targets.to_h { |target| [target.name, together(target, gems.map { |build| build.fetch(target.name) })] }
+        lefts = gems.map { |build| build.transform_values(&:left) }
+        apart = {} # : Hash[String, Array[Entry]]
+        lefts.each { |left| LeftFiles.apart(left).each { |name, entries| (apart[name] ||= []).concat(entries) } }
+        new(targets: builds, ndk:, left: lefts.flat_map { |left| LeftFiles.common(left.values) }, apart:)
+      end
+
+      # The TargetBuild of +builds+, each gem's GemBuild for +target+.
+      private_class_method def self.together(target, builds) # :nodoc:
+        TargetBuild.new(target:, libraries: builds.flat_map(&:libraries), ffi_libraries: builds.flat_map(&:ffi_libraries),
+          foreign_libraries: builds.flat_map(&:foreign_libraries).uniq)
+      end
     end
 
     # The folder a gem's build for +target+ puts first on the load path
@@ -429,7 +467,6 @@ module Fledge
       @rake_build = nil # : RakeBuild?
       @extconf_build = nil # : ExtconfBuild?
       @load_path = nil # : Array[String]?
-      @left = {} # : Hash[String, Hash[String, Array[Entry]]]
     end
 
     # Compiles each gem with an extension, for every target of the phone,
@@ -451,18 +488,9 @@ module Fledge
     #++
     def call(tree)
       ndk = @ndk = (@platform.name == "android") ? NDK.find(@ndk_places, host: @host) : nil
-      @left = {} # : Hash[String, Hash[String, Array[Entry]]]
-      builds = targets(tree, ndk).to_h do |target|
-        built = compile_target(target)
-        libraries = built.grep(Library) # : Array[Library]
-        ffi_libraries = built.grep(FfiLibrary) # : Array[FfiLibrary]
-        foreign_libraries = extconf_build.foreign_libraries(target)
-        [*built, *foreign_libraries].each { |library| @hidden&.hide_in_library(library.path) }
-        [target.name, TargetBuild.new(target:, libraries:, ffi_libraries:, foreign_libraries:)]
-      end
-      same_files(builds.values)
-      left = @left.values.flat_map { |each| LeftFiles.common(each.values) }
-      Built.new(targets: builds, ndk:, left:, apart:)
+      targets = targets(tree, ndk)
+      gems = @packages.select { |_, package| package.extensions? }.map { |gem, package| gem_builds(targets, gem, package) }
+      Built.of(gems, targets:, ndk:).tap { |built| same_files(built.targets.values) }
     end
 
     # The compilers' targets of the runtime at +tree+ with +ndk+, after
@@ -476,21 +504,10 @@ module Fledge
       Targets.new(work: @work).call(@names.link(tree), aimed)
     end
 
-    # What each target's build of every gem left for itself
-    # (LeftFiles.apart), by the target's name.
-    private def apart
-      apart = {} # : Hash[String, Array[Entry]]
-      @left.each_value { |builds| LeftFiles.apart(builds).each { |name, entries| (apart[name] ||= []).concat(entries) } }
-      apart
-    end
-
-    # Compiles every gem's extensions for +target+, and returns a Library
-    # for each, and an FfiLibrary for each library for Ruby's ffi a
-    # Rakefile built.
-    private def compile_target(target)
-      @packages.flat_map do |gem, package|
-        package.extensions? ? naming(gem) { compile(target, gem, package, @build_args.fetch(gem.name, [])) } : []
-      end
+    # The GemBuild of +package+'s extensions for each of +targets+, by the
+    # target's name.
+    private def gem_builds(targets, gem, package)
+      naming(gem) { targets.to_h { |target| [target.name, compile(target, gem, package, @build_args.fetch(gem.name, []))] } }
     end
 
     # Yields, and raises each Fledge::Error of it as a GemError about +gem+,
@@ -513,21 +530,26 @@ module Fledge
     end
 
     # Compiles +package+'s extensions for +target+, in a folder of their
-    # own, and returns a Library for each, with the paths where a desktop
-    # has its file; and each library for Ruby's ffi a Rakefile built, with
-    # the paths where a desktop has it.
+    # own, and returns their GemBuild, each Library in it with the paths
+    # where a desktop has its file, and so each library for Ruby's ffi.
     private def compile(target, gem, package, args)
       root = Sources.unpack(package, File.join(@work, target.name, package.spec.full_name))
-      reports = [] # : Array[Library | FfiLibrary]
-      package.spec.extensions.each do |extension|
-        next reports.concat(rake(target, gem, package, root, extension, args)) if self.class.rake?(extension)
-
-        reports << extconf(target, gem, package, root, extension, args)
+      reports = package.spec.extensions.flat_map do |extension|
+        self.class.rake?(extension) ? rake(target, gem, package, root, extension, args) : [extconf(target, gem, package, root, extension, args)]
       end
+      libraries = reports.grep(Library) # : Array[Library]
+      ffi_libraries = reports.grep(FfiLibrary) # : Array[FfiLibrary]
+      foreign_libraries = extconf_build.foreign_libraries(target, gem)
+      [*reports, *foreign_libraries].each { |library| @hidden&.hide_in_library(library.path) }
+      GemBuild.new(libraries:, ffi_libraries:, foreign_libraries:, left: left_files(package, root))
+    end
+
+    # What the build of +package+ in +root+ left there for the app, by its
+    # paths in the app's Ruby root.
+    private def left_files(package, root)
       where = package.installed_path(@gem_dir)
       left = LeftFiles.of(package, root).map { |entry| entry.with(path: "#{where}/#{entry.path}") }
-      (@left[gem.name] ||= {})[target.name] = @hidden&.hide_in(left) || left
-      reports
+      @hidden&.hide_in(left) || left
     end
 
     # What the Rakefile at +extension+, a path in +package+'s gem

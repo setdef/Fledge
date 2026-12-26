@@ -16,6 +16,16 @@ module Fledge
       def initialize: (target: Target, libraries: Array[Library], ffi_libraries: Array[FfiLibrary], ?foreign_libraries: Array[ForeignLibrary]) -> void
     end
 
+    # What one gem's extensions came to for one target.
+    class GemBuild < Data
+      attr_reader libraries: Array[Library]
+      attr_reader ffi_libraries: Array[FfiLibrary]
+      attr_reader foreign_libraries: Array[ForeignLibrary]
+      attr_reader left: Array[Entry]
+
+      def self.new: (libraries: Array[Library], ffi_libraries: Array[FfiLibrary], foreign_libraries: Array[ForeignLibrary], left: Array[Entry]) -> instance
+    end
+
     class Built < Data
       attr_reader targets: Hash[String, TargetBuild]
       attr_reader ndk: NDK?
@@ -24,6 +34,11 @@ module Fledge
 
       def self.new: (targets: Hash[String, TargetBuild], ndk: NDK?, left: Array[Entry], apart: Hash[String, Array[Entry]]) -> instance
                   | (Hash[String, TargetBuild] targets, NDK? ndk, Array[Entry] left, Hash[String, Array[Entry]] apart) -> instance
+
+      # What +gems+ came to together, each its GemBuild by target name.
+      def self.of: (Array[Hash[String, GemBuild]] gems, targets: Array[Target], ?ndk: NDK?) -> Built
+
+      private def self.together: (Target target, Array[GemBuild] builds) -> TargetBuild
     end
 
     @platform: MobilePlatform
@@ -47,7 +62,6 @@ module Fledge
     @names: SpacelessNames
     @hidden: HiddenFolders?
     @temporary: Hash[String, String]
-    @left: Hash[String, Hash[String, Array[Entry]]]
 
     def self.rbconfig_folder: (Target target, String work) -> String
     def self.problems: (locked_gem gem, package package, MobilePlatform platform, Platform host) -> Array[String]
@@ -65,15 +79,15 @@ module Fledge
 
     private def environment: () -> Hash[String, String?]
 
-    private def compile_target: (Target target) -> Array[Library | FfiLibrary]
+    private def gem_builds: (Array[Target] targets, locked_gem gem, package package) -> Hash[String, GemBuild]
 
-    private def naming: (locked_gem gem) { () -> Array[Library | FfiLibrary] } -> Array[Library | FfiLibrary]
-
-    private def apart: () -> Hash[String, Array[Entry]]
+    private def naming: [T] (locked_gem gem) { () -> T } -> T
 
     private def same_files: (Array[TargetBuild] builds) -> void
 
-    private def compile: (Target target, locked_gem gem, package package, Array[String] args) -> Array[Library | FfiLibrary]
+    private def compile: (Target target, locked_gem gem, package package, Array[String] args) -> GemBuild
+
+    private def left_files: (package package, String root) -> Array[Entry]
 
     private def rake: (Target target, locked_gem gem, package package, String root, String extension, Array[String] args) -> Array[Library | FfiLibrary]
 

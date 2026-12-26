@@ -10,6 +10,9 @@ module Fledge
 
     def initialize: (String path) -> void
 
+    # What says which files the gem has, the same on every computer.
+    def origin: () -> String
+
     def problems: (ruby_version: String) -> Array[String]
 
     def extensions?: () -> bool

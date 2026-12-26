@@ -48,6 +48,13 @@ module Fledge
     # (NativeBuild::BuiltFiles), with paths relative to the gem's folder.
     attr_reader :built
 
+    # The Entry of each file in its extensions folder, with paths relative
+    # to that folder.
+    attr_reader :extensions
+
+    # Its extensions folder, relative to the gem folder.
+    attr_reader :extension_dir
+
     # What the compiled files ask of the systems the app runs on beyond
     # what the runtime asks, as sentences (NativeBuild::Floors.warnings).
     attr_reader :warnings
@@ -92,6 +99,11 @@ module Fledge
     #++
     def spec
       package.spec
+    end
+
+    # What says which files its package has (+origin+ of each package).
+    def origin
+      package.origin
     end
 
     # Whether its package holds the file or link at +path+ of +copy+ as it

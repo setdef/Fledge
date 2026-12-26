@@ -1,0 +1,37 @@
+module Fledge
+  class VendoredGems
+    # What holds compiled gems for a Mac app, or none.
+    interface _Desktop
+      def compiled: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, CompiledGem]
+
+      def reason: (locked_gem gem) -> String?
+    end
+
+    # The compiled gems a project keeps for its Mac app.
+    class Desktop
+      # For an app that no kept gem is for.
+      class None
+        def compiled: (Hash[locked_gem, package] _packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, CompiledGem]
+
+        def reason: (locked_gem _gem) -> nil
+      end
+
+      @store: VendoredGems
+      @platform: Platform
+
+      # Reads and writes +store+, the VendoredGems of +platform+.
+      def initialize: (VendoredGems store, Platform platform) -> void
+
+      # The CompiledGem of each of +packages+ whose extension is kept.
+      def compiled: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, CompiledGem]
+
+      private def shipping: (Record record, String kind) -> Array[Entry]
+
+      # Why +gem+ isn't among #compiled.
+      def reason: (locked_gem gem) -> String?
+
+      # Keeps +compiled+, the CompiledGem of +gem+.
+      def keep: (locked_gem gem, CompiledGem compiled, hidden: HiddenFolders) -> void
+    end
+  end
+end

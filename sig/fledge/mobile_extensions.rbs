@@ -73,6 +73,14 @@ module Fledge
 
     def call: (String tree) -> Built
 
+    # Compiles as #call does, and returns the GemBuild of each gem for each
+    # target, by the target's name, by gem.
+    def builds: (String tree) -> Hash[locked_gem, Hash[String, GemBuild]]
+
+    private def prepare: (String tree) -> Array[Target]
+
+    private def compile_for: (Array[Target] targets) -> Hash[locked_gem, Hash[String, GemBuild]]
+
     private def targets: (String tree, NDK? ndk) -> Array[Target]
 
     private def host_tree: () -> String
@@ -83,7 +91,7 @@ module Fledge
 
     private def naming: [T] (locked_gem gem) { () -> T } -> T
 
-    private def same_files: (Array[TargetBuild] builds) -> void
+    private def same_files: (locked_gem gem, Array[GemBuild] builds) -> void
 
     private def compile: (Target target, locked_gem gem, package package, Array[String] args) -> GemBuild
 

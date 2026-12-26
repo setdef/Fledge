@@ -39,6 +39,11 @@ module Fledge
 
     def copy_to: (String destination) -> String
 
+    # A digest of what #copy_to copies, the same on every system.
+    def digest: (^(String) -> boolish left_out) -> String
+
+    private def portable: (String path) -> String
+
     private def copy: (String source, String target, kind kind) -> void
 
     def loadable: () -> Hash[String, ^() -> String]

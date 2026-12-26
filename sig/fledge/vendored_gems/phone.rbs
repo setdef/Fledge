@@ -1,0 +1,58 @@
+module Fledge
+  class VendoredGems
+    # A gem's GemBuild by slice.
+    type builds = Hash[String, MobileExtensions::GemBuild]
+
+    # What holds compiled gems for a phone, or none.
+    interface _Phone
+      def records: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, Record]
+
+      def builds: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], into: String) -> Hash[locked_gem, builds]
+
+      def reason: (locked_gem gem) -> String?
+    end
+
+    # The compiled gems a project keeps for its iPhone and iPad app.
+    class Phone
+      # For a phone that no compiled gem is kept for.
+      class None
+        def records: (Hash[locked_gem, package] _packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, Record]
+
+        def builds: (Hash[locked_gem, package] _packages, build_args: Hash[String, Array[String]], into: String) -> Hash[locked_gem, builds]
+
+        def reason: (locked_gem _gem) -> nil
+      end
+
+      # The kinds of library a GemBuild has.
+      KINDS: Array[String]
+
+      @store: VendoredGems
+
+      # Reads and writes +store+.
+      def initialize: (VendoredGems store) -> void
+
+      # The Record of each of +packages+ whose extensions are kept.
+      def records: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, Record]
+
+      # Why +gem+ isn't among #records.
+      def reason: (locked_gem gem) -> String?
+
+      # The GemBuild of each gem of #records for each slice, written into
+      # +into+.
+      def builds: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], into: String) -> Hash[locked_gem, builds]
+
+      # Keeps +builds+, the GemBuild of +gem+ for each slice.
+      def keep: (locked_gem gem, builds builds, hidden: HiddenFolders) -> void
+
+      private def refuse_clashing: (Hash[locked_gem, Record] records) -> void
+
+      private def foreign: (Record record) -> Array[[String, String]]
+
+      private def build: (locked_gem gem, Record record, String slice, String folder) -> MobileExtensions::GemBuild
+
+      private def said: (MobileExtensions::Library | MobileExtensions::FfiLibrary | MobileExtensions::ForeignLibrary library) -> Record::library
+
+      private def entries: (String slice, MobileExtensions::GemBuild build) -> Array[[String, Array[Entry]]]
+    end
+  end
+end

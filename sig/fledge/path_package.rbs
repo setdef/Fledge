@@ -1,6 +1,7 @@
 module Fledge
   class PathPackage
     @gem: PathGem
+    @origin: String?
     @contents: Hash[String, String]?
     @files: GemFolder
     @left_out: ^(String) -> String?
@@ -16,6 +17,9 @@ module Fledge
     def initialize: (PathGem gem, ?left_out: ^(String) -> String?, ?files: GemFolder) -> void
 
     def scope: () -> String
+
+    # What says which files the gem has, the same on every computer.
+    def origin: () -> String
 
     def problems: (ruby_version: String) -> Array[String]
 

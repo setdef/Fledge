@@ -487,10 +487,38 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def call(tree)
-      ndk = @ndk = (@platform.name == "android") ? NDK.find(@ndk_places, host: @host) : nil
-      targets = targets(tree, ndk)
-      gems = @packages.select { |_, package| package.extensions? }.map { |gem, package| gem_builds(targets, gem, package) }
-      Built.of(gems, targets:, ndk:).tap { |built| same_files(built.targets.values) }
+      targets = prepare(tree)
+      Built.of(compile_for(targets).values, targets:, ndk: @ndk)
+    end
+
+    # Compiles as #call does, and returns the GemBuild of each gem for each
+    # target, by the target's name, by gem.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   compiler.builds(tree).values.map(&:keys) # => [["ios-arm64", "ios-arm64-simulator"]]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def builds(tree)
+      compile_for(prepare(tree))
+    end
+
+    # Finds the compilers of the runtime at +tree+, and returns its targets.
+    private def prepare(tree)
+      @ndk = (@platform.name == "android") ? NDK.find(@ndk_places, host: @host) : nil
+      targets(tree, @ndk)
+    end
+
+    # The GemBuild of each gem with an extension for each of +targets+, by
+    # the target's name, by gem.
+    private def compile_for(targets)
+      @packages.select { |_, package| package.extensions? }.to_h { |gem, package| [gem, gem_builds(targets, gem, package)] }
     end
 
     # The compilers' targets of the runtime at +tree+ with +ndk+, after
@@ -507,7 +535,9 @@ module Fledge
     # The GemBuild of +package+'s extensions for each of +targets+, by the
     # target's name.
     private def gem_builds(targets, gem, package)
-      naming(gem) { targets.to_h { |target| [target.name, compile(target, gem, package, @build_args.fetch(gem.name, []))] } }
+      naming(gem) do
+        targets.to_h { |target| [target.name, compile(target, gem, package, @build_args.fetch(gem.name, []))] }.tap { |builds| same_files(gem, builds.values) }
+      end
     end
 
     # Yields, and raises each Fledge::Error of it as a GemError about +gem+,
@@ -521,12 +551,13 @@ module Fledge
       raise GemError.new(e.message, gems: [gem.name])
     end
 
-    # Refuses +builds+ whose targets built different extensions as files.
-    private def same_files(builds)
+    # Refuses +builds+, those of +gem+, whose targets have different
+    # extensions.
+    private def same_files(gem, builds)
       features = builds.map { |build| build.libraries.map(&:feature) }.uniq
       return if features.size <= 1
 
-      raise Error, "the app's gems built different extensions for each target of #{@platform}: #{features.map(&:inspect).join(' and ')}"
+      raise Error, "#{gem}'s build made different extensions for each target of #{@platform}: #{features.map(&:inspect).join(' and ')}"
     end
 
     # Compiles +package+'s extensions for +target+, in a folder of their

@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
 require_relative "app"
 require_relative "cache_tag"
 require_relative "disk"
 require_relative "entry"
+require_relative "ignored_files"
 
 module Fledge
   # A git or path gem's folder on this computer, as one walk of it found
@@ -269,6 +271,40 @@ module Fledge
       FileUtils.mkdir_p(destination)
       found.each { |path, kind| copy(File.join(root, path), File.join(destination, path), kind) unless build_tree?(path) }
       destination
+    end
+
+    # A SHA-256, in hexadecimal, of the names and contents of the files and
+    # links that #copy_to copies, but for the paths +left_out+ is true for.
+    # It is the same on every system a checkout of the folder is on: a
+    # Windows checkout may have CR LF in its text, and a file that holds the
+    # path a link leads to in place of the link.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   folder.digest(-> (path) { path == "tmp" }).size # => 64
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def digest(left_out)
+      held = paths.reject { |path| build_tree?(path) || left_out.call(path) }
+      sums = held.map { |path| [IgnoredFiles.spelled(path), Digest::SHA256.hexdigest(portable(path))] }
+      Digest::SHA256.hexdigest(sums.sort.flatten.join("\0"))
+    end
+
+    # The bytes of the file at +path+, with LF line endings when it is
+    # text, which git takes a file for that has no byte of zero in its first
+    # 8,000, or where the link there leads.
+    private def portable(path)
+      leads = link(path)
+      return leads.tr("\\", "/") if leads
+
+      content = File.binread(File.join(root, path))
+      content.byteslice(0, 8000).to_s.include?("\0") ? content : content.gsub("\r\n", "\n")
     end
 
     # Copies the +kind+ at +source+ to +target+.

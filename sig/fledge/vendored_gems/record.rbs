@@ -1,0 +1,56 @@
+module Fledge
+  class VendoredGems
+    # One compiled gem, as a file of the project holds it.
+    class Record < Data
+      # A library of a phone's build: its name, and the paths where an app
+      # has it.
+      type library = { "name" => String, "links" => Array[String] }
+
+      # The libraries by slice and then by kind.
+      type libraries = Hash[String, Hash[String, Array[library]]]
+
+      type said_origin = { "name" => String, "version" => String, "platform" => String, "ruby" => String, "archive" => String, "source" => String, "options" => String, "dependencies" => Hash[String, String] }
+
+      type said_entry = { "path" => String, "type" => String, "mode" => Integer, "sha256" => String?, "link" => String? }
+
+      # The number of the file's format.
+      FORMAT: Integer
+
+      MANIFEST: String
+
+      # A file in the tar.
+      class Member < Data
+        attr_reader path: String
+        attr_reader mode: Integer
+        attr_reader read: String
+
+        def self.new: (String path, Integer mode, String read) -> instance
+      end
+
+      # Why a file can't be used.
+      class Unusable < Error
+      end
+
+      attr_reader origin: Origin
+      attr_reader libraries: libraries
+      attr_reader entries: Hash[String, Array[Entry]]
+
+      def self.new: (origin: Origin, libraries: libraries, entries: Hash[String, Array[Entry]]) -> instance
+
+      # The Record in the file at +path+.
+      def self.read: (String path) -> Record
+
+      private def self.entry: (said_entry said, Hash[String, String] members) -> Entry
+
+      # The entries of the kind +name+.
+      def files: (String name) -> Array[Entry]
+
+      # Writes the file at +path+, whole or not at all.
+      def write: (String path) -> void
+
+      private def manifest: () -> String
+
+      private def said: (Entry entry) -> Hash[String, String | Integer | Symbol]
+    end
+  end
+end

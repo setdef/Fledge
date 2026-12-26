@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "rubygems"
 require "rubygems/package"
 require "stringio"
@@ -148,6 +149,12 @@ module Fledge
     #++
     def installed_path(gem_dir)
       "#{gem_dir}/gems/#{spec.full_name}"
+    end
+
+    # What says which files the gem has, the same on every computer: the
+    # SHA-256 of the <tt>.gem</tt> file.
+    def origin
+      "sha256 #{Digest::SHA256.file(path).hexdigest}"
     end
 
     # The path of the <tt>.gem</tt> file.

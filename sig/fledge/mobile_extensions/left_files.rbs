@@ -7,6 +7,9 @@ module Fledge
 
       def self.of: (package package, String root) -> Array[Entry]
 
+      # +entries+ less what never ships.
+      def self.shipping: (Array[Entry] entries) -> Array[Entry]
+
       def self.common: (Array[Array[Entry]] builds) -> Array[Entry]
 
       def self.apart: (Hash[String, Array[Entry]] builds) -> Hash[String, Array[Entry]]

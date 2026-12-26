@@ -5,5 +5,8 @@ module Fledge
 
   type package = uncompiled | CompiledGem
 
+  # What compiles an app's gems, or takes a compiler's place.
+  type compiler = NativeBuild | CrossBuild::Compiler | VendoredGems::Compiler
+
   type target = Platform | MobilePlatform
 end

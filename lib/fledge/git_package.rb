@@ -100,6 +100,13 @@ module Fledge
       @gem.scope
     end
 
+    # What says which files the gem has, the same on every computer: the
+    # commit, whether its submodules are checked out, and the name Bundler
+    # keeps it under, which the paths of its extensions hold.
+    def origin
+      "git #{@gem.revision}#{' with submodules' if @gem.submodules} as #{scope}"
+    end
+
     # What keeps the gem from running on a runtime whose Ruby is
     # +ruby_version+, as sentences, or none.
     #

@@ -98,6 +98,13 @@ module Fledge
       @gem.scope
     end
 
+    # What says which files the gem has, the same on every computer: a
+    # digest of those a build reads, less what git ignores, which a checkout
+    # elsewhere lacks, and where the app has the folder.
+    def origin
+      @origin ||= "files #{@files.digest(@left_out)} at #{@gem.app_path}"
+    end
+
     # What keeps the gem from running on a runtime whose Ruby is
     # +ruby_version+.
     #

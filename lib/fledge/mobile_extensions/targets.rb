@@ -37,6 +37,12 @@ module Fledge
       ##
       # :attr_reader: abi
       # Android's name for the target (<tt>"arm64-v8a"</tt>), or +nil+.
+
+      # The iOS slice +name+, for libraries that were compiled earlier, and
+      # so with nothing to compile with.
+      def self.named(name)
+        new(name:, root: "", arch_dir: "", libdir: "", environment: {}, abi: nil)
+      end
     end
 
     # Finds the compilers' targets of a phone's runtime: for each, the

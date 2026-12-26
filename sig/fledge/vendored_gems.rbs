@@ -1,0 +1,51 @@
+module Fledge
+  # The compiled gems a project keeps for one platform.
+  class VendoredGems
+    # The project's folder of compiled gems.
+    FOLDER: String
+
+    @root: String
+    @platform: target
+    @ruby: Origin::Ruby
+    @origins: Hash[locked_gem, Origin]
+    @records: Hash[locked_gem, Record?]
+    @reasons: Hash[locked_gem, String]
+
+    # The compiled gems for +platform+ in the project at +root+.
+    def initialize: (root: String, platform: target, ruby: Origin::Ruby) -> void
+
+    # The folder of the files, relative to the project.
+    def folder: () -> String
+
+    # The Record of each of +packages+ that has a file that does for it.
+    def records: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, Record]
+
+    # Why no file does for +gem+, or +nil+.
+    def reason: (locked_gem gem) -> String?
+
+    # Whether a file for +gem+ is there.
+    def file?: (locked_gem gem) -> bool
+
+    # Passes over the file of +gem+, for the reason +why+.
+    def refuse: (locked_gem gem, String why) -> void
+
+    # Writes the file of +gem+.
+    def keep: (locked_gem gem, entries: Hash[String, Array[Entry]], hidden: HiddenFolders, ?libraries: Record::libraries) -> void
+
+    # The absolute path of the file of each gem that has a Record.
+    def files: () -> Array[String]
+
+    # What a build says of the files.
+    def notes: () -> Array[String]
+
+    # The files that are for no gem asked about.
+    def unused: () -> Array[String]
+
+    # What of the files git ignores, or +nil+.
+    def ignored: () -> String?
+
+    private def read: (locked_gem gem) -> Record?
+
+    private def path: (locked_gem gem) -> String
+  end
+end

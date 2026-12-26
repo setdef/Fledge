@@ -10,6 +10,9 @@ module Fledge
 
       def self.new: (name: String, root: String, arch_dir: String, libdir: String, environment: Hash[String, String], abi: String?) -> instance
                   | (String name, String root, String arch_dir, String libdir, Hash[String, String] environment, String? abi) -> instance
+
+      # The iOS slice +name+, for libraries that were compiled earlier.
+      def self.named: (String name) -> Target
     end
 
     class Targets

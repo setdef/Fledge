@@ -1,0 +1,21 @@
+module Fledge
+  class VendoredGems
+    # Takes a NativeBuild's place on a Mac.
+    class Compiler
+      @kept: _Desktop
+      @native: NativeBuild
+
+      # What this compiled, by gem.
+      attr_reader fresh: Hash[locked_gem, CompiledGem]
+
+      # Takes the gems of +kept+, and the others from +native+.
+      def initialize: (_Desktop kept, NativeBuild native) -> void
+
+      # The platform it compiles for.
+      def platform: () -> Platform
+
+      # +packages+ with each that has an extension compiled.
+      def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
+    end
+  end
+end

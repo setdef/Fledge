@@ -48,10 +48,15 @@ module Fledge
 
       # The entries of what one target's build of +package+ left in
       # +root+, the folder it built in, with paths relative to it
-      # (Fledge::NativeBuild::BuiltFiles.of), less compiled code and
-      # FLEDGES.
+      # (Fledge::NativeBuild::BuiltFiles.of), less what never ships.
       def self.of(package, root)
-        NativeBuild::BuiltFiles.of(package, root).reject do |entry|
+        shipping(NativeBuild::BuiltFiles.of(package, root))
+      end
+
+      # +entries+ less what a build writes for its own use, compiled code,
+      # and FLEDGES.
+      def self.shipping(entries)
+        NativeBuild::BuiltFiles.shipping(entries).reject do |entry|
           FLEDGES.include?(File.basename(entry.path)) || COMPILED.include?(Binary.format_of(entry.content))
         end
       end

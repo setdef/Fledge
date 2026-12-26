@@ -1,0 +1,41 @@
+module Fledge
+  class VendoredGems
+    # What a gem's extension was compiled from and for.
+    class Origin < Data
+      # The Ruby of a platform's runtime.
+      class Ruby < Data
+        attr_reader version: String
+        attr_reader archive: String
+
+        def self.new: (version: String, archive: String) -> instance
+      end
+
+      attr_reader name: String
+      attr_reader version: String
+      attr_reader platform: String
+      attr_reader ruby: String
+      attr_reader archive: String
+      attr_reader source: String
+      attr_reader options: String
+      attr_reader dependencies: Hash[String, String]
+
+      def self.new: (name: String, version: String, platform: String, ruby: String, archive: String, source: String, options: String, dependencies: Hash[String, String]) -> instance
+
+      # The origin that +gem+ has when it is compiled now.
+      def self.of: (locked_gem gem, Hash[locked_gem, package] packages, args: Array[String], platform: target, ruby: Ruby) -> Origin
+
+      # The origin that +said+, read back from JSON, holds.
+      def self.from: (Record::said_origin said) -> Origin
+
+      # What a person calls the gem.
+      def gem: () -> String
+
+      # Why files of this origin don't do for +wanted+, or +nil+.
+      def misfit: (Origin wanted) -> String?
+
+      def subject: () -> [String, String, String]
+
+      private def changed: (Origin wanted) -> Array[String]
+    end
+  end
+end

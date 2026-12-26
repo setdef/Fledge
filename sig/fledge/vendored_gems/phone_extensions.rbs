@@ -1,0 +1,35 @@
+module Fledge
+  class VendoredGems
+    # Takes a MobileExtensions' place in the project of an iPhone and iPad
+    # app.
+    class PhoneExtensions
+      @packages: Hash[locked_gem, package]
+      @kept: _Phone
+      @build_args: Hash[String, Array[String]]
+      @work: String
+      @extensions: ^(Hash[locked_gem, package]) -> MobileExtensions
+
+      # What this compiled, by gem.
+      attr_reader fresh: Hash[locked_gem, builds]
+
+      # Takes the gems that +kept+ has, and compiles the rest with what the
+      # block returns.
+      def initialize: (Hash[locked_gem, package] packages, kept: _Phone, build_args: Hash[String, Array[String]], work: String) { (Hash[locked_gem, package]) -> MobileExtensions } -> void
+
+      # Whether a gem has to be compiled.
+      def lacking?: () -> bool
+
+      # The Built of every gem, against the runtime at +tree+.
+      def call: (String tree) -> MobileExtensions::Built
+
+      # Each gem's GemBuild by slice, by gem.
+      def builds: (String tree) -> Hash[locked_gem, builds]
+
+      private def clashing: (Hash[locked_gem, builds] kept) -> Array[locked_gem]
+
+      private def foreign: (builds build) -> Array[[[String, String], String]]
+
+      private def shared: (Hash[locked_gem, builds] builds) -> Hash[locked_gem, builds]
+    end
+  end
+end

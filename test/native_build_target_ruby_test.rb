@@ -63,9 +63,9 @@ class NativeBuildTargetRubyTest < Minitest::Test
   # A gem's build starts Ruby again, by these, and its Rakefile or
   # extconf.rb may ask what computer it is on.
   def test_the_ruby_that_runs_is_this_computers
-    found = answer("puts JSON.generate([RbConfig.ruby, Gem.ruby, RbConfig::CONFIG['bindir'], RUBY_PLATFORM])")
+    found = answer("puts JSON.generate([RbConfig.ruby, Gem.ruby, RbConfig::CONFIG['bindir'], RbConfig::CONFIG['EXECUTABLE_EXTS'], RUBY_PLATFORM])")
 
-    assert_equal [RbConfig.ruby, RbConfig.ruby, RbConfig::CONFIG["bindir"], RUBY_PLATFORM], found
+    assert_equal [RbConfig.ruby, RbConfig.ruby, RbConfig::CONFIG["bindir"], RbConfig::CONFIG["EXECUTABLE_EXTS"].to_s, RUBY_PLATFORM], found
   end
 
   # The build of a build: a Ruby started by one that loaded it.
@@ -94,6 +94,23 @@ class NativeBuildTargetRubyTest < Minitest::Test
     RUBY
 
     assert_equal [nil, "/usr/bin/cmake"], found
+  end
+
+  # Windows has no executable bit, and a program for Linux no .exe.
+  def test_a_program_for_linux_is_executable_whatever_the_disk_says
+    { "program" => "\x7FELF\x02\x01", "text" => "ELF", "short" => "" }.each { |name, bytes| File.binwrite(File.join(@dir, name), bytes) }
+
+    found = answer("puts JSON.generate(%w[program text short absent].map { |name| File.executable?(File.join(#{@dir.dump}, name)) })")
+
+    assert_equal [true, false, false, false], found
+  end
+
+  # mkmf sets $mingw on a Windows computer, and a gem reads it to learn
+  # whether it is compiled for Windows, as puma does.
+  def test_mkmfs_sign_of_windows_is_off_for_a_target_that_is_not_windows
+    found = answer("$mingw = 0\nwindows = $mingw\nRbConfig::CONFIG['host_os'] = 'linux'\n$mingw = 0\nputs JSON.generate([windows, $mingw])")
+
+    assert_equal [0, nil], found
   end
 
   # mkmf defines these after this is loaded, in a module it reopens.

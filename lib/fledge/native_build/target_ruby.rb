@@ -34,6 +34,7 @@ module Fledge
             %w[LD AS].each { |key| config[key] = ENV.fetch(key).dup }
             %w[host_alias target_alias].each { |key| config[key] = ENV.fetch("FLEDGE_TRIPLE").dup if RbConfig.expand(config[key].to_s.dup).empty? }
             %w[bindir ruby_install_name MAKEDIRS MKDIR_P INSTALL SHELL].each { |key| config[key] = FLEDGE_COMPUTER.fetch(:config).fetch(key).dup }
+            config["EXECUTABLE_EXTS"] = FLEDGE_COMPUTER.fetch(:config)["EXECUTABLE_EXTS"].to_s.dup
           end
           RbConfig.define_singleton_method(:ruby) { FLEDGE_COMPUTER.fetch(:ruby) }
 
@@ -49,6 +50,21 @@ module Fledge
               super
             end
           end)
+
+          # Ruby tells an executable file by its name's end on Windows, and
+          # mkmf asks whether a program for Linux that it linked is one.
+          File.singleton_class.prepend(Module.new do
+            def executable?(path)
+              super || (File.file?(path) && File.binread(path, 4) == "\x7FELF".b)
+            end
+          end)
+
+          # mkmf sets $mingw on a Windows computer, from RUBY_PLATFORM, and a
+          # gem reads it to learn whether it is compiled for Windows, as puma
+          # does.
+          trace_var(:$mingw) do |given|
+            $mingw = nil if given && !RbConfig::CONFIG.fetch("host_os").include?("mingw")
+          end
 
           # Notes each library, header, and package of pkg-config that a gem's
           # build looks for, and whether it is there (Fledge::NativeBuild::Sought). mkmf reopens this module when

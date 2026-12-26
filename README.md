@@ -48,7 +48,7 @@ name "greet"
 ```
 <!-- SPDX-SnippetEnd -->
 
-In that folder, build it with `fledge`, which [Installation](#installation) puts on your `PATH`, then run the app with an empty environment, as on a computer with no Ruby. With Fledge 0.30.1, on x86-64 Linux:
+In that folder, build it with `fledge`, which [Installation](#installation) puts on your `PATH`, then run the app with an empty environment, as on a computer with no Ruby. With Fledge 0.34.0, on x86-64 Linux:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -57,8 +57,8 @@ In that folder, build it with `fledge`, which [Installation](#installation) puts
 -->
 ```console
 $ fledge build
-Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.30.1
-Downloading fledge-kit-0.30.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.30.1
+Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.34.0
+Downloading fledge-kit-0.34.0-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.34.0
 ...
 /home/you/greet/dist/greet-x86_64-linux.tar.gz
 $ ls dist

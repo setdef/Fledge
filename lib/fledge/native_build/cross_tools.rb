@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "../llvm_mingw"
+require_relative "tool_programs"
 require_relative "tool_scripts"
 
 module Fledge
@@ -12,9 +13,9 @@ module Fledge
     # has what the tools of every system share. A subclass for each writes
     # them, and answers the variables a build runs with (#environment).
     #
-    # The compilers are drivers (ToolScripts), which start llvm-mingw's clang
-    # as a gem's build expects of the compiler it takes the place of. The
-    # names are plain ones, such as +cc+ and +ar+, since the runtime's
+    # The compilers are drivers (ToolScripts, and on Windows ToolPrograms),
+    # which start llvm-mingw's clang as a gem's build expects of the compiler
+    # it takes the place of. The names are plain ones, such as +cc+ and +ar+, since the runtime's
     # <tt>rbconfig.rb</tt> records those, and the same after the target's
     # triple, by which a +configure+ script looks for a cross compiler's.
     # Plain +ld+ and +as+ stay this computer's: its own compiler, which a
@@ -91,6 +92,14 @@ module Fledge
       # by their hashes before that.
       private def same_paths
         [@work, File.realpath(@work)].uniq.map { |path| "-ffile-prefix-map=#{path}=#{PLACE}" }
+      end
+
+      # What writes the tools into #folder. The block says what each is, and
+      # they are all there when it ends.
+      private def write
+        tools = @computer.windows? ? ToolPrograms.new(folder, triple:, llvm_mingw:) : ToolScripts.new(folder, triple:)
+        yield tools
+        tools.finish
       end
 
       # The variables a build runs with, given its +path+ (PATH), CMake's

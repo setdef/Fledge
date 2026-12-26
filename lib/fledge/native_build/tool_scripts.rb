@@ -52,6 +52,11 @@ module Fledge
         File.join(@folder, name)
       end
 
+      # Does nothing: each script is there once it is written.
+      def finish
+        nil
+      end
+
       # Writes +text+, a shell script, as a program under each of +names+.
       def script(names, text)
         paths = names.map { |name| File.join(@folder, name) }

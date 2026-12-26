@@ -4,6 +4,7 @@ module Fledge
     class WindowsTools < CrossTools
       TOOLS: Array[String]
       PROCESSORS: Hash[String, String]
+      FORMATS: Hash[String, String]
       UNWANTED: String
 
       # The variables a build runs with.

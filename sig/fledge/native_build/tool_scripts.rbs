@@ -23,6 +23,9 @@ module Fledge
       # path.
       def rustc: (String name, target: String, options: Array[String]) -> String
 
+      # Does nothing: each script is there once it is written.
+      def finish: () -> void
+
       # Writes a shell script under each of +names+.
       def script: (Array[String] names, String text) -> void
 

@@ -2,13 +2,11 @@
 
 require "shellwords"
 require_relative "cross_tools"
-require_relative "windows_programs"
 
 module Fledge
   class NativeBuild
     # The tools of a gem's build for Windows on another computer
-    # (CrossTools), under MSYS2's names. On a Windows computer with the other
-    # processor they are programs (WindowsPrograms).
+    # (CrossTools), under MSYS2's names.
     class WindowsTools < CrossTools # :nodoc:
       # The tools beside the compilers, each of which llvm-mingw has after
       # the triple.
@@ -16,6 +14,9 @@ module Fledge
 
       # CMake's names for the processors.
       PROCESSORS = { "x64-mingw-ucrt" => "AMD64", "aarch64-mingw-ucrt" => "ARM64" }.freeze
+
+      # What the linker calls each processor's format.
+      FORMATS = { "x86_64" => "i386pep", "aarch64" => "arm64pe" }.freeze
 
       # An option that rbconfig.rb records for GCC's linker, which lld lacks
       # and which does nothing to a Windows program.
@@ -39,18 +40,23 @@ module Fledge
       # A link takes the DLLs that the app contains, in +dlls+, before
       # llvm-mingw's static libraries.
       private def write_tools(dlls, path)
-        return WindowsPrograms.new(folder, llvm_mingw:, triple:).write(dlls:) if @computer.windows?
-
-        scripts = ToolScripts.new(folder, triple:)
-        COMPILERS.each { |name, names| scripts.compiler(names, program(name) + same_paths, libraries: dlls, unwanted: UNWANTED) }
-        TOOLS.each { |name| scripts.tool([name, "llvm-#{name}"], program(name)) }
-        LINKING.each { |name| scripts.linking_tool(name, program(name)) }
+        write do |tools|
+          paths = @computer.windows? ? [] : same_paths # : Array[String]
+          COMPILERS.each { |name, names| tools.compiler(names, program(name) + paths, libraries: dlls, unwanted: UNWANTED) }
+          TOOLS.each { |name| tools.tool([name, "llvm-#{name}"], program(name)) }
+          LINKING.each { |name| tools.linking_tool(name, program(name)) }
+        end
         cmake = which("cmake", path)
-        scripts.script(["cmake"], cmake_driver(cmake)) if cmake
+        ToolScripts.new(folder, triple:).script(["cmake"], cmake_driver(cmake)) if cmake && !@computer.windows?
       end
 
+      # The command that starts llvm-mingw's +name+ for the platform. It has
+      # each after the triple, but two of those are shell scripts, which
+      # Windows doesn't start.
       private def program(name)
-        [llvm_mingw.program("#{triple}-#{name}")]
+        return [llvm_mingw.program("#{triple}-#{name}")] unless @computer.windows? && %w[ld objdump].include?(name)
+
+        (name == "ld") ? [llvm_mingw.program("ld.lld"), "-m", FORMATS.fetch(@platform.cpu)] : [llvm_mingw.program("llvm-objdump")]
       end
 
       # CMake with the Makefiles of this computer's +make+ in place of the

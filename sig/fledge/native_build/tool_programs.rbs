@@ -1,0 +1,39 @@
+module Fledge
+  class NativeBuild
+    # The tools of a build for another platform on a Windows computer, as
+    # copies of one program.
+    class ToolPrograms
+      DRIVER: String
+
+      @folder: String
+      @triple: String
+      @llvm_mingw: LlvmMingw
+      @tools: Array[[String, String]]
+
+      def initialize: (String folder, triple: String, llvm_mingw: LlvmMingw) -> void
+
+      # A compiler under each of +names+.
+      def compiler: (Array[String] names, Array[String] command, ?libraries: String, ?unwanted: String) -> void
+
+      # A tool under each of +names+, alone and after the triple.
+      def tool: (Array[String] names, Array[String] command) -> void
+
+      # A tool under +name+ after the triple alone.
+      def linking_tool: (String name, Array[String] command) -> void
+
+      # What Cargo starts in rustc's place, whose path it returns.
+      def rustc: (String name, target: String, options: Array[String]) -> String
+
+      # Compiles and copies the program.
+      def finish: () -> void
+
+      private def add: (Array[String] names, String kind, *String texts) -> void
+
+      private def after_triple: (Array[String] names) -> Array[String]
+
+      private def command_line: (Array[String] command) -> String
+
+      private def literal: (String text) -> String
+    end
+  end
+end

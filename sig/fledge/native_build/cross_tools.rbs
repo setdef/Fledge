@@ -29,6 +29,8 @@ module Fledge
 
       private def same_paths: () -> Array[String]
 
+      private def write: () { (ToolScripts | ToolPrograms tools) -> void } -> void
+
       private def variables: (String path, cmake: String, bindgen: String) -> Hash[String, String]
 
       private def llvm_mingw: () -> LlvmMingw

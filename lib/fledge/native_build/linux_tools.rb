@@ -46,14 +46,15 @@ module Fledge
       # the flags it has for the target. Cargo compiles a build script, which
       # runs here, without naming a target.
       def environment(ruby, path)
-        scripts = ToolScripts.new(folder, triple:)
-        write_tools(scripts, @platform.musl? ? File.join(ruby, "lib") : "")
+        rustc = nil # : String?
+        write do |tools|
+          write_tools(tools, @platform.musl? ? File.join(ruby, "lib") : "")
+          rustc = tools.rustc("fledge-rustc", target: RUST.fetch(@platform.name), options: %w[-C target-feature=-crt-static]) if @platform.musl?
+        end
         cmake = write_toolchain(system: { "CMAKE_SYSTEM_NAME" => "Linux", "CMAKE_SYSTEM_PROCESSOR" => @platform.cpu },
           compilers: { "C" => "cc", "CXX" => "c++" }, roots: [ruby, system_files.root])
         found = variables(path, cmake:, bindgen: "--target=#{triple} --sysroot=#{system_files.root.shellescape}")
-        return found unless @platform.musl?
-
-        found.merge("RUSTC_WRAPPER" => scripts.rustc("fledge-rustc", target: RUST.fetch(@platform.name), options: %w[-C target-feature=-crt-static]))
+        rustc ? found.merge("RUSTC_WRAPPER" => rustc) : found
       end
 
       private def system_files
@@ -62,11 +63,11 @@ module Fledge
 
       # A link searches +libraries+ last: for musl, the runtime's, as a build on
       # musl has it do (NativeBuild::GccRuntime).
-      private def write_tools(scripts, libraries)
-        COMPILERS.each { |name, names| scripts.compiler(names, compiler(name), libraries:, unwanted: UNWANTED) }
-        TOOLS.each { |name| scripts.tool([name, "llvm-#{name}", "gcc-#{name}"], [llvm_mingw.program("llvm-#{name}")]) }
-        scripts.linking_tool("ld", [llvm_mingw.program("ld.lld"), "-m", FORMATS.fetch(@platform.cpu), "--sysroot=#{system_files.root}"])
-        scripts.linking_tool("as", [*compiler("clang"), "-Wno-unused-command-line-argument", "-c", "-x", "assembler"])
+      private def write_tools(tools, libraries)
+        COMPILERS.each { |name, names| tools.compiler(names, compiler(name), libraries:, unwanted: UNWANTED) }
+        TOOLS.each { |name| tools.tool([name, "llvm-#{name}", "gcc-#{name}"], [llvm_mingw.program("llvm-#{name}")]) }
+        tools.linking_tool("ld", [llvm_mingw.program("ld.lld"), "-m", FORMATS.fetch(@platform.cpu), "--sysroot=#{system_files.root}"])
+        tools.linking_tool("as", [*compiler("clang"), "-Wno-unused-command-line-argument", "-c", "-x", "assembler"])
       end
 
       # The command that starts llvm-mingw's +name+, clang or clang++, for the

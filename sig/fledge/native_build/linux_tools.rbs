@@ -18,7 +18,7 @@ module Fledge
 
       private def system_files: () -> LinuxSystemFiles
 
-      private def write_tools: (ToolScripts scripts, String libraries) -> void
+      private def write_tools: (ToolScripts | ToolPrograms tools, String libraries) -> void
 
       private def compiler: (String name) -> Array[String]
     end

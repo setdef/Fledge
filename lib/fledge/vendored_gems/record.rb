@@ -8,6 +8,7 @@ require "zlib"
 require_relative "../entry"
 require_relative "../error"
 require_relative "../repeatable_tar_gz"
+require_relative "layout"
 require_relative "origin"
 
 module Fledge
@@ -20,7 +21,8 @@ module Fledge
     # The file is a gzipped tar of MANIFEST and of each file's bytes, named
     # by their SHA-256, so that bytes the build left at two paths are held
     # once. Every path is in MANIFEST alone: the tar unpacks to nothing that
-    # could leave a folder, and Entry judges each path as it is read.
+    # could leave a folder. Entry judges each path as it is read, and Layout
+    # what they are together.
     class Record < Data.define(:origin, :libraries, :entries) # :nodoc:
       # The number of the file's format. Raise it with any change to what a
       # file holds or to what a build leaves for the app, so that no Fledge
@@ -36,7 +38,8 @@ module Fledge
       class Unusable < Error; end
 
       # The Record in the file at +path+. Raises Unusable for a damaged file,
-      # and for one in a format this Fledge doesn't read.
+      # for one that holds what no Fledge writes, and for one in a format this
+      # Fledge doesn't read.
       def self.read(path)
         members = {} # : Hash[String, String]
         Gem::Package::TarReader.new(StringIO.new(Zlib.gunzip(File.binread(path)))).each { |entry| members[entry.full_name] = entry.read.to_s }
@@ -45,7 +48,10 @@ module Fledge
         raise Unusable, "was written by another version of Fledge, in a form that Fledge #{VERSION} doesn't read" unless format == FORMAT
 
         entries = said.fetch("entries").transform_values { |held| held.map { |each| entry(each, members) } }
-        new(origin: Origin.from(said.fetch("origin")), libraries: said.fetch("libraries"), entries:)
+        origin = Origin.from(said.fetch("origin"))
+        libraries = said.fetch("libraries")
+        Layout.check(origin.platform, libraries, entries)
+        new(origin:, libraries:, entries:)
       rescue Unusable
         raise
       rescue Zlib::Error, Gem::Package::Error, JSON::ParserError, KeyError, TypeError, ArgumentError, NoMethodError, Error

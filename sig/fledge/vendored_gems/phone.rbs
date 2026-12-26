@@ -23,9 +23,6 @@ module Fledge
         def reason: (locked_gem _gem) -> nil
       end
 
-      # The kinds of library a GemBuild has.
-      KINDS: Array[String]
-
       @store: VendoredGems
 
       # Reads and writes +store+.

@@ -231,8 +231,9 @@ module Fledge
     end
 
     # Writes the entry under the folder +root+. Raises Fledge::Error
-    # when a folder on the way is a symlink, so an archive cannot write
-    # through a link it planted earlier.
+    # when a symlink is at its path or on the way there, so an archive
+    # cannot write through a link it planted earlier: a file's bytes and
+    # mode, or a folder's mode, would go to what the link leads to.
     #
     # === Example
     #
@@ -247,7 +248,7 @@ module Fledge
     #++
     def write_into(root)
       target = File.join(root, path)
-      refuse_symlinked_parents(root)
+      refuse_symlinks(root)
       FileUtils.mkdir_p(File.dirname(target))
       case type
       when :directory then FileUtils.mkdir_p(target)
@@ -257,11 +258,11 @@ module Fledge
       File.chmod(mode, target) unless type == :symlink
     end
 
-    private def refuse_symlinked_parents(root)
-      parents = path.split("/")[0...-1] || []
-      parents.each_index do |index|
-        parent = File.join(root, *parents.first(index + 1))
-        raise Error, "#{path.inspect} would be written through the symlink #{parent}" if File.symlink?(parent)
+    private def refuse_symlinks(root)
+      names = path.split("/")
+      names.each_index do |index|
+        step = File.join(root, *names.first(index + 1))
+        raise Error, "#{path.inspect} would be written through the symlink #{step}" if File.symlink?(step)
       end
     end
   end

@@ -3,6 +3,7 @@
 require "digest"
 require_relative "../entry"
 require_relative "../mobile_extensions"
+require_relative "layout"
 
 module Fledge
   class VendoredGems
@@ -27,9 +28,6 @@ module Fledge
           nil
         end
       end
-
-      # The kinds of library a GemBuild has.
-      KINDS = %w[libraries ffi_libraries foreign_libraries].freeze
 
       # Reads and writes +store+, a VendoredGems.
       def initialize(store)
@@ -61,7 +59,7 @@ module Fledge
 
       # Keeps +builds+, the GemBuild of +gem+ for each slice, by its name.
       def keep(gem, builds, hidden:)
-        libraries = builds.transform_values { |build| KINDS.to_h { |kind| [kind, build.public_send(kind).map { |library| said(library) }] } }
+        libraries = builds.transform_values { |build| Layout::LIBRARIES.to_h { |kind| [kind, build.public_send(kind).map { |library| said(library) }] } }
         entries = builds.flat_map { |slice, build| entries(slice, build) }.to_h
         @store.keep(gem, libraries:, entries:, hidden:)
       end
@@ -92,7 +90,7 @@ module Fledge
       # The GemBuild that +record+ has of +gem+ for +slice+, its libraries
       # written into +folder+.
       private def build(gem, record, slice, folder)
-        libraries, ffi_libraries, foreign_libraries = KINDS.map do |kind|
+        libraries, ffi_libraries, foreign_libraries = Layout::LIBRARIES.map do |kind|
           paths = record.files("#{slice}/#{kind}").map { |entry| entry.write_into(File.join(folder, kind)) && File.join(folder, kind, entry.path) }
           record.libraries.fetch(slice).fetch(kind).zip(paths).map { |said, path| [said.fetch("name"), path.to_s, said.fetch("links")] }
         end

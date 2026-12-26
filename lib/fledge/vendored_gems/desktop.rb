@@ -3,6 +3,7 @@
 require_relative "../entry"
 require_relative "../native_build"
 require_relative "../run_paths"
+require_relative "layout"
 
 module Fledge
   class VendoredGems
@@ -35,7 +36,7 @@ module Fledge
         @store.records(packages, build_args:).to_h do |gem, record|
           package = packages.fetch(gem) # : uncompiled
           compiled = NativeBuild.compiled(gem, package, built: shipping(record, "built"), extensions: shipping(record, "extensions"),
-            extension_dir: record.files("extension folder").map(&:path).join, build_args: build_args.fetch(gem.name, []), platform: @platform, floor: nil)
+            extension_dir: record.files(Layout::FOLDER).map(&:path).join, build_args: build_args.fetch(gem.name, []), platform: @platform, floor: nil)
           [gem, compiled]
         end
       end
@@ -54,7 +55,7 @@ module Fledge
       def keep(gem, compiled, hidden:)
         run_paths = RunPaths.new(os: @platform.os)
         entries = { "built" => compiled.built, "extensions" => compiled.extensions }.transform_values { |files| run_paths.relative(files) }
-        @store.keep(gem, entries: { "extension folder" => [Entry.directory(compiled.extension_dir)], **entries }, hidden:)
+        @store.keep(gem, entries: { Layout::FOLDER => [Entry.directory(compiled.extension_dir)], **entries }, hidden:)
       end
     end
   end

@@ -1,0 +1,33 @@
+module Fledge
+  class VendoredGems
+    # What a file of the project's compiled gems holds for a platform.
+    class Layout
+      # The kinds of library a phone's build has.
+      LIBRARIES: Array[String]
+
+      # The list of the folder that RubyGems keeps a desktop gem's extensions in.
+      FOLDER: String
+
+      # The lists of a desktop's build.
+      DESKTOP: Array[String]
+
+      # The modes of what a build leaves.
+      MODES: Hash[Entry::kind, Array[Integer]]
+
+      # A library's path among the entries.
+      NUMBERED: Regexp
+
+      # Raises Fledge::Error unless +libraries+ and +entries+ are what a build
+      # for the platform named +platform+ leaves.
+      def self.check: (String platform, Record::libraries libraries, Hash[String, Array[Entry]] entries) -> void
+
+      private def self.desktop?: (Record::libraries libraries, Hash[String, Array[Entry]] entries) -> bool
+
+      private def self.phone?: (Record::libraries libraries, Hash[String, Array[Entry]] entries) -> bool
+
+      private def self.libraries?: (Array[Record::library] said, Array[Entry] held) -> bool
+
+      private def self.apart?: (Array[Entry] held) -> bool
+    end
+  end
+end

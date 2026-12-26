@@ -56,7 +56,7 @@ class VendoredGemsTest < Minitest::Test
     kept = Fledge::VendoredGems::Desktop.new(Vendored.store(@root, MAC, @dir), MAC).compiled(packages, build_args: {}).values.first
 
     assert_equal [["lib/greet/greet.bundle", 0o755, bundle]], kept.built.map { |entry| [entry.path, entry.mode, entry.content] }
-    assert_equal %w[gem.build_complete greet/greet.bundle], kept.extensions.map(&:path)
+    assert_equal %w[gem.build_complete greet greet/greet.bundle], kept.extensions.map(&:path)
     assert_equal ["extensions/arm64-darwin-25/4.1.0+5/greet-1.0.0", [], []], [kept.extension_dir, kept.problems(ruby_version: "4.1.0"), kept.warnings]
   end
 
@@ -139,11 +139,11 @@ class VendoredGemsTest < Minitest::Test
     assert_equal [[], "#{PATH} was written by another version of Fledge, in a form that Fledge #{Fledge::VERSION} doesn't read"], found(gem)
   end
 
-  # The bytes of the file with its members, by name, as the block changes
-  # them.
-  def rewritten
+  # The bytes of the file at +path+ with its members, by name, as the block
+  # changes them.
+  def rewritten(path = file)
     members = {}
-    Gem::Package::TarReader.new(StringIO.new(Zlib.gunzip(File.binread(file)))).each { |entry| members[entry.full_name] = entry.read.to_s }
+    Gem::Package::TarReader.new(StringIO.new(Zlib.gunzip(File.binread(path)))).each { |entry| members[entry.full_name] = entry.read.to_s }
     yield members
     path = File.join(@dir, "rewritten")
     Fledge::RepeatableTarGz.new(path, kind: "a test").write(members.map { |name, bytes| Fledge::VendoredGems::Record::Member.new(name, 0o644, bytes) })
@@ -282,6 +282,77 @@ class VendoredGemsTest < Minitest::Test
 
     made = Vendored.phone_builds("greet", File.join(@dir, "again"), foreign: foreign.fetch("greet"))
     assert_equal made.transform_values { |build| described(build) }, kept.transform_values { |build| described(build) }
+  end
+
+  # The manifest of the file at +path+, as the block changes it, written
+  # back to the file.
+  def tampered(path)
+    File.binwrite(path, rewritten(path) do |members|
+      manifest = JSON.parse(members.fetch(Fledge::VendoredGems::Record::MANIFEST))
+      yield manifest
+      members[Fledge::VendoredGems::Record::MANIFEST] = JSON.generate(manifest)
+    end)
+  end
+
+  LINK = { "path" => "0/greet.bundle", "type" => "symlink", "mode" => 0o777 }.freeze
+
+  # What somebody could put in a file to have a build write elsewhere, or
+  # that fledge never writes: each is refused as a whole, with nothing of it
+  # written.
+  FORGED = {
+    "a link and then a file at its path" => -> (said, out) { said["entries"]["ios-arm64/libraries"].unshift(LINK.merge("link" => "#{out}/owned")) },
+    "a link in a library's place" => -> (said, out) { said["entries"]["ios-arm64/libraries"] = [LINK.merge("link" => "#{out}/owned")] },
+    "a file under a link" => -> (said, out) { said["entries"]["ios-arm64/left"].unshift(LINK.merge("path" => "lib", "link" => out)) },
+    "a file under a file" => -> (said, _) { said["entries"]["ios-arm64/left"] << said["entries"]["ios-arm64/left"].first.then { |held| held.merge("path" => "#{held['path']}/more") } },
+    "one path twice" => -> (said, _) { said["entries"]["ios-arm64/left"] *= 2 },
+    "a folder" => -> (said, _) { said["entries"]["ios-arm64/left"] << { "path" => "empty", "type" => "directory", "mode" => 0o755 } },
+    "a mode no build leaves" => -> (said, _) { said["entries"]["ios-arm64/libraries"].first["mode"] = 0o4755 },
+    "a slice that is a path" => lambda do |said, _|
+      said["libraries"]["../../../owned"] = said["libraries"].delete("ios-arm64")
+      said["entries"].transform_keys! { |list| list.sub("ios-arm64/", "../../../owned/") }
+    end,
+    "a slice more" => -> (said, _) { said["libraries"]["ios-x86_64"] = said["libraries"]["ios-arm64"] },
+    "a list no build has" => -> (said, _) { said["entries"]["ios-arm64/more"] = [] },
+    "a kind of library no build has" => -> (said, _) { said["libraries"]["ios-arm64"]["more"] = [] },
+    "a library that no file is of" => -> (said, _) { said["entries"]["ios-arm64/libraries"] = [] },
+    "a library's path out of the app" => -> (said, _) { said["libraries"]["ios-arm64"]["libraries"].first["links"] = ["../../owned"] },
+    "a line break in a library's path" => -> (said, _) { said["libraries"]["ios-arm64"]["libraries"].first["links"] = ["a\n..\tb"] },
+    "a library without a name" => -> (said, _) { said["libraries"]["ios-arm64"]["libraries"].first["name"] = nil },
+  }.freeze
+
+  def test_a_file_for_a_phone_that_fledge_never_writes_is_refused_and_nothing_of_it_is_written
+    packages = Vendored.package(gem)
+    ios = "vendor/fledge/ios/greet-1.0.0.tar.gz"
+    FORGED.each do |what, forge|
+      keep_for_phone(packages)
+      outside = Dir.mktmpdir("outside", @dir)
+      into = File.join(Dir.mktmpdir("build", @dir), "a", "b")
+      tampered(File.join(@root, ios)) { |said| forge.call(said, outside) }
+      kept = phone
+
+      assert_empty kept.builds(packages, build_args: {}, into:), what
+      assert_equal "#{ios} is damaged", kept.reason(packages.keys.first), what
+      assert_empty Dir.glob("**/owned", base: @dir), what
+      assert_empty Dir.children(outside), what
+      refute_path_exists into, what
+    end
+  end
+
+  def test_a_file_for_a_mac_that_fledge_never_writes_is_refused
+    {
+      "a list of a phone's" => -> (said) { said["entries"]["ios-arm64/left"] = [] },
+      "libraries of a phone's" => -> (said) { said["libraries"] = { "ios-arm64" => {} } },
+      "two extension folders" => -> (said) { said["entries"]["extension folder"] *= 2 },
+      "a file for the extension folder" => -> (said) { said["entries"]["extension folder"] = [said["entries"]["built"].first] },
+      "a folder among the gem's files" => -> (said) { said["entries"]["built"] << { "path" => "empty", "type" => "directory", "mode" => 0o755 } },
+      "a link where a folder is" => -> (said) { said["entries"]["extensions"].insert(1, { "path" => "greet", "type" => "symlink", "mode" => 0o777, "link" => "/" }) },
+      "one path twice" => -> (said) { said["entries"]["built"] *= 2 },
+    }.each do |what, forge|
+      keep(gem)
+      tampered(file, &forge)
+
+      assert_equal [[], "#{PATH} is damaged"], found(gem), what
+    end
   end
 
   # An app has one copy of a library that several gems link, so two copies

@@ -25,6 +25,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
 | `VendoredGems` | the compiled gems a project keeps in `vendor/fledge`, a file for each ([Compiled gems kept in a project](#compiled-gems-kept-in-a-project)) |
 | `VendoredGems::Origin`, `VendoredGems::Record` | what a gem was compiled from and for, and one gem's file |
+| `VendoredGems::Layout` | whether such a file holds what a build leaves for its platform, and nothing else |
 | `VendoredGems::Desktop`, `VendoredGems::Compiler` | a Mac app's kept gems as `CompiledGem`s, and what stands in for `NativeBuild` on a Mac |
 | `VendoredGems::Phone`, `VendoredGems::PhoneExtensions` | an iOS app's kept gems as `MobileExtensions::GemBuild`s, and what stands in for `MobileExtensions` |
 | `RunPaths` | takes every run path that isn't relative to the file out of the files an app's gems carry in its system's format (ELF or Mach-O), and out of the libraries a Mac app ships |
@@ -193,6 +194,8 @@ A file is a gzipped tar of a manifest in JSON, which holds the origin, each path
 - **A folder of the files for each gem.** Git for Windows would change the line endings of a text file a build left, a zip would lose modes and links, and a message couldn't name one file to compile again.
 - **One archive for the whole app.** Every change to one gem would write all of them again.
 - **JSON alone, with the bytes in base64.** A third larger, in one line.
+
+A file is input from whoever can change the project, and a review shows it only as binary. `Layout` therefore reads a record against the whole of what a build leaves for the platform, not against a list of known tricks, before anything of it is written: which lists it has, which kinds of entry and modes are in each, a file for each library of each slice, and no entry at or under another that isn't a folder. A record that differs is damaged, as one with a byte changed is. `Entry#write_into` refuses a link at its path or on the way there besides, since it serves every writer, and since a disk may take two names in a record for one.
 
 The file's name has the gem's version, as `vendor/cache`'s have, so a project on two branches with two versions has a file for each. The other choice, one name for every version, would replace a file on an update and leave nothing to delete.
 

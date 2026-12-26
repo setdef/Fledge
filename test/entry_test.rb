@@ -59,6 +59,31 @@ class EntryTest < Minitest::Test
     end
   end
 
+  # An archive can name one path twice: a link first, and then what a
+  # careless writer would put where the link leads, bytes and mode.
+  def test_write_into_refuses_a_path_where_a_symlink_is
+    Dir.mktmpdir do |root|
+      Dir.mktmpdir do |outside|
+        file, folder = File.join(outside, "file"), File.join(outside, "folder")
+        File.write(file, "theirs")
+        Dir.mkdir(folder, 0o700)
+        kept = [file, folder].map { |path| File.stat(path).mode }
+        { "to a file" => file, "to a folder" => folder, "to nothing" => File.join(outside, "new") }.each do |name, target|
+          Fledge::Entry.symlink(name, target).write_into(root)
+          [Fledge::Entry.file(name, "x", mode: 0o755), Fledge::Entry.directory(name), Fledge::Entry.symlink(name, "elsewhere")].each do |entry|
+            error = assert_raises(Fledge::Error, "a #{entry.type} over a link #{name}") { entry.write_into(root) }
+            assert_includes error.message, "#{name.inspect} would be written through the symlink"
+          end
+          assert_equal target, File.readlink(File.join(root, name))
+        end
+
+        assert_equal %w[file folder], Dir.children(outside).sort
+        assert_equal "theirs", File.read(file)
+        assert_equal kept, [file, folder].map { |path| File.stat(path).mode }
+      end
+    end
+  end
+
   def test_walk_lists_folders_before_contents_in_name_order_and_normalizes_modes
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "b/c"))

@@ -32,6 +32,6 @@ module Fledge
 
     def write_into: (String root) -> void
 
-    private def refuse_symlinked_parents: (String root) -> void
+    private def refuse_symlinks: (String root) -> void
   end
 end

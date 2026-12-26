@@ -31,7 +31,11 @@ module Vendored
       next unless package.extensions?
 
       built = [Fledge::Entry.file("lib/#{gem.name}/#{gem.name}.bundle", content, mode: 0o755)]
-      extensions = [Fledge::Entry.file("gem.build_complete", ""), Fledge::Entry.file("#{gem.name}/#{gem.name}.bundle", content, mode: 0o755)]
+      extensions = [
+        Fledge::Entry.file("gem.build_complete", ""),
+        Fledge::Entry.directory(gem.name),
+        Fledge::Entry.file("#{gem.name}/#{gem.name}.bundle", content, mode: 0o755),
+]
       compiled = Fledge::NativeBuild.compiled(gem, package, built:, extensions:, extension_dir: "extensions/arm64-darwin-25/4.1.0+5/#{package.spec.full_name}",
         build_args: [], platform: mac, floor: nil)
       Fledge::VendoredGems::Desktop.new(store, mac).keep(gem, compiled, hidden: Fledge::HiddenFolders.new([root]))

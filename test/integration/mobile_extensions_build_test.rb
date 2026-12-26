@@ -261,12 +261,18 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # pkg-config finds this computer's libraries, which no phone has, and a
   # library that a gem builds, such as sqlite3's SQLite, has a file for it
-  # too, which its extconf.rb reads by its path and by its name.
+  # too, which its extconf.rb reads by its path and by its name. mini_portile2
+  # puts the library's folder in LIBRARY_PATH, which a compiler for Android
+  # doesn't read, and for which pkg-config leaves the folder out of its answer.
   PKG_CONFIG_EXTCONF = <<~'RUBY'
     require "mkmf"
     found = %w[theirs libffi openssl zlib].select { |name| pkg_config(name) }
     abort "pkg-config found #{found.join(' and ')}, a library of this computer's" unless found.empty?
-    File.write("own.pc", "Name: own\nDescription: the gem's\nVersion: 1\nCflags: -DOWN=7\nLibs:\n")
+    Dir.mkdir("built")
+    cc, ar = RbConfig::CONFIG.values_at("CC", "AR")
+    system("#{cc} -c own_library.c -o built/own.o") && system("#{ar} rcs built/libown.a built/own.o") or abort "the library did not compile"
+    ENV["LIBRARY_PATH"] = File.expand_path("built")
+    File.write("own.pc", "Name: own\nDescription: the gem's\nVersion: 1\nCflags: -DOWN=7\nLibs: -L#{File.expand_path('built')} -lown\n")
     abort "pkg-config can't read the gem's own.pc" unless pkg_config(File.expand_path("own.pc"))
     ENV["PKG_CONFIG_PATH"] = Dir.pwd
     abort "pkg-config can't find the gem's own.pc" unless pkg_config("own")
@@ -277,7 +283,12 @@ class MobileExtensionsBuildTest < Minitest::Test
     runtimes = real_runtimes(phone.name)
     missing(phone.name, "no pkg-config on the PATH") unless system("pkg-config", "--version", out: File::NULL, err: File::NULL)
     File.write(File.join(@dir, "theirs.pc"), "Name: theirs\nDescription: the developer's\nVersion: 1\nCflags:\nLibs:\n")
-    gem = extconf_gem("packaged", PKG_CONFIG_EXTCONF, { "packaged.c" => "#include <ruby.h>\n_Static_assert(OWN == 7, \"own.pc's\");\nvoid Init_packaged(void) {}\n" })
+    gem = extconf_gem("packaged", PKG_CONFIG_EXTCONF, { "own_library.c" => "int own(void) { return 7; }\n", "packaged.c" => <<~C })
+      #include <ruby.h>
+      _Static_assert(OWN == 7, "own.pc's");
+      int own(void);
+      void Init_packaged(void) { rb_define_global_const("OWN", INT2FIX(own())); }
+    C
     kept = ENV.fetch("PKG_CONFIG_PATH", nil)
     ENV["PKG_CONFIG_PATH"] = @dir
 

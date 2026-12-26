@@ -200,10 +200,13 @@ module Fledge
       # it was built with; MobileExtensions::FOREIGN takes out the
       # developer's), and still reads the file of a library that the gem
       # built, by its path or in a folder the gem names, as sqlite3's
-      # extconf.rb has it do.
+      # extconf.rb has it do. It says the library's folder (<tt>-L</tt>) even
+      # where the folder is in +LIBRARY_PATH+, as mini_portile2 puts it
+      # (<tt>PKG_CONFIG_ALLOW_SYSTEM_LIBS</tt>): it takes such a folder for
+      # one that the compiler searches, and clang for Android doesn't.
       private def with_tools(environment)
         tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment["FLEDGE_#{name}"]] }.compact
-        environment.merge(tools, "PKG_CONFIG_LIBDIR" => File.join(@work, "no-pkgconfig"))
+        environment.merge(tools, "PKG_CONFIG_LIBDIR" => File.join(@work, "no-pkgconfig"), "PKG_CONFIG_ALLOW_SYSTEM_LIBS" => "1")
       end
 
       # A folder in the build's, first on the +PATH+ of an Android build,

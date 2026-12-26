@@ -274,7 +274,7 @@ installers dmg nsis appimage deb
 - The setup program installs silently with `/S`. With a [`license-file`](#identity), it shows the license first, for the person to accept. Its Start menu shortcut carries the `identifier` as its AppUserModelID, which Windows needs before it shows the app's notifications.
 - `apt install ./FILE` installs a `.deb`, and `apt remove` removes it. The package depends on `libc6` at the newest glibc that a file of the app's needs.
 - An MSIX package holds the app as a full-trust desktop app for Windows 11 and later.
-- Each build makes only the installers for the app's system, so one `installers` line serves every platform. A build for [another platform](platforms.md#build-for-another-platform) makes the setup program, leaves out the others, and says so.
+- Each build makes only the installers for the app's system, so one `installers` line serves every platform. A build for [another platform](platforms.md#build-for-another-platform) makes a setup program or a `.deb`, leaves out the others, and says so.
 - A console app gets no installers; fledge refuses `installers` with values for one.
 - A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A Mac or Windows build ignores `appimage`.
 - `msix` needs `windows` to give the package's publisher (see [windows](#windows)), and needs the Windows SDK's `makeappx`.

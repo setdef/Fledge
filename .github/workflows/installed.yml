@@ -12,9 +12,9 @@
 # runtime's own tools, is installed and its app run, and an app built --from
 # another that carries its tools builds with no runtime at hand. Another job
 # writes phones' projects from the release's app and builds them with Xcode
-# and Gradle, and another downloads every file of the release and checks it
-# against its SHA256SUMS, which must list every runtime the tag's Fledge
-# downloads. package-managers.yml installs hello with Scoop, Homebrew,
+# and Gradle, and another downloads every file of the release, which must be
+# the ones the tag's Fledge publishes, and checks each against the release's
+# SHA256SUMS. package-managers.yml installs hello with Scoop, Homebrew,
 # winget, Chocolatey, and pacman, from the recipes in
 # test/fixtures/package_managers.
 #
@@ -129,16 +129,18 @@ jobs:
           version: 2026.11.10
           install: false
 
-      # Every file the release holds matches the SHA-256 its SHA256SUMS
-      # lists, every file is listed, and every runtime asset the tag's
-      # Fledge asks for (RuntimeBuilder.release_assets) is there: runtimes
-      # up to 0.32.0, and kits after.
+      # The release holds the files the tag's tasks/release_files.rb gathers
+      # and SHA256SUMS, and no other, and each has the SHA-256 that
+      # SHA256SUMS lists. Releases up to 0.30.3 also published the gem.
       - name: Download every file and check it
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
-          ruby -r ./tasks/runtime_builder -e 'puts RuntimeBuilder.release_assets' | LC_ALL=C sort > "$RUNNER_TEMP/expected"
+          ruby -r ./tasks/release_files -e '
+            apps = Fledge::Platform.names.map { |name| FledgeApp.archive(Fledge::Platform.find(name)) }
+            puts "SHA256SUMS", "fledge-#{Fledge::VERSION}-licensing.md", apps, RuntimeBuilder.release_assets
+          ' | LC_ALL=C sort > "$RUNNER_TEMP/expected"
           mkdir -p "$RUNNER_TEMP/release"
           cd "$RUNNER_TEMP/release"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
@@ -147,7 +149,7 @@ jobs:
           for asset in *; do
             [ "$asset" = SHA256SUMS ] || grep -q "  $asset\$" SHA256SUMS || { echo "::error::$asset is not in SHA256SUMS"; exit 1; }
           done
-          printf "%s\n" * | grep -E '^fledge-(runtime|kit)-' | LC_ALL=C sort | diff "$RUNNER_TEMP/expected" -
+          printf "%s\n" * | grep -vxF "fledge-${TAG#v}.gem" | LC_ALL=C sort | diff "$RUNNER_TEMP/expected" -
 
   installed:
     name: Install, build, and deliver (${{ matrix.platform }})

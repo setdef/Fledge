@@ -4,6 +4,7 @@ require_relative "test_helper"
 require_relative "../tasks/release_files"
 require "open3"
 require "tmpdir"
+require "yaml"
 
 # The files a release publishes, gathered from one CI run into the
 # artifact Cutter's release job publishes (ci.yml's release-files job):
@@ -11,6 +12,7 @@ require "tmpdir"
 # no gem and no example app: Fledge is installed as its app.
 class ReleaseFilesTest < Minitest::Test
   VERSION = "1.2.3"
+  ROOT = File.expand_path("..", __dir__)
 
   def test_the_runtimes_and_the_licensing_page_are_gathered_into_one_folder
     in_folders do |runtimes, page, out|
@@ -123,8 +125,6 @@ class ReleaseFilesTest < Minitest::Test
   # itself: these tests' process has all of Fledge loaded for it.
   def test_the_script_gathers_a_release_in_a_ruby_of_its_own
     in_folders(version: Fledge::VERSION) do |runtimes, page, out|
-      unbundled = ENV.keys.grep(/\A(RUBY|BUNDLE|GEM_)/).to_h { |name| [name, nil] }
-
       output, status = Open3.capture2e(unbundled, RbConfig.ruby, File.expand_path("../tasks/release_files.rb", __dir__), runtimes, page, out)
 
       assert_predicate status, :success?, output
@@ -134,6 +134,28 @@ class ReleaseFilesTest < Minitest::Test
 
   private def default_runtimes(version = VERSION)
     [*Fledge::Platform.names, *Fledge::MobilePlatform.names].map { |platform| Fledge::Runtimes.file_name(platform, version:) }
+  end
+
+  # installed.yml checks a published release against names it asks the tag's
+  # tasks for, so what a gathering leaves has to be those names before a
+  # release has it. Cutter adds SHA256SUMS.
+  def test_the_check_of_a_published_release_expects_what_is_gathered
+    steps = YAML.safe_load_file(File.join(ROOT, ".github/workflows/installed.yml")).dig("jobs", "sums", "steps")
+    program = steps.filter_map { |step| step["run"] }.last[%r{ruby -r \./tasks/release_files -e '([^']*)'}, 1]
+
+    in_folders(version: Fledge::VERSION) do |runtimes, page, out|
+      gathered = ReleaseFiles.gather(runtimes:, page:, to: out, apps: apps_beside(out))
+
+      expected, status = Open3.capture2(unbundled, RbConfig.ruby, "-r", "./tasks/release_files", "-e", program, chdir: ROOT)
+
+      assert_predicate status, :success?
+      assert_equal [*gathered, "SHA256SUMS"].sort, expected.split.sort
+    end
+  end
+
+  # A workflow starts Ruby with nothing of the bundle, or of a test.
+  private def unbundled
+    ENV.keys.grep(/\A(RUBY|BUNDLE|GEM_)/).to_h { |name| [name, nil] }
   end
 
   # Puts in +runtimes+ the archive +name+, of a runtime that holds +sbom+.

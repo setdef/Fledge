@@ -146,7 +146,10 @@ class NativeBuildTargetRubyTest < Minitest::Test
     plan = File.join(@dir, "plan.json")
     File.write(plan, JSON.generate("home" => @dir, "cross" => true, "jobs" => [], "developers_ruby" => @dir, "result" => File.join(@dir, "result.json")))
 
-    found = answer("#{Fledge::NativeBuild::SCRIPT}\nputs JSON.generate(ENV['RI_DEVKIT'])", options: "-r#{windows} ", env: { "MSYS2_PATH" => msys2 },
+    script = File.join(@dir, "script.rb")
+    File.write(script, Fledge::NativeBuild::SCRIPT)
+
+    found = answer("load #{script.dump}\nputs JSON.generate(ENV['RI_DEVKIT'])", options: "-r#{windows} ", env: { "MSYS2_PATH" => msys2 },
       arguments: [plan])
 
     assert_equal msys2.tr("/", "\\"), found

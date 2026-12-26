@@ -124,7 +124,7 @@ class ProjectFilesTest < Minitest::Test
     error = assert_raises(Fledge::Error) { files("out").entries }
 
     assert_equal "#{File.join(@dir, 'app/fledge.kdl')}: ship-ignored lists out/assets and vendor/cache, which would not ship. " \
-      "Nothing ships from .git, Bundler's folders (.bundle, vendor/bundle, vendor/cache), the folder the build writes to, or a folder " \
+      "Nothing ships from .git, Bundler's folders (.bundle, vendor/bundle, vendor/cache), fledge vendor's (vendor/fledge), the folder the build writes to, or a folder " \
       "that holds a CACHEDIR.TAG. A path's capitals must be the folder's own, too.", error.message
   end
 

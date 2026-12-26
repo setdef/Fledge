@@ -752,7 +752,7 @@ fledge leaves what git ignores out of the app's copy of the project, and says wh
 - **Not a pattern:** fledge reads `*` as a character of a name. When a file's name differs from system to system, as a compiled extension's does (`.bundle`, `.so`), list its folder.
 - **A path the project lacks** fails the build, so that an app never ships without assets nobody built.
 - **A path git doesn't ignore** is no mistake: it ships as it would have. Git can ignore a file on one computer and not on another.
-- **What never ships still doesn't:** fledge refuses a path in `.git`, in a folder Bundler keeps (`.bundle`, `vendor/bundle`, `vendor/cache`), in the folder the build writes to, or in a folder that holds a `CACHEDIR.TAG`.
+- **What never ships still doesn't:** fledge refuses a path in `.git`, in a folder Bundler keeps (`.bundle`, `vendor/bundle`, `vendor/cache`), in `vendor/fledge`, in the folder the build writes to, or in a folder that holds a `CACHEDIR.TAG`.
 
 A pattern matches nothing, so the build fails:
 

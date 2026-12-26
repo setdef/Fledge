@@ -21,6 +21,10 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `GemDependencies` | the app's gems that others need when they run, at any depth, whose code a build may require |
 | `NativeBuild` | compiles packages with extensions, by running a script on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
+| `VendoredGems` | the compiled gems a project keeps in `vendor/fledge`, a file for each ([Compiled gems kept in a project](#compiled-gems-kept-in-a-project)) |
+| `VendoredGems::Origin`, `VendoredGems::Record` | what a gem was compiled from and for, and one gem's file |
+| `VendoredGems::Desktop`, `VendoredGems::Compiler` | a Mac app's kept gems as `CompiledGem`s, and what stands in for `NativeBuild` on a Mac |
+| `VendoredGems::Phone`, `VendoredGems::PhoneExtensions` | an iOS app's kept gems as `MobileExtensions::GemBuild`s, and what stands in for `MobileExtensions` |
 | `RunPaths` | takes every run path that isn't relative to the file out of the files an app's gems carry in its system's format (ELF or Mach-O), and out of the libraries a Mac app ships |
 | `HiddenFolders` | writes over the paths of the computer that compiled a gem for macOS or iOS ([The folders of the computer that compiles](#the-folders-of-the-computer-that-compiles)) |
 | `MachoEdit` | changes a Mach-O file with ruby-macho and signs it ad hoc |
@@ -56,7 +60,7 @@ Options that lost:
 
 Each package answers the same questions: its spec, whether it has extensions, its files, its problems, and the entries that install it under the runtime's gem folder. A server gem installs as `gem install` lays it out, with its spec in `specifications` and its `.gem` in `cache`; a git gem where Bundler keeps git gems (`bundler/gems/NAME-REVISION`); a path gem in the app's copy of the project, or, from outside the project, in `app/vendor/cache/NAME`, where Bundler looks for it. A gem the runtime already holds at the same version is the runtime's, and ships nothing.
 
-A git or path gem ships its whole folder, since its Ruby can read any file there under `bundle exec`, less what a cleaner could take away without the app noticing: what `App::NEVER_SHIPPED` lists at the gem's top (`.git`, `.bundle`, `vendor/bundle`, `vendor/cache`), build output (a folder holding `CMakeCache.txt`, which CMake keeps at the top of each build tree, or a `CACHEDIR.TAG`), and the copies of a library the gem's compiled files load. A path gem's folder loses one thing more, [what git ignores there](#what-git-ignores-in-a-path-gem). Fledge can't tell which unlisted file a gem's Ruby reads, so nothing else stays out. Fledge leaves `NEVER_SHIPPED` out of a gem's folder as it does out of a project's, because Bundler's folders there are an installation for the developer's computer, which no gem's Ruby reads under `bundle exec`: the app's gems come from `Gemfile.lock`, and a path gem's `vendor/bundle` could ship a whole installed bundle and the developer's `.bundle/config`. Any other folder's name (`build`, `tmp`) says nothing certain of what it holds. Only the files the gemspec lists and those under its require paths are judged (`GemFiles`), so a repository's test fixtures, which link libraries on purpose, ship without refusing the gem.
+A git or path gem ships its whole folder, since its Ruby can read any file there under `bundle exec`, less what a cleaner could take away without the app noticing: what `App::NEVER_SHIPPED` lists at the gem's top (`.git`, `.bundle`, `vendor/bundle`, `vendor/cache`, `vendor/fledge`), build output (a folder holding `CMakeCache.txt`, which CMake keeps at the top of each build tree, or a `CACHEDIR.TAG`), and the copies of a library the gem's compiled files load. A path gem's folder loses one thing more, [what git ignores there](#what-git-ignores-in-a-path-gem). Fledge can't tell which unlisted file a gem's Ruby reads, so nothing else stays out. Fledge leaves `NEVER_SHIPPED` out of a gem's folder as it does out of a project's, because Bundler's folders there are an installation for the developer's computer, which no gem's Ruby reads under `bundle exec`: the app's gems come from `Gemfile.lock`, and a path gem's `vendor/bundle` could ship a whole installed bundle and the developer's `.bundle/config`. Any other folder's name (`build`, `tmp`) says nothing certain of what it holds. Only the files the gemspec lists and those under its require paths are judged (`GemFiles`), so a repository's test fixtures, which link libraries on purpose, ship without refusing the gem.
 
 ### What git ignores in a path gem
 
@@ -126,6 +130,43 @@ Options that lost for Rust on musl, each tried with Alpine 3.24's Rust 1.96.1 an
 - **`RUSTFLAGS` with `-L` and the folder.** It links the static library, but cargo then ignores the `rustflags` in the gem's `.cargo/config.toml`, so the gem would compile without flags its developer chose.
 - **A linker of Fledge's, which passes `-lgcc_eh` for `-lgcc_s` and starts the compiler.** It links the static library, but it is a program to maintain, and a gem that names its linker, as rb_sys does with `-C linker=gcc`, passes it by unless it also stands in for `gcc` on `PATH`.
 - **A copy of `libgcc_eh.a` named `libgcc_s.a`.** It lacks the functions of `libgcc.a`, so a gem that links C code using one of them, such as `__mulxc3`, would not link.
+
+## Compiled gems kept in a project
+
+Only a Mac compiles for macOS and iOS, so `fledge vendor` and `fledge ios vendor` keep what one compiled, and a build on any system uses it. A kept gem comes back as the value its compile made: a `CompiledGem` for a Mac app, a `GemBuild` for each slice for iOS. So nothing after the compile knows which it has, and every check runs on both: the floors and the skipped extensions (`NativeBuild.compiled`), the linkage, the run paths, and what never ships (`BuiltFiles.shipping`, `LeftFiles.shipping`).
+
+An `Origin` holds all that could change the compiled files, and a build uses a file only when its origin equals the one the gem has now. Three parts of it aren't obvious:
+
+- **The Ruby is Outfit's archive,** by the SHA-256 in the runtime's kit, beside its version, since Outfit can build one version again with other headers and libraries.
+- **A path gem's source is a digest that is the same on every system.** A Windows checkout can have CR LF in its text and a file where a link was, and a developer's folder holds files git ignores, which a checkout elsewhere lacks. So the digest leaves all three out (`GemFolder#digest`). So a build that reads a file git ignores isn't compiled again when that file changes. Counting such files would leave a kept gem of no use on any other computer.
+- **Build options are kept as a digest,** since they often hold a folder of the developer's.
+
+The gems a gem depends on are in its origin too, because an `extconf.rb` may use their files, as one that builds with Rice does. Which of them it did use, nothing records, so a new version of any means a compile.
+
+A phone's app has one copy of a library that several gems link from outside them (`ForeignLibrary`). Two files compiled at different times can hold two copies, so `Phone` refuses both files, and `PhoneExtensions`, which can compile, compiles such gems again together.
+
+A project that ships macOS libraries of the developer's computer doesn't use kept gems for its Mac app: `ShippedLibraries` finds them by the run paths a compile left, and a kept file has lost those. Such an app is built only on a Mac anyway.
+
+A change to what a build leaves for the app, or to what a file holds, raises `Record::FORMAT`, or a Fledge would use a file that another one compiled by other rules.
+
+### The form of a file
+
+A file is a gzipped tar of a manifest in JSON, which holds the origin, each path, its mode, and its links, and of each file's bytes, named by their SHA-256. The options weighed, against "never misreads one", "a commit shows only what changed", and a file that is copied or named in a message:
+
+- **One archive for each gem and platform,** chosen. Git stores it as binary, so no line ending in it changes. A damaged byte fails gzip's checksum or a SHA-256. It is written with `RepeatableTarGz`, as npm's packages are, and read with RubyGems' tar reader, so the manifest is the one format that is Fledge's to maintain.
+- **A `.gem` for the platform,** which RubyGems could install. RubyGems has one name for a device and the Simulator, a git or path gem has no `.gem`, an installed one has other files than a compiled one, and `Gemfile.lock` would have to lock it.
+- **A folder of the files for each gem.** Git for Windows would change the line endings of a text file a build left, a zip would lose modes and links, and a message couldn't name one file to compile again.
+- **One archive for the whole app.** Every change to one gem would write all of them again.
+- **JSON alone, with the bytes in base64.** A third larger, in one line.
+
+The file's name has the gem's version, as `vendor/cache`'s have, so a project on two branches with two versions has a file for each. The other choice, one name for every version, would replace a file on an update and leave nothing to delete.
+
+### Where the reading and writing belong
+
+- **Classes that take a compiler's place,** chosen: `NativeBuild`, `CrossBuild::Compiler`, and `MobileExtensions` already stand between the gems and the app, and `VendoredGems` alone knows of files.
+- **`AppGems`,** which has the packages. It would then have two ways to come by a compiled gem, and a third for phones.
+- **`GemFetcher`, as one more place a gem comes from.** A kept file isn't a gem: it holds what the compile added, and needs the gem's package beside it.
+- **`Assembly` and `MobileProject`, which would add the files as they lay the app out.** The checks run before that, so nothing would judge them.
 
 ## Executables
 

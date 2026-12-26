@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.33.1 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
+Fledge 0.33.1 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled, or a Mac app when a Mac [compiled them once](../how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -62,7 +62,7 @@ A Mac app built on Linux or Windows is signed ad hoc, and the person who downloa
 - **A windowed app:** macOS says that Apple could not verify it is free of malware, and opens it only after they choose **Open Anyway** in System Settings, under Privacy & Security.
 - **A console app downloaded in a web browser:** macOS ends the program before it prints anything, until they run `xattr -dr com.apple.quarantine` on the app's folder.
 
-A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. The build stops, before it compiles anything, when a gem has an extension to compile. It also stops for each of these:
+A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac. The build stops, before it compiles anything, when any other gem has an extension to compile. It also stops for each of these:
 
 - `--from` and `--notarize`;
 - `--sign` and `--sign-command`, unless a Windows computer builds a Windows app;
@@ -131,7 +131,7 @@ The runtime brings the rest: Fledge's launchers and NSIS.
 
 A Mac with Apple silicon and Xcode 16 or later builds the app. Writing its project doesn't need a tool from Apple, so [any desktop](#desktops) can do it, unless:
 
-- a gem has an extension to compile, which takes Xcode's compilers, and, for a Rust extension, Rust with the `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets; or
+- a gem has an extension that no Mac has [compiled yet](../how-to/compile-once-on-a-mac.md), which takes Xcode's compilers, and, for a Rust extension, Rust with the `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets; or
 - the app's host has a `project.yml`, which takes [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH`.
 
 The project lists your app's symbolic links, and the build on the Mac makes them again. A link that your host holds stays a link in the project, and a copy that can't keep links loses it. Two files or folders of an app whose names differ only in case, or in the form of their Unicode, are refused, since a Mac's usual disk keeps one of them. A Windows computer keeps neither executable files nor, for most accounts, symbolic links, so for a project written there, fledge takes the links of your project, and of a git or path gem, from git, as for [another platform](#build-for-another-platform), and the files have no executable permissions. For a project in a git repository, that takes [Git](https://git-scm.com) on `PATH`.

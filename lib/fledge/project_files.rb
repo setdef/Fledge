@@ -145,7 +145,7 @@ module Fledge
       return if missing.empty?
 
       raise Error, "#{File.join(@app.root, Config::FILE)}: ship-ignored lists #{Config::Node.sentence(missing)}, which would not ship. " \
-        "Nothing ships from .git, Bundler's folders (.bundle, vendor/bundle, vendor/cache), the folder the build writes to, or a folder " \
+        "Nothing ships from .git, Bundler's folders (.bundle, vendor/bundle, vendor/cache), fledge vendor's (vendor/fledge), the folder the build writes to, or a folder " \
         "that holds a CACHEDIR.TAG. A path's capitals must be the folder's own, too."
     end
   end

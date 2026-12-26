@@ -22,6 +22,7 @@ require_relative "path_gem"
 require_relative "path_package"
 require_relative "project_files"
 require_relative "run_paths"
+require_relative "vendored_gems"
 require_relative "visual_c_runtime"
 
 module Fledge
@@ -86,7 +87,9 @@ module Fledge
     #            (Fledge::VisualCRuntime.system32).
     # [project] The Fledge::ProjectFiles that says what of the project
     #           ships, its gems' folders with it.
-    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV), project: ProjectFiles.new(app), disk: Disk.new)
+    # [kept] The VendoredGems::Phone that holds the project's gems compiled
+    #        for the phone (default: none).
+    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV), project: ProjectFiles.new(app), disk: Disk.new, kept: VendoredGems::Phone::None.new)
       @app = app
       @project = project
       @needs = [] # : Array[String]
@@ -95,6 +98,7 @@ module Fledge
       @fetcher = fetcher
       @checkouts = checkouts
       @compiler = compiler
+      @kept = kept
       @disk = disk
       @system32 = system32
       @project_entries = [] # : Array[Entry]
@@ -533,10 +537,13 @@ module Fledge
 
     # What keeps each gem from running on a phone: the Ruby it asks for,
     # and an extension Fledge does not compile there
-    # (Fledge::MobileExtensions.problems).
+    # (Fledge::MobileExtensions.problems) and the project doesn't keep
+    # compiled.
     private def mobile_problems(packages, platform, runtime)
+      kept = @kept.records(packages, build_args: packages.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })
       packages.flat_map do |gem, package|
-        refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *MobileExtensions.problems(gem, package, platform, @compiler.platform)])
+        uncompiled = kept.key?(gem) ? [] : MobileExtensions.problems(gem, package, platform, @compiler.platform, reason: @kept.reason(gem)) # : Array[String]
+        refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *uncompiled])
       end
     end
 

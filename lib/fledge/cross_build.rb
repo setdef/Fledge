@@ -5,6 +5,7 @@ require_relative "error"
 require_relative "installers"
 require_relative "mac_bundle"
 require_relative "rcodesign"
+require_relative "vendored_gems"
 
 module Fledge
   # A build on one Fledge::Platform, +computer+, of an app for another or
@@ -69,8 +70,10 @@ module Fledge
 
     # What compiles the app's gems: +native+, a Fledge::NativeBuild, for
     # the computer's platform, and for another, a Compiler that refuses.
-    def compiler(native)
-      cross? ? Compiler.new(system) : native
+    # Each first takes the gems that the project keeps compiled from +kept+
+    # (VendoredGems::Desktop).
+    def compiler(native, kept: VendoredGems::Desktop::None.new)
+      cross? ? Compiler.new(system, kept) : VendoredGems::Compiler.new(kept, native)
     end
 
     # What seals +app+'s bundle ad hoc, for an app that has one: codesign
@@ -133,21 +136,28 @@ module Fledge
 
     # Takes a Fledge::NativeBuild's place in a build for another platform,
     # where no Ruby of the target's runs: it hands back gems that need
-    # nothing compiled, and refuses the rest.
-    class Compiler < Data.define(:system)
+    # nothing compiled, those the project keeps compiled among them, and
+    # refuses the rest.
+    class Compiler < Data.define(:system, :kept)
       ##
       # :attr_reader: system
       # The CrossBuild::Target of the platform the app is for.
+
+      ##
+      # :attr_reader: kept
+      # The VendoredGems::Desktop that holds the project's compiled gems.
 
       # The Fledge::Platform the app is for.
       def platform
         system.platform
       end
 
-      # +packages+ as they are. Raises Fledge::GemError naming every gem
-      # that can't be in the app.
+      # +packages+ as they are, but for each that the project keeps
+      # compiled. Raises Fledge::GemError naming every gem that can't be in
+      # the app.
       def call(packages, build_args:)
-        problems = packages.filter_map { |gem, package| (why = system.package_problem(package)) && [gem, why] } # : Array[[locked_gem, String]]
+        packages = packages.merge(kept.compiled(packages, build_args:))
+        problems = packages.filter_map { |gem, package| (why = system.package_problem(package, kept.reason(gem))) && [gem, why] } # : Array[[locked_gem, String]]
         return packages if problems.empty?
 
         lines = problems.map { |gem, why| "  #{gem} #{why}" }

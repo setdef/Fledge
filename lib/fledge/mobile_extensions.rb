@@ -356,7 +356,9 @@ module Fledge
     end
 
     # Why each of the gem's extensions cannot be compiled for +platform+
-    # from +host+, as sentences naming +gem+ and what to do, or none:
+    # from +host+, as sentences naming +gem+ and what to do, or none, with
+    # +reason+, why the project's compiled gems don't do for it
+    # (VendoredGems#reason), or +nil+:
     # an extension that something other than an <tt>extconf.rb</tt> or a
     # Rakefile builds; for iOS, any but on a Mac; and, for Android, any on
     # ARM64 Windows.
@@ -372,7 +374,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.problems(gem, package, platform, host)
+    def self.problems(gem, package, platform, host, reason: nil)
       return [] unless package.extensions?
 
       spec = package.spec
@@ -385,7 +387,11 @@ module Fledge
 ]
       end
       if platform.name == "ios" && host.name != "arm64-darwin"
-        return ["#{gem} has an extension to compile for ios, which takes Xcode's compilers, so write the project on a Mac. #{advice} to write it here."]
+        return [
+"#{gem} has an extension to compile for ios, which takes Xcode's compilers#{", and #{reason}" if reason}. Run fledge ios vendor on a " \
+  "Mac, and bring its vendor/fledge folder here, with a commit or a copy, then write the project again. Or write the project on a Mac. " \
+  "#{advice} to do without it.",
+]
       end
       # Google publishes no NDK for ARM64 Windows.
       if platform.name == "android" && host.windows? && host.name != "x64-mingw-ucrt"

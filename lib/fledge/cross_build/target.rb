@@ -55,8 +55,10 @@ module Fledge
         nil
       end
 
-      # Why the gem in +package+ can't be in the app, or +nil+.
-      def package_problem(package)
+      # Why the gem in +package+ can't be in the app, or +nil+. +reason+ says
+      # why none of the project's compiled gems is of use for it
+      # (VendoredGems#reason), or is +nil+.
+      def package_problem(package, reason = nil)
         "has an extension to compile, and fledge build compiles only for the computer it runs on." if package.extensions?
       end
 

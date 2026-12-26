@@ -42,6 +42,17 @@ module Fledge
           "Unset it to build an unsigned app, or build on a Mac."
       end
 
+      # Why the gem in +package+ can't be in the app: only a Mac compiles for
+      # macOS, and the project keeps no file for it.
+      def package_problem(package, reason = nil)
+        "has an extension, which only a Mac compiles, and #{reason}." if package.extensions?
+      end
+
+      def remedy
+        "Run fledge vendor on a Mac, and bring its vendor/fledge folder here, with a commit or a copy, then build again. Or lock a build of " \
+          "each for #{platform} if it publishes one (fledge bundle lock --add-platform #{platform}), or build the app on a Mac."
+      end
+
       def config_problem(config)
         return if config.shipped_libraries(platform.os).empty?
 

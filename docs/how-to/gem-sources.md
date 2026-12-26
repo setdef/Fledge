@@ -80,7 +80,7 @@ Under `bundle exec`, a gem from git runs from Bundler's checkout of its reposito
 
 - for a gem from a folder outside the project, what git ignores in that folder, such as a `.env` or a log. The build says what it left out;
 - `.git`;
-- Bundler's folders at the gem's top, `.bundle`, `vendor/bundle`, and `vendor/cache`, which no gem's Ruby reads under `bundle exec`, and which fledge leaves out of the project's copy too;
+- `.bundle`, `vendor/bundle`, and `vendor/cache`, Bundler's folders at the gem's top, which no gem's Ruby reads under `bundle exec`, and [`vendor/fledge`](compile-once-on-a-mac.md), all of which fledge leaves out of the project's copy too;
 - a CMake build tree, a folder that holds `CMakeCache.txt`, such as the `build` folder a gem's `extconf.rb` has CMake configure;
 - a folder that holds a `CACHEDIR.TAG`, as Cargo's `target` does;
 - on Linux, a copy of a library the gem's compiled files load: a file of the same name elsewhere in the folder, such as one a dependency's build leaves beside the library it installed, when the compiled file's run path leads to the other.

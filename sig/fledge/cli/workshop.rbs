@@ -35,13 +35,16 @@ module Fledge
       def advising: [T] (RuntimeContents contents, AppGems? gems) { () -> T } -> T
 
       # The gems of +app+, compiled with +compiler+.
-      def gems: (App app, project: ProjectFiles, runtimes: Runtimes, work: String, compiler: NativeBuild | CrossBuild::Compiler, disk: Disk) -> AppGems
+      def gems: (App app, project: ProjectFiles, runtimes: Runtimes, work: String, compiler: compiler, disk: Disk, ?kept: VendoredGems::_Phone) -> AppGems
 
       # What compiles the gems of +app+ for this computer.
       def compiler: (App app, Runtimes runtimes, String work) -> NativeBuild
 
-      # The compiler of the gems' extensions for +phone+, or +nil+.
-      def extensions: (App app, AppGems gems, MobilePlatform phone, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names) -> MobileExtensions?
+      # The gems that the project of +app+ keeps compiled for +platform+.
+      def vendored: (App app, target platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems
+
+      # What gives +phone+'s project the gems' extensions, or +nil+.
+      def extensions: (App app, AppGems gems, MobilePlatform phone, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names, ?kept: VendoredGems::_Phone) -> (MobileExtensions | VendoredGems::PhoneExtensions)?
 
       # Yields the build's work folder, and removes it.
       def folder: [T] () { (String work) -> T } -> T
@@ -49,7 +52,8 @@ module Fledge
       # Yields the work folder and the names with no space in them.
       def folders: [T] () { (String work, MobileExtensions::SpacelessNames names) -> T } -> T
 
-      private def hidden: (App app, String work) -> HiddenFolders
+      # This Mac's folders, which no file it compiles for +app+ may tell of.
+      def hidden: (App app, String work) -> HiddenFolders
 
       private def minor: (String version) -> String
     end

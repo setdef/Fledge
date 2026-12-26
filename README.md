@@ -73,7 +73,7 @@ Hello, Ada!
 
 ## Compatibility
 
-`fledge build` builds for the computer it runs on. [`fledge build --target`](docs/reference/platforms.md#build-for-another-platform) also builds a Windows, Linux, or Mac app on another system, when none of its gems has to be compiled. Every other app is built on a computer of its platform, or a CI runner of it. A phone's project is written on a desktop and built with Xcode or Gradle.
+`fledge build` builds for the computer it runs on. [`fledge build --target`](docs/reference/platforms.md#build-for-another-platform) also builds a Windows, Linux, or Mac app on another system, when none of its gems has to be compiled, or, for a Mac app, when a Mac [compiled them once](docs/how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform, or a CI runner of it. A phone's project is written on a desktop and built with Xcode or Gradle.
 
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |
@@ -127,7 +127,7 @@ A project that keeps Fledge in its `Gemfile`, as a gem from a release's tag, mov
 
 `fledge build` builds the program in the current folder: every program listed in your `fledge.kdl`, or else the one executable your gemspec lists, or else `main.rb`. Give it a path to build another program or project, such as `fledge build bin/greet`. It writes into `dist`, or the folder you give `--out`, and prints the path of each archive and installer it wrote on standard output, one per line, so a script can read them. Everything else it says goes to standard error.
 
-The app holds your project's folder, but for what git ignores there, such as a `.env`, and for `.git`, `.bundle`, `vendor/bundle`, `vendor/cache`, and build output such as `dist`. The build prints which ignored files it left out, and [`ship-ignored`](docs/reference/fledge-kdl.md#ship-ignored) in `fledge.kdl` lists those your app needs. The app also holds the gems of your `Gemfile`'s default group and what they depend on, at the versions in `Gemfile.lock`, and leaves [the other groups](docs/how-to/gem-sources.md#which-gems-ship) out. A gem from a gem server must have its checksum in `Gemfile.lock`, and a gem with a C extension is compiled against the runtime's Ruby, with your compiler. A build fails, and says what to change, when the app would fail on someone else's computer, such as when a gem's compiled file needs a library the platform doesn't provide. [Ship gems with C extensions](docs/how-to/native-gems.md) covers those gems on each system.
+The app holds your project's folder, but for what git ignores there, such as a `.env`, and for `.git`, `.bundle`, `vendor/bundle`, `vendor/cache`, `vendor/fledge`, and build output such as `dist`. The build prints which ignored files it left out, and [`ship-ignored`](docs/reference/fledge-kdl.md#ship-ignored) in `fledge.kdl` lists those your app needs. The app also holds the gems of your `Gemfile`'s default group and what they depend on, at the versions in `Gemfile.lock`, and leaves [the other groups](docs/how-to/gem-sources.md#which-gems-ship) out. A gem from a gem server must have its checksum in `Gemfile.lock`, and a gem with a C extension is compiled against the runtime's Ruby, with your compiler. A build fails, and says what to change, when the app would fail on someone else's computer, such as when a gem's compiled file needs a library the platform doesn't provide. [Ship gems with C extensions](docs/how-to/native-gems.md) covers those gems on each system.
 
 ### Name and describe the app
 

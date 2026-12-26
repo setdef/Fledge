@@ -105,7 +105,13 @@ module Fledge
         private def subcommands
           return "fledge command" if @path.empty?
 
-          "fledge #{@path.join(' ')} command: it takes #{@command.subcommands.keys.join(' or ')}"
+          "fledge #{@path.join(' ')} command: it takes #{either(@command.subcommands.keys)}"
+        end
+
+        # +names+ as the choices of a sentence: <tt>project or run</tt>, or
+        # with more, <tt>project, vendor, or run</tt>.
+        private def either(names)
+          (names.size > 2) ? "#{names[0...-1].to_a.join(', ')}, or #{names.last}" : names.join(" or ")
         end
 
         # A command with commands of its own, given none of them.
@@ -113,7 +119,7 @@ module Fledge
           names = @command.subcommands.keys
           return if names.empty? || @path.empty?
 
-          "needs a command, #{names.join(' or ')}, such as fledge #{@path.join(' ')} #{names.first}"
+          "needs a command, #{either(names)}, such as fledge #{@path.join(' ')} #{names.first}"
         end
 
         # A flag the spec says cannot come with, or without, another.

@@ -15,6 +15,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 ## Gems
 
 - [Ship gems with C extensions](native-gems.md): compile gems, keep a Linux app running on old distributions, and carry the libraries a gem needs from each system.
+- [Compile a Mac or iOS app's gems once](compile-once-on-a-mac.md): compile them on a Mac, or a CI service's, and then build the app on Linux or Windows.
 - [Ship gems from private servers, git, and folders](gem-sources.md): logins, `vendor/cache`, checksums, and which gem groups ship.
 - [Make your app smaller](smaller-apps.md): keep files and gems out of the app.
 

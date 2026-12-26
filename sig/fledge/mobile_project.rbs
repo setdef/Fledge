@@ -9,7 +9,7 @@ module Fledge
     @out: String
     @app_files: Hash[String, String]
     @files: Array[Entry]
-    @extensions: MobileExtensions?
+    @extensions: (MobileExtensions | VendoredGems::PhoneExtensions)?
     @host: Host?
     @bundler: String?
     @built: MobileExtensions::Built?
@@ -21,7 +21,7 @@ module Fledge
 
     def self.for: (MobilePlatform platform) -> (singleton(MobileProject::IOS) | singleton(MobileProject::Android))
 
-    def initialize: (app: App, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?extensions: MobileExtensions?, ?host: Host?, ?bundler: String?, ?log: CLI::_Output?, ?gem_folders: Hash[String, String], ?project: ProjectFiles) -> void
+    def initialize: (app: App, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?extensions: (MobileExtensions | VendoredGems::PhoneExtensions)?, ?host: Host?, ?bundler: String?, ?log: CLI::_Output?, ?gem_folders: Hash[String, String], ?project: ProjectFiles) -> void
 
     def base_name: () -> String
 

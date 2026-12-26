@@ -5,6 +5,7 @@ require_relative "cli/build"
 require_relative "cli/bundle_command"
 require_relative "cli/command_line"
 require_relative "cli/phone/run"
+require_relative "cli/vendor"
 require_relative "mobile_platform"
 
 module Fledge
@@ -55,6 +56,10 @@ module Fledge
     COMMANDS = {
       %w[build] => lambda do |values, out:, err:|
         Build.new(out:, err:).perform(Build::Options.of(values))
+      end,
+      %w[vendor] => -> (values, out:, err:) { Vendor.new(out:, err:).perform(Vendor::Options.of(values)) },
+      %w[ios vendor] => lambda do |values, out:, err:|
+        Vendor.new(out:, err:, phone: MobilePlatform.new(name: "ios")).perform(Vendor::Options.of(values))
       end,
       **MobilePlatform.names.to_h do |name|
         phone = MobilePlatform.new(name:)

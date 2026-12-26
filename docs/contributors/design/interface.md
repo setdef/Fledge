@@ -11,6 +11,7 @@ The command line is described once, in the Usage spec, [`docs/reference/fledge.u
 | build a desktop app | `fledge build [PATH]` |
 | write a phone's project | `fledge ios project [PATH]`, `fledge android project [PATH]` |
 | run a program on a Simulator or device | `fledge ios run [PATH]`, `fledge android run [PATH]` |
+| compile, on a Mac, the gems of a Mac or iOS app, for builds elsewhere | `fledge vendor [PATH]`, `fledge ios vendor [PATH]` |
 | lock or install a project's gems | `fledge bundle WORDS` |
 
 The configuration file is described twice too. `Config` reads `fledge.kdl` (`Config::FILE`), and [`docs/reference/fledge-kdl.md`](../../reference/fledge-kdl.md) documents it for developers. In this document, the file and its entries go by that reference's names: `fledge.kdl`, and its nodes.
@@ -79,6 +80,7 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 | `CLI::CommandLine::Mistake` | the `UsageError` of a refused line, with the command it reached |
 | `CLI::CommandLine::Refusal` | why a line was refused, in fledge's words |
 | `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: takes an `Options` value and drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
+| `CLI::Vendor` | `fledge vendor` and `fledge ios vendor`: takes an app's gems as far as a build does, its checks among them, and keeps what it compiled ([gems.md](gems.md#compiled-gems-kept-in-a-project)) |
 | `CLI::Workshop` | what a command that makes an app's gems ready needs: this computer, the settings, and, from them, the runtimes, the gems, the compilers, and the work folder of one app |
 | `CLI::BundleCommand` | `fledge bundle`: becomes the Bundler of the Ruby that runs fledge; see [fledge bundle](#fledge-bundle) |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
@@ -228,7 +230,7 @@ The note is one line on standard error when something stayed out or shipped on i
 
 `Platform` (the desktops) and `MobilePlatform` (`ios`, `android`) are different classes that answer one role, so `Bundle`, `AppGems`, and the linkage checks take either: `windows?`, `lockfile_names`, `force_ruby_platform?`, and `to_s`. Beyond that role they differ. A `Platform` answers for its OS, processor, archive format, executable names, and oldest macOS or glibc; `Platform.local` maps the running Ruby's `Gem::Platform` to one, and refuses a computer Fledge has no runtime for. A `MobilePlatform` answers which desktops can write its project and which build the app, and which gem platforms its extensions compile for.
 
-A build is for `Platform.local`, or for the platform `--target` gives. `CrossBuild` holds the two platforms and answers what differs when they aren't the same: what the build refuses, which compiler the gems get (one that refuses every gem with an extension to compile), and whether installers are written. The rest of the build is given the target platform and never asks which computer it is on, so what a build for another platform can't do is written in one place. What differs by the target's system (the signing it takes, what of `fledge.kdl` only its computers can do, which gems it can't hold, and what to do then) is a class for each system, a `CrossBuild::Target`, so that a system is added in one file. A phone's command takes no `--target`, since its own word says the platform.
+A build is for `Platform.local`, or for the platform `--target` gives. `CrossBuild` holds the two platforms and answers what differs when they aren't the same: what the build refuses, which compiler the gems get (one that refuses every gem with an extension that the project doesn't keep compiled), and whether installers are written. The rest of the build is given the target platform and never asks which computer it is on, so what a build for another platform can't do is written in one place. What differs by the target's system (the signing it takes, what of `fledge.kdl` only its computers can do, which gems it can't hold, and what to do then) is a class for each system, a `CrossBuild::Target`, so that a system is added in one file. A phone's command takes no `--target`, since its own word says the platform.
 
 The refusals that need no download come first and all at once: the options, `fledge.kdl`, and what `Gemfile.lock` alone shows (`Bundle#check_locks`). That a gem needs compiling shows only in its `.gem` file, so those refusals come together after the gems are fetched, before anything compiles.
 

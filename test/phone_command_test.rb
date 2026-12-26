@@ -63,7 +63,7 @@ class PhoneCommandTest < Minitest::Test
     out, err, status = fledge("ios")
 
     assert_equal [2, ""], [status, out]
-    assert_match(/\Afledge ios: needs a command, project or run, such as fledge ios project\nUsage: /, err)
+    assert_match(/\Afledge ios: needs a command, project, vendor, or run, such as fledge ios project\nUsage: /, err)
   end
 
   def test_an_unknown_command_of_a_phone_is_a_usage_error

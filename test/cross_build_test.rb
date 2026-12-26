@@ -268,9 +268,9 @@ class CrossBuildTest < Minitest::Test
     _, err, status = cross(root, "arm64-darwin")
 
     assert_equal 1, status
-    assert_includes err, "  built 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
-    assert_includes err, "Lock a build of each for arm64-darwin if it publishes one (fledge bundle lock --add-platform arm64-darwin), " \
-      "or build the app on an arm64-darwin computer.\n"
+    assert_includes err, "  built 1.0.0 has an extension, which only a Mac compiles, and vendor/fledge/arm64-darwin/built-1.0.0.tar.gz isn't there.\n"
+    assert_includes err, "Run fledge vendor on a Mac, and bring its vendor/fledge folder here, with a commit or a copy, then build again. Or lock a " \
+      "build of each for arm64-darwin if it publishes one (fledge bundle lock --add-platform arm64-darwin), or build the app on a Mac.\n"
   end
 
   # Everything that can be refused without a download is refused at once,

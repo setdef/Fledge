@@ -16,6 +16,7 @@ require_relative "../packages"
 require_relative "../platform"
 require_relative "../project_files"
 require_relative "../signing"
+require_relative "../vendored_gems"
 require_relative "build/options"
 require_relative "command_line"
 require_relative "workshop"
@@ -199,11 +200,15 @@ module Fledge
         out_dir = out_dir(app, out)
         runtimes = @workshop.runtimes(opt_in: app.config.opt_in_components?)
         @workshop.folder do |work|
-          gems = gems_for(app, project, runtimes, work)
+          @workshop.bundle(app) if app.gemfile
           runtime = runtimes.archive(platform)
           contents = @workshop.contents(runtime, platform)
+          store = store_for(app, platform, runtimes, contents)
+          kept = store ? VendoredGems::Desktop.new(store, platform) : VendoredGems::Desktop::None.new
+          gems = gems_for(app, project, runtimes, work, @cross.compiler(@workshop.compiler(app, runtimes, work), kept:))
           files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
           gems&.notes&.each { |note| @err.puts note }
+          store&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
           replacements = gems ? gems.replacements : {} # : Hash[String, String]
@@ -274,16 +279,20 @@ module Fledge
         runtimes = @workshop.runtimes(opt_in: app.config.opt_in_components?)
         writer = MobileProject.for(phone)
         @workshop.folders do |work, names|
-          gems = gems_for(app, project, runtimes, work)
+          @workshop.bundle(app) if app.gemfile
           runtime = runtimes.archive(phone)
           contents = @workshop.contents(runtime, phone, under: writer.ruby_under)
+          store = store_for(app, phone, runtimes, contents)
+          kept = store ? VendoredGems::Phone.new(store) : VendoredGems::Phone::None.new
+          gems = gems_for(app, project, runtimes, work, @workshop.compiler(app, runtimes, work), kept:)
           say_obligations(app, phone, contents)
           written = @workshop.advising(contents, gems) do
             files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
             gems&.notes&.each { |note| @err.puts note }
+            store&.notes&.each { |note| @err.puts note }
             app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
             gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
-            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: gems && @workshop.extensions(app, gems, phone, runtimes, work, contents, names),
+            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: gems && @workshop.extensions(app, gems, phone, runtimes, work, contents, names, kept:),
               host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
           end
           folder = File.join(out_dir, File.basename(written))
@@ -293,11 +302,21 @@ module Fledge
         end
       end
 
-      # The gems of +app+, or +nil+ for an app with no Gemfile.
-      private def gems_for(app, project, runtimes, work)
-        return nil unless app.gemfile
+      # The gems of +app+, or +nil+ for an app with no Gemfile, compiled with
+      # +compiler+, but for those that +kept+ holds for a phone.
+      private def gems_for(app, project, runtimes, work, compiler, **)
+        @workshop.gems(app, project:, runtimes:, work:, compiler:, disk: @disk, **) if app.gemfile
+      end
 
-        @workshop.gems(app, project:, runtimes:, work:, compiler: @cross.compiler(@workshop.compiler(app, runtimes, work)), disk: @disk)
+      # The VendoredGems of +app+ for +platform+, or +nil+ for an app with no
+      # Gemfile, for a platform that fledge vendor compiles nothing for, and
+      # for a Mac app that ships libraries of this computer's: a gem's run
+      # paths lead to those, and a file of fledge vendor's has lost them.
+      private def store_for(app, platform, runtimes, contents)
+        return unless app.gemfile
+
+        mac = platform.to_s == "arm64-darwin" && app.config.shipped_libraries("darwin").empty?
+        @workshop.vendored(app, platform, runtimes, contents) if mac || platform.to_s == "ios"
       end
     end
   end

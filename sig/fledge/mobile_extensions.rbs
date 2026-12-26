@@ -64,7 +64,7 @@ module Fledge
     @temporary: Hash[String, String]
 
     def self.rbconfig_folder: (Target target, String work) -> String
-    def self.problems: (locked_gem gem, package package, MobilePlatform platform, Platform host) -> Array[String]
+    def self.problems: (locked_gem gem, package package, MobilePlatform platform, Platform host, ?reason: String?) -> Array[String]
 
     def self.rake?: (String path) -> bool
 

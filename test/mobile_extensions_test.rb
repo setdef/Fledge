@@ -220,8 +220,9 @@ class MobileExtensionsTest < Minitest::Test
       problems = Fledge::MobileExtensions.problems(gem, package, ios, Fledge::Platform.find(name))
 
       assert_equal [
-"native 1.0.0 has an extension to compile for ios, which takes Xcode's compilers, so write the project on a Mac. " \
-  "Leave it out of the app's ios build (gem \"native\", platforms: [...] in the Gemfile) to write it here.",
+"native 1.0.0 has an extension to compile for ios, which takes Xcode's compilers. Run fledge ios vendor on a Mac, and bring its " \
+  "vendor/fledge folder here, with a commit or a copy, then write the project again. Or write the project on a Mac. " \
+  "Leave it out of the app's ios build (gem \"native\", platforms: [...] in the Gemfile) to do without it.",
 ], problems, name
     end
   end

@@ -232,6 +232,7 @@ class VendoredGemsTest < Minitest::Test
 
     assert_equal one, origin({ "ext/greet.c" => "int\r\nx;\r\n", "ext/data" => "\0\r\n" })
     assert_equal one, origin({ "ext/greet.c" => "int\nx;\n", "ext/data" => "\0\r\n", "lib/greet.bundle" => "mine" }, ignored: ["lib/greet.bundle"])
+    assert_equal one, origin({ "ext/greet.c" => "int\nx;\n", "ext/data" => "\0\r\n", "vendor/fledge/ios/greet-1.0.0.tar.gz" => "kept" })
     refute_equal one, origin({ "ext/greet.c" => "int\ny;\n", "ext/data" => "\0\r\n" })
     refute_equal one, origin({ "ext/greet.c" => "int\nx;\n", "ext/data" => "\0\n" })
   end

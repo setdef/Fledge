@@ -42,7 +42,9 @@ module Fledge
 
       private def build_project: (App app, ProjectFiles project, MobilePlatform phone, Platform host, String out) -> void
 
-      private def gems_for: (App app, ProjectFiles project, Runtimes runtimes, String work) -> AppGems?
+      private def gems_for: (App app, ProjectFiles project, Runtimes runtimes, String work, compiler compiler, ?kept: VendoredGems::_Phone) -> AppGems?
+
+      private def store_for: (App app, Platform | MobilePlatform platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems?
 
     end
   end

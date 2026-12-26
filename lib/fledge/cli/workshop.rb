@@ -14,6 +14,7 @@ require_relative "../native_build"
 require_relative "../platform"
 require_relative "../runtime_contents"
 require_relative "../runtimes"
+require_relative "../vendored_gems"
 require_relative "../visual_c_runtime"
 require_relative "settings"
 
@@ -83,13 +84,13 @@ module Fledge
       # The gems of +app+, which has a Gemfile: Fledge keeps the gems it
       # downloads beside its runtimes, in <tt>~/.cache/fledge/gems</tt>,
       # and the git repositories it fetches in <tt>~/.cache/fledge/git</tt>.
-      # +compiler+ compiles them, and +project+ and +disk+ say what of
-      # their folders ships.
-      def gems(app, project:, runtimes:, work:, compiler:, disk:)
+      # +compiler+ compiles them, +project+ and +disk+ say what of their
+      # folders ships, and +kept+ holds those compiled earlier for a phone.
+      def gems(app, project:, runtimes:, work:, compiler:, disk:, kept: VendoredGems::Phone::None.new)
         cache = File.dirname(runtimes.cache)
         fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
         checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
-        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(@env), project:, disk:)
+        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(@env), project:, disk:, kept:)
       end
 
       # What compiles the gems of +app+ for this computer.
@@ -98,16 +99,30 @@ module Fledge
           hidden: (computer.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
       end
 
-      # The compiler for +phone+ of the extensions that +gems+, the gems of
-      # +app+, have, against the runtime whose RuntimeContents are
-      # +contents+, or +nil+ for an app with none.
-      def extensions(app, gems, phone, runtimes, work, contents, names)
-        packages = gems.extension_packages
-        return nil if packages.empty?
+      # The gems that the project of +app+ keeps compiled for +platform+,
+      # for the Ruby of the runtime that +runtimes+ gives and whose
+      # RuntimeContents are +contents+.
+      def vendored(app, platform, runtimes, contents)
+        ruby = VendoredGems::Origin::Ruby.new(version: contents.ruby_version, archive: runtimes.kit(platform).sha256)
+        VendoredGems.new(root: app.root, platform:, ruby:)
+      end
 
-        MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host: computer, runtimes:,
-          work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
-          dependencies: gems.extension_dependencies, names:, hidden: (hidden(app, work) if phone.name == "ios"), **settings.android)
+      # What gives +phone+'s project the extensions of +gems+, the gems of
+      # +app+, against the runtime whose RuntimeContents are +contents+, or
+      # +nil+ for an app with none: for iOS, those that +kept+ holds, and
+      # the rest compiled.
+      def extensions(app, gems, phone, runtimes, work, contents, names, kept: VendoredGems::Phone::None.new)
+        all = gems.extension_packages
+        return nil if all.empty?
+
+        build_args = gems.extension_build_args
+        ios = phone.name == "ios"
+        compiling = lambda do |packages|
+          MobileExtensions.new(platform: phone, packages:, build_args:, host: computer, runtimes:,
+            work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
+            dependencies: gems.extension_dependencies, names:, hidden: (hidden(app, work) if ios), **settings.android)
+        end
+        ios ? VendoredGems::PhoneExtensions.new(all, kept:, build_args:, work:, &compiling) : compiling.call(all)
       end
 
       # Makes the build's work folder, where gems compile, in the
@@ -131,7 +146,7 @@ module Fledge
 
       # This Mac's folders, which no file it compiles for +app+ in +work+
       # may tell of.
-      private def hidden(app, work)
+      def hidden(app, work)
         HiddenFolders.of(app.root, work, env: @env)
       end
 

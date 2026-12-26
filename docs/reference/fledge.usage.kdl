@@ -110,7 +110,7 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
 
     flag "--target <platform>" help="Build for another platform than this computer's" {
         long_help """
-            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. Another platform gets no installer, and compiles no gem. A Mac app built off a Mac is signed ad hoc.
+            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. Another platform gets no installer, and no gem is compiled (see fledge vendor). A Mac app is signed ad hoc there.
             """
     }
 
@@ -158,6 +158,30 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
     example "fledge build --sign \"Developer ID Application\" --notarize notary" header="Sign and notarize a Mac app"
 }
 
+cmd "vendor" effect="write" help="Compile the Mac app's gems, and keep them in the project" {
+    long_help """
+        Compiles, on a Mac, each gem of the Mac app that has an extension and no build locked, and writes a file for each into vendor/fledge in the project. Commit or copy the folder, and fledge build --target arm64-darwin builds the app on Linux and Windows with no compiler, until a gem or Ruby changes.
+
+        Prints the path of each gem's file. Run again, it compiles only what changed.
+        """
+
+    arg "[path]" default="." help="The program to ship, or its project's folder"
+
+    flag "--prune" help="Delete the files that no gem of the app uses"
+
+    after_help "Run fledge vendor --help for more."
+    after_long_help """
+        A file in vendor/fledge is code that runs in your app. Take one only from someone you trust.
+
+        Guide: https://github.com/setdef/Fledge/blob/trunk/docs/how-to/compile-once-on-a-mac.md
+        """
+
+    exit_code 0 "Each gem that has to be compiled has its file."
+
+    example "fledge vendor" header="Compile the gems of the project in this folder"
+    example "fledge vendor --prune" header="Delete the files of gems the app no longer has, too"
+}
+
 // Every word after bundle is Bundler's, so it takes no flag of fledge's, -h and --help included.
 cmd "bundle" effect="write" unknown_flags="value" disable_help_flag=#true help="Run Bundler on the app's Ruby, to lock gems" {
     long_help """
@@ -181,7 +205,7 @@ cmd "bundle" effect="write" unknown_flags="value" disable_help_flag=#true help="
 
 cmd "ios" subcommand_required=#true help="Write or run the app for iPhone and iPad" {
     long_help """
-        An iOS app's project is written on macOS, Linux, or Windows, and built with Xcode 16 or later on a Mac with Apple silicon. A gem with an extension to compile, and a host with a project.yml, which needs XcodeGen on PATH, need the Mac to write the project too.
+        An iOS app's project is written on macOS, Linux, or Windows, and built with Xcode 16 or later on a Mac with Apple silicon. A gem with an extension has to be compiled on the Mac first, with fledge ios vendor. A host with a project.yml, which needs XcodeGen on PATH, needs the Mac to write the project too.
         """
 
     after_help "Run fledge ios --help for more."
@@ -201,6 +225,24 @@ cmd "ios" subcommand_required=#true help="Write or run the app for iPhone and iP
         arg "[path]" default="." help="The program to ship, or its project's folder"
         flag "-o --out <dir>" default="dist" help="Where to write the project; replaces one there"
         example "fledge ios project" header="Write the project for the app in this folder"
+    }
+
+    cmd "vendor" effect="write" help="Compile the iOS app's gems, and keep them in the project" {
+        long_help """
+            Compiles, on a Mac, each gem of the iPhone and iPad app that has an extension, for devices and the Simulator, and writes a file for each into vendor/fledge in the project. Commit or copy the folder, and fledge ios project writes the app's project on Linux and Windows, until a gem or Ruby changes.
+
+            Prints the path of each gem's file. Run again, it compiles only what changed.
+            """
+        after_help "Run fledge ios vendor --help for more."
+        after_long_help """
+            A file in vendor/fledge is code that runs in your app. Take one only from someone you trust.
+
+            Guide: https://github.com/setdef/Fledge/blob/trunk/docs/how-to/compile-once-on-a-mac.md
+            """
+        arg "[path]" default="." help="The program to ship, or its project's folder"
+        flag "--prune" help="Delete the files that no gem of the app uses"
+        exit_code 0 "Each gem that has to be compiled has its file."
+        example "fledge ios vendor" header="Compile the gems of the project in this folder"
     }
 
     cmd "run" effect="write" help="Run a program in the iOS Simulator, and exit with its status" {

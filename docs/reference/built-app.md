@@ -72,6 +72,7 @@ The app holds Ruby's headers so that a program can compile with `mkmf` where the
 - what git ignores there. Git reads the `.gitignore` in each folder, the repository's `.git/info/exclude`, and your excludes file (`core.excludesFile`), and never ignores a file it tracks;
 - the `.git` of the project and of every repository inside it;
 - Bundler's folders at the project's top: `.bundle`, `vendor/bundle`, and `vendor/cache`, since the app's gems come from `Gemfile.lock`;
+- `vendor/fledge` at the project's top, where [`fledge vendor`](../how-to/compile-once-on-a-mac.md) keeps compiled gems;
 - the folder the build writes to;
 - every folder that holds a [`CACHEDIR.TAG`](https://bford.info/cachedir/), as each folder a build wrote to does;
 - in a phone's app, the project's [`host`](fledge-kdl.md#ios) folder.

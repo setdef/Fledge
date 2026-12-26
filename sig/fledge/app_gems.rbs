@@ -9,7 +9,8 @@ module Fledge
     @bundle: Bundle
     @fetcher: GemFetcher
     @checkouts: GitCheckout
-    @compiler: NativeBuild | CrossBuild::Compiler
+    @compiler: compiler
+    @kept: VendoredGems::_Phone
     @project_entries: Array[Entry]
     @desktop: bool
     @replacing: Set[String]
@@ -28,7 +29,7 @@ module Fledge
 
     @disk: Disk
 
-    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: NativeBuild | CrossBuild::Compiler, ?system32: String, ?project: ProjectFiles, ?disk: Disk) -> void
+    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: compiler, ?system32: String, ?project: ProjectFiles, ?disk: Disk, ?kept: VendoredGems::_Phone) -> void
 
     def app_files: (?force_ruby_platform: bool) -> Hash[String, String]
 

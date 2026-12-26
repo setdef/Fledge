@@ -1,0 +1,50 @@
+module Fledge
+  class CLI
+    # The fledge vendor and fledge ios vendor commands.
+    class Vendor
+      # What the arguments ask for.
+      class Options < Data
+        attr_reader path: String
+        attr_reader prune: bool
+
+        def self.new: (path: String, prune: bool) -> instance
+
+        # The options that +values+ hold, by the spec's names.
+        def self.of: (Hash[String, String] values) -> Options
+      end
+
+      # The platform of a Mac app.
+      MAC: Platform
+
+      @out: CLI::_Output
+      @err: CLI::_Output
+      @workshop: Workshop
+      @phone: MobilePlatform?
+      @name: String
+
+      # Creates the command, for iOS when +phone+ is given.
+      def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?) -> void
+
+      # Runs the command as +options+ ask, and returns the exit status.
+      def perform: (Options options) -> Integer
+
+      private def platform: () -> target
+
+      private def check_computer: () -> void
+
+      private def check_libraries: (App app) -> void
+
+      private def vendor: (App app, Options options) -> void
+
+      private def keep_for_mac: (App app, ProjectFiles project, Runtimes runtimes, RuntimeContents contents, VendoredGems store, String work) -> void
+
+      private def keep_for_phone: (App app, ProjectFiles project, MobilePlatform phone, Runtimes runtimes, RuntimeContents contents, VendoredGems store, String work, MobileExtensions::SpacelessNames names) -> void
+
+      private def report: (App app, VendoredGems store, Options options) -> void
+
+      private def say_nothing_to_compile: (App app) -> void
+
+      private def remove: (App app, Array[String] unused, Options options) -> void
+    end
+  end
+end

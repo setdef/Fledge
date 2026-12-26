@@ -76,8 +76,9 @@ module Fledge
     # Bundler's own settings for the developer's computer (.bundle), and
     # the gems Bundler installed or cached there for it (vendor/bundle
     # and vendor/cache). The gems an app ships come from its
-    # Gemfile.lock instead, for each target.
-    NEVER_SHIPPED = %w[.git .bundle vendor/bundle vendor/cache].freeze
+    # Gemfile.lock instead, for each target, with what <tt>fledge
+    # vendor</tt> compiled of them (vendor/fledge, Fledge::VendoredGems).
+    NEVER_SHIPPED = %w[.git .bundle vendor/bundle vendor/cache vendor/fledge].freeze
 
     # The lockfile Bundler keeps beside each name a Gemfile may have.
     LOCKFILES = { "Gemfile" => "Gemfile.lock", "gems.rb" => "gems.locked" }.freeze

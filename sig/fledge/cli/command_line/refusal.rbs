@@ -31,6 +31,8 @@ module Fledge
 
         private def subcommands: () -> String
 
+        private def either: (Array[String] names) -> String
+
         private def missing_command: () -> String?
 
         private def missing_flag: () -> String?

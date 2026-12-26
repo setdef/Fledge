@@ -24,8 +24,10 @@ class CLITest < Minitest::Test
   BUILD_USAGE = "Usage: fledge build [FLAGS] [path]\nTry 'fledge build --help'.\n"
 
   USAGE = "Usage: fledge build [FLAGS] [path]\n" \
+    "       fledge vendor [--prune] [path]\n" \
     "       fledge bundle [args]…\n" \
     "       fledge ios project [-o --out <dir>] [path]\n" \
+    "       fledge ios vendor [--prune] [path]\n" \
     "       fledge ios run [-o --out <dir>] [-d --device <udid>] [path]\n" \
     "       fledge android project [-o --out <dir>] [path]\n" \
     "       fledge android run [-o --out <dir>] [-d --device <serial>] [path]\n" \
@@ -190,9 +192,9 @@ class CLITest < Minitest::Test
       %w[build --target=x] => "fledge build: 'x' is not a platform Fledge has runtimes for. " \
         "Platforms: #{Fledge::Platform.names.join(', ')}.",
       %w[--sign x] => "fledge: unrecognized option '--sign'",
-      %w[ios --sign x] => "fledge ios: '--sign' is not a fledge ios command: it takes project or run",
-      %w[ios -o v project] => "fledge ios: '-o' is not a fledge ios command: it takes project or run",
-      %w[ios] => "fledge ios: needs a command, project or run, such as fledge ios project",
+      %w[ios --sign x] => "fledge ios: '--sign' is not a fledge ios command: it takes project, vendor, or run",
+      %w[ios -o v project] => "fledge ios: '-o' is not a fledge ios command: it takes project, vendor, or run",
+      %w[ios] => "fledge ios: needs a command, project, vendor, or run, such as fledge ios project",
       %w[ios project --notarize p] => "fledge ios project: --notarize notarizes desktop apps; sign a phone's app with Xcode or Gradle",
       %w[ios run --sign x] => "fledge ios run: --sign signs desktop apps; sign a phone's app with Xcode or Gradle",
       %w[ios run --device= a] => "fledge ios run: --device needs a UDID",

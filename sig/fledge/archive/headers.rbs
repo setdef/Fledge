@@ -2,11 +2,8 @@ module Fledge
   module Archive
     class Headers
       TYPES: Hash[String, Entry::kind]
-      RECORD: Regexp
 
       @path: String
-      @global: Hash[String, String]
-      @own: Hash[String, String]
 
       def self.read: (String path) -> Array[Entry]
 
@@ -14,17 +11,9 @@ module Fledge
 
       def entries: () -> Array[Entry]
 
-      private def take: (Gem::Package::TarReader::Entry block, Array[Entry] found) -> void
-
-      private def string: (Gem::Package::TarReader::Entry block) -> String
-
-      private def records: (Gem::Package::TarReader::Entry block) -> Hash[String, String]
-
-      private def entry_of: (Gem::Package::TarHeader header, Hash[String, String] named) -> Entry?
+      private def entry: (String path, String link, Gem::Package::TarHeader header) -> Entry
 
       private def target: (String link) -> String
-
-      private def utf8: (String bytes) -> String
     end
   end
 end

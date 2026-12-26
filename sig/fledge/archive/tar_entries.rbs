@@ -1,0 +1,26 @@
+module Fledge
+  module Archive
+    # The entries of a tar, each with the name and the link target it has.
+    class TarEntries
+      RECORD: Regexp
+
+      @tar: IO | StringIO | Zlib::GzipReader
+      @path: String
+      @global: Hash[String, String]
+      @own: Hash[String, String]
+
+      def initialize: (IO | StringIO | Zlib::GzipReader tar, String path) -> void
+
+      # Yields each entry's name, its link's target, and its block.
+      def each: () { (String name, String link, Gem::Package::TarReader::Entry block) -> void } -> void
+
+      private def note: (Gem::Package::TarReader::Entry block) -> bool
+
+      private def string: (Gem::Package::TarReader::Entry block) -> String
+
+      private def records: (Gem::Package::TarReader::Entry block) -> Hash[String, String]
+
+      private def utf8: (String bytes) -> String
+    end
+  end
+end

@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+#--
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT-0
+#++
+
+# tally and census, written for the tests. No server serves either: no name
+# server answers for this source's host, tally's .gem is in vendor/cache,
+# and census is test/fixtures/cpp_extension's.
+source "https://gems.fledge.invalid"
+
+gem "census", path: "../cpp_extension/gems/census"
+gem "tally", "1.0.0"

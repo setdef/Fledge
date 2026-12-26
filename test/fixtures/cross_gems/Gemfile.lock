@@ -1,0 +1,22 @@
+PATH
+  remote: ../cpp_extension/gems/census
+  specs:
+    census (1.0.0)
+
+GEM
+  remote: https://gems.fledge.invalid/
+  specs:
+    tally (1.0.0)
+
+PLATFORMS
+  aarch64-mingw-ucrt
+  ruby
+  x64-mingw-ucrt
+
+DEPENDENCIES
+  census!
+  tally (= 1.0.0)
+
+CHECKSUMS
+  census (1.0.0)
+  tally (1.0.0) sha256=97fbecef2cb45031c7d961e95053b792ee6a98c16ba666e0e06f9a9c1d63723f

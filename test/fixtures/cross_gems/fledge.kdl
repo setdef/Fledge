@@ -1,0 +1,6 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT-0
+
+// A console app, which gets no installer, so that a build of it takes no
+// makensis, and runs without a window.
+kind console

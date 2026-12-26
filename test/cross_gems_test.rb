@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "support/stand_in_program"
+require_relative "../tasks/cross_gems"
+require "digest"
+require "stringio"
+
+# The app that tasks/cross_gems.rb has one system compile the gems of, and
+# the app's system load, with a stand-in for fledge build and for the app
+# it writes.
+class CrossGemsTest < Minitest::Test
+  def setup
+    @dir = File.realpath(Dir.mktmpdir)
+    @computer = Fledge::Platform.local
+    @log = StringIO.new
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
+  # A CrossGems whose fledge build notes its arguments and environment in
+  # +builds+ and exits with +status+.
+  def cross_gems(builds = [], status: 0)
+    fledge_build = lambda do |arguments, env:, log:|
+      builds << [arguments, env]
+      status
+    end
+    CrossGems.new(computer: @computer, log: @log, fledge_build:)
+  end
+
+  # An archive of an app whose program runs +source+.
+  def app(source)
+    top = File.join(@dir, "app", "CrossGems-#{@computer}")
+    StandInProgram.write(File.join(top, @computer.executable("CrossGems")), source)
+    archive = File.join(@dir, "app.tar.gz")
+    Fledge::Archive.pack(top, to: archive)
+    archive
+  end
+
+  def test_fetching_puts_llvm_mingws_pinned_archive_for_this_computer_in_the_folder
+    bytes = "llvm-mingw"
+    sha256 = Digest::SHA256.hexdigest(bytes)
+    cache = File.join(@dir, "cache")
+    FileUtils.mkdir_p(File.join(cache, sha256))
+    File.write(File.join(cache, sha256, "llvm-mingw-1.tar.xz"), bytes)
+    pins = File.join(@dir, "pins.yml")
+    build = { "url" => "https://example.invalid/llvm-mingw-1.tar.xz", "sha256" => sha256, "size" => 1 }
+    File.write(pins, { "llvm-mingw-for-gems" => { "version" => "1", "hosts" => { @computer.name => build } } }.to_yaml)
+    folder = File.join(@dir, "folder")
+
+    cross_gems.fetch(folder, pins:, cache: DownloadCache.new(cache))
+
+    assert_equal bytes, File.read(File.join(folder, "llvm-mingw-1.tar.xz"))
+  end
+
+  # FLEDGE_RUNTIME_DIR keeps the build from every server Fledge itself
+  # asks, and the proxy, where nothing listens, from any other.
+  def test_each_target_is_built_from_the_folder_alone_with_no_server_in_reach
+    builds = []
+
+    cross_gems(builds).build("parts", File.join(@dir, "out"), "x64-mingw-ucrt", "aarch64-mingw-ucrt")
+
+    assert_equal(%w[x64-mingw-ucrt aarch64-mingw-ucrt], builds.map { |arguments, _| arguments[arguments.index("--target") + 1] })
+    builds.each do |arguments, env|
+      assert_equal [File.join(@dir, "out"), CrossGems::APP], [arguments[arguments.index("--out") + 1], arguments.last]
+      assert_equal [File.expand_path("parts"), "1"], env.values_at("FLEDGE_RUNTIME_DIR", "FLEDGE_RUNTIME_DIR_UNCHECKED")
+      assert_equal [CrossGems::NO_PROXY_SERVER] * 2, env.values_at("http_proxy", "https_proxy")
+    end
+  end
+
+  def test_a_build_that_fails_names_its_target
+    error = assert_raises(CrossGems::Broken) { cross_gems(status: 1).build("parts", @dir, "x64-mingw-ucrt") }
+
+    assert_equal "fledge build --target x64-mingw-ucrt failed", error.message
+  end
+
+  # A compiler or a DLL of the computer's on PATH could stand in for one
+  # that the app lacks, and the app would load here alone.
+  def test_an_app_that_says_what_both_gems_give_loads_with_a_bare_path
+    seen = File.join(@dir, "path")
+    archive = app("File.write(#{seen.dump}, ENV.fetch(\"PATH\"))\nputs #{CrossGems::SAYS.dump}\n")
+
+    cross_gems.load(archive)
+
+    refute_includes File.read(seen).tr("\\", "/"), File.dirname(RbConfig.ruby)
+  end
+
+  def test_an_app_that_fails_to_load_a_gem_is_refused_with_what_it_said
+    archive = app("warn 'cannot load such file -- census/census'\nexit 1\n")
+
+    error = assert_raises(CrossGems::Broken) { cross_gems.load(archive) }
+
+    assert_match(/\AThe app in app\.tar\.gz ended with status 1 and said:\ncannot load such file -- census/, error.message)
+  end
+
+  def test_an_app_whose_gems_give_other_answers_is_refused
+    archive = app("puts 'tally sums 7'\n")
+
+    error = assert_raises(CrossGems::Broken) { cross_gems.load(archive) }
+
+    assert_match(/ended with status 0 and said:\ntally sums 7/, error.message)
+  end
+end

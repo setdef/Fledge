@@ -795,7 +795,7 @@ class AssemblyTest < Minitest::Test
     Dir.mktmpdir do |dir|
       app = FakeApp.write(dir)
       File.write(File.join(app, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.Hello\"\n")
-      seal = ->(_bundle, unwritten:) {}
+      seal = -> (_bundle, unwritten:) {}
 
       assemble(dir, app, platform: MACOS, seal:, project_keys: { "LSUIElement" => true })
 

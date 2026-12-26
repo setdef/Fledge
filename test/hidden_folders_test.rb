@@ -7,6 +7,16 @@ require "macho"
 # What Fledge::HiddenFolders takes out of the files a gem's build left: the
 # folders of the computer that compiled it.
 class HiddenFoldersTest < Minitest::Test
+  # A compiler on Windows spells one folder in several ways.
+  def test_a_folder_on_a_windows_drive_is_hidden_however_it_is_spelled
+    folders = Fledge::HiddenFolders.new(["C:/Users/You/greet"])
+
+    ["C:/Users/You/greet", "c:\\\\users\\\\you\\\\greet", "C:\\Users\\You\\greet", "/c/Users/You/greet"].each do |spelled|
+      assert_equal "in /#{'_' * (spelled.size - 1)}/ext", folders.hide("in #{spelled}/ext", name: "a"), spelled
+    end
+    assert_equal "C:/Users/You/greeting", folders.hide("C:/Users/You/greeting", name: "a")
+  end
+
   LIBSYSTEM = "/usr/lib/libSystem.B.dylib"
 
   def folders(*folders) = Fledge::HiddenFolders.new(folders)

@@ -36,5 +36,7 @@ module Fledge
     private def over: (String content) -> String
 
     private def pattern: () -> Regexp
+
+    private def spellings: (String folder) -> String
   end
 end

@@ -39,7 +39,7 @@ module Fledge
   class HiddenFolders
     # The variables that hold a folder of the developer's, where a compiler
     # finds what it compiles.
-    VARIABLES = %w[HOME CARGO_HOME RUSTUP_HOME].freeze
+    VARIABLES = %w[HOME USERPROFILE CARGO_HOME RUSTUP_HOME].freeze
 
     # The temporary folders that every Mac has, which a gem may use by name.
     EVERYONES = %w[/private/tmp /private/var/tmp].freeze
@@ -47,7 +47,7 @@ module Fledge
     # +folders+, the home and temporary folders, and the folders in +env+
     # that VARIABLES name.
     def self.of(*folders, env: ENV)
-      new([*folders, Dir.tmpdir, *VARIABLES.filter_map { |name| env[name] }])
+      new([*folders, Dir.tmpdir, *VARIABLES.filter_map { |name| env[name] }].map { |folder| folder.match?(/\A[A-Za-z]:\\/) ? folder.tr("\\", "/") : folder })
     end
 
     # Notes +folders+, each as it is spelled and as its links lead, but for
@@ -98,7 +98,17 @@ module Fledge
 
     # The folders, the longest first, each to the end of its last name.
     private def pattern
-      @pattern ||= /(?:#{@folders.sort_by { |folder| -folder.bytesize }.map { |folder| Regexp.escape(folder.b) }.join('|')})(?![A-Za-z0-9_\x80-\xff-])/n
+      @pattern ||= /(?:#{@folders.sort_by { |folder| -folder.bytesize }.map { |folder| spellings(folder.b) }.join('|')})(?![A-Za-z0-9_\x80-\xff-])/n
+    end
+
+    # A pattern for +folder+: as it is, or, with a drive's letter, as a
+    # program on Windows may spell it, with either separator, one or two of
+    # it, in any case, and with MSYS2's name for the drive.
+    private def spellings(folder)
+      drive, path = folder.match(%r{\A([A-Za-z]):(/.*)}m)&.captures
+      return Regexp.escape(folder) unless drive
+
+      "(?i:(?:#{drive}:|/#{drive})#{path.to_s.split('/').drop(1).map { |name| "[/\\\\]{1,2}#{Regexp.escape(name)}" }.join})"
     end
   end
 end

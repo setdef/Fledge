@@ -1,0 +1,8 @@
+module Fledge
+  module PropertyList
+    # The dictionary in the project's +file+, a path from +root+, that the
+    # +node+ of fledge.kdl's macos node names. Raises Fledge::Error for a
+    # file that is missing or that read refuses, saying what to change.
+    def self.in_project: (String root, String file, node: String) -> Hash[String, value]
+  end
+end

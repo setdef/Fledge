@@ -34,8 +34,6 @@ module Fledge
     # Raises Fledge::Error for a file that is missing or can't be read.
     def self.of: (App app) -> Entitlements
 
-    private def self.read: (String file, String path) -> Entitlements
-
     # Those the app is to have.
     def asked: () -> values
 

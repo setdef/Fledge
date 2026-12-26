@@ -3,7 +3,7 @@
 require_relative "config"
 require_relative "error"
 require_relative "mac_signing"
-require_relative "property_list"
+require_relative "property_list/in_project"
 
 module Fledge
   class Entitlements < Data.define(:file, :values) # :nodoc:
@@ -27,20 +27,10 @@ module Fledge
 
     def self.of(app)
       file = app.config.macos&.entitlements or return new(file: "", values: {})
-      path = File.join(app.root, file)
-      raise Error, "#{Config::FILE}: macos: entitlements names #{file}, and the project has no such file. Make it, or correct the path." unless File.file?(path)
-
-      read(file, path)
-    end
-
-    private_class_method def self.read(file, path)
-      values = PropertyList.read(File.binread(path))
+      values = PropertyList.in_project(app.root, file, node: "entitlements")
       raise Error, "#{file} has a key that can't be an entitlement's name, which has only letters, digits, periods, hyphens, and underscores." unless values.keys.all?(NAME)
 
       new(file:, values:)
-    rescue PropertyList::Unreadable => e
-      raise Error, "#{Config::FILE}'s entitlements takes a property list in XML, as Xcode writes one, and fledge can't read #{file}: #{e.message}. " \
-        "On a Mac, plutil -lint checks one, and plutil -convert xml1 turns a binary one into XML."
     end
 
     def asked

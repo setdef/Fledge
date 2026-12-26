@@ -28,6 +28,13 @@ class LicenseAudit
       embeds.select { |_path, ids| ids.include?(component.id) }.keys.sort
     end
 
+    # The path of each file of Outfit's that a file of Fledge's loads, by
+    # its SPDX id in Outfit's SBOM.
+    def loads
+      paths = links.values.flat_map(&:values).grep(String).uniq.select { |path| vouched[path] }
+      paths.to_h { |path| [vouched.fetch(path).delete_prefix("#{OutfitRuby::DOCUMENT}:"), path] }
+    end
+
     def present
       components.select { |component| !owned(component).empty? || !embedded_in(component).empty? }
     end

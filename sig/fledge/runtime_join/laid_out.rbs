@@ -1,0 +1,30 @@
+module Fledge
+  class RuntimeJoin
+    class LaidOut
+      type entries = Hash[String, Entry]
+
+      RUBYGEMS: Regexp
+
+      @stage: String
+      @held: entries
+      @added: entries
+      @library: String
+
+      def initialize: (String stage, held: entries, added: entries) -> void
+
+      def entries: () -> entries
+
+      def library: () -> String
+
+      def move_library: (String from) -> void
+
+      def followed: (String path) -> String
+
+      def files_in?: (String folder) -> bool
+
+      def text: (String path) -> String?
+
+      def write: (String path, String text) -> void
+    end
+  end
+end

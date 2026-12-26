@@ -84,10 +84,13 @@ module Fledge
     # Writes to +to+ the runtime that the archives +kit+ and +outfit+ make,
     # with the kit's top folder as its own, and returns +to+. Modes (within
     # MODES) and links are those the two archives' headers give, and +to+
-    # is written whole or left as it was.
+    # is written whole or left as it was. +ruby+ says which ruby +outfit+
+    # is, when it isn't the one the kit was built on (the default), and the
+    # kit is fitted to it.
     #
-    # Raises Fledge::Error when +outfit+ is not the archive the kit was
-    # built on, or either archive can't be read.
+    # Raises Fledge::Error when +outfit+ is not the archive that +ruby+, or
+    # else the kit, says it is, when the kit doesn't fit it, or when either
+    # archive can't be read.
     #
     #--
     # SPDX-SnippetBegin
@@ -98,36 +101,50 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def call(kit:, outfit:, to:)
+    def call(kit:, outfit:, to:, ruby: nil)
       read = Kit.read(kit)
-      refuse_another(read, outfit)
+      ruby ||= read.ruby
+      refuse_another(ruby, outfit)
       FileUtils.mkdir_p(File.dirname(to))
-      Dir.mktmpdir(WORK, LongPath.of(Dir.tmpdir)) { |work| write(work, read, outfit, to) }
+      Dir.mktmpdir(WORK, LongPath.of(Dir.tmpdir)) { |work| write(work, read, ruby, outfit, to) }
       to
     end
 
     # Joins the two in the folder +work+, and renames the archive to +to+
     # once it is whole, from a file beside it, since +work+ may be on
     # another disk.
-    private def write(work, kit, outfit, to)
+    private def write(work, kit, ruby, outfit, to)
       stage = File.join(work, kit.top)
       unpack(outfit, into: stage)
       Archive.unpack(kit.path, into: work)
       FileUtils.rm(File.join(stage, MANIFEST))
+      laid_out = LaidOut.new(stage, held: held(outfit), added: below_top(kit.path).to_h)
+      fit(kit, ruby, laid_out)
       part = "#{to}.#{Process.pid}.part#{Archive::TAR_GZ}"
       begin
-        Archive.pack(stage, to: part, known: known(outfit, kit.path))
+        Archive.pack(stage, to: part, known: laid_out.entries.transform_values { |entry| within(entry) })
         File.rename(part, to)
       ensure
         FileUtils.rm_f(part)
       end
     end
 
-    private def refuse_another(kit, outfit)
-      actual = Digest::SHA256.file(outfit).hexdigest
-      return if actual == kit.sha256
+    # Fits +kit+ to +ruby+, in the runtime +laid_out+ of the two. A kit that
+    # doesn't say what fits it is joined with the ruby it was built on alone,
+    # as it is.
+    private def fit(kit, ruby, laid_out)
+      if (fit = kit.fit)
+        Fitting.new(fit, from: kit.ruby, ruby:, folder: @folder).call(laid_out)
+      elsif ruby != kit.ruby
+        ruby.refuse("it doesn't fit #{kit.path}, whose #{MANIFEST} doesn't say what would fit it to another ruby than #{kit.url}")
+      end
+    end
 
-      raise Error, "#{outfit} has SHA-256 #{actual}, but #{kit.path} was tested with #{kit.url}, whose SHA-256 is #{kit.sha256}."
+    private def refuse_another(ruby, outfit)
+      actual = Digest::SHA256.file(outfit).hexdigest
+      return if actual == ruby.sha256
+
+      raise Error, "#{outfit} has SHA-256 #{actual}, but #{ruby.pinned_by} #{ruby.url}, whose SHA-256 is #{ruby.sha256}."
     end
 
     private def move(from, to)
@@ -135,9 +152,9 @@ module Fledge
       File.rename(from, to)
     end
 
-    private def known(outfit, kit)
-      ruby = below_top(outfit).to_h { |path, entry| [self.class.path(path, folder: @folder), entry] }
-      ruby.merge(below_top(kit).to_h).transform_values { |entry| within(entry) }
+    # What the archive +outfit+ holds, by the path #unpack lays it out at.
+    private def held(outfit)
+      below_top(outfit).to_h { |path, entry| [self.class.path(path, folder: @folder), entry] }
     end
 
     private def within(entry)
@@ -152,3 +169,5 @@ module Fledge
     end
   end
 end
+
+require_relative "runtime_join/fitting"

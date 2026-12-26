@@ -15,15 +15,17 @@ module Fledge
 
     def unpack: (String outfit, into: String) -> void
 
-    def call: (kit: String, outfit: String, to: String) -> String
+    def call: (kit: String, outfit: String, to: String, ?ruby: Ruby?) -> String
 
-    private def write: (String work, Kit kit, String outfit, String to) -> void
+    private def write: (String work, Kit kit, Ruby ruby, String outfit, String to) -> void
 
-    private def refuse_another: (Kit kit, String outfit) -> void
+    private def fit: (Kit kit, Ruby ruby, LaidOut laid_out) -> void
+
+    private def refuse_another: (Ruby ruby, String outfit) -> void
 
     private def move: (String from, String to) -> void
 
-    private def known: (String outfit, String kit) -> Hash[String, Entry]
+    private def held: (String outfit) -> Hash[String, Entry]
 
     private def below_top: (String archive) -> Array[[String, Entry]]
 

@@ -1,0 +1,43 @@
+module Fledge
+  class RuntimeJoin
+    class Bill
+      # What Fledge reads and writes of an SPDX 2.3 document in JSON.
+      type relationship = { "spdxElementId" => String, "relationshipType" => String, "relatedSpdxElement" => String }
+      type reference = { "externalDocumentId" => String, "spdxDocument" => String, "checksum" => Hash[String, String] }
+      type file = { "SPDXID" => String, "fileName" => String }
+      type document = {
+        "documentNamespace" => String,
+        "externalDocumentRefs" => Array[reference],
+        "files" => Array[file],
+        "relationships" => Array[relationship]
+      }
+
+      OUTFIT: String
+
+      @document: document
+      @outfit: document
+      @sha1: String
+      @folder: String
+      @reference: reference
+      @files: Hash[String, String]
+
+      def initialize: (document document, String outfit, folder: String) -> void
+
+      def self.text: (document document) -> String
+
+      def refer: (Hash[String, String] loads, from: String, to: String) -> document
+
+      private def namespace: (String from, String to) -> String
+
+      private def reference: () -> reference
+
+      private def relationships: () -> Array[relationship]
+
+      private def element: (relationship relationship, Hash[String, String] loads) -> String
+
+      private def described: () -> String
+
+      private def files: () -> Hash[String, String]
+    end
+  end
+end

@@ -3,14 +3,27 @@ module Fledge
     MANIFEST: String
 
     class Kit < Data
+      FAULT: String
+
+      class Fit < Data
+        attr_reader library: String
+        attr_reader loads: Hash[String, String]
+
+        def self.new: (library: String, loads: Hash[String, String]) -> instance
+      end
+
       attr_reader path: String
       attr_reader top: String
-      attr_reader url: String
-      attr_reader sha256: String
+      attr_reader ruby: Ruby
+      attr_reader fit: Fit?
 
-      def self.new: (path: String, top: String, url: String, sha256: String) -> instance
+      def self.new: (path: String, top: String, ruby: Ruby, fit: Fit?) -> instance
 
       def self.read: (String path) -> Kit
+
+      def url: () -> String
+
+      def sha256: () -> String
 
       def name: () -> String
 

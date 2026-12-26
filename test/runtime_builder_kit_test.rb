@@ -18,6 +18,10 @@ class RuntimeBuilderKitTest < Minitest::Test
     "notices/NOTICES.txt" => "notices\n",
   }.freeze
 
+  # Fledge's RubyGems defaults, which every recipe adds, in the folder of
+  # the ruby's standard library.
+  DEFAULTS = "lib/ruby/4.1.0/rubygems/defaults/operating_system.rb"
+
   def setup
     @dir = Dir.mktmpdir
     @join = Fledge::RuntimeJoin.new(Fledge::Platform.find("x86_64-linux"))
@@ -28,6 +32,7 @@ class RuntimeBuilderKitTest < Minitest::Test
     @outfit = Fledge::Archive.pack(ruby, to: File.join(@dir, "ruby.tar.gz"))
     @stage = File.join(@dir, "stage", "x86_64-linux")
     @join.unpack(@outfit, into: @stage)
+    write(@stage, DEFAULTS, "defaults\n")
   end
 
   def teardown
@@ -41,8 +46,8 @@ class RuntimeBuilderKitTest < Minitest::Test
     File.chmod(mode, file)
   end
 
-  def kit
-    RuntimeBuilder::Kit.new(@join).write(@stage, outfit: @outfit, pin: PIN, to: File.join(@dir, "out", "kit.tar.gz"))
+  def kit(**)
+    RuntimeBuilder::Kit.new(@join).write(@stage, outfit: @outfit, pin: PIN, to: File.join(@dir, "out", "kit.tar.gz"), **)
   end
 
   def relink(path, target)
@@ -73,6 +78,11 @@ class RuntimeBuilderKitTest < Minitest::Test
       x86_64-linux/lib
       x86_64-linux/lib/libruby.dylib
       x86_64-linux/lib/libruby.so
+      x86_64-linux/lib/ruby
+      x86_64-linux/lib/ruby/4.1.0
+      x86_64-linux/lib/ruby/4.1.0/rubygems
+      x86_64-linux/lib/ruby/4.1.0/rubygems/defaults
+      x86_64-linux/lib/ruby/4.1.0/rubygems/defaults/operating_system.rb
       x86_64-linux/tools
       x86_64-linux/tools/nsis
       x86_64-linux/tools/nsis/.keep
@@ -82,9 +92,18 @@ class RuntimeBuilderKitTest < Minitest::Test
     assert_equal [:file, ""], found.fetch("x86_64-linux/lib/libruby.dylib")
   end
 
-  def test_a_kit_says_which_archive_of_outfits_it_was_built_on
-    assert_equal({ "outfit" => { "url" => PIN.fetch("url"), "sha256" => PIN.fetch("sha256") } },
-      JSON.parse(Fledge::Archive.read(kit, "x86_64-linux/fledge-kit.json")))
+  def test_a_kit_says_which_archive_of_outfits_it_was_built_on_and_what_fits_it
+    loads = { "SPDXRef-File-1" => "lib/libruby.so.1" }
+
+    assert_equal({ "outfit" => { "url" => PIN.fetch("url"), "sha256" => PIN.fetch("sha256") }, "fit" => { "library" => "4.1.0", "loads" => loads } },
+      JSON.parse(Fledge::Archive.read(kit(loads:), "x86_64-linux/fledge-kit.json")))
+  end
+
+  # Without them, no join could tell where they go in another ruby.
+  def test_a_folder_without_rubygems_defaults_in_one_library_is_refused
+    File.delete(File.join(@stage, DEFAULTS))
+
+    assert_equal "the kit holds RubyGems defaults for no one Ruby library: ", assert_raises(RuntimeError) { kit }.message
   end
 
   # A folder of kits gets the archive each kit says it was tested with,

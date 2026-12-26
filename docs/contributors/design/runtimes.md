@@ -62,6 +62,17 @@ Options that lost:
 
 A runtime's build writes the runtime through the join, so the archive CI tests is one the join made. It writes the kit beside the runtime, and puts Outfit's archive there too, so `tmp/runtime` holds both parts, as `FLEDGE_RUNTIME_DIR` takes them. A run uploads the kit with the runtime, which tests and tasks read by its name, and a release publishes the kit alone. `RuntimeBuilder::Kit` writes the kit after the audit, by comparing the folder the audit judged with Outfit's archive laid out again, so a recipe that adds or changes a file has no list to add it to. It fails when the folder lacks a file of Outfit's, which the join would put back.
 
+### What the join fits to a ruby
+
+The kit's programs run any ruby of one line of Ruby, since they load libruby by the line's name (`libruby.so.4.1`) and call only functions that every such ruby has. Two things in a kit are about one ruby: the folder that `operating_system.rb` is in, which has the name of that ruby's standard library (`4.1.0`, or `4.1.0+8` for a preview), and what the notices and the SBOM say of Outfit's release. `RuntimeJoin::Fitting` moves the file and rewrites both documents for the ruby it is given, by what the kit's `fledge-kit.json` says under `fit`.
+
+A kit's own ruby goes through the same steps, and has to come out as the license audit wrote it: the build of a runtime fails when it doesn't. So every runtime that CI builds shows whether the audit still writes what the join looks for. When the join doesn't find what it is to rewrite, it fails and names the file, since a notice that gives another ruby's address would be wrong without a sign of it. The join also refuses a ruby that lacks a folder of source that the notices give.
+
+Options that lost:
+
+- **The RubyGems defaults in `site_ruby`,** whose path has no version, so that nothing would move. Every app's `$LOADED_FEATURES` would change for it.
+- **The license audit in `lib/`,** to write both documents anew. Every developer would get the license map and the audit, to change a few lines.
+
 ## makensis for macOS and Linux
 
 A build of a Windows app on macOS or Linux writes the app's setup program with `makensis`, which NSIS releases for Windows alone ([Desktop apps](desktop-apps.md#a-setup-program-written-on-macos-or-linux)). `RuntimeBuilder::Makensis` builds it from the source of the release that `sources.yml` pins, with SCons, NSIS's build tool, also pinned, and NSIS's default options. Another choice of options, such as longer strings, writes setup programs that the release's stubs misread.

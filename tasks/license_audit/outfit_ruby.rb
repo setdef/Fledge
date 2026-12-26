@@ -27,7 +27,7 @@ class LicenseAudit
     # Where a runtime keeps Outfit's notices and SBOM.
     FOLDER = Fledge::RuntimeJoin::NOTICES
     # The SPDX id by which Fledge's SBOM refers to Outfit's.
-    DOCUMENT = "DocumentRef-outfit-ruby"
+    DOCUMENT = Fledge::RuntimeJoin::Bill::OUTFIT
     # The address Outfit's notices give for the source of what its ruby
     # holds, with TAG where the release's tag goes.
     SOURCES_URL = %r{https://\S+/releases/download/TAG/\S+\.sources\.tar\.gz}
@@ -142,6 +142,12 @@ class LicenseAudit
     def package
       described = document.fetch("relationships").find { |relationship| relationship.fetch("relationshipType") == "DESCRIBES" }
       "#{DOCUMENT}:#{described.fetch('relatedSpdxElement')}"
+    end
+
+    # What ends the namespace of the runtime's SBOM: which archive of
+    # Outfit's the runtime was built on (Fledge::RuntimeJoin::Ruby#mark).
+    def mark
+      Fledge::RuntimeJoin::Ruby.new(url: @pin.fetch("url"), sha256: @pin.fetch("sha256"), pinned_by: "", advice: "").mark
     end
 
     # The path of Outfit's notices in the runtime.

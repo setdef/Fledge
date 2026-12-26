@@ -98,6 +98,8 @@ class LicenseAuditOutfitTest < Minitest::Test
     assert_equal %w[./bin/ruby ./launcher ./lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb], sbom.fetch("files").map { |file| file.fetch("fileName") }
     assert_includes relationships, ["SPDXRef-Package-runtime", "CONTAINS", "DocumentRef-outfit-ruby:SPDXRef-Outfit-ruby"]
     assert_includes relationships, [ruby, "DYNAMIC_LINK", "DocumentRef-outfit-ruby:SPDXRef-File-lib-libcrypt.so.2"]
+    assert_equal({ "SPDXRef-File-lib-libcrypt.so.2" => "lib/libcrypt.so.2" }, report.loads)
+    assert_equal "-#{sources.dig('outfit', 'platforms', 'x86_64-linux', 'default', 'sha256')[0, 16]}", sbom.fetch("documentNamespace")[-17..]
   end
 
   def test_the_notices_send_the_reader_to_outfits_for_the_ruby

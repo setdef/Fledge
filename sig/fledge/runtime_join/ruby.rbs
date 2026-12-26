@@ -1,0 +1,22 @@
+module Fledge
+  class RuntimeJoin
+    class Ruby < Data
+      attr_reader url: String
+      attr_reader sha256: String
+      attr_reader pinned_by: String
+      attr_reader advice: String
+
+      def self.new: (url: String, sha256: String, pinned_by: String, advice: String) -> instance
+
+      def name: () -> String
+
+      def release: () -> String?
+
+      def base: () -> String
+
+      def mark: () -> String
+
+      def refuse: (String fault) -> bot
+    end
+  end
+end

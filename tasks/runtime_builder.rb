@@ -191,8 +191,7 @@ class RuntimeBuilder
     recipe.verify_hardening(stage)
     RubyDescription.write(stage)
     source_bundle.copy_into(stage)
-    license(stage)
-    path = archive
+    path = archive(license(stage).loads)
     publish(stage)
     keep_outfit
     File.write(key_path, key.to_json)
@@ -399,8 +398,8 @@ class RuntimeBuilder
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?
 
     FileUtils.mkdir_p(File.join(stage, "notices"))
-    File.write(File.join(stage, "notices", "NOTICES.txt"), notices.text)
-    File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, commit:).to_h)}\n")
+    File.binwrite(File.join(stage, "notices", "NOTICES.txt"), notices.text)
+    File.binwrite(File.join(stage, "notices", "sbom.spdx.json"), Fledge::RuntimeJoin::Bill.text(LicenseAudit::Spdx.new(report, commit:).to_h))
     puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet Outfit's rulings"
     report
   end
@@ -569,14 +568,26 @@ class RuntimeBuilder
 
   # Packs the runtime as a release publishes it, joined of its kit
   # (Kit) and Outfit's archive by the object fledge build joins them with
-  # (Fledge::RuntimeJoin).
-  private def archive
+  # (Fledge::RuntimeJoin). +loads+ is what Kit#write takes.
+  private def archive(loads)
     join = Fledge::RuntimeJoin.new(platform)
     outfit = fetch_pin(outfit_pin)
-    kit = Kit.new(join).write(stage, outfit:, pin: outfit_pin, to: File.join(@work, assets.fetch(:kit)))
+    kit = Kit.new(join).write(stage, outfit:, pin: outfit_pin, to: File.join(@work, assets.fetch(:kit)), loads:)
     path = join.call(kit:, outfit:, to: archive_path)
+    check_documents(path)
     puts "Built #{path} (#{(File.size(path) / 1_000_000.0).round(1)} MB)"
     path
+  end
+
+  # Raises when the join wrote other notices or another SBOM into the
+  # runtime at +path+ than the audit wrote for it, since it fits a kit to
+  # the ruby it was built on as it fits it to any other.
+  private def check_documents(path)
+    [Fledge::RuntimeJoin::Fitting::TEXT, Fledge::Sbom::PATH].each do |document|
+      next if Fledge::Archive.read(path, "#{top}/#{document}").b == File.binread(File.join(stage, document))
+
+      raise "#{path} has another #{document} than the license audit wrote"
+    end
   end
 end
 

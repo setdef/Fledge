@@ -1,0 +1,6 @@
+module Fledge
+  class RuntimeJoin
+    class Misfit < Error
+    end
+  end
+end

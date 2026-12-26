@@ -19,18 +19,30 @@ class RuntimeBuilder
 
     # Writes to +to+ the kit of the runtime folder +stage+, built on the
     # archive +outfit+, which +pin+ of runtime/sources.yml names, and
-    # returns +to+. Raises when +stage+ lacks a file of Outfit's, which
-    # the join would put back.
-    def write(stage, outfit:, pin:, to:)
+    # returns +to+. +loads+ is the path in the runtime of each library of
+    # Outfit's that a program of Fledge's loads, by the SPDX identifier the
+    # runtime's SBOM gives it (LicenseAudit::Report#loads), by which the
+    # kit is fitted to another ruby. Raises when +stage+ lacks a file of
+    # Outfit's, which the join would put back.
+    def write(stage, outfit:, pin:, to:, loads: {})
       Dir.mktmpdir("kit") do |work|
         ruby = File.join(work, "ruby")
         @join.unpack(outfit, into: ruby)
         kit = File.join(work, File.basename(stage))
         add(stage, ruby, kit)
-        File.write(File.join(kit, Fledge::RuntimeJoin::MANIFEST), JSON.generate("outfit" => pin.slice("url", "sha256")))
+        File.write(File.join(kit, Fledge::RuntimeJoin::MANIFEST), JSON.generate("outfit" => pin.slice("url", "sha256"), "fit" => { "library" => library(kit), "loads" => loads }))
         FileUtils.mkdir_p(File.dirname(to))
         Fledge::Archive.pack(kit, to:)
       end
+    end
+
+    # The name of the folder of the ruby's standard library that the kit
+    # puts a file in, Fledge's RubyGems defaults.
+    private def library(kit)
+      found = paths(kit).filter_map { |path| path[%r{(?:\A|/)lib/ruby/([^/]+)/rubygems/defaults/}, 1] }.uniq
+      raise "the kit holds RubyGems defaults for no one Ruby library: #{found.join(', ')}" unless found.size == 1
+
+      found.first
     end
 
     # Copies into +kit+ each file, folder, and link of +stage+ that the

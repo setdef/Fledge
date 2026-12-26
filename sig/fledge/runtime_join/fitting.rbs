@@ -1,0 +1,28 @@
+module Fledge
+  class RuntimeJoin
+    class Fitting
+      TEXT: String
+      OUTFIT_TEXT: String
+      SOURCE: Regexp
+
+      @fit: Kit::Fit
+      @from: Ruby
+      @ruby: Ruby
+      @folder: String
+
+      def initialize: (Kit::Fit fit, from: Ruby, ruby: Ruby, folder: String) -> void
+
+      def call: (LaidOut laid_out) -> void
+
+      private def readdressed: (LaidOut laid_out) -> String
+
+      private def referring: (LaidOut laid_out) -> String
+
+      private def renamed: (LaidOut laid_out, String path) -> String
+
+      private def replaced: (String text, String from, String to, String path) -> String
+
+      private def check_sources: (LaidOut laid_out) -> void
+    end
+  end
+end

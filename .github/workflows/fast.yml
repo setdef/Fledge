@@ -22,6 +22,8 @@ on:
 
 permissions:
   contents: read
+  # Reading earlier runs' jobs (tasks/suspects.rb).
+  actions: read
 
 # On trunk every push has a group of its own, named for its commit, so
 # no push cancels or replaces another's run, and each commit at the head
@@ -98,6 +100,14 @@ jobs:
       - name: Lint
         run: bundle exec rake lint steep
 
+      # The commits since this job last passed: the run's page names only
+      # the newest of a push, and a fault stays until someone repairs it.
+      - if: failure() && github.ref == 'refs/heads/trunk'
+        name: List the commits that could have broken it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby tasks/suspects.rb fast.yml Lint
+
   unit:
     name: Unit tests (ubuntu-24.04)
     runs-on: ubuntu-24.04
@@ -146,6 +156,13 @@ jobs:
         env:
           A: --verbose
         run: bundle exec rake test
+
+      # As in the lint job.
+      - if: failure() && github.ref == 'refs/heads/trunk'
+        name: List the commits that could have broken it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby tasks/suspects.rb fast.yml "Unit tests (ubuntu-24.04)"
 
   # Windows' Ruby, with the MSYS2 its gems compile with, set up as
   # ci.yml's Windows legs set it up.
@@ -206,3 +223,10 @@ jobs:
         env:
           A: --verbose
         run: bundle exec rake test
+
+      # As in the lint job.
+      - if: failure() && github.ref == 'refs/heads/trunk'
+        name: List the commits that could have broken it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby tasks/suspects.rb fast.yml "Unit tests (windows-latest)"

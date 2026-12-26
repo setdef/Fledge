@@ -7,7 +7,6 @@ require_relative "github_api"
 require_relative "passed_steps"
 require_relative "plan_base"
 require_relative "step_inputs"
-require_relative "suspects"
 require_relative "suspects/report"
 require_relative "unreleased_entries"
 
@@ -499,7 +498,9 @@ if $PROGRAM_NAME == __FILE__
   # commits is no reason to check nothing.
   if proven.empty?
     begin
-      report = Suspects::Report.new(Suspects.new(git:, github:, inputs: StepInputs.new, released: released.commit), checks: CIPlan.due(answers), base: base.commit).to_s
+      suspects = Suspects.new(git:, github:)
+      passes = Suspects::RecordedPasses.new(github:, released: released.commit, commits: suspects.shas(released.commit))
+      report = Suspects::Report.new(suspects, passes:, inputs: StepInputs.new, checks: CIPlan.due(answers), base: base.commit).to_s
     rescue GitHubAPI::Error, SystemCallError, Timeout::Error, RuntimeError => e
       report = "The commits that could have broken each check can't be listed: #{e.message}"
     end

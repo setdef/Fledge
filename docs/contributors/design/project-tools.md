@@ -157,7 +157,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `setup_program.rb` | has this computer's makensis write setup programs, and on x64 Windows compares each system's with NSIS's own ([Setup programs](#setup-programs)) |
 | `cross_gems.rb` | compiles an app's C and C++ gems for another system, and runs the app on that system ([Gems compiled for another system](#gems-compiled-for-another-system)) |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
-| `suspects.rb`, `suspects/report.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
+| `suspects.rb`, `suspects/*.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary, and a failed job of `fast.yml` in its own ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
 
 musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `unit-` and `integration-` outputs for that platform say so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
 
@@ -184,6 +184,8 @@ Rejected: comparing with the last run that started, which loses what a red run n
 ### Which commits could have broken a check
 
 A red run checked every commit since the last green one, and its page names only the newest. So the plan job's summary lists, for each check the run does, the commits since that check last passed that touch a file it reads. The check's last pass can be in a red run, which another check failed, and is found by the artifact that each pass uploads. The files are the ones in the check's list in `step_inputs.rb`. The gate, the Fledge app, the apps, and ruby/spec leave no such artifact, so every commit since the last green run is listed for them.
+
+A job of `fast.yml` does one check, so it needs no list before it fails: a step that its failure starts asks GitHub in which earlier run the job passed, and lists every commit since, because the lints and the unit tests read nearly every file.
 
 Options that lost:
 

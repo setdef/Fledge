@@ -1,85 +1,86 @@
 # frozen_string_literal: true
 
+require "open3"
 require_relative "github_api"
-require_relative "passed_steps"
+require_relative "suspects/job_passes"
 
-# The commits that could have broken a check of ci.yml: those since the
-# check last passed on trunk that touch a file it reads
-# (StepInputs#pathspecs).
+# The commits that could have broken a check: those since the commit it
+# last passed at that touch a file it reads (StepInputs#pathspecs). A run
+# of trunk covers every commit since the last one that passed, or since the
+# check last passed in a red run, so a red run's commit is only the newest
+# of those that may be at fault.
 #
-# A run of trunk covers every commit since the last one that passed, so a
-# red run's commit is only the newest of those that may be at fault. A
-# check that passed in a run that another check turned red left the
-# artifact that records it (.github/actions/passed), so the red runs count
-# here too, and a check that a green run reused has had no change to its
-# files since the run it was reused from.
+# The plan of ci.yml lists them for each check it plans
+# (Suspects::RecordedPasses, Suspects::Report). In a workflow whose jobs
+# each do one check, a step of a job that failed lists them for that job:
 #
-# Before the last release every check had passed, so nothing older counts.
-# A run that an account canceled isn't asked, since GitHub lists it among
-# all those that a newer push replaced: a check that passed in one is said
-# to have last passed earlier, with more commits since than there were.
+#   ruby tasks/suspects.rb WORKFLOW JOB
+#
+# finds the newest run of WORKFLOW, such as fast.yml, for a commit of trunk
+# before this one in which the job named JOB passed, and prints every
+# commit since, on standard output and in the job's summary
+# (GITHUB_STEP_SUMMARY): such a job lints or runs the unit tests, which read
+# the whole repository, its pages and workflows too. It reads
+# GITHUB_REPOSITORY, GITHUB_API_URL, and GH_TOKEN.
 class Suspects
   # A commit, as a person reads it: its short SHA and its subject.
-  Commit = Data.define(:sha, :subject)
-
-  # The conclusions of the runs whose passes count.
-  CONCLUSIONS = %w[success failure].freeze
-
-  # How many of the newest runs of each conclusion are asked for.
-  ASKED = 50
-
-  # The name of an artifact that records a pass (PassedSteps.marker), which
-  # ends with the digest of what the check read (StepInputs#digest).
-  MARKER = /\Apassed-(?<check>.+)-\h{24}\z/
+  Commit = Data.define(:sha, :subject) do
+    # The commit as an item of a Markdown list. Its subject is text that
+    # anyone may have written, so none of it is read as Markdown or HTML.
+    def to_s = "- `#{sha}` #{subject.gsub(/[\\`*_\[\]|~&<>]/) { |mark| "\\#{mark}" }}"
+  end
 
   # +git+ answers git's output for its arguments, and raises when git
-  # fails; +github+ is a GitHubAPI for the repository; +inputs+ is a
-  # StepInputs, and +released+ the commit of the last release
-  # (PlanBase#released).
-  def initialize(git:, github:, inputs:, released:)
+  # fails; +github+ is a GitHubAPI for the repository.
+  def initialize(git:, github:)
     @git = git
     @github = github
-    @inputs = inputs
-    @released = released
+    @shas = {}
+    @depth = 0
   end
 
-  # The commits that could have broken +check+, newest first.
-  def of(check) = log(passes.fetch(check, @released), @inputs.pathspecs(check))
-
-  # Every commit since +commit+, newest first.
-  def since(commit) = log(commit, [])
-
-  private def log(since, paths)
-    history
-    @git.call("log", "--format=%h %s", "#{since}..HEAD", "--", *paths).lines(chomp: true).map { |line| Commit.new(*line.split(" ", 2)) }
+  # The commits since +commit+, an earlier commit of HEAD's history, newest
+  # first; with +paths+, git's pathspecs, those that touch a file of theirs.
+  def since(commit, paths = [])
+    shas(commit)
+    @git.call("log", "--format=%h %s", "#{commit}..HEAD", "--", *paths).lines(chomp: true).map { |line| Commit.new(*line.split(" ", 2)) }
   end
 
-  # The commits since the last release, which the plan's checkout holds too
-  # few of, fetched from origin with their count as GitHub gives it.
-  private def history
-    @history ||= begin
+  # The SHAs of the commits since +commit+, newest first.
+  def shas(commit)
+    @shas[commit] ||= begin
       head = @git.call("rev-parse", "HEAD").strip
-      count = @github.get("compare/#{@released}...#{head}", per_page: 1, page: 2).fetch("ahead_by")
-      @git.call("fetch", "-q", "--depth=#{count + 1}", "origin", head)
-      @git.call("rev-list", "#{@released}..HEAD").lines(chomp: true)
+      deepen(head, @github.get("compare/#{commit}...#{head}", per_page: 1, page: 2).fetch("ahead_by") + 1)
+      @git.call("rev-list", "#{commit}..HEAD").lines(chomp: true)
     end
   end
 
-  # The commit of the newest run in which each check passed, by the check.
-  private def passes
-    @passes ||= runs.each_with_object({}) do |run, found|
-      @github.all("actions/runs/#{run.fetch('id')}/artifacts", "artifacts").each do |artifact|
-        check = artifact.fetch("name")[MARKER, :check]
-        found[check] ||= run.fetch("head_sha") if check
-      end
-    end
-  end
+  # Fetches from origin the +depth+ newest commits up to +head+, since a
+  # run's checkout holds too few. A fetch of fewer than the last one would
+  # cut the history short again.
+  private def deepen(head, depth)
+    return if depth <= @depth
 
-  # Trunk's finished runs of the commits since the last release, those of
-  # the newest commits first.
-  private def runs
-    CONCLUSIONS.flat_map { |status| @github.get("actions/workflows/ci.yml/runs", branch: PassedSteps::TRUNK, status:, per_page: ASKED).fetch("workflow_runs") }
-      .select { |run| run.fetch("event") != "pull_request" && history.include?(run.fetch("head_sha")) }
-      .sort_by { |run| history.index(run.fetch("head_sha")) }
+    @git.call("fetch", "-q", "--depth=#{depth}", "origin", head)
+    @depth = depth
   end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "usage: ruby tasks/suspects.rb WORKFLOW JOB" unless ARGV.size == 2
+  workflow, job = ARGV
+  git = lambda do |*arguments|
+    out, error, status = Open3.capture3("git", *arguments)
+    raise "git #{arguments.join(' ')} failed: #{error}" unless status.success?
+
+    out
+  end
+  github = GitHubAPI.new(repository: ENV.fetch("GITHUB_REPOSITORY"), token: ENV.fetch("GH_TOKEN"), api: ENV.fetch("GITHUB_API_URL", "https://api.github.com"))
+  passed = Suspects::JobPasses.new(github:, workflow:, head: git.call("rev-parse", "HEAD").strip).commit_for(job)
+  text = "None of the newest runs of #{workflow} for a commit before this one passed #{job}."
+  if passed
+    text = ["### The commits that could have broken #{job}", "", "It last passed at #{passed}.", "", *Suspects.new(git:, github:).since(passed)].join("\n")
+  end
+  puts text
+  File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "#{text}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
 end

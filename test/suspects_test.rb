@@ -3,8 +3,6 @@
 require_relative "test_helper"
 require "open3"
 require "tmpdir"
-require_relative "../tasks/step_inputs"
-require_relative "../tasks/suspects"
 require_relative "../tasks/suspects/report"
 
 # The commits that could have broken a check (tasks/suspects.rb), in a
@@ -14,17 +12,25 @@ class SuspectsTest < Minitest::Test
   # GitHub's answers: trunk's finished +runs+, each with the checks that
   # passed in it, and the number of commits since the last release.
   class GitHub
-    def initialize(runs, ahead) = (@runs = runs) && (@ahead = ahead)
+    def initialize(runs, origin) = (@runs = runs) && (@origin = origin)
 
     def get(path, **query)
-      return { "ahead_by" => @ahead } if path.start_with?("compare/")
+      return compare(*path.delete_prefix("compare/").split("...")) if path.start_with?("compare/")
 
-      { "workflow_runs" => @runs.select { |run| run.fetch("conclusion") == query.fetch(:status) } }
+      { "workflow_runs" => @runs.select { |run| query.fetch(:status) == "completed" || run.fetch("conclusion") == query.fetch(:status) } }
     end
 
-    def all(path, _key)
+    def all(path, key, **)
+      return @runs.find { |run| path == "actions/runs/#{run.fetch('id')}/jobs" }.fetch("jobs") if key == "jobs"
+
       id = path[%r{\Aactions/runs/(\d+)/artifacts\z}, 1]
       @runs.find { |run| run.fetch("id").to_s == id }.fetch("passed").map { |check| { "name" => "passed-#{check}-#{'a' * 24}" } } << { "name" => "runtime-ios" }
+    end
+
+    # What GitHub says of +first+ and +second+, which it knows all of.
+    private def compare(first, second)
+      count, status = Open3.capture2("git", "-C", @origin, "rev-list", "--count", "#{first}..#{second}", err: File::NULL)
+      { "ahead_by" => count.to_i, "status" => (status.success? && count.to_i.positive?) ? "ahead" : "behind" }
     end
   end
 
@@ -78,7 +84,7 @@ class SuspectsTest < Minitest::Test
   end
 
   def test_the_report_lists_checks_with_the_same_commits_once_and_those_with_none_too
-    text = Suspects::Report.new(suspects([ran(1, @third, "failure", %w[runtime-ios])]), checks: %w[runtime-ios integration-x86_64-linux ios-tests], base: @second).to_s
+    text = report(%w[runtime-ios integration-x86_64-linux ios-tests], base: @second, runs: [ran(1, @third, "failure", %w[runtime-ios])])
 
     assert_includes text, "**`runtime-ios`:** none. The runtime the check was given, or the runner, can still be at fault."
     assert_includes text, "**`integration-x86_64-linux`, `ios-tests`**\n\n- `#{short(@third)}` change the runtime\n- `#{short(@first)}` change the library\n\n"
@@ -87,20 +93,48 @@ class SuspectsTest < Minitest::Test
 
   def test_a_subject_is_written_as_plain_text
     commit("fix: keep `a*b` <img src=x> [here](x)", "runtime/sources.yml")
-    text = Suspects::Report.new(suspects, checks: %w[runtime-ios], base: @third).to_s
+    text = report(%w[runtime-ios], base: @third)
 
     assert_includes text, "fix: keep \\`a\\*b\\` \\<img src=x\\> \\[here\\](x)"
   end
 
-  private def subjects(check, runs = []) = suspects(runs).of(check).map(&:subject)
+  # A job that did one check passed or failed by itself, whatever the rest
+  # of its run did.
+  def test_a_jobs_last_pass_is_in_the_newest_run_before_this_commits_where_it_passed
+    newest = commit("break it", "lib/fledge.rb")
+    runs = [
+      jobs(5, newest, { "Unit" => "success" }),
+      jobs(4, @third, { "Unit" => "failure", "Lint" => "success" }),
+      jobs(3, @second, { "Unit" => "success" }, event: "pull_request"),
+      jobs(2, @first, { "Unit" => "success", "Lint" => "failure" }),
+    ]
+    passes = Suspects::JobPasses.new(github: GitHub.new(runs, @origin), workflow: "fast.yml", head: newest)
 
-  # Reads a clone that holds only the newest commit.
-  private def suspects(runs = [])
+    assert_equal [@first, @third, nil], %w[Unit Lint Alpine].map { |job| passes.commit_for(job) }
+  end
+
+  private def jobs(id, commit, conclusions, event: "push")
+    { "id" => id, "head_sha" => commit, "event" => event, "jobs" => conclusions.map { |name, conclusion| { "name" => name, "conclusion" => conclusion } } }
+  end
+
+  private def subjects(check, runs = [])
+    suspects, passes = found(runs)
+    suspects.since(passes.commit_for(check), StepInputs.new.pathspecs(check)).map(&:subject)
+  end
+
+  private def report(checks, base:, runs: [])
+    suspects, passes = found(runs)
+    Suspects::Report.new(suspects, passes:, inputs: StepInputs.new, checks:, base:).to_s
+  end
+
+  # The commits and the passes as a run finds them, whose checkout holds
+  # only the newest commit.
+  private def found(runs)
     clone = Dir.mktmpdir("clone", @dir)
     capture("git", "clone", "-q", "--depth=1", "file://#{'/' unless @origin.start_with?('/')}#{@origin}", clone)
-    git = -> (*arguments) { capture("git", "-C", clone, *arguments) }
-    ahead = git("rev-list", "--count", "#{@released}..HEAD").to_i
-    Suspects.new(git:, github: GitHub.new(runs, ahead), inputs: StepInputs.new(root: clone), released: @released)
+    github = GitHub.new(runs, @origin)
+    suspects = Suspects.new(git: -> (*arguments) { capture("git", "-C", clone, *arguments) }, github:)
+    [suspects, Suspects::RecordedPasses.new(github:, released: @released, commits: suspects.shas(@released))]
   end
 
   private def ran(id, commit, conclusion, passed, event: "push") = { "id" => id, "head_sha" => commit, "conclusion" => conclusion, "event" => event, "passed" => passed }

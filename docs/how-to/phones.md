@@ -219,7 +219,7 @@ phone =
 ```
 <!-- SPDX-SnippetEnd -->
 
-`phone` is `nil` on a desktop. [What a gem's build reads of the platform](native-gems.md#what-a-gems-build-reads-of-the-platform) lists the constants that differ on your computer, and says how to start a program from a build. Don't look for the phone in the compiler's command, `RbConfig::CONFIG["CC"]`: its options can change from one version of Fledge to the next.
+`phone` is `nil` on a desktop. [What a gem's build reads of the platform](native-gems.md#what-a-gems-build-reads-of-the-platform) lists what each platform constant is in a build, and says how to start a program from one. Don't look for the phone in the compiler's command, `RbConfig::CONFIG["CC"]`: its options can change from one version of Fledge to the next.
 
 ### A gem that calls what iOS doesn't have
 

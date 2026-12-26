@@ -161,7 +161,29 @@ Such a gem's build can need a tool that you have to install. `sqlite3`'s stops w
 
 ### A gem that needs to know the phone
 
-Your gem's C code can tell as it compiles, which is all that many gems need. `__ANDROID__` is defined on Android. On iOS, `TARGET_OS_IOS` is 1, and `TARGET_OS_SIMULATOR` is 1 for the Simulator and 0 for an iPhone. Both come from Apple's `<TargetConditionals.h>`, and both are 0 on a Mac.
+Your gem's C code can tell as it compiles, which is all that many gems need. Android's compiler defines `__ANDROID__`. Apple's `<TargetConditionals.h>` defines `TARGET_OS_IOS`, which is 1 on iOS and 0 on a Mac, and `TARGET_OS_SIMULATOR`, which is 1 for the Simulator alone:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```c
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
+#if defined(__ANDROID__)
+#define PHONE "Android"
+#elif TARGET_OS_SIMULATOR
+#define PHONE "the Simulator"
+#elif TARGET_OS_IOS
+#define PHONE "an iPhone"
+#else
+#define PHONE "none"
+#endif
+```
+<!-- SPDX-SnippetEnd -->
 
 An `extconf.rb` needs to know when it chooses between libraries compiled for each phone, for example. fledge runs it once for each:
 

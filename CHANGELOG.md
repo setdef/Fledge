@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** On Linux with glibc, the default runtime's `String#crypt` computes extended DES, MD5, bcrypt, SHA-256, and SHA-512 hashes, and raises `Errno::EINVAL` for a salt of another method, such as yescrypt's `$y$`. The preview's computed a traditional DES hash for each of those salts. Such a hash begins with `$`, and `crypt` raises `Errno::EINVAL` when given it as a salt, on both runtimes, so a user whose stored password hash is one of these has to set a new password ([opt-in components](docs/reference/fledge-kdl.md#opt-in-components)).
 - On macOS, iOS, and Linux, Ruby warns, where deprecation warnings are on, that `String#crypt` is deprecated. Ruby 4.2 removes the method.
 - **Breaking:** On ARM64 Linux, the default runtime's `File.lchmod` raises `NotImplementedError`, as on x86-64 Linux.
+- PyPA's manylinux images 2026.12.26-1, from 2026.12.24-1.
 
 ## [0.33.0] - 2026-12-25
 

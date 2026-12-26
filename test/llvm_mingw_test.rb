@@ -73,6 +73,17 @@ class LlvmMingwTest < Minitest::Test
     assert_equal 1, @log.string.scan("Unpacking llvm-mingw-1.tar.gz").size, @log.string
   end
 
+  # Two builds at once, for one platform or two, each get it whole.
+  def test_two_builds_at_once_unpack_it_once
+    pins = release
+
+    folders = Array.new(2) { Thread.new { fetch(pins).folder } }.map(&:value)
+
+    assert_equal 1, folders.uniq.size
+    assert_path_exists File.join(folders.first, KEPT.first)
+    assert_equal 1, @log.string.scan("Unpacking llvm-mingw-1.tar.gz").size, @log.string
+  end
+
   # A build stopped as it unpacked leaves a folder that is not whole, which
   # the next one doesn't take.
   def test_a_folder_left_half_unpacked_is_not_used

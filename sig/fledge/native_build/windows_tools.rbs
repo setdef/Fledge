@@ -3,10 +3,7 @@ module Fledge
     # The tools a gem's build finds for a Windows platform on a computer of
     # another one.
     class WindowsTools
-      WINDOWS_DRIVER: String
       TRIPLES: Hash[String, String]
-      COMPILERS: Hash[String, Array[String]]
-      TOOLS: Array[String]
       LINKING: Array[String]
       PROCESSORS: Hash[String, String]
       RUST: Hash[String, String]
@@ -34,13 +31,9 @@ module Fledge
 
       private def triple: () -> String
 
-      private def write_drivers: (String dlls, String path) -> String
+      private def write_tools: (String dlls, String path) -> String
 
-      private def script: (String folder, Array[String] names, String text) -> void
-
-      private def start: (String name) -> String
-
-      private def cmake_driver: (String cmake) -> String
+      private def compiler_to_run: (String path) -> String?
 
       private def write_cmake: (String folder, String ruby) -> String
 

@@ -99,19 +99,23 @@ module Fledge
       missing = lambda do
         Fledge::NativeBuild::Toolchain.missing(compiler: RbConfig::CONFIG.fetch("CC"), make: ENV["MAKE"] || ENV["make"] || "make")
       end
-      if plan.fetch("cross")
-        nil
-      elsif Gem.win_platform?
+      cross = plan.fetch("cross")
+      if RUBY_PLATFORM.end_with?("-mingw-ucrt")
         begin
-          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: File.join(RbConfig::TOPDIR, "bin"),
+          tools = ENV["PATH"].to_s.split(File::PATH_SEPARATOR).first
+          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: RbConfig::CONFIG.fetch("bindir"),
             topdir: plan.fetch("developers_ruby")))
-          Fledge::NativeBuild::GccRuntime.copy(ENV.fetch("RI_DEVKIT"), platform: RUBY_PLATFORM, lib: RbConfig::CONFIG.fetch("libdir"))
+          if cross
+            ENV.update("PATH" => [tools, ENV.fetch("PATH")].join(File::PATH_SEPARATOR), "PKG_CONFIG_PATH" => nil)
+          else
+            Fledge::NativeBuild::GccRuntime.copy(ENV.fetch("RI_DEVKIT"), platform: RUBY_PLATFORM, lib: RbConfig::CONFIG.fetch("libdir"))
+          end
         rescue RuntimeError => e
           warn e.message
           File.write(plan.fetch("result"), JSON.generate("missing" => missing.call))
           exit 1
         end
-      elsif RUBY_PLATFORM.end_with?("-linux-musl")
+      elsif !cross && RUBY_PLATFORM.end_with?("-linux-musl")
         lib = RbConfig::CONFIG.fetch("libdir")
         Fledge::NativeBuild::GccRuntime.copy_compilers(RbConfig::CONFIG.fetch("CXX", "g++").split, lib:)
         Fledge::NativeBuild::GccRuntime.write_unwinder(RbConfig::CONFIG.fetch("CC", "gcc").split, lib:)
@@ -119,7 +123,7 @@ module Fledge
       end
       building = nil
       sought = File.join(home, "fledge-sought")
-      ENV["FLEDGE_SOUGHT"] = sought if plan.fetch("cross")
+      ENV["FLEDGE_SOUGHT"] = sought if cross
       looked_for = -> { File.exist?(sought) ? File.readlines(sought, chomp: true) : [] }
       results = plan.fetch("jobs").map do |job|
         File.delete(sought) if File.exist?(sought)
@@ -138,7 +142,7 @@ module Fledge
         end
         { "gem_dir" => spec.full_gem_path, "extension_dir" => spec.extension_dir, "sought" => looked_for.call }
       rescue Gem::Ext::BuildError => e
-        warn e.message unless plan.fetch("cross")
+        warn e.message unless cross
         File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name, "missing" => missing.call,
           "output" => e.message.dup.force_encoding(Encoding::UTF_8).scrub, "sought" => looked_for.call))
         exit 1

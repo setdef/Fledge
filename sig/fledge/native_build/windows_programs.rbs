@@ -1,0 +1,22 @@
+module Fledge
+  class NativeBuild
+    # The tools of a build for Windows on a Windows computer with the other
+    # processor, as copies of one program.
+    class WindowsPrograms
+      DRIVER: String
+
+      @folder: String
+      @llvm_mingw: LlvmMingw
+      @triple: String
+
+      def initialize: (String folder, llvm_mingw: LlvmMingw, triple: String) -> void
+
+      # Compiles and copies it.
+      def write: (dlls: String, cmake: String?) -> void
+
+      private def names: () -> Array[String]
+
+      private def literal: (String path) -> String
+    end
+  end
+end

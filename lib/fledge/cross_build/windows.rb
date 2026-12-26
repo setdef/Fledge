@@ -48,7 +48,6 @@ module Fledge
       # and links what the developer's Rust compiles.
       def package_problem(package, reason: nil, args: [])
         return unless package.extensions?
-        return super if @host.windows?
 
         why = LlvmMingw.problem(@host)
         return "has an extension to compile. #{why}" if why

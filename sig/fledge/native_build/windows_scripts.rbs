@@ -1,0 +1,27 @@
+module Fledge
+  class NativeBuild
+    # The tools of a build for Windows on macOS or Linux, as shell scripts.
+    class WindowsScripts
+      DRIVER: String
+      COMPILERS: Hash[String, Array[String]]
+      TOOLS: Array[String]
+
+      @folder: String
+      @llvm_mingw: LlvmMingw
+      @triple: String
+
+      def initialize: (String folder, llvm_mingw: LlvmMingw, triple: String) -> void
+
+      # Writes them.
+      def write: (dlls: String, cmake: String?) -> void
+
+      private def program: (String name) -> String
+
+      private def script: (Array[String] names, String text) -> void
+
+      private def start: (String name) -> String
+
+      private def cmake_driver: (String cmake) -> String
+    end
+  end
+end

@@ -14,7 +14,7 @@ module Fledge
       EPOCH: String
       LINES: Integer
       RUBYGEMS_OWN: Regexp
-      MKMF_OPTION: Regexp
+      BESIDE: Regexp
 
       @target: Platform
       @tools: _Tools

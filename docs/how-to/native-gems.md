@@ -25,7 +25,7 @@ When a gem's extension fails to compile, fledge prints the compiler's output and
 
 A gem's extension compiles only on the platform the app is for. To build a Mac app, or write an iOS app's project, on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md).
 
-## Compile for Windows on macOS or Linux
+## Compile for Windows on another computer
 
 `fledge build --target x64-mingw-ucrt` and `fledge build --target aarch64-mingw-ucrt` compile each gem that has a C or C++ extension and no build locked for the platform:
 
@@ -40,13 +40,15 @@ $ fledge build --target x64-mingw-ucrt
 ```
 <!-- SPDX-SnippetEnd -->
 
-You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves both Windows platforms:
+You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer, which compiles this way for the other processor, needs the MSYS2 that it [compiles its own gems with](#compile-from-source). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves both Windows platforms:
 
 | Computer | Download | Once unpacked |
 | - | - | - |
 | Mac | 125 MB | 580 MB |
 | Linux on x86-64 | 84 MB | 460 MB |
 | Linux on ARM64 | 78 MB | 460 MB |
+| Windows on x64 | 191 MB | 590 MB |
+| Windows on ARM64 | 186 MB | 570 MB |
 
 A Linux computer needs glibc 2.34 or later. llvm-mingw has no build that runs on Linux with musl.
 

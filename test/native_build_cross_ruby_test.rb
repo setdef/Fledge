@@ -115,7 +115,7 @@ class NativeBuildCrossRubyTest < Minitest::Test
       have_library("pq")
       30.times { |line| puts "line #{line}" }
       File.write("mkmf.log", "lld: error: unable to find library -lpq\n")
-      abort "\t--with-pq-dir\nno pq"
+      abort "\t--with-pq-dir\nno pq\n\tfrom extconf.rb:9:in '<main>'"
     RUBY
     gem = FakeGem.build(@dir, "stubborn", "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => extconf })
     error = assert_raises(Fledge::GemError) { @ruby.run([{ "gem" => gem.path, "build_args" => [] }]) }
@@ -134,6 +134,7 @@ class NativeBuildCrossRubyTest < Minitest::Test
     assert_includes lines, "  no pq"
     refute_includes lines, "  line 0"
     refute_includes lines.join("\n"), "--with-pq-dir"
+    refute_includes lines.join("\n"), "from extconf.rb"
     refute_includes lines.join("\n"), "Gem files will remain installed"
     assert_includes lines, "All of it is in #{log}."
     assert_includes lines, "Its extconf.rb looked for pq and didn't find it. fledge gives a gem compiled for #{@target} no library of this " \

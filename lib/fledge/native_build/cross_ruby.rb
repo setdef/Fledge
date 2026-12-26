@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "../error"
+require_relative "msys2"
 require_relative "runtime_ruby"
 require_relative "sought"
 require_relative "target_ruby"
@@ -64,9 +65,10 @@ module Fledge
       LINES = 20
 
       # The first line of what RubyGems adds to a failed build's output, and
-      # a line of mkmf's list of options.
+      # the lines, mkmf's advice, its list of options, and a backtrace, that
+      # would leave no room for the compiler's.
       RUBYGEMS_OWN = /\ATo see why this extension failed to compile|\AGem files will remain installed/
-      MKMF_OPTION = /\A\t--/
+      BESIDE = %r{\A\t(?:--|from )|\ACould not create Makefile due|\Alibraries and/or headers\.|\Aneed configuration options\.|\AProvided configuration options:}
 
       def initialize(target:, computer:, tools:, logs:, runtimes:, work:, log:, env:)
         super(platform: computer, runtimes:, work:, log:, env:)
@@ -89,7 +91,7 @@ module Fledge
           "PKG_CONFIG_LIBDIR" => File.join(prefix, "lib", "pkgconfig"),
           "GEM_PATH" => [home, *Dir.glob(File.join(File.dirname(@ruby.to_s, 2), "lib", "ruby", "gems", "*"))].join(File::PATH_SEPARATOR),
           "SOURCE_DATE_EPOCH" => EPOCH,
-        }, @tools.environment(prefix, @env["PATH"].to_s))
+        }, @tools.environment(prefix, Msys2.variable(@env.to_h, "PATH").to_s))
       end
 
       private def cross?
@@ -127,10 +129,10 @@ module Fledge
 
       # The last lines of a build's +output+ in which something may say what
       # went wrong: not what RubyGems says after them of files that go with
-      # the build, nor the options that mkmf lists.
+      # the build, nor what BESIDE is.
       private def ending(output)
         lines = output.lines.map(&:rstrip).take_while { |line| !line.match?(RUBYGEMS_OWN) }
-        lines.reject { |line| line.empty? || line.match?(MKMF_OPTION) }.last(LINES)
+        lines.reject { |line| line.empty? || line.match?(BESIDE) }.last(LINES)
       end
 
       # Writes +output+, and the log of mkmf's checks, where they outlast the

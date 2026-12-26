@@ -23,14 +23,13 @@ class CrossCompileTest < Minitest::Test
   def setup
     @computer = Fledge::Platform.local
     @runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp/runtime"))
-    needed = [@computer, *CXX.keys].map { |platform| Fledge::Runtimes.kit_name(platform) }
+    needed = [@computer, *CXX.keys].map(&:to_s).uniq.map { |platform| Fledge::Runtimes.kit_name(platform) }
     needed << File.basename(Fledge::LlvmMingw::Pin.of(@computer, Fledge::LlvmMingw::PINS).url) unless @computer.musl?
     lacking = needed.reject { |name| File.file?(File.join(@runtimes, name)) }
     skip "#{@runtimes} has no #{lacking.join(' or ')}" unless lacking.empty?
 
     why = Fledge::LlvmMingw.problem(@computer)
     skip why if why
-    skip "fledge build compiles for #{@computer} here" if @computer.windows?
     @dir = File.realpath(Dir.mktmpdir)
   end
 
@@ -53,8 +52,8 @@ class CrossCompileTest < Minitest::Test
     [File.binread(compiled.first), err.string]
   end
 
-  def test_an_extension_compiles_for_both_processors_and_twice_alike
-    CXX.each do |target, libraries|
+  def test_an_extension_compiles_for_another_platform_and_twice_alike
+    CXX.except(@computer.name).each do |target, libraries|
       bytes, said = built(target, "first")
 
       binary = Fledge::Binary.parse("census.so" => bytes).fetch("census.so")

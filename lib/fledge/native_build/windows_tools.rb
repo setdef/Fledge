@@ -3,6 +3,8 @@
 require "fileutils"
 require "shellwords"
 require_relative "../llvm_mingw"
+require_relative "windows_programs"
+require_relative "windows_scripts"
 
 module Fledge
   class NativeBuild
@@ -10,9 +12,9 @@ module Fledge
     # of another one: llvm-mingw's, under the names that a build on Windows
     # finds MSYS2's by, in a folder of the build's that comes first on PATH.
     #
-    # The compilers are WINDOWS_DRIVER, a script that starts llvm-mingw's
-    # clang as a gem's build expects of the compiler it takes the place of.
-    # The names are plain ones, such as +cc+ and +ar+, since the runtime's
+    # The compilers are drivers (WindowsScripts, WindowsPrograms), which start
+    # llvm-mingw's clang as a gem's build expects of the compiler it takes the
+    # place of. The names are plain ones, such as +cc+ and +ar+, since the runtime's
     # <tt>rbconfig.rb</tt> records those, and the same after the target's
     # triple, by which a +configure+ script looks for a cross compiler's.
     # Plain +ld+ and +as+ stay this computer's: its own compiler, which a
@@ -20,17 +22,8 @@ module Fledge
     # LD and AS name the target's, for libtool among others, which takes a
     # linker it doesn't know for Microsoft's.
     class WindowsTools # :nodoc:
-      # The script that each compiler is.
-      WINDOWS_DRIVER = File.join(File.dirname(__FILE__), "windows_driver.sh")
-
       # What GCC and llvm-mingw call each platform.
       TRIPLES = { "x64-mingw-ucrt" => "x86_64-w64-mingw32", "aarch64-mingw-ucrt" => "aarch64-w64-mingw32" }.freeze
-
-      # The names of the compilers, by llvm-mingw's.
-      COMPILERS = { "clang" => %w[cc gcc clang], "clang++" => %w[c++ g++ clang++] }.freeze
-
-      # The other tools, each of which llvm-mingw has after the triple.
-      TOOLS = %w[ar ranlib windres strip nm objdump objcopy dlltool].freeze
 
       # The tools that have the name after the triple alone.
       LINKING = %w[ld as].freeze
@@ -76,8 +69,8 @@ module Fledge
       # toolchain file, and this computer's C compiler, when it has one, for
       # a build that makes a program to run, Cargo's among them.
       def environment(ruby, path)
-        folder = write_drivers(File.join(ruby, "bin"), path)
-        own = which("cc", path)
+        folder = write_tools(File.join(ruby, "bin"), path)
+        own = compiler_to_run(path)
         {
           "PATH" => [folder, path].join(File::PATH_SEPARATOR),
           "CMAKE_TOOLCHAIN_FILE" => write_cmake(folder, ruby),
@@ -108,45 +101,11 @@ module Fledge
 
       # Writes the tools, and returns their folder. +dlls+ is the folder of
       # the DLLs an app contains.
-      private def write_drivers(dlls, path)
+      private def write_tools(dlls, path)
         folder = File.join(@work, "tools")
         FileUtils.mkdir_p(folder)
-        COMPILERS.each do |name, names|
-          settings = { "COMPILER" => llvm_mingw.program("#{triple}-#{name}"), "TRIPLE" => triple, "DLLS" => dlls, "SEPARATOR" => File::PATH_SEPARATOR }
-          driver = settings.map { |key, value| "#{key}=#{value.shellescape}\n" }.join + File.read(WINDOWS_DRIVER)
-          names.each { |each| script(folder, [each, "#{triple}-#{each}"], driver) }
-        end
-        TOOLS.each { |name| script(folder, [name, "#{triple}-#{name}"], start(name)) }
-        LINKING.each { |name| script(folder, ["#{triple}-#{name}"], start(name)) }
-        %w[ar ranlib].each { |name| FileUtils.cp(File.join(folder, name), File.join(folder, "llvm-#{name}")) }
-        cmake = which("cmake", path)
-        script(folder, ["cmake"], cmake_driver(cmake)) if cmake
+        (@computer.windows? ? WindowsPrograms : WindowsScripts).new(folder, llvm_mingw:, triple:).write(dlls:, cmake: which("cmake", path))
         folder
-      end
-
-      # Writes +text+ as a program of +folder+ under each of +names+.
-      private def script(folder, names, text)
-        paths = names.map { |name| File.join(folder, name) }
-        paths.each { |path| File.write(path, "#!/bin/sh\n#{text}") }
-        FileUtils.chmod(0o755, paths)
-      end
-
-      # What starts llvm-mingw's tool +name+ for the platform.
-      private def start(name)
-        "exec #{llvm_mingw.program("#{triple}-#{name}").shellescape} \"$@\"\n"
-      end
-
-      # CMake with the Makefiles of this computer's +make+ in place of the
-      # ones a gem asks for on Windows, where MSYS2's +make+ runs.
-      private def cmake_driver(cmake)
-        <<~SH
-          for word; do
-            shift
-            [ "$word" = "MSYS Makefiles" ] && word="Unix Makefiles"
-            set -- "$@" "$word"
-          done
-          exec #{cmake.shellescape} "$@"
-        SH
       end
 
       # Writes the file from which CMake learns that it builds for Windows,
@@ -171,9 +130,15 @@ module Fledge
         path
       end
 
+      # The C compiler of programs that a build runs: this computer's, or on
+      # Windows llvm-mingw's, which compiles for both processors.
+      private def compiler_to_run(path)
+        @computer.windows? ? llvm_mingw.program("#{TRIPLES.fetch(@computer.name)}-clang") : which("cc", path)
+      end
+
       # The program +name+ on +path+, by its full path, or +nil+.
       private def which(name, path)
-        path.split(File::PATH_SEPARATOR).map { |folder| File.join(folder, @computer.executable(name)) }.find { |file| File.file?(file) && File.executable?(file) }
+        path.split(File::PATH_SEPARATOR).map { |folder| File.join(folder, @computer.executable(name)) }.find { |file| File.file?(file) }
       end
     end
   end

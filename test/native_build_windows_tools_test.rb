@@ -24,10 +24,12 @@ class NativeBuildWindowsToolsTest < Minitest::Test
 
   def setup
     @dir = File.realpath(Dir.mktmpdir)
-    @computer = Fledge::Platform.local
+    # macOS and Linux run scripts. Windows runs the stand-ins of
+    # NativeBuildWindowsProgramsTest.
+    @computer = Fledge::Platform.find("x86_64-linux")
     programs = TRIPLES.values.flat_map { |triple| ["#{triple}-clang", "#{triple}-clang++"] }.to_h { |name| [name, CLANG] }
     others = TRIPLES.values.product(%w[ar ranlib windres ld]).to_h { |triple, name| ["#{triple}-#{name}", PRINT] }
-    @pins = LlvmMingwRelease.write(File.join(@dir, "folder"), @computer, programs: { "clang" => "", **programs, **others })
+    @pins = LlvmMingwRelease.write(File.join(@dir, "folder"), @computer, programs: { "clang" => "puts 'clang'", **programs, **others })
     @ruby = File.join(@dir, "target", "ruby")
   end
 

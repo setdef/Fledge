@@ -263,7 +263,7 @@ module Fledge
       architectures.empty? || architectures.include?(cpu)
     end
 
-    private_class_method def self.archive # :nodoc:
+    def self.archive # :nodoc:
       new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,
         soname: nil, architectures: [])
     end
@@ -285,6 +285,7 @@ module Fledge
 end
 
 require_relative "binary/elf"
+require_relative "binary/macho"
 require_relative "binary/objdump"
 require_relative "binary/pe"
 require_relative "binary/readers"

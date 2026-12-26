@@ -31,7 +31,8 @@ module Fledge
 
     def for?: (String cpu) -> bool
 
-    private def self.archive: () -> Binary
+    # The Binary of a static archive, which links nothing and says nothing.
+    def self.archive: () -> Binary
     private def self.universal?: (String bytes) -> bool
 
 

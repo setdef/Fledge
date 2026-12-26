@@ -120,8 +120,9 @@ class FixtureBuilder
     run(tool("clang"), "--target=#{cpu}-apple-#{spec.fetch(:platform)}#{spec.fetch(:minos)}", "-c", source(dir, needed.size), "-o", object)
     stubs = needed.each_with_index.map { |library, index| tbd(dir, library, index, "#{cpu}-#{spec.fetch(:platform)}") }
     kind = spec[:install_name] ? ["-dylib", "-install_name", spec.fetch(:install_name)] : ["-bundle"]
+    rpaths = spec.fetch(:rpaths, []).flat_map { |rpath| ["-rpath", rpath] }
     run(tool("lld"), "-flavor", "darwin", "-arch", cpu, *kind, "-platform_version", spec.fetch(:platform), spec.fetch(:minos),
-      spec.fetch(:minos), object, *stubs, "-o", output)
+      spec.fetch(:minos), *rpaths, object, *stubs, "-o", output)
   end
 
   # A text stub of the dylib whose install name is +library+, exporting

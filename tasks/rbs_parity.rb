@@ -268,6 +268,9 @@ if $PROGRAM_NAME == __FILE__
   # Fledge loads the elftools gem with the first ELF file it reads, and
   # sig/shims/elftools.rbs declares it, so it loads here too.
   require "elftools"
+  # Fledge loads the ruby-macho gem with the first Mach-O file it reads, and
+  # sig/shims/macho.rbs declares it, so it loads here too.
+  require "macho"
   # Fledge loads the rubyzip gem with the first wheel a build writes, and
   # sig/shims/rubyzip.rbs declares it, so it loads here too.
   require "zip"

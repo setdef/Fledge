@@ -29,8 +29,8 @@ module Binaries
   # and the libraries it needs, the processor it is for when that is not
   # its format's usual one (CPUS), and for ELF the symbol versions (glibc's, and libstdc++'s) it
   # needs (from libc.so.6 and libstdc++.so.6, as each names its own), the SONAME it gives itself and its RUNPATH, or the older RPATH, if any, for Mach-O the platform
-  # and oldest version it is built for and, for a dylib rather than a
-  # bundle, its install name,
+  # and oldest version it is built for, for a dylib rather than a
+  # bundle its install name, and its run paths, if any,
   # for PE the DLLs it delay-loads and whether it is a console or a GUI
   # program rather than a DLL.
   CATALOG = [
@@ -52,6 +52,7 @@ module Binaries
     { format: "elf", needed: %w[libc.so.6], versions: %w[GLIBC_2.34] },
     { format: "elf", needed: %w[libc.so.6], versions: %w[GLIBC_2.99] },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib] },
+    { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], rpaths: %w[@loader_path/a /opt/b] },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib] },
     {
 format: "macho",
@@ -157,9 +158,9 @@ needed: [
   # A Mach-O bundle for +cpu+ (arm64 unless given: x86_64) that loads
   # +needed+, built for +platform+ (macos or ios) +minos+ and later,
   # followed by +payload+; with an +install_name+, a dylib that names
-  # itself so.
-  def self.macho(needed: [], payload: "", minos: "14.0", platform: "macos", install_name: nil, cpu: nil)
-    file({ format: "macho", needed:, minos:, platform:, install_name:, cpu: }.compact, payload)
+  # itself so; and with the run paths +rpaths+, if any.
+  def self.macho(needed: [], payload: "", minos: "14.0", platform: "macos", install_name: nil, cpu: nil, rpaths: nil)
+    file({ format: "macho", needed:, minos:, platform:, install_name:, cpu:, rpaths: }.compact, payload)
   end
 
   # A PE DLL for +cpu+ (x86_64 unless given: aarch64), or a +program+

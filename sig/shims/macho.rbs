@@ -1,0 +1,59 @@
+# The part of the ruby-macho gem (https://github.com/Homebrew/ruby-macho)
+# that Fledge uses.
+module MachO
+  interface _Text
+    def to_s: () -> String
+  end
+
+  class MachOFile
+    def self.new_from_bin: (String bin, ?permissive: bool) -> MachOFile
+
+    def header: () -> Headers::MachHeader
+
+    def command: (Symbol name) -> Array[LoadCommands::_Command]
+  end
+
+  module LoadCommands
+    # What a load command of any class that Fledge asks for answers: each
+    # class has only some of these.
+    interface _Command
+      def offset: () -> Integer
+
+      def name: () -> _Text
+
+      def path: () -> _Text
+
+      def platform: () -> Integer
+
+      def minos: () -> Integer
+
+      def version: () -> Integer
+    end
+  end
+
+  class MachOStructure
+    def self.bytesize: () -> Integer
+
+    def self.new_from_bin: (Symbol endianness, String? bin) -> instance
+  end
+
+  module Headers
+    CPU_TYPES: Hash[Integer, Symbol]
+
+    class MachHeader
+      def cputype: () -> Integer
+    end
+
+    class FatArch < MachOStructure
+      def cputype: () -> Integer
+
+      def offset: () -> Integer
+
+      def size: () -> Integer
+    end
+  end
+
+  module Utils
+    def self.little_magic?: (Integer magic) -> bool
+  end
+end

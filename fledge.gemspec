@@ -58,6 +58,9 @@ Gem::Specification.new do |spec|
   # Edits the RUNPATH of an ELF file a gem's build wrote, in pure Ruby
   # (Fledge::NativeBuild::RunPaths).
   spec.add_dependency "patchelf", "~> 1.7"
+  # Reads Mach-O files, so that every computer judges them by the same code
+  # (Fledge::Binary::Macho).
+  spec.add_dependency "ruby-macho", "~> 7.0"
 
   # Writes the ZIP file a wheel for PyPI is (Fledge::Packages::Wheel::Archive),
   # which Ruby's standard library can't.

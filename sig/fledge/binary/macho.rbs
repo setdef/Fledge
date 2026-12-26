@@ -1,0 +1,37 @@
+module Fledge
+  class Binary
+    module Macho
+      APP_CPU: String
+      CPUS: Hash[Symbol, String]
+      COMMANDS: Integer
+      DYLIB_COMMANDS: Array[Symbol]
+      MACOS: Array[Integer]
+      IOS: Array[Integer]
+
+      class Unsound < StandardError
+      end
+
+      def self.binary: (String bytes, String name) -> Binary
+
+      def self.ios_minimum: (String bytes, String name) -> String?
+
+      private def self.reading: [T] (String bytes, String name) { (Array[MachO::MachOFile]? parts, Array[String] processors) -> T } -> T
+
+      private def self.universal: (String bytes) -> [Array[String], Array[String]]
+
+      private def self.part: (String bytes) -> MachO::MachOFile
+
+      private def self.processor: (Integer cputype) -> String
+
+      private def self.needed: (MachO::MachOFile part) -> Array[String]
+
+      private def self.run_paths: (MachO::MachOFile part) -> Array[String]
+
+      private def self.soname: (MachO::MachOFile part) -> String?
+
+      private def self.text: (MachO::_Text string) -> String
+
+      private def self.newest: (Array[MachO::MachOFile] parts, Array[Integer] platforms, Symbol? older) -> String?
+    end
+  end
+end

@@ -114,7 +114,7 @@ class RcodesignTest < Minitest::Test
     error = assert_raises(Fledge::Error) { fetch(release("other")) }
 
     assert_includes error.message, "#{File.join(@folder, 'rcodesign-9.9.9.tar.gz')} holds no #{@computer.executable('rcodesign')}\n"
-    assert_includes error.message, "\nfledge build wrote no app, since it seals a Mac app's bundle with rcodesign."
+    assert_includes error.message, "\nNo app was written, since fledge seals a Mac app's bundle with rcodesign."
   end
 
   # A build stops before it writes the app when the program can't run.

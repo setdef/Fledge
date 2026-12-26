@@ -66,9 +66,9 @@ module Fledge
     rescue Error => e
       redistributable = "rcodesign needs Microsoft's Visual C++ Redistributable for x64, which not every Windows computer has: " \
         "install it from #{Nsis::REDISTRIBUTABLES.fetch('x64-mingw-ucrt')}."
-      left = "fledge build wrote no app, since it seals a Mac app's bundle with rcodesign. Build again once this computer can " \
+      left = "No app was written, since fledge seals a Mac app's bundle with rcodesign. Build again once this computer can " \
         "get and run it (#{GUIDE}), or build on a Mac."
-      lines = [e.message, (redistributable if computer.windows?), left] # : Array[String?]
+      lines = [e.message.rstrip, (redistributable if computer.windows?), left] # : Array[String?]
       raise Error, lines.compact.join("\n")
     end
 

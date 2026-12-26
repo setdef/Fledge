@@ -117,8 +117,7 @@ class CIPlan
       cross-gems-x86_64-linux-musl
     ],
     "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl unit-aarch64-linux integration-aarch64-linux unit-aarch64-linux-musl integration-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux cross-gems-aarch64-linux cross-gems-aarch64-linux-musl],
-    "macos" => %w[runtime-arm64-darwin unit-arm64-darwin integration-arm64-darwin android-project-arm64-darwin seal],
-    "ios" => %w[runtime-ios ios-tests],
+    "macos" => %w[runtime-arm64-darwin runtime-ios unit-arm64-darwin integration-arm64-darwin ios-tests android-project-arm64-darwin seal],
     "windows-x64" => %w[runtime-x64-mingw-ucrt unit-x64-mingw-ucrt integration-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt setup-program cross-gems-x64-mingw-ucrt],
     "windows-arm64" => %w[runtime-aarch64-mingw-ucrt unit-aarch64-mingw-ucrt integration-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt cross-gems-aarch64-mingw-ucrt],
   }.freeze
@@ -368,7 +367,7 @@ class CIPlan
   # nothing in a run +proven+ by its parent's.
   private def parts_in_joint_checks(proven)
     {
-      "seal" => !proven && desktop? && due?(SEAL),
+      "seal" => !proven && due?(SEAL),
       "setup-program" => !proven && SETUP_LEGS.include?(@leg) && due?(SETUP_PROGRAM),
       "cross-gems" => proven ? "" : cross_compiled.join(" "),
     }
@@ -394,13 +393,8 @@ class CIPlan
   # and still builds the app on each platform's runner, since the app
   # holds the version that commit writes (issue 513).
   private def fledge_app?(checking)
-    desktop? && (publishes? || (releasing? && checking))
+    publishes? || (releasing? && checking)
   end
-
-  # Whether the leg checks a desktop platform, as every leg but the iOS one
-  # does: Fledge's app is for such a platform, and so is the rcodesign that
-  # seals an app.
-  private def desktop? = @checks.any? { |check| check.start_with?("integration-") }
 
   # Whether lib/fledge/version.rb states another version than it did at
   # the last release.

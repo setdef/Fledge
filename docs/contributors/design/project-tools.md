@@ -145,7 +145,7 @@ Rejected:
 
 ## Planning a run of CI
 
-A run of `ci.yml` plans every leg in one job on Linux, then runs a job for each leg, one matrix: one leg on each of five kinds of runner, and [a second on a Mac for iOS](#second-legs). A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
+A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each of five kinds of runner, one matrix. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
 
 | File | Role |
 | - | - |
@@ -169,18 +169,6 @@ Options that lost:
 - **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own (issue 307 gives each kind of runner one job).
 - **The tests on every push.** They add the Alpine tests' minutes to the leg every gate waits for, to check what a releasing run checks before any release.
 - **Alpine's packaged mise.** Alpine 3.24's is older than the `min_version` that `mise.toml` sets, and can't read its `depends`.
-
-### Second legs
-
-A fault has to show within 45 minutes of its run's start ([issue 656](https://github.com/setdef/Fledge/issues/656)), and one leg on each kind of runner can't do that on a Mac: the iOS integration tests, about 28 minutes, ended an hour or more into the run, after about 40 minutes of the Mac's own checks. Neither half needs the other's result, but for the Mac's runtime, whose Ruby compiles gems for a phone. The macOS leg builds that in its first five minutes, while the iOS leg sets itself up.
-
-A second Mac is a second runner that GitHub may not have. When it gives one of the two none, `runnerless.yml` runs that leg again, and the legs that waited for it.
-
-Options that lost:
-
-- **The iOS tests first, in the one leg.** The Mac's own tests would then end an hour into the run.
-- **Each leg on a Mac building the Mac's runtime.** It takes a minute on each, and the iOS tests would run on another build than the one the release publishes.
-- **The iOS checks in a workflow of their own.** Cutter releases from a run whose every job passed, so a release would need a second verdict from somewhere else.
 
 ### What a run is compared with
 
@@ -268,7 +256,7 @@ Options that lost:
 - **The hashes of a seal that a Mac once accepted,** compared on each system. A release of rcodesign can write other bytes that `codesign` accepts too, so someone with a Mac would record them again before the pin watch's move could pass.
 - **`fledge build --target arm64-darwin` on each system.** In Alpine it takes the whole bundle, whose `ferro-kdl` compiles with Rust and libclang, to reach the same two calls of rcodesign.
 - **A program compiled on the Mac leg** and handed to the others. They would wait for the Mac leg, which waits for them.
-- **A job of its own on a Mac,** which takes a third Mac runner.
+- **A job of its own on a Mac,** which takes a second Mac runner in a run that gives each kind of runner one job.
 
 ### Setup programs
 
@@ -293,7 +281,7 @@ Options that lost:
 - **Compiling on a Windows leg for the other processor,** so that one system does it all. It shows nothing of a build on another system than the target's.
 - **Loading the compiled files alone in the target runtime's Ruby.** The app is what a developer ships, and it needs no runtime, bundle, or gem on the loading leg.
 - **Compiling for Linux on x86_64 Linux too.** It would be a build on the target's system, of another processor or C library, and the Mac's leg runs on every push as well.
-- **A job of its own to load on Windows.** It takes a second Windows runner for a check of a minute.
+- **A job of its own to load on Windows.** A run gives each kind of runner one job.
 - **A C gem and a C++ gem from RubyGems.org,** such as sqlite3. A third party's release or server could turn the run red.
 
 ### Apps on another release's ruby

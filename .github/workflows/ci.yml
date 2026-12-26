@@ -1,8 +1,7 @@
 # The pipeline, on every push to trunk, every pull request, and the push
-# of the tag v1.0.0: a job on Linux that plans the run, then a leg on
-# each of five kinds of runner, and one for iOS on a second Mac, one
-# matrix (issues 307 and 656), then the release's files and Cutter's
-# release. The plan says which of each leg's checks the run calls for
+# of the tag v1.0.0: a job on Linux that plans the run, then one job on
+# each of five kinds of runner, one matrix (issue 307), then the
+# release's files and Cutter's release. The plan says which of each leg's checks the run calls for
 # (tasks/ci_plan.rb), from what changed since trunk's newest green run
 # (tasks/plan_base.rb), and the job's summary lists the commits that could
 # have broken each check (tasks/suspects.rb):
@@ -247,17 +246,6 @@ jobs:
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
               test/fixtures/macos_iconv
-          # The iPhone's and iPad's checks, on a Mac of their own: after the
-          # Mac's own checks, they showed a fault an hour or more into a run
-          # (issue 656). It names no apps, since it builds none for the
-          # desktop, and its platform is the Mac's, whose tools it runs.
-          - leg: ios
-            name: iOS
-            os: macos-26
-            system: macOS
-            platform: arm64-darwin
-            mise: ruby usage rust http:cmake http:ccache python uv node
-            minutes: 180
           # x64 Windows, which builds its own runtimes on Outfit's rubies,
           # and runs Fledge on the Ruby mise.toml pins, Outfit's too.
           - leg: windows-x64
@@ -547,10 +535,7 @@ jobs:
               ;;
           esac
 
-      # A leg whose plan has no such runtime, as the iOS leg's, leaves it to
-      # the platform's own leg.
       - name: Give the run the ${{ matrix.platform }} runtime
-        if: steps.plan.outputs[format('runtime-{0}-marker', matrix.platform)] != ''
         uses: ./.github/actions/runtime
         with:
           platform: ${{ matrix.platform }}
@@ -768,7 +753,7 @@ jobs:
       # macOS and Windows, which it fails more often per minute than their
       # tests do, and on Linux last.
       - name: Run ruby/spec in the built app (${{ matrix.platform }})
-        if: matrix.apps && matrix.system != 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        if: matrix.system != 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -836,7 +821,7 @@ jobs:
       # test that finds none fail instead of skip, so a Mac that cannot
       # install it fails its leg.
       - name: Install XcodeGen (arm64-darwin)
-        if: matrix.system == 'macOS' && (steps.plan.outputs.unit-arm64-darwin == 'true' || steps.plan.outputs.integration-arm64-darwin == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        if: matrix.leg == 'macos' && (steps.plan.outputs.unit-arm64-darwin == 'true' || steps.plan.outputs.integration-arm64-darwin == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
         run: |
           archive=$(ruby .github/scripts/fetch_pin.rb mobile xcodegen)
           unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
@@ -1173,12 +1158,12 @@ jobs:
       # Fledge's library built beside it with the pinned Xcode, audited
       # like every other.
       - name: Build the ios runtime
-        if: matrix.leg == 'ios' && steps.plan.outputs.runtime-ios == 'true'
+        if: matrix.leg == 'macos' && steps.plan.outputs.runtime-ios == 'true'
         run: |
           ruby tasks/runtime_builder.rb ios
           ruby tasks/runtime_builder.rb ios optin
 
-      - if: matrix.leg == 'ios'
+      - if: matrix.leg == 'macos'
         name: Give the run the ios runtime
         uses: ./.github/actions/runtime
         with:
@@ -1189,28 +1174,14 @@ jobs:
 
       - name: Compare the ios default and opt-in runtimes
         id: compare-ios
-        if: matrix.leg == 'ios' && (steps.plan.outputs.runtime-ios == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        if: matrix.leg == 'macos' && (steps.plan.outputs.runtime-ios == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
         run: ruby tasks/runtime_comparison.rb tmp/runtime ios
-
-      # The Mac's runtime, which the macOS leg builds, or takes from the run
-      # that built it, in its first minutes, while this leg sets itself up.
-      - name: Take the arm64-darwin runtime from the macOS leg (ios)
-        if: matrix.leg == 'ios' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true' || (steps.compare-ios.outputs.differs == 'true' && steps.plan.outputs.runtime-ios == 'true'))
-        uses: ./.github/actions/from-leg
-        with:
-          name: runtime-arm64-darwin
-          job: Check (arm64 macOS)
-          path: ${{ runner.temp }}/runtimes/arm64-darwin
-
-      - name: Put Outfit's archives beside the arm64-darwin runtime's kits (ios)
-        if: matrix.leg == 'ios' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true' || (steps.compare-ios.outputs.differs == 'true' && steps.plan.outputs.runtime-ios == 'true'))
-        run: ruby tasks/runtime_builder.rb outfit "$RUNNER_TEMP/runtimes/arm64-darwin"
 
       # A folder with the iOS runtime and this Mac's, whose Ruby runs mkmf to
       # compile a gem's extension for the phone and is stock Ruby for the
       # comparisons.
       - name: Gather the iOS and Mac runtimes (ios)
-        if: matrix.leg == 'ios' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true' || (steps.compare-ios.outputs.differs == 'true' && steps.plan.outputs.runtime-ios == 'true'))
+        if: matrix.leg == 'macos' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true' || (steps.compare-ios.outputs.differs == 'true' && steps.plan.outputs.runtime-ios == 'true'))
         run: |
           mkdir -p "$RUNNER_TEMP/runtimes/phone"
           cp "$RUNNER_TEMP"/runtimes/ios/* "$RUNNER_TEMP"/runtimes/arm64-darwin/* "$RUNNER_TEMP/runtimes/phone/"
@@ -1229,7 +1200,7 @@ jobs:
       # means every one ran. Their Android tests skip here and run on the
       # x86_64 Linux leg.
       - name: Run the iOS integration tests (ios)
-        if: matrix.leg == 'ios' && steps.plan.outputs.ios-tests == 'true'
+        if: matrix.leg == 'macos' && steps.plan.outputs.ios-tests == 'true'
         timeout-minutes: 60
         env:
           A: --verbose
@@ -1238,7 +1209,7 @@ jobs:
           FLEDGE_REQUIRE_IOS: "1"
         run: bundle exec rake test:integration TEST="$(grep -l IOSRequired test/integration/*_test.rb | paste -sd, -)"
 
-      - if: matrix.leg == 'ios' && steps.plan.outputs.ios-tests == 'true'
+      - if: matrix.leg == 'macos' && steps.plan.outputs.ios-tests == 'true'
         name: Record that the iOS integration tests passed (ios)
         uses: ./.github/actions/passed
         with:
@@ -1249,7 +1220,7 @@ jobs:
       # process per CPU, each into a folder of its own
       # (tasks/parallel_runs.rb).
       - name: Build the apps whose files changed (${{ matrix.platform }})
-        if: matrix.apps && steps.plan.outputs.apps != ''
+        if: steps.plan.outputs.apps != ''
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1332,7 +1303,7 @@ jobs:
       # an executable; a path gem with a C extension; and an optional
       # group.
       - name: Build real_gems through a credentialed mirror (${{ matrix.platform }})
-        if: matrix.apps && contains(steps.plan.outputs.apps, 'test/fixtures/real_gems')
+        if: contains(steps.plan.outputs.apps, 'test/fixtures/real_gems')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1428,7 +1399,7 @@ jobs:
       # the Gradle dependencies are keyed only when one is due.
       - name: Choose the phone apps whose files changed (${{ matrix.platform }})
         id: phone
-        if: steps.plan.outputs.apps != '' && (matrix.leg == 'ios' || matrix.leg == 'linux-x64')
+        if: steps.plan.outputs.apps != '' && (matrix.leg == 'macos' || matrix.leg == 'linux-x64')
         env:
           APPS: ${{ steps.plan.outputs.apps }}
         run: |
@@ -1558,7 +1529,7 @@ jobs:
       # for iOS, which test/fixtures/sdl_phone links, is kept under the
       # pinned Xcode's version and its script's hash, which holds SDL's
       # version and SHA-256: no other pin goes into it.
-      - if: matrix.leg == 'ios' && contains(steps.phone.outputs.apps, 'test/fixtures/sdl_phone')
+      - if: matrix.leg == 'macos' && contains(steps.phone.outputs.apps, 'test/fixtures/sdl_phone')
         name: Restore SDL3 for iOS (ios)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: sdl3
@@ -1570,7 +1541,7 @@ jobs:
           key: sdl3-ios-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('test/fixtures/sdl_phone/sdl3/build.sh') }}
 
       - name: Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)
-        if: matrix.leg == 'ios' && steps.phone.outputs.apps != ''
+        if: matrix.leg == 'macos' && steps.phone.outputs.apps != ''
         timeout-minutes: 65
         env:
           APPS: ${{ steps.phone.outputs.apps }}
@@ -1581,7 +1552,7 @@ jobs:
       # the default runtime's outside notices/ (all of them when the runtime
       # was built in this run and no app's files changed).
       - name: Build the phone apps on the iOS opt-in runtime, and run them in the iOS Simulator (ios)
-        if: matrix.leg == 'ios' && steps.compare-ios.outputs.differs == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.runtime-ios == 'true')
+        if: matrix.leg == 'macos' && steps.compare-ios.outputs.differs == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.runtime-ios == 'true')
         timeout-minutes: 65
         env:
           APPS: ${{ steps.phone.outputs.apps }}
@@ -1589,7 +1560,7 @@ jobs:
           if [ -z "$APPS" ]; then unset APPS; fi
           bundle exec ruby tasks/mobile_parity.rb ios "$RUNNER_TEMP/runtimes/phone" optin
 
-      - if: matrix.leg == 'ios' && contains(steps.phone.outputs.apps, 'test/fixtures/sdl_phone') && github.ref == 'refs/heads/trunk' && steps.sdl3.outputs.cache-hit != 'true'
+      - if: matrix.leg == 'macos' && contains(steps.phone.outputs.apps, 'test/fixtures/sdl_phone') && github.ref == 'refs/heads/trunk' && steps.sdl3.outputs.cache-hit != 'true'
         name: Save SDL3 for iOS (ios)
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -1603,7 +1574,7 @@ jobs:
       # fledge ios project and run in the iOS Simulator on an iPhone and an
       # iPad: any failure that Outfit's set (RubySpec::OutfitSet) doesn't list fails the leg.
       - name: Run ruby/spec in the app in the iOS Simulator (ios)
-        if: matrix.leg == 'ios' && steps.plan.outputs.ruby-spec == 'true'
+        if: matrix.leg == 'macos' && steps.plan.outputs.ruby-spec == 'true'
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/ios
         run: bundle exec ruby tasks/ruby_spec.rb ios "$RUNNER_TEMP/runtimes/phone"
@@ -1747,8 +1718,7 @@ jobs:
             case "$platform" in
               x64-mingw-ucrt) leg="x64 Windows" ;;
               aarch64-mingw-ucrt) leg="ARM64 Windows" ;;
-              arm64-darwin) leg="arm64 macOS" ;;
-              ios) leg="iOS" ;;
+              arm64-darwin | ios) leg="arm64 macOS" ;;
               aarch64-linux | aarch64-linux-musl) leg="aarch64 Linux" ;;
               *) continue ;;
             esac

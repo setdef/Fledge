@@ -16,19 +16,17 @@ class WorkflowWaitsTest < Minitest::Test
   LEGS = CHECK.dig("strategy", "matrix", "include")
   FROM_LEG = YAML.load_file(File.join(ROOT, ".github/actions/from-leg/action.yml"))
 
-  # The job that uploads +runtime+: that of the leg, other than the
-  # x86_64 Linux one, which audits them all, whose plan has it.
-  def uploader(runtime)
-    leg = CIPlan::LEGS.find { |name, checks| name != "linux-x64" && checks.include?("runtime-#{runtime}") }.first
-    "Check (#{LEGS.find { |each| each.fetch('leg') == leg }.fetch('name')})"
-  end
+  # The leg whose job uploads each runtime: the macOS leg builds iOS's,
+  # the aarch64 Linux leg ARM64 musl Linux's, and a leg its own
+  # platform's.
+  UPLOADERS = { "ios" => "arm64-darwin", "aarch64-linux-musl" => "aarch64-linux" }.freeze
 
   def test_the_audit_waits_for_the_job_of_each_runtime_it_audits_that_another_leg_builds
     step = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Wait for the other legs' runtimes") }
     asks = CIPlan::AUDITED.fetch("audit-linux-x64").flat_map { |platform| waits(step.fetch("run"), platform) }
 
     expected = %w[x64-mingw-ucrt aarch64-mingw-ucrt arm64-darwin ios aarch64-linux aarch64-linux-musl].map do |platform|
-      ["runtime-#{platform}", uploader(platform)]
+      ["runtime-#{platform}", leg_job(UPLOADERS.fetch(platform, platform))]
     end
     assert_equal expected, asks
   end
@@ -95,14 +93,6 @@ class WorkflowWaitsTest < Minitest::Test
     steps.each_cons(2).filter_map do |wait, download|
       download if wait["run"].to_s.include?("tasks/ci_plan.rb wait") && download["uses"].to_s.start_with?("actions/download-artifact@")
     end
-  end
-
-  # The iOS leg runs a gem's build for a phone, and the stock Ruby it
-  # compares an app with, on the Mac's runtime, which the macOS leg builds.
-  def test_the_ios_leg_takes_the_macs_runtime_from_the_macos_leg
-    taken = CHECK.fetch("steps").find { |step| step["if"].to_s.include?("matrix.leg == 'ios'") && step["uses"] == "./.github/actions/from-leg" }.fetch("with")
-
-    assert_equal ["runtime-arm64-darwin", uploader("arm64-darwin")], taken.values_at("name", "job")
   end
 
   # What the step's script, as YAML parsed it, asks of ci_plan.rb for

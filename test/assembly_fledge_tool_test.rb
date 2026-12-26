@@ -219,7 +219,10 @@ class AssemblyFledgeToolTest < Minitest::Test
   end
 
   def test_the_program_the_launcher_starts_activates_this_version_of_fledge
-    program = fledge_with.entries(launcher: __FILE__, program: "fledge").find { |found| found.path == "#{TOOL}/app/main.rb" }
+    tool = fledge_with
+    launcher = File.join(@dir, "launcher")
+    File.write(launcher, FakeRuntime::LAUNCHER)
+    program = tool.entries(launcher:, program: "fledge").find { |found| found.path == "#{TOOL}/app/main.rb" }
 
     assert_includes program.content, "gem \"fledge\", \"= #{Fledge::VERSION}\"\nload Gem.loaded_specs.fetch(\"fledge\").bin_file(\"fledge\")\n"
   end

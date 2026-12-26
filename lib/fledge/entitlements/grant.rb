@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../provisioning_profile"
+require_relative "descriptions"
 require_relative "environments"
 require_relative "obstacles"
 require_relative "variables"
@@ -10,13 +11,14 @@ module Fledge
     class Grant # :nodoc:
       LISTED_MACS = "The provisioning profile lists the Macs that the app may run on, so the app opens on those Macs alone."
 
-      def initialize(app, entitlements, certificate:, profile: ProvisioningProfile::None.new, notarized: false)
+      def initialize(app, entitlements, certificate:, profile: ProvisioningProfile::None.new, notarized: false, project_keys: {})
         @app = app
         @entitlements = entitlements
         @certificate = certificate
         @profile = profile
         @notarized = notarized
         @environments = Environments.new(entitlements, profile)
+        @descriptions = Descriptions.new(app, entitlements, project_keys)
       end
 
       def check
@@ -48,7 +50,7 @@ module Fledge
 
       def notes
         left_out = "Left #{DEBUGGED} out of the app, since Apple notarizes no app that has it." if undebugged?
-        [left_out, *@environments.notes, (LISTED_MACS if @profile.lists_macs?)].compact
+        [left_out, *@environments.notes, (LISTED_MACS if @profile.lists_macs?), *@descriptions.missing].compact
       end
 
       private def filled

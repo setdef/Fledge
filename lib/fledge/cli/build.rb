@@ -211,7 +211,7 @@ module Fledge
         return if identity.nil? || (entitlements.none? && path.nil?)
 
         grant = Entitlements::Grant.new(app, entitlements, certificate: MacSigning::Certificate.new(identity),
-          profile: path ? ProvisioningProfile.at(path) : ProvisioningProfile::None.new, notarized: !options.notarize.nil?).check
+          profile: path ? ProvisioningProfile.at(path) : ProvisioningProfile::None.new, notarized: !options.notarize.nil?, project_keys: @project_keys).check
         grant.notes.each { |note| @err.puts "#{@name}: #{note}" }
         grant
       end

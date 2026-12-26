@@ -489,6 +489,8 @@ The file is a property list in XML, as Xcode writes one: a dictionary with a key
 - **Variables:** fledge fills in `$(TeamIdentifierPrefix)` and `$(AppIdentifierPrefix)`, each an identifier and a period, from the provisioning profile, or else from the identity in `--sign`, and `$(CFBundleIdentifier)` from the app's `identifier`. It refuses any other.
 - **`com.apple.security.get-task-allow`,** which lets a debugger into the app, is left out by a build with `--notarize`, since Apple notarizes no app that has it. The build says so.
 
+A build that signs an app with `com.apple.security.device.audio-input` or `com.apple.security.device.camera`, and no `NSMicrophoneUsageDescription` or `NSCameraUsageDescription` in [its `info-plist` file](#infoplist-keys), says that macOS will end the app when it uses the device.
+
 A build that signs stops before it compiles anything when macOS wouldn't open the app:
 
 - for an entitlement that needs a provisioning profile, in a build with none or whose profile doesn't allow it; that is any entitlement whose name doesn't begin with `com.apple.security.`, except `com.apple.application-identifier`

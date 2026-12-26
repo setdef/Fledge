@@ -40,9 +40,10 @@ module Fledge
       @profile: _Profile
       @notarized: bool
       @environments: Environments
+      @descriptions: Descriptions
       @filled: Entitlements::values?
 
-      def initialize: (App app, Entitlements entitlements, certificate: _Certificate, ?profile: _Profile, ?notarized: bool) -> void
+      def initialize: (App app, Entitlements entitlements, certificate: _Certificate, ?profile: _Profile, ?notarized: bool, ?project_keys: Hash[String, PropertyList::value]) -> void
 
       # Raises Fledge::Error for what macOS wouldn't open the app with, and
       # for a value that can't be filled in.
@@ -65,8 +66,8 @@ module Fledge
       # The entitlements that name the app and its team, by its profile.
       def identifiers: () -> Hash[String, String]
 
-      # What the build tells the developer of the entitlements it changed, and
-      # of the Macs the app opens on.
+      # What the build tells the developer of the entitlements it changed, of
+      # the Macs the app opens on, and of the devices macOS would end it for.
       def notes: () -> Array[String]
 
       # The project's, with their variables filled in.

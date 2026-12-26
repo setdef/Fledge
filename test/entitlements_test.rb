@@ -140,6 +140,23 @@ CAMERA => true,
     assert_empty grant({}, profile:, notarized: true).notes
   end
 
+  # macOS ends an app that uses the microphone or the camera with no
+  # sentence in its Info.plist that says why.
+  def test_an_app_allowed_a_device_without_its_description_is_told_that_macos_will_end_it
+    both = { "com.apple.security.device.audio-input" => true, CAMERA => true }
+
+    assert_equal [
+      "app.entitlements has com.apple.security.device.audio-input, and the app's Info.plist has no NSMicrophoneUsageDescription, so macOS will end " \
+        "the app when it uses the microphone. Add that key, with the sentence macOS shows the person, to the list that fledge.kdl's macos { info-plist } names.",
+      "app.entitlements has #{CAMERA}, and the app's Info.plist has no NSCameraUsageDescription, so macOS will end " \
+        "the app when it uses the camera. Add that key, with the sentence macOS shows the person, to the list that fledge.kdl's macos { info-plist } names.",
+    ], grant(both).notes
+    described = { "NSMicrophoneUsageDescription" => "Records.", "NSCameraUsageDescription" => "Films." }
+    assert_empty grant(both, project_keys: described).notes
+    assert_empty grant({ CAMERA => false }).notes
+    assert_empty grant(both, kdl: "kind \"console\"\n").notes, "a console app has no Info.plist"
+  end
+
   # One file serves a development build and a distribution build.
   PUSH = "com.apple.developer.aps-environment"
   ICLOUD = "com.apple.developer.icloud-container-environment"

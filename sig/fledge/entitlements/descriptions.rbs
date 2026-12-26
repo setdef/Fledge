@@ -1,0 +1,18 @@
+module Fledge
+  class Entitlements
+    # The devices an app is allowed whose Info.plist lacks the sentence that
+    # macOS needs to ask a person for them.
+    class Descriptions
+      DEVICES: Hash[String, Array[String]]
+
+      @app: App
+      @entitlements: Entitlements
+      @project_keys: Hash[String, PropertyList::value]
+
+      def initialize: (App app, Entitlements entitlements, Hash[String, PropertyList::value] project_keys) -> void
+
+      # A line for each, which names the key to add.
+      def missing: () -> Array[String]
+    end
+  end
+end

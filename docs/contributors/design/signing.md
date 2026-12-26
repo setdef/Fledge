@@ -11,6 +11,7 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | `MacSigning::Certificate` | asks `codesign` for the certificate of an identity, and its team |
 | `Entitlements`, `Entitlements::Grant` | read a project's entitlements file, and work out what the app's code is signed to be allowed ([What a Mac app is allowed](#what-a-mac-app-is-allowed)) |
 | `Entitlements::Obstacles` | why macOS wouldn't open the app with them |
+| `Entitlements::Descriptions` | the devices an app is allowed and can't ask a person for |
 | `Entitlements::Environments` | the entitlements whose value comes from the provisioning profile |
 | `Entitlements::Variables` | fills in Xcode's variables in the file's values |
 | `ProvisioningProfile`, `ProvisioningProfile::None` | what a profile allows, to which app and certificate, and until when |

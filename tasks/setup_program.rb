@@ -30,10 +30,6 @@ class SetupProgram
   # The setup program of each kind of runtime, by its file's name.
   COMPRESSORS = { "default-setup.exe" => Fledge::Nsis::COMPRESSOR, "optin-setup.exe" => Fledge::Nsis::OPT_IN_COMPRESSOR }.freeze
 
-  # The time of every file of the app and of NSIS's plug-ins, which a setup
-  # program holds.
-  WRITTEN = Time.utc(2026, 1, 2, 3, 4, 6)
-
   NAME = "Setup Program $1 é"
 
   # Two folders that should hold the same setup programs do not.
@@ -65,7 +61,6 @@ class SetupProgram
     unzip(release, folder)
     nsis = File.join(folder, "nsis")
     File.rename(File.join(folder, "nsis-#{pin.fetch('version')}"), nsis)
-    date(nsis)
     FileUtils.cp(File.join(runtimes, Fledge::Runtimes.makensis_name(@computer)), folder) unless @computer.windows?
   end
 
@@ -98,12 +93,6 @@ class SetupProgram
       Fledge::Entry.directory("app/empty"),
       Fledge::Entry.file(".hidden/file", "hidden"),
     ].each { |entry| entry.write_into(app) }
-    date(app)
-  end
-
-  # Gives everything in +folder+ the time WRITTEN.
-  private def date(folder)
-    Dir.glob(File.join(folder, "**", "*"), File::FNM_DOTMATCH).each { |path| File.utime(WRITTEN, WRITTEN, path) }
   end
 
   private def identity

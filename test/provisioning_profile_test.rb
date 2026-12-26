@@ -91,9 +91,9 @@ class ProvisioningProfileTest < Minitest::Test
   # Ruby's error would end in a backtrace with the path, which is the
   # developer's and can hold the profile's name.
   def test_a_file_that_cannot_be_read_is_refused_without_its_path
-    denied = ->(path) { raise Errno::EACCES, path }
+    denied = -> (path) { raise Errno::EACCES, path }
 
-    error = assert_raises(Fledge::Error) { Fledge::ProvisioningProfile.at(__FILE__, read: denied) }
+    error = assert_raises(Fledge::Error) { Fledge::ProvisioningProfile.at(File.join(__dir__, "test_helper.rb"), read: denied) }
 
     assert_equal "--provisioning-profile takes a file that fledge can read, and it can't read the one you gave. Check its permissions.", error.message
   end

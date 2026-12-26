@@ -1,12 +1,5 @@
 # frozen_string_literal: true
 
-# Run as a program, this sets up the bundle before it loads anything, so
-# that a plain ruby finds the gems Gemfile takes from git.
-if $PROGRAM_NAME == __FILE__
-  ENV["BUNDLE_GEMFILE"] ||= File.expand_path("../Gemfile", __dir__)
-  require "bundler/setup"
-end
-
 require "fileutils"
 require_relative "download_cache"
 require_relative "parity"

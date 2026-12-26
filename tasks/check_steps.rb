@@ -19,6 +19,8 @@ class CheckSteps
   # tool. Windows allows a command line 32,767 characters, so for a longer
   # list the tool reads every file.
   COMMAND = 8000
+  # The line Minitest prints once every test it loaded has run.
+  SUMMARY = /^\d+ runs, \d+ assertions, /
 
   # What the steps answer to: +check+ (a FastCheck) says what changed, and
   # +lint_files+ (LintFiles) which files in +root+, the repository, each
@@ -42,9 +44,12 @@ class CheckSteps
     runs.run_within(seconds, lints + tests)
   end
 
-  # A step for each unit test file, which runs it as rake test does.
+  # A step for each unit test file, which runs it as CI runs the unit tier:
+  # with --verbose, and to its end.
   def tests
-    @tests ||= @test_files.map { |file| ParallelRuns::Job.new(name: file, command: ParallelRuns.test_command([file]), quiet: true) }
+    @tests ||= @test_files.map do |file|
+      ParallelRuns::Job.new(name: file, command: ParallelRuns.test_command([file], %w[--verbose]), quiet: true, summary: SUMMARY)
+    end
   end
 
   # Every other step, in the order they start.

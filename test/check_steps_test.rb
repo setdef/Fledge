@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "../tasks/check_steps"
+require "stringio"
 
 # Which steps the fast check before a push runs for the files the commits
 # change (tasks/check_steps.rb), and how each is started, with a stand-in
@@ -57,7 +58,30 @@ class CheckStepsTest < Minitest::Test
   def test_each_unit_test_file_is_a_step_that_runs_it_as_rake_test_does_and_prints_only_a_failure
     step = steps(tests: %w[test/a_test.rb]).tests.first
 
-    assert_equal ["test/a_test.rb", ParallelRuns.test_command(%w[test/a_test.rb]), true], [step.name, step.command, step.quiet]
+    assert_equal ["test/a_test.rb", ParallelRuns.test_command(%w[test/a_test.rb], %w[--verbose]), true], [step.name, step.command, step.quiet]
+  end
+
+  # Whether the step of a unit test file that defines +tests+ passes.
+  def passes?(tests)
+    File.write("a_test.rb", "class ATest < Minitest::Test\n  #{tests}\nend\n")
+    ParallelRuns.new(processes: 1, out: StringIO.new, grouped: false).run(steps(tests: %w[a_test.rb]).tests).first.passed
+  end
+
+  def test_a_unit_test_file_that_passes_passes_its_step
+    assert passes?("def test_a = assert(true)")
+  end
+
+  # CI runs the unit tier with --verbose, which prints each test's time: a
+  # helper named time replaces it and ends the run.
+  def test_a_unit_test_file_that_ends_a_verbose_run_fails_its_step
+    refute passes?("def time = Object.new\n  def test_a = assert(true)")
+  end
+
+  # CI runs the files of the tier in few processes, so one that exits ends
+  # the run before the others' tests, with a status that says it passed.
+  def test_a_unit_test_that_exits_fails_its_step
+    refute passes?("def test_a = exit")
+    refute passes?("def test_a = exit!(0)")
   end
 
   # The lints start first, within one limit with the tests.

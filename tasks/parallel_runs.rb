@@ -32,9 +32,12 @@ require_relative "test_tiers"
 # stopped run leaves nothing running. SIGKILL gives it no such chance.
 class ParallelRuns
   # One process: its name, for the log, its command, an array that no
-  # shell reads (an environment first, if any), and whether its output is printed only when it fails.
-  Job = Data.define(:name, :command, :quiet) do
-    def initialize(name:, command:, quiet: false) = super
+  # shell reads (an environment first, if any), and whether its output is
+  # printed only when it fails. A job with a +summary+ fails too when its
+  # output has no line that matches it, whatever status its process ends
+  # with.
+  Job = Data.define(:name, :command, :quiet, :summary) do
+    def initialize(name:, command:, quiet: false, summary: nil) = super
   end
 
   # What a process did: its job, whether it passed, its seconds, and its
@@ -244,6 +247,9 @@ class ParallelRuns
   private def time(job)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     output, passed = @runner.call(job.command)
+    if passed && job.summary && !output.match?(job.summary)
+      output, passed = "#{output}It ended with status 0 before its summary, as a test that exits ends CI's run.\n", false
+    end
     Result.new(job:, passed:, seconds: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, output:)
   end
 

@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.34.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them](../how-to/native-gems.md#compile-for-another-platform) for Windows and for Linux, and for a Mac app, a Mac [compiles them once](../how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
+Fledge 0.34.1 builds apps for these platforms. `fledge build` builds for the computer it runs on. It can also [build an app for another platform](#build-for-another-platform) when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them](../how-to/native-gems.md#compile-for-another-platform) for Windows and for Linux, and for a Mac app, a Mac [compiles them once](../how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -121,7 +121,7 @@ A Linux app takes no signature. Only Apple's software is known to write a `.dmg`
 
 ## Ruby
 
-Every runtime of Fledge 0.34.0 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
+Every runtime of Fledge 0.34.1 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
 
 A `ruby` line in your `Gemfile` must accept the runtime's Ruby. `Gemfile.lock` must lock `ruby` or the platform you build on (`fledge bundle lock --add-platform`); on a Mac, the same platform under another Darwin version counts too.
 

@@ -55,7 +55,7 @@ module Fledge
     # whose computer it is on.
     def initialize(folders)
       spelled = folders.flat_map { |folder| [folder, (File.realpath(folder) if File.exist?(folder))] }.compact.uniq
-      @folders = spelled.select { |folder| folder.match?(%r{\A(?:/[^/]+){2,}\z}) } - EVERYONES
+      @folders = spelled.select { |folder| folder.match?(%r{\A(?:[A-Z]:)?(?:/[^/]+){2,}\z}i) } - EVERYONES
     end
 
     # These folders and +folder+.

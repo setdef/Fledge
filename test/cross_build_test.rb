@@ -87,7 +87,7 @@ class CrossBuildTest < Minitest::Test
       _, err, status = cross(root, WINDOWS, env: { "FLEDGE_SIGN_COMMAND" => "\"#{signer}\" %1" })
 
       assert_equal 0, status, err
-      program = File.join(@dir, "dist/MyApp-#{WINDOWS}/MyApp.exe")
+      program = absolute("dist/MyApp-#{WINDOWS}/MyApp.exe")
       assert_includes signed.call, Fledge::Nsis.host_path(program)
       assert File.binread(program).end_with?(StandInSigner::MARKER)
     end
@@ -203,7 +203,7 @@ class CrossBuildTest < Minitest::Test
       _, err, status = cross(root, env: { "FLEDGE_SIGN_COMMAND" => "\"#{signer}\" %1" })
 
       assert_equal 0, status, err
-      package = File.join(@dir, "dist/MyApp-#{WINDOWS}.msix")
+      package = absolute("dist/MyApp-#{WINDOWS}.msix")
       assert_equal Fledge::Nsis.host_path(package), signed.call.last
       assert File.binread(package).end_with?(StandInSigner::MARKER)
       refute_includes err, "isn't signed"

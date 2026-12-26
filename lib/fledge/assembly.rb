@@ -177,9 +177,10 @@ module Fledge
     #        with, or +nil+.
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
       log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, time: RepeatableTarGz::TIME, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, makensis: nil, disk: Disk.new,
-      seal: MacBundle::Codesign, ruby: nil
+      seal: MacBundle::Codesign, ruby: nil, project_keys: {}
     )
       @ruby = ruby
+      @project_keys = project_keys
       @app = app
       @bundler = bundler
       @visual_c_runtime = visual_c_runtime
@@ -467,7 +468,7 @@ module Fledge
       @record = Record.new(folder)
       Dir.mktmpdir(".fledge-build-", @out) do |work|
         runtime = runtime_folder(work)
-        bundle = MacBundle.for(@app.identity, platform: @platform, folder:)
+        bundle = MacBundle.for(@app.identity, platform: @platform, folder:, project_keys: @project_keys)
         contents = bundle ? bundle.resources : folder
         @record.note(contents, runtime.move_into(contents))
         check_default(contents)

@@ -14,6 +14,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `BuiltApp`, `BuiltApp::Tree` | an app fledge built, read for `--from`: its `fledge.cfg`, kept gems and lockfile, and launchers, standing in for a runtime folder |
 | `BuiltApp::KeptRuby` | the ruby of that app, which the new one keeps: the release it is from, and whether a project chose it |
 | `MacBundle` | a windowed Mac app's bundle: `Info.plist`, links in `Contents/MacOS`, the icon, and the signature, which [Signing](signing.md#sealing-a-mac-bundle-ad-hoc) makes |
+| `MacBundle::ProjectKeys` | the keys a project's property list adds to that `Info.plist`, read and checked before the build looks for a runtime |
 | `DesktopEntry`, `SharedMimeInfo` | a windowed Linux app's desktop entry and icons, and the definitions of the file types it defines |
 | `WindowsResources` | a Windows program's version resources and icon ([Windows resources](#windows-resources)) |
 | `Installers` | which installers an app gets on a platform, their file names, and what each needs from the app |

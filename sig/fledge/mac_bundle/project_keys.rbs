@@ -1,0 +1,21 @@
+module Fledge
+  class MacBundle
+    # The keys that a project's property list adds to the Info.plist of its
+    # windowed app, which fledge.kdl's macos { info-plist } names.
+    module ProjectKeys
+      SETTINGS: Hash[String, String]
+      FIXED: Array[String]
+      REPLACEABLE: Array[String]
+
+      # The keys for +app+, empty for a project that names no list and for a
+      # console program built alone from a project that has a windowed one.
+      # Raises Fledge::Error for a project with no windowed program, a list
+      # that is missing or unreadable, and a key of Fledge's.
+      def self.of: (App app) -> Hash[String, PropertyList::value]
+
+      private def self.without_bundle: (App app) -> Hash[String, PropertyList::value]
+
+      private def self.refusal: (String file, String key) -> String?
+    end
+  end
+end

@@ -10,6 +10,7 @@ require_relative "../entitlements"
 require_relative "../error"
 require_relative "../installers"
 require_relative "../license_expression"
+require_relative "../mac_bundle/project_keys"
 require_relative "../mobile_platform"
 require_relative "../mobile_project"
 require_relative "../obligations_report"
@@ -101,6 +102,7 @@ module Fledge
         @phone = phone
         @fledge = fledge
         @unsigned = nil # : String?
+        @project_keys = {} # : Hash[String, PropertyList::value]
         @name = name || (phone ? phone.project_command : "fledge build")
       end
 
@@ -139,6 +141,7 @@ module Fledge
         platform = app.on(platform)
         warn_of_licenses(app)
         check_target(app, options) unless phone
+        @project_keys = MacBundle::ProjectKeys.of(app) if !phone && platform.os == "darwin"
         unless phone
           Installers.check(app, platform)
           Packages.for(app, platform).check
@@ -241,7 +244,7 @@ module Fledge
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.installers, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
-            seal: @cross.seal(app, runtimes:, work:), ruby:), out_dir, app, signed: !signing.nil?)
+            seal: @cross.seal(app, runtimes:, work:), ruby:, project_keys: @project_keys), out_dir, app, signed: !signing.nil?)
         end
       end
 
@@ -254,7 +257,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.installers, fledge: @fledge, ruby: ruby.chosen), out_dir, app, signed: !signing.nil?)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.installers, fledge: @fledge, ruby: ruby.chosen, project_keys: @project_keys), out_dir, app, signed: !signing.nil?)
       end
 
       # Raises Fledge::Error when +app+ sets build-tools and Fledge couldn't

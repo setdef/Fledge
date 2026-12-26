@@ -435,6 +435,7 @@ What a Mac app needs that only a Mac reads. Other builds ignore it, and so does 
 macos {
     minimum-version "27.0"
     entitlements "app.entitlements"
+    info-plist "Info.plist"
 }
 ```
 <!-- SPDX-SnippetEnd -->
@@ -443,6 +444,7 @@ macos {
 | - | - | - |
 | `minimum-version` | the oldest macOS the app runs on, quoted, such as `"27.0"` or `"27.0.1"`: 26.0, the oldest Fledge's runtime runs on, or newer | `"26.0"` |
 | `entitlements` | a property list in the project, of what the app asks macOS to allow it, such as `"app.entitlements"` | Fledge's two |
+| `info-plist` | a property list in the project, of the keys that a windowed app's `Info.plist` has beside Fledge's, such as `"Info.plist"` | none |
 
 ### The oldest macOS
 
@@ -506,6 +508,47 @@ A build that signs stops before it compiles anything when macOS wouldn't open th
 | `com.apple.developer.icloud-container-environment` | the file's `Development` or `Production` when the profile allows it, and otherwise the only one the profile allows. An app with iCloud containers whose file doesn't have the key gets the only one the profile allows. |
 
 The build says on standard error which value it took from the profile in place of the file's. When neither the file nor the profile settles the environment of the app's iCloud containers, it says that too, and leaves the key out. An entitlement not in this table keeps the file's value, and the build stops when the profile doesn't allow it.
+
+### Info.plist keys
+
+macOS reads much of what it allows an app from the app's `Info.plist`, which fledge writes in the bundle of a windowed app. The `info-plist` file adds keys to it. It is a property list in XML: a dictionary of [keys](https://developer.apple.com/documentation/bundleresources/information-property-list), each with any value a property list holds. An app that uses the microphone takes this one:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Cool App records your voice notes.</string>
+</dict>
+</plist>
+```
+<!-- SPDX-SnippetEnd -->
+
+Every build of a Mac app gives it the keys, on any computer, signed or not, and with `--from`. Other builds and a phone's project don't read the file.
+
+Fledge writes these keys, and refuses them in the file:
+
+| Key | Set it with |
+| - | - |
+| `CFBundleDisplayName`, `CFBundleName`, `CFBundleExecutable` | `name` |
+| `CFBundleIdentifier` | `identifier` |
+| `CFBundleShortVersionString` | `version` |
+| `CFBundleVersion` | `build` |
+| `CFBundleIconFile` | `icon` |
+| `NSHumanReadableCopyright` | `copyright` |
+| `CFBundleDocumentTypes` | `file-association` |
+| `LSMinimumSystemVersion` | `macos { minimum-version }` |
+| `CFBundleInfoDictionaryVersion`, `CFBundlePackageType` | nothing: take them out |
+
+Fledge also writes `CFBundleDevelopmentRegion`, as `en`, and `NSHighResolutionCapable`, as `true`. The file's value takes the place of each.
+
+A project with no windowed program is refused, since a console app has no `Info.plist`. A build of one console program of a project that has a windowed one doesn't read the file.
 
 ## windows
 

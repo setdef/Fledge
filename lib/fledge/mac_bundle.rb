@@ -65,14 +65,15 @@ module Fledge
 
     # The bundle an app with +identity+ is on +platform+, built in
     # +folder+: one for a windowed macOS app, and +nil+ for any other.
-    def self.for(identity, platform:, folder:)
-      new(identity, folder:, macos_minimum: platform.macos_minimum.to_s) if platform.os == "darwin" && identity.windowed?
+    def self.for(identity, platform:, folder:, project_keys: {})
+      new(identity, folder:, macos_minimum: platform.macos_minimum.to_s, project_keys:) if platform.os == "darwin" && identity.windowed?
     end
 
     # Creates the bundle of the app whose Fledge::Identity is +identity+,
     # in the built app's folder +folder+, which macOS opens on
     # +macos_minimum+ and later.
-    def initialize(identity, folder:, macos_minimum: Platform::MACOS_MINIMUM)
+    def initialize(identity, folder:, macos_minimum: Platform::MACOS_MINIMUM, project_keys: {})
+      @project_keys = project_keys
       @identity = identity
       @folder = folder
       @macos_minimum = macos_minimum
@@ -196,13 +197,13 @@ module Fledge
         "CFBundleVersion" => @identity.build || version,
         "LSMinimumSystemVersion" => @macos_minimum,
         "NSHighResolutionCapable" => true,
-      } # : Hash[String, String | bool | Array[Hash[String, String | Array[String]]]]
+      } # : Hash[String, PropertyList::value]
       keys["CFBundleIconFile"] = icon_file if @identity.icon
       copyright = @identity.copyright
       keys["NSHumanReadableCopyright"] = copyright if copyright
       types = @identity.file_associations.map { |association| MacBundle.document_type(association) }
       keys["CFBundleDocumentTypes"] = types unless types.empty?
-      keys
+      keys.merge(@project_keys)
     end
 
     # The entry of CFBundleDocumentTypes that declares +association+, a

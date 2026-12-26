@@ -8,15 +8,16 @@ module Fledge
 
       attr_reader minimum_version: String?
       attr_reader entitlements: String?
+      attr_reader info_plist: String?
 
-      def self.new: (minimum_version: String?, entitlements: String?) -> instance
+      def self.new: (minimum_version: String?, entitlements: String?, info_plist: String?) -> instance
 
       def self.from: (Config::Node? node) -> Macos?
 
       # The line that has a project's app need macOS +version+.
       def self.line: (String version) -> String
 
-      private def self.entitlements: (Config::Node? node) -> String?
+      private def self.list: (Config::Node? node, String example) -> String?
 
       private def self.version: (Config::Node? node) -> String?
     end

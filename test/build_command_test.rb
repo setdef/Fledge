@@ -309,6 +309,20 @@ class BuildCommandTest < Minitest::Test
     end
   end
 
+  # The file is read for a Mac app alone, and before anything is downloaded.
+  def test_a_mac_apps_info_plist_is_read_before_a_runtime_is_looked_for_and_by_no_other_build
+    File.write(File.join(@app, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.Hello\"\nmacos { info-plist \"Info.plist\" }\n")
+    File.write(File.join(@app, "Info.plist"), Fledge::PropertyList.dump({ "CFBundleName" => "x" }))
+
+    _, err, status = build("hello", host: Gem::Platform.new("arm64-darwin-25"), env: { "FLEDGE_RUNTIME_DIR" => File.join(@dir, "none") })
+
+    assert_equal 1, status
+    assert_includes err, "Info.plist has CFBundleName"
+    refute_includes err, "FLEDGE_RUNTIME_DIR"
+    FileUtils.rm(File.join(@app, "Info.plist"))
+    assert_equal 0, build("hello").last, "a Linux app has no use for the file"
+  end
+
   # A profile is Apple's, for a Mac app that a Mac signs, and a build of any
   # other app refuses the flag before it reads the file, which isn't there.
   def test_a_provisioning_profile_is_refused_where_no_mac_app_is_signed

@@ -17,10 +17,11 @@ module Fledge
     @identity: Identity
     @folder: String
     @macos_minimum: String
+    @project_keys: Hash[String, PropertyList::value]
 
-    def self.for: (Identity identity, platform: Platform, folder: String) -> MacBundle?
+    def self.for: (Identity identity, platform: Platform, folder: String, ?project_keys: Hash[String, PropertyList::value]) -> MacBundle?
 
-    def initialize: (Identity identity, folder: String, ?macos_minimum: String) -> void
+    def initialize: (Identity identity, folder: String, ?macos_minimum: String, ?project_keys: Hash[String, PropertyList::value]) -> void
 
     def path: () -> String
 
@@ -29,7 +30,7 @@ module Fledge
 
     def resources: () -> String
 
-    def info: () -> Hash[String, String | bool | Array[Hash[String, String | Array[String]]]]
+    def info: () -> Hash[String, PropertyList::value]
 
     def self.document_type: (Config::FileAssociation association) -> Hash[String, String | Array[String]]
 

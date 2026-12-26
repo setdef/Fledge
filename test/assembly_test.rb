@@ -788,4 +788,19 @@ class AssemblyTest < Minitest::Test
       assert_equal ["", "macos_minimum = 27.0\n"], configs.map { |config| config[/^macos_minimum.*\n/].to_s }
     end
   end
+
+  # The build gives the bundle the keys it read from the project's list.
+  def test_a_windowed_mac_apps_info_plist_has_the_projects_keys
+    unix!
+    Dir.mktmpdir do |dir|
+      app = FakeApp.write(dir)
+      File.write(File.join(app, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.Hello\"\n")
+      seal = ->(_bundle, unwritten:) {}
+
+      assemble(dir, app, platform: MACOS, seal:, project_keys: { "LSUIElement" => true })
+
+      plist = File.join(dir, "dist/Hello-arm64-darwin/Hello.app/Contents/Info.plist")
+      assert Fledge::PropertyList.read(File.binread(plist)).fetch("LSUIElement")
+    end
+  end
 end

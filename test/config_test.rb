@@ -766,6 +766,13 @@ class ConfigTest < Minitest::Test
     end
   end
 
+  def test_reads_the_file_of_a_mac_apps_info_plist_keys
+    assert_equal "mac/Info.plist", load("macos { info-plist \"mac/Info.plist\" }\n").macos&.info_plist
+    assert_nil load("macos {}\n").macos&.info_plist
+    error = assert_raises(Fledge::Error) { load("macos { info-plist \"../Info.plist\" }\n") }
+    assert_includes error.message, "macos: info-plist must name a file in the project, with / between folders, such as info-plist \"Info.plist\""
+  end
+
   def test_refuses_a_minimum_macos_it_cannot_take
     assert_refusals(
       %(macos { minimum-version "25.7" }\n) =>
@@ -778,7 +785,7 @@ class ConfigTest < Minitest::Test
       %(macos { minimum-version " 27.0" }\n) => /fledge\.kdl: macos: minimum-version must be a macOS version/,
       %(macos { minimum-version 27.0 }\n) => /fledge\.kdl: macos: minimum-version takes a string, such as minimum-version "27\.0", not 27\.0/,
       %(macos "27.0"\n) => /fledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ minimum-version "27\.0" \}/,
-      %(macos { entitlement "x" }\n) => /fledge\.kdl: macos: entitlement is not a node macos takes; it takes minimum-version and entitlements/,
+      %(macos { entitlement "x" }\n) => /fledge\.kdl: macos: entitlement is not a node macos takes; it takes minimum-version, entitlements, and info-plist/,
     )
   end
 end

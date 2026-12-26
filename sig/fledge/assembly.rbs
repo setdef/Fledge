@@ -34,6 +34,7 @@ module Fledge
     @seal: MacBundle::_Seal
     @from: BuiltApp?
     @ruby: RubyChoice?
+    @project_keys: Hash[String, PropertyList::value]
     @glibc: String?
     @app_entries: Array[Entry]?
     @project: ProjectFiles
@@ -53,7 +54,7 @@ module Fledge
 
     attr_reader beside_archive: Array[String]
 
-    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool, ?time: Integer, ?fledge: FledgeTool, ?installers: Array[String], ?cross: bool, ?makensis: String?, ?disk: Disk, ?seal: MacBundle::_Seal, ?ruby: RubyChoice?) -> void
+    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool, ?time: Integer, ?fledge: FledgeTool, ?installers: Array[String], ?cross: bool, ?makensis: String?, ?disk: Disk, ?seal: MacBundle::_Seal, ?ruby: RubyChoice?, ?project_keys: Hash[String, PropertyList::value]) -> void
 
     def base_name: () -> String
 

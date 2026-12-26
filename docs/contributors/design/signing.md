@@ -20,7 +20,7 @@ Signing seals files, so it comes after everything that changes them, and before 
 
 1. **The app folder.** Assembly signs once every file is in place: every Mach-O file that isn't an object file on macOS; every PE `.exe`, `.dll`, and `.so` on Windows. Files are signed in batches, in a stable order.
 2. **The Mac bundle.** `MacBundle#finish` signs the bundle's resources, then the console programs it holds, then the bundle itself with the app's identifier. With no identity, it signs the bundle ad hoc.
-3. **The installers.** The disk image is signed after `hdiutil` writes it. The uninstaller is signed and then the setup program, the first by a command that makensis runs as it writes them ([A file's name and the shell](#a-files-name-and-the-shell)). An MSIX package is signed after `makeappx` packs it.
+3. **The installers.** The disk image is signed after `hdiutil` writes it. The uninstaller is signed and then the setup program, the first by a command that makensis runs as it writes them ([A file's name and the shell](#a-files-name-and-the-shell)). An MSIX package is signed after it is written.
 4. **Notarizing,** after the installers and before the archive: the disk image, or else the bundle, or else the folder, zipped with `ditto`. Stapling changes the bundle and the image, so the archive packs the stapled ones.
 
 Because every app's specifics are in `fledge.cfg`, the launcher compiles nothing of one app in (ADR 001): what signing seals is the runtime's launcher, renamed, with, on Windows, the version resources and icon `fledge build` wrote.

@@ -179,7 +179,7 @@ module Fledge
       when "dmg" then Dmg.write(File.join(folder, "#{identity.name}.app"), name: identity.name, to:, signing: (signing if signing.is_a?(MacSigning)))
       when "appimage" then AppImage.write(identity:, folder:, tools:, to:, timestamped:)
       when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s, known:, log:, cross:, time:)
-      when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing), time:).write
+      when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing), time:, writer: (Msix::Package.new(time:) if cross)).write
       else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools, makensis:)
       end
     end

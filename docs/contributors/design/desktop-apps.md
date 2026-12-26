@@ -80,7 +80,7 @@ Options that lost:
 - **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, or on macOS and Linux with [Fledge's build of it](#a-setup-program-written-on-macos-or-linux), with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
 - **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. It leaves out extended attributes, which are the building computer's. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
 - **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
-- **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to a writer: the Windows SDK's `makeappx` on Windows, and `Msix::Package` elsewhere. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
+- **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to a writer: the Windows SDK's `makeappx` when Windows builds for its own platform, and `Msix::Package` otherwise. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
 
 ### An AppImage away from its system
 
@@ -94,7 +94,7 @@ Options that lost, for writing the image with no `mksquashfs`:
 
 ### Writing an MSIX package
 
-`Msix::Package` writes a package with no tool of Microsoft's: a ZIP whose names are [Open Packaging Conventions](https://learn.microsoft.com/en-us/windows/win32/opc/open-packaging-conventions-overview) part names, with `AppxBlockMap.xml` ([Microsoft's schema](https://learn.microsoft.com/en-us/uwp/schemas/blockmapschema/element-blockmap)) and `[Content_Types].xml`. `signtool` signs it as it signs `makeappx`'s. CI's Windows legs install the packages of both writers (`.github/scripts/check-msix.ps1`).
+`Msix::Package` writes a package with no tool of Microsoft's: a ZIP whose names are [Open Packaging Conventions](https://learn.microsoft.com/en-us/windows/win32/opc/open-packaging-conventions-overview) part names, with `AppxBlockMap.xml` ([Microsoft's schema](https://learn.microsoft.com/en-us/uwp/schemas/blockmapschema/element-blockmap)) and `[Content_Types].xml`. Every computer writes one, so a build for another platform does too (`CrossBuild::ANYWHERE`). `signtool` signs it as it signs `makeappx`'s. CI's Windows legs install the packages of both writers (`.github/scripts/check-msix.ps1`).
 
 Traps:
 

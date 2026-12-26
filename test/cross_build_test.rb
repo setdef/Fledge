@@ -8,6 +8,7 @@ require_relative "support/gem_app_build"
 require_relative "support/git_repos"
 require_relative "support/stand_in_makensis"
 require_relative "support/stand_in_signer"
+require "zip"
 
 # fledge build --target, through real streams: an app for another platform
 # than the computer's, from real gems served over HTTP into fake runtimes.
@@ -149,6 +150,66 @@ class CrossBuildTest < Minitest::Test
     assert_nil build.signature(Fledge::App.at(File.join(root, "exe/my_app")), signed: true)
   end
 
+  # A windowed project that lists an MSIX package, with the icons the
+  # package and the program take, whose msix node ends with +msix+.
+  def msix_project(msix = "")
+    root = windowed_project("icon \"icons/icon\"\npublisher \"Example\"\ninstallers \"msix\"\nwindows {\n    msix publisher=\"CN=Example\" #{msix}\n}\n")
+    FileUtils.cp_r(File.expand_path("fixtures/windowed_app/icons", __dir__), root)
+    root
+  end
+
+  # The publisher in the manifest of the MSIX package at +path+.
+  def publisher(path)
+    Zip::File.open(path) { |zip| zip.get_entry("AppxManifest.xml").get_input_stream.read[/Publisher="([^"]*)"/, 1] }
+  end
+
+  # Fledge writes an MSIX package itself, so a computer of another platform
+  # does too, with the same bytes wherever it is, dated by
+  # SOURCE_DATE_EPOCH.
+  def test_an_msix_package_is_written_for_a_windows_app_on_every_other_system_with_the_same_bytes
+    root = msix_project
+    path = "dist/MyApp-#{WINDOWS}.msix"
+
+    built = %w[x86_64-linux arm64-darwin-25].map do |computer|
+      out, err, status = cross(root, host: computer)
+
+      assert_equal [0, "#{absolute(path)}\n"], [status, out.lines.last], "#{computer}: #{err}"
+      assert_path_exists File.join(@dir, "#{path}.sha256")
+      File.binread(File.join(@dir, path))
+    end
+
+    assert_equal(*built)
+    cross(root, env: { "SOURCE_DATE_EPOCH" => "1700000000" })
+    assert_equal [2023], Zip::File.open(File.join(@dir, path)) { |zip| zip.entries.map { |entry| entry.time.year }.uniq }
+  end
+
+  def test_an_unsigned_msix_package_is_said_to_be_with_how_windows_takes_it
+    {
+      "" => ". A person can't install it by opening it: an administrator installs it with PowerShell's Add-AppxPackage -AllowUnsigned.",
+      "allow-unsigned=#false" => ", and Windows installs it only once you or the Microsoft Store signs it.",
+    }.each do |msix, says|
+      _, err, status = cross(msix_project(msix), host: "arm64-darwin-25")
+
+      assert_equal 0, status, err
+      assert_equal "fledge build: The MSIX package isn't signed#{says}\n", err.lines.last
+    end
+  end
+
+  def test_a_developers_command_signs_an_msix_package_built_on_another_computer
+    root = msix_project
+
+    StandInSigner.with do |signer, signed|
+      _, err, status = cross(root, env: { "FLEDGE_SIGN_COMMAND" => "\"#{signer}\" %1" })
+
+      assert_equal 0, status, err
+      package = File.join(@dir, "dist/MyApp-#{WINDOWS}.msix")
+      assert_equal Fledge::Nsis.host_path(package), signed.call.last
+      assert File.binread(package).end_with?(StandInSigner::MARKER)
+      refute_includes err, "isn't signed"
+    end
+    assert_equal "CN=Example", publisher(File.join(@dir, "dist/MyApp-#{WINDOWS}.msix"))
+  end
+
   def test_a_build_that_has_no_makensis_says_what_is_missing_and_writes_nothing
     root = windowed_project
 
@@ -175,13 +236,13 @@ class CrossBuildTest < Minitest::Test
   # A project that lists an installer this computer can't write gets no
   # app without it.
   def test_a_listed_installer_that_cant_be_made_here_stops_the_build_before_it_starts
-    root = windowed_project("installers nsis msix\nwindows { msix publisher=\"CN=Example\" }\n")
+    root = windowed_project("installers dmg\n")
 
-    out, err, status = cross(root)
+    out, err, status = cross(root, "arm64-darwin")
 
     assert_equal [1, ""], [status, out]
-    assert_equal "fledge build: fledge.kdl's installers has msix, which fledge build writes for #{WINDOWS} only on an #{WINDOWS} computer. " \
-      "Build there, or take msix out of installers.\n", err
+    assert_equal "fledge build: fledge.kdl's installers has dmg, which fledge build writes for arm64-darwin only on an arm64-darwin computer. " \
+      "Build there, or take dmg out of installers.\n", err
     assert_empty Dir.glob("dist/*", base: @dir).grep_v("dist/CACHEDIR.TAG")
   end
 

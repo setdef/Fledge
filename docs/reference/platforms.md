@@ -51,7 +51,7 @@ $ fledge build --target x64-mingw-ucrt
 
 The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
 
-The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. On macOS and Linux it writes a Linux app's [AppImage](fledge-kdl.md#appimage-and-fuse) too, for a project that opts in, with your `mksquashfs` ([An AppImage built on macOS or another Linux](#an-appimage-built-on-macos-or-another-linux)). It can't write an MSIX package or a disk image here, or an AppImage on Windows. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
+The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and its MSIX package, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. On macOS and Linux it writes a Linux app's [AppImage](fledge-kdl.md#appimage-and-fuse) too, for a project that opts in, with your `mksquashfs` ([An AppImage built on macOS or another Linux](#an-appimage-built-on-macos-or-another-linux)). It can't write a disk image here, or an AppImage on Windows. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
 
 ### An AppImage built on macOS or another Linux
 
@@ -64,6 +64,8 @@ You can't build an AppImage on Windows: its disks don't record which files are e
 On macOS and Linux, NSIS's compiler, `makensis`, writes the setup program. Fledge publishes a build of it with each release, and the first build of a windowed Windows app downloads it, less than 2 MB, as fledge downloads a runtime: it says what it downloads and from where, checks its SHA-256, and keeps it in the cache. You install nothing. A computer that can't reach GitHub takes it from [the folder or mirror that holds its runtimes](../how-to/runtimes.md#makensis-for-a-windows-app). A build that can't get it stops before it writes the app. To build an app with no setup program, write [`installers`](fledge-kdl.md#installers) without `nsis`.
 
 Unless a command of yours signed the setup program, the build says that it isn't signed. Windows then says that it protected the PC of a person who downloads it, and runs the setup program only after they choose **More info** and **Run anyway**. To sign it, give the build [`--sign-command`](../how-to/signing.md#windows-apps-sign-with-your-own-command).
+
+Unless the build signed the MSIX package, it says that it isn't signed, and a person can't install it by opening it. To sign it, give the build [`--sign-command`](../how-to/signing.md#windows-apps-sign-with-your-own-command). The Microsoft Store signs the packages it takes: see [What signing doesn't do](../how-to/signing.md#what-signing-doesnt-do).
 
 <a id="a-mac-app-built-on-linux-or-windows"></a>
 
@@ -100,7 +102,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 | - | - | - |
 | `.deb` | any | nothing to install; `dpkg-shlibdeps`, from dpkg-dev, for the packages of `system-libraries` |
 | setup program (`nsis`) | any | nothing to install |
-| `.msix` | Windows | the Windows SDK's `makeappx` |
+| `.msix` | any | nothing to install, but the Windows SDK's `makeappx` when Windows builds for its own processor |
 | AppImage | macOS or Linux | `mksquashfs`, from squashfs-tools |
 | `.dmg` | a Mac | nothing to install, since macOS has `hdiutil` |
 | `--sign` for a Mac app | a Mac | Xcode's command line tools, and your certificate |

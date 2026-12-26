@@ -6,7 +6,12 @@ module Fledge
 
       def disk: () -> Disk
 
-      def signature: (App _app, Array[String] installers) -> String?
+      UNSIGNED_PACKAGE: String
+      PACKAGE_TO_SIGN: String
+
+      def signature: (App app, Array[String] installers) -> String?
+
+      private def unsigned_package: (Config config) -> String
 
       def signing_problems: (CLI::Build::Options options) -> Array[String?]
 

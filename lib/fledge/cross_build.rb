@@ -36,7 +36,7 @@ module Fledge
   class CrossBuild < Data.define(:computer, :target, :env)
     # The installers fledge build writes on every computer, whatever
     # system they are for.
-    ANYWHERE = %w[deb nsis].freeze
+    ANYWHERE = %w[deb msix nsis].freeze
 
     # What mksquashfs, which writes an AppImage, comes from.
     NO_MKSQUASHFS = "which takes mksquashfs 4.4 or newer, from squashfs-tools, such as with brew install squashfs or " \

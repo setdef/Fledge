@@ -11,8 +11,9 @@ require_relative "windows_resources"
 
 module Fledge
   # A Windows app's MSIX package, which the Microsoft Store takes, made
-  # from the built app's folder: by Microsoft's MakeAppx on Windows, and
-  # by Fledge's own writer on macOS and Linux (Msix::Package).
+  # from the built app's folder: by Microsoft's MakeAppx when Windows
+  # builds for its own platform, and by Fledge's own writer otherwise
+  # (Msix::Package).
   #
   # The Store re-signs an MSIX package with Microsoft's own certificate
   # once the app passes certification, so a developer who ships through
@@ -139,14 +140,14 @@ module Fledge
     #        writer records.
     # [writer] What writes the package's file (Msix::MakeAppx or
     #          Msix::Package).
-    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, time: RepeatableTarGz::TIME, writer: (Gem.win_platform? ? MakeAppx.new(ENV) : Package.new(time:)))
+    def initialize(identity:, windows:, folder:, platform:, to:, signing: nil, time: RepeatableTarGz::TIME, writer: nil)
       @identity = identity
       @windows = windows
       @folder = folder
       @platform = platform
       @to = to
       @signing = signing
-      @writer = writer
+      @writer = writer || (Gem.win_platform? ? MakeAppx.new(ENV) : Package.new(time:))
     end
 
     # Writes the package, signs it when there is a signer, and returns its

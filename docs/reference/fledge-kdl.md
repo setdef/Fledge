@@ -145,7 +145,7 @@ links {
 
 The package managers fledge writes a package for, beside the archive, each by the name the app has in that package manager's registry. fledge writes a package only for a project that asks for one here, and never publishes it: you publish each with the package manager's tool. [Publish your app to package registries](../how-to/packages.md) walks through it.
 
-A Mac app with a [`minimum-version`](#macos) is held back from an older Mac by its wheel alone, and only from an older major version of macOS. A gem and npm packages can't state a minimum macOS: they install, and the app says which macOS it needs when it runs.
+Of these packages, only a wheel can keep an app with a `minimum-version` off an older Mac ([`macos`](#macos)).
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -450,7 +450,7 @@ Write `minimum-version` when a gem, or a library the app ships, needs a newer ma
 - A windowed app's `Info.plist` gives the version as `LSMinimumSystemVersion`, so macOS tells a person with an older Mac that the app needs a newer macOS.
 - A console program, or an app's program that a person runs from a terminal, says which macOS it needs and which the Mac has, and exits with status 72 ([Exit statuses](built-app.md#exit-statuses)).
 - A wheel's platform tag has the version's major number, such as `macosx_27_0_arm64` for `"27.2"`, so pip doesn't install it on a Mac of an older major version. A Mac of the same major version with an older minor one installs it, and the app says which macOS it needs when it runs.
-- A gem and npm packages can't state a minimum macOS, so they install on any Mac with Apple silicon, and the app says which macOS it needs when it runs ([`packages`](#packages)).
+- A gem and npm packages can't state a minimum macOS, so they install on any Mac with Apple silicon, and the app says which macOS it needs when it runs.
 - `fledge build --from` an app that needs a version refuses a project whose app would run on an older one.
 
 ## windows

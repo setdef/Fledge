@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-26
+
 ### Added
 
 - `fledge build --target x64-mingw-ucrt` and `--target aarch64-mingw-ucrt` write a windowed app's setup program on macOS and Linux, and on Windows for the other processor. It is the setup program that a build on Windows writes, and `--sign-command` signs it. On macOS and Linux, fledge downloads NSIS's compiler from Fledge's release the first time (less than 2 MB). For a computer that can't reach GitHub, [add that file](docs/how-to/runtimes.md#makensis-for-a-windows-app) to your folder or mirror of runtimes. The build says when the setup program isn't signed, and what a person who downloads it then sees ([Build for another platform](docs/reference/platforms.md#build-for-another-platform)).
@@ -49,7 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An app no longer holds the project's `vendor/fledge` folder, where `fledge vendor` keeps compiled gems. Move your files out of a folder of that name.
 - `fledge build` reads the gems' macOS compiled files itself, as it reads their Linux and Windows ones, and names one that is damaged. It changes and signs them itself too, so a build on a Mac no longer runs `install_name_tool`, `lipo`, or `plutil`.
 - `fledge ios project` writes the Xcode project itself, so XcodeGen is needed only for an app whose host has a `project.yml`. A project written without one holds no `project.yml` or `fledge-spec.yml`, and builds with Xcode 16 or later ([ios](docs/reference/fledge-kdl.md#ios)).
-- **Breaking:** Outfit's rubies 1.0.1, from 0.5.0. Apps run on Ruby 4.1.0, from 4.1.0-preview2, with Bundler 4.1.4, from 4.1.1. A project locked for the preview needs these changes: in a `Gemfile` whose `ruby` asks for `4.1.0.preview2`, ask for `4.1.0`. If `Gemfile.lock` lists `stringio (3.2.1.dev)` or `strscan (3.1.9.dev)`, which no gem server has, run `fledge bundle update` with the names of those it lists, such as `fledge bundle update stringio strscan`. If `fledge build` says that `Gemfile.lock` has no checksum for Bundler 4.1.1, run `fledge bundle install`.
+- **Breaking:** Outfit's rubies 1.0.0, from 0.5.0. Apps run on Ruby 4.1.0, from 4.1.0-preview2, with Bundler 4.1.4, from 4.1.1. A project locked for the preview needs these changes: in a `Gemfile` whose `ruby` asks for `4.1.0.preview2`, ask for `4.1.0`. If `Gemfile.lock` lists `stringio (3.2.1.dev)` or `strscan (3.1.9.dev)`, which no gem server has, run `fledge bundle update` with the names of those it lists, such as `fledge bundle update stringio strscan`. If `fledge build` says that `Gemfile.lock` has no checksum for Bundler 4.1.1, run `fledge bundle install`.
 - **Breaking:** On Windows and Android, `String#crypt` raises `NotImplementedError`, as Ruby's does there, where the preview's computed a traditional DES hash. An app that calls it has to hash another way, such as with a gem.
 - **Breaking:** On Linux with glibc, the default runtime's `String#crypt` computes extended DES, MD5, bcrypt, SHA-256, and SHA-512 hashes, and raises `Errno::EINVAL` for a salt of another method, such as yescrypt's `$y$`. The preview's computed a traditional DES hash for each of those salts. Such a hash begins with `$`, and `crypt` raises `Errno::EINVAL` when given it as a salt, on both runtimes, so a user whose stored password hash is one of these has to set a new password ([opt-in components](docs/reference/fledge-kdl.md#opt-in-components)).
 - On macOS, iOS, and Linux, Ruby warns, where deprecation warnings are on, that `String#crypt` is deprecated. Ruby 4.2 removes the method.
@@ -990,7 +992,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/setdef/Fledge/releases/tag/v0.34.0
 [0.33.0]: https://github.com/setdef/Fledge/releases/tag/v0.33.0
 [0.32.0]: https://github.com/setdef/Fledge/releases/tag/v0.32.0
 [0.31.0]: https://github.com/setdef/Fledge/releases/tag/v0.31.0

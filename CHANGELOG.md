@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- If your gem's `extconf.rb` looks for `-target arm64-apple-ios` in `RbConfig::CONFIG["CC"]` to learn that it compiles for iOS, have it ask the compiler for Apple's macros instead. This is true for iOS and false on a Mac, and with `TARGET_OS_SIMULATOR` in place of `TARGET_OS_IOS` it is true for the Simulator alone: `egrep_cpp(/^yes$/, "#include <TargetConditionals.h>\n#if TARGET_OS_IOS\nyes\n#endif\n")`. The compiler's target is `arm64-apple-darwin`, as on a Mac.
+- If your gem's `extconf.rb` looks for `-target arm64-apple-ios` in `RbConfig::CONFIG["CC"]` to learn that it compiles for iOS, have it ask the compiler for Apple's macros instead, `TARGET_OS_IOS` and `TARGET_OS_SIMULATOR` ([A gem that needs to know the phone](docs/how-to/phones.md#a-gem-that-needs-to-know-the-phone)). The compiler's target is `arm64-apple-darwin`, as on a Mac.
 - When a gem doesn't compile for iOS because it calls a function that iOS doesn't have, such as `system()`, fledge names the function and says what you can do ([A gem that calls what iOS doesn't have](docs/how-to/phones.md#a-gem-that-calls-what-ios-doesnt-have)).
 - Outfit's rubies 1.0.2, from 1.0.1.
 

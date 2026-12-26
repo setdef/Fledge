@@ -159,6 +159,46 @@ Some gems carry a C library's source and compile it, as `sqlite3` does with SQLi
 
 Such a gem's build can need a tool that you have to install. `sqlite3`'s stops without `pkg-config`, which you install on a Mac with `brew install pkgconf`, and on Debian and Ubuntu with `sudo apt-get install pkgconf`. fledge has `pkg-config` find the libraries that the gem built, and none of your computer's, which no phone can load.
 
+### A gem that needs to know the phone
+
+Your gem's C code can tell as it compiles, which is all that many gems need. `__ANDROID__` is defined on Android. On iOS, `TARGET_OS_IOS` is 1, and `TARGET_OS_SIMULATOR` is 1 for the Simulator and 0 for an iPhone. Both come from Apple's `<TargetConditionals.h>`, and both are 0 on a Mac.
+
+An `extconf.rb` needs to know when it chooses between libraries compiled for each phone, for example. fledge runs it once for each:
+
+| Compiling for | `RbConfig::CONFIG["arch"]` |
+| - | - |
+| Android's `arm64-v8a` | `aarch64-linux-android` |
+| Android's `x86_64` | `x86_64-linux-android` |
+| an iPhone, or the Simulator | `arm64-darwin`, as on a Mac |
+
+For iOS, have mkmf ask the compiler for Apple's macros:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+require "mkmf"
+
+def apple?(macro)
+  egrep_cpp(/^yes$/, "#include <TargetConditionals.h>\n#if #{macro}\nyes\n#endif\n")
+end
+
+phone =
+  case RbConfig::CONFIG["arch"]
+  when "aarch64-linux-android" then "arm64-v8a"
+  when "x86_64-linux-android" then "x86_64"
+  when /darwin/
+    if apple?("TARGET_OS_SIMULATOR") then "simulator"
+    elsif apple?("TARGET_OS_IOS") then "iphone"
+    end
+  end
+```
+<!-- SPDX-SnippetEnd -->
+
+`phone` is `nil` on a desktop. Don't look for the phone in the compiler's command, `RbConfig::CONFIG["CC"]`: its options can change from one version of Fledge to the next.
+
 ### A gem that calls what iOS doesn't have
 
 iOS doesn't let an app start another program, so C code can't call `system()` there, among other functions. A gem whose C code calls one doesn't compile, and fledge says which it called:

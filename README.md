@@ -77,7 +77,7 @@ Hello, Ada!
 
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |
-| macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon, or Linux or Windows for a console app of Ruby alone | a `.tar.gz`, and a `.dmg` for a windowed app |
+| macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon, or Linux or Windows for a console app when no gem has to be compiled | a `.tar.gz`, and a `.dmg` for a windowed app |
 | Linux, glibc | glibc 2.28 and later on x86-64; 2.39 and later on ARM64, or 2.28 and later on its opt-in runtime | Linux on the same processor, or macOS, Windows, or other Linux when no gem has to be compiled | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
 | Linux, musl | Linux with musl, such as Alpine, on x86-64 or ARM64 | Linux with musl on the same processor, or macOS, Windows, or other Linux when no gem has to be compiled | a `.tar.gz`, and an AppImage for a windowed app when the project opts in |
 | Windows | Windows 11 and later, on x64 or ARM64 | Windows on the same processor, or Windows on the other, macOS, or Linux when no gem has to be compiled | a `.zip`, and a setup program or an MSIX package for a windowed app |

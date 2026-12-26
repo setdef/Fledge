@@ -148,7 +148,7 @@ Options that lost for the edits:
 - **Xcode's `install_name_tool`, `lipo`, and `codesign`.** Only a Mac has them.
 - **`codesign` on a Mac, and ruby-macho's signer elsewhere.** A file edited on Linux and one edited on a Mac would differ.
 - **`llvm-install-name-tool`.** About 80 MB for each developer to install.
-- **rcodesign for edited files.** Its licenses aren't settled, and ruby-macho signs a file already.
+- **rcodesign for edited files.** It would be a program for each developer to download, where ruby-macho, which edits a file, signs it too.
 
 `patchelf` is Homebrew's pure-Ruby gem (MIT, on `elftools`, MIT, which needs `bindata`, BSD-2-Clause, and `logger`), a runtime dependency of the fledge gem with no native extension. Its default saver, to write a value that isn't already in the string table, needs a new LOAD segment that it doesn't implement (`PatchELF::MM#new_load_method` raises `NotImplementedError`), and it did so on every small file LLVM's linker made. `RunPaths` uses its `patchelf_compatible` saver, which writes a shorter value over the old one in place as NixOS's `patchelf` does. The value is shorter than the old one except `$ORIGIN` for a RUNPATH shorter than seven characters, which that saver grows by resizing `.dynstr`. A file it can't read stops the build, naming the file, since shipping it unchanged would ship the path. `RunPaths` requires `patchelf` only when it rewrites an ELF file, because `.github/scripts/fetch_pin.rb` loads `lib/` through `tasks/runtime_builder.rb` in CI's runtime build, which runs without the bundle and so without the gem.
 

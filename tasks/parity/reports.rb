@@ -8,6 +8,11 @@ class Parity
   # compared: every fact that differs, and whether JUSTIFIED explains
   # each difference.
   module Reports
+    # What the probe (test/fixtures/parity/main.rb) reports for a child
+    # that Windows ended with STATUS_CONTROL_C_EXIT, as it ends some
+    # console programs a windowed program starts, rubyw.exe's too.
+    LOST_CHILD = "<lost to STATUS_CONTROL_C_EXIT>"
+
     # The JSON report in a probe's standard output.
     def self.report(output)
       line = output.lines.reverse.find { |candidate| candidate.start_with?("FLEDGE-PARITY ") }
@@ -77,6 +82,7 @@ class Parity
     # come in the same order, and each justification that pairs elements
     # (Justification#paired?) pairs those it explains.
     def self.compare(reference, app, platform:, check: :script)
+      reference, app = without_lost_children(reference, app) if check == :windowed
       (reference.keys | app.keys).filter_map do |fact|
         expected = elements(reference[fact])
         actual = elements(app[fact])
@@ -90,6 +96,19 @@ class Parity
         used = explained.map(&:last)
         justified = !used.empty? && used.none?(&:nil?) && (expected - only_in_reference) == (actual - only_in_app) && paired?(explained)
         Difference.new(fact:, only_in_reference:, only_in_app:, justifications: justified ? used.compact.uniq : [])
+      end
+    end
+
+    # +reference+ and +app+, two reports or parts of them, with LOST_CHILD
+    # on both sides wherever either has it, since losing a child is Ruby's
+    # behavior on Windows, and a lost child leaves nothing to compare. What
+    # only one side reports stays as it is.
+    def self.without_lost_children(reference, app)
+      return [LOST_CHILD, LOST_CHILD] if [reference, app].include?(LOST_CHILD)
+      return [reference, app] unless reference.is_a?(Hash) && app.is_a?(Hash)
+
+      (reference.keys & app.keys).each_with_object([reference.dup, app.dup]) do |key, (expected, actual)|
+        expected[key], actual[key] = without_lost_children(reference[key], app[key])
       end
     end
 

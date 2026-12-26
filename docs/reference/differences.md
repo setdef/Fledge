@@ -149,6 +149,8 @@ What to do: put what your program needs in a file the gemspec requires, as the g
 
 ## Windows
 
+A windowed app on Windows 11 can lose a console program that it starts, as your program does under `rubyw.exe`: see [Console programs on Windows 11](../how-to/windowed-app.md#console-programs-on-windows-11).
+
 ### Bundler's variables spelled otherwise
 
 Windows ignores case in a variable's name, so a person may spell Bundler's `BUNDLE_GEMFILE` as `bundle_gemfile`. `bundle exec` keeps their spelling in `ENV` and in `Bundler.original_env`. In an app with a `Gemfile`:

@@ -150,4 +150,29 @@ A windowed app and its command-line tool can share one app folder: see [Ship sev
 Nothing in how it runs: it starts as `ruby main.rb` would, with the gems set up. Two things differ from a terminal:
 
 - A person starts it from the desktop, so there is no terminal to show what it prints, and it should show its errors in a window, or write them to a log.
-- On Windows, a windowed program has no console. A program that needs one, to print to a terminal it was started from, is a console program.
+- On Windows, a windowed program has no console. A program that needs one, to print to a terminal it was started from, is a console program. A windowed program can start console programs, and on Windows 11 can [lose one](#console-programs-on-windows-11).
+
+## Console programs on Windows 11
+
+On Windows 11, a console program that your windowed app starts, such as a child `ruby` or a command-line tool, can end with Windows' Ctrl-C exit, `STATUS_CONTROL_C_EXIT`, most often before it prints anything. The same happens to your program under `rubyw.exe`. Ruby reports that exit as SIGINT: `$?.termsig` is `Signal.list["INT"]`, `$?.to_i` is 80386, and `$?.success?` is `nil`, where `system` returns `false`.
+
+Check for it, and run the command again:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+def read_from(*command, attempts: 5)
+  output = IO.popen(command, &:read)
+  return output unless $?.termsig == Signal.list["INT"] && attempts > 1
+
+  read_from(*command, attempts: attempts - 1)
+end
+
+puts read_from("ruby", "-e", "print 6 * 7")
+```
+<!-- SPDX-SnippetEnd -->
+
+This prints `42`. Windows can end a program after it has done some or all of its work, so run again only a command that is safe to run twice.

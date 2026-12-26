@@ -60,29 +60,48 @@ class ParityProbeTest < Minitest::Test
     end
   end
 
-  # A child that ends abnormally leaves an empty output and a nil
-  # success?, which says nothing of how it ended, so the probe also
-  # reports the status of the child that ruby, started by its name,
-  # runs. The status leaves out the child's process ID, which no two
-  # runs share.
-  def test_the_probe_says_how_the_child_started_by_the_name_ruby_ended
-    assert_equal({ "to_i" => 0, "exitstatus" => 0, "termsig" => nil, "inspect" => "#<Process::Status: exit 0>" }, ruby_by_its_name_ended)
-    Dir.mktmpdir do |dir|
-      exits = File.join(dir, "exits_three.rb")
-      File.write(exits, "exit 3 if $0 == '-e'\n")
+  # A Process::Status, as far as the probe reads one.
+  Status = Data.define(:to_i)
 
-      assert_equal({ "to_i" => 768, "exitstatus" => 3, "termsig" => nil, "inspect" => "#<Process::Status: exit 3>" }, ruby_by_its_name_ended("RUBYOPT" => "-r#{exits}"))
-    end
+  # The probe's methods, loaded as its gem-path command, which only prints.
+  def probe_methods
+    methods = Module.new
+    arguments = ARGV.dup
+    ARGV.replace(["gem-path"])
+    capture_io { load File.join(Parity::PROBE, "main.rb"), methods }
+    Object.new.extend(methods)
+  ensure
+    ARGV.replace(arguments)
   end
 
-  # How the child ended, as the probe reports it, with PATH finding
-  # this Ruby by the name ruby.
-  def ruby_by_its_name_ended(env = {})
-    path = [File.dirname(RbConfig.ruby), ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
-    out, err, status = probe(env: env.merge("PATH" => path))
+  def test_only_windows_ctrl_c_exit_loses_a_child
+    probe = probe_methods
 
-    assert_predicate status, :success?, err
-    Parity::Reports.report(out).fetch("gem commands").fetch("ruby's status")
+    assert probe.__send__(:lost?, Status.new(80_386), windows: true)
+    refute probe.__send__(:lost?, Status.new(80_386), windows: false)
+    # An access violation, as Ruby reports it, and exit statuses 1 and 0.
+    [1291, 256, 0].each { |to_i| refute probe.__send__(:lost?, Status.new(to_i), windows: true), to_i }
+  end
+
+  def test_the_probe_reports_a_lost_child_in_place_of_what_it_answered
+    lost = Parity::Reports::LOST_CHILD
+    probe = probe_methods
+    def probe.lost?(_status) = true
+
+    assert_equal lost, probe.__send__(:child_ruby, "print 1")
+    assert_equal lost, probe.__send__(:popen_says, RbConfig.ruby, "-e", "print 1")
+    assert_equal lost, probe.__send__(:system_says, RbConfig.ruby, "-e", "print 1")
+    assert_equal lost, probe.__send__(:same_in_child, probe.__send__(:child_ruby, "print 1"), "1")
+  end
+
+  def test_the_probe_reports_what_a_child_answered
+    probe = probe_methods
+
+    assert_equal "1", probe.__send__(:child_ruby, "print 1")
+    assert_equal ["1", true], probe.__send__(:popen_says, RbConfig.ruby, "-e", "print 1")
+    assert_equal ["1", true], probe.__send__(:system_says, RbConfig.ruby, "-e", "print 1")
+    assert_equal ["", false], probe.__send__(:popen_says, RbConfig.ruby, "-e", "exit 3")
+    assert probe.__send__(:same_in_child, "1", "1")
   end
 
   # rv-ruby's openssl.rb names the CA certificates it carries in ENV as

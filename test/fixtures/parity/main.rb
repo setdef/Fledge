@@ -55,10 +55,29 @@
 require "json"
 require "rbconfig"
 
+# What stands for the answer of a child that Windows ended with its
+# Ctrl-C exit, STATUS_CONTROL_C_EXIT. The windowed check compares nothing
+# for such a child (Parity::Reports::LOST_CHILD).
+LOST_CHILD = "<lost to STATUS_CONTROL_C_EXIT>"
+
+# Whether +status+ is of a child Windows ended with STATUS_CONTROL_C_EXIT,
+# which Ruby reports as SIGINT with that to_i. success? is nil for a
+# crash too.
+def lost?(status, windows: windows?)
+  windows && status.to_i == 80_386
+end
+
+# +answer+, or LOST_CHILD when the child that gave it ended as +status+
+# says.
+def answer_of(status, answer)
+  lost?(status) ? LOST_CHILD : answer
+end
+
 # What a child Ruby, started as an app would start one, prints for
 # +code+.
 def child_ruby(code)
-  IO.popen([RbConfig.ruby, "-e", code], err: File::NULL, &:read)
+  output = IO.popen([RbConfig.ruby, "-e", code], err: File::NULL, &:read)
+  answer_of($?, output)
 rescue SystemCallError => e
   "#{e.class}: #{e.message}"
 end
@@ -204,22 +223,15 @@ COMMAND_SAYS = "print RbConfig.ruby, 32.chr, #{GEM_VERSION}"
 # went wrong when it could not start, as on a phone, or RubyGems found no
 # such command.
 def says
-  output, success = yield
-  [output, success]
+  output, status = yield
+  answer_of(status, [output, status.success?])
 rescue SystemCallError, Gem::Exception => e
   "#{e.class}: #{e.message}"
 end
 
 # What +command+ prints, and whether it succeeded.
 def popen_says(*command)
-  says { [IO.popen(command, err: File::NULL, &:read), $?.success?] }
-end
-
-# How +status+ says its process ended, without the process's ID, which no
-# two runs share. An abnormal exit leaves success? nil, which says
-# nothing of how it ended.
-def ended(status)
-  { "to_i" => status.to_i, "exitstatus" => status.exitstatus, "termsig" => status.termsig, "inspect" => status.inspect.sub(/pid \d+ /, "") }
+  says { [IO.popen(command, err: File::NULL, &:read), $?] }
 end
 
 # What system prints for +command+, and what it returned: nil when the
@@ -228,7 +240,7 @@ def system_says(*command)
   reader, writer = IO.pipe
   ran = system(*command, out: writer, err: File::NULL)
   writer.close
-  [reader.read, ran]
+  answer_of($?, [reader.read, ran])
 ensure
   [reader, writer].each { |io| io&.close unless io&.closed? }
 end
@@ -238,22 +250,20 @@ end
 # through ruby -S, which searches PATH itself; and by the file
 # Gem.bin_path names. Each says which Ruby ran it and which version of
 # the command's gem that Ruby loaded. And ruby by its name, which a gem's command
-# runs when no ruby is beside it, and how that child ended. Under
+# runs when no ruby is beside it. Under
 # bundle exec PATH finds the bundle's commands, and the Ruby they run is
 # the program's own.
 def gem_commands
   require "open3"
-  ruby_status = nil
-  commands = {
+  {
     "system" => system_says(GEM_COMMAND, "--execute", COMMAND_SAYS),
-    "backquotes" => says { [`#{GEM_COMMAND} --execute "#{COMMAND_SAYS}" 2>#{File::NULL}`, $?.success?] },
-    "Open3" => says { Open3.capture2(GEM_COMMAND, "--execute", COMMAND_SAYS, err: File::NULL).then { |out, status| [out, status.success?] } },
+    "backquotes" => says { [`#{GEM_COMMAND} --execute "#{COMMAND_SAYS}" 2>#{File::NULL}`, $?] },
+    "Open3" => says { Open3.capture2(GEM_COMMAND, "--execute", COMMAND_SAYS, err: File::NULL) },
     "a child Ruby" => child_ruby("print IO.popen([#{GEM_COMMAND.inspect}, '--execute', #{COMMAND_SAYS.inspect}], err: File::NULL, &:read)"),
     "ruby -S" => popen_says(RbConfig.ruby, "-S", GEM_COMMAND, "--execute", COMMAND_SAYS),
-    "Gem.bin_path" => says { [IO.popen([RbConfig.ruby, Gem.bin_path(GEM_COMMAND, GEM_COMMAND), "--execute", COMMAND_SAYS], err: File::NULL, &:read), $?.success?] },
-    "ruby" => says { [IO.popen(["ruby", "-e", "print RbConfig.ruby"], err: File::NULL, &:read), (ruby_status = $?).success?] },
+    "Gem.bin_path" => says { [IO.popen([RbConfig.ruby, Gem.bin_path(GEM_COMMAND, GEM_COMMAND), "--execute", COMMAND_SAYS], err: File::NULL, &:read), $?] },
+    "ruby" => popen_says("ruby", "-e", "print RbConfig.ruby"),
   }
-  commands.merge("ruby's status" => ruby_status && ended(ruby_status))
 end
 
 # Collects what Ruby warns, in place of $stderr.
@@ -408,6 +418,12 @@ def app_user_model_id
   wide_string(out.ptr, kernel32("lstrlenW", [pointer], Fiddle::TYPE_INT).call(out.ptr))
 end
 
+# Whether +answer+, a child's, is +own+, its parent's, or LOST_CHILD for
+# a child that answered nothing.
+def same_in_child(answer, own)
+  (answer == LOST_CHILD) ? answer : answer == own
+end
+
 # What Windows says of this process, or nil off Windows and under
 # Bundler, which leaves Fiddle out, as main_bundle says: the program it
 # runs, its ANSI code page, its AppUserModelID, and whether a DLL of
@@ -442,9 +458,9 @@ def windows_child
     FileUtils.cp(rubys_dll, dll)
     {
       "code page" => code_page,
-      "child's code page is its parent's" => child_ruby(CHILD_CODE_PAGE) == code_page.to_s,
+      "child's code page is its parent's" => same_in_child(child_ruby(CHILD_CODE_PAGE), code_page.to_s),
       "narrow DLL load" => narrow_load(dll),
-      "child's narrow DLL load is its parent's" => child_narrow_load(dir) == narrow_load(dll),
+      "child's narrow DLL load is its parent's" => same_in_child(child_narrow_load(dir), narrow_load(dll)),
     }
   end
 end

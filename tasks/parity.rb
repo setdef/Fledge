@@ -87,26 +87,6 @@ class Parity
   # #set_rubylib, at Bundler 4.0.20).
   BUNDLER_VARIABLES = /\A"(?<name>BUNDLE_BIN_PATH|BUNDLER_SETUP|RUBYLIB|RUBYOPT)"="(?<before>[^"]*)/
 
-  # What the gem commands' children say, as the runtime's ruby.exe
-  # answers, or as a child does that ended with Windows' Ctrl-C exit,
-  # before or after it printed its answer, with the question cmd.exe adds
-  # when it runs the command's batch file; and how the "ruby" child
-  # ended. Only the commands whose answer holds the child's exit are
-  # here: system's holds false for any failure, and a child Ruby's holds
-  # no exit.
-  WINDOWED_LOST_CHILD = [
-    %r{\A"(?:backquotes|Open3|ruby -S|Gem\.bin_path)"=\["<prefix>/bin/ruby\.exe \d+(?:\.\d+)+",true\]\z},
-    %r{\A"(?:backquotes|Open3|ruby -S|Gem\.bin_path)"=\["(?:<prefix>/bin/ruby\.exe \d+(?:\.\d+)+)?(?:Terminate batch job \(Y/N\)\? (?:\\n)?)?",null\]\z},
-    /\A"ruby"=\["",null\]\z/,
-    %r{\A"ruby"=\["<prefix>/bin/ruby\.exe",true\]\z},
-    /\A"ruby's status"=\{"to_i":0,"exitstatus":0,"termsig":null,"inspect":"#<Process::Status: exit 0>"\}\z/,
-    /\A"ruby's status"=\{"to_i":80386,"exitstatus":null,"termsig":2,"inspect":"#<Process::Status: SIGINT \(signal 2\)>"\}\z/,
-  ].freeze
-
-  # Each element of the Windows fact that compares what a child Ruby
-  # answers with what its parent finds.
-  WINDOWED_CHILD_COMPARISON = /\A"child's (?:code page|narrow DLL load) is its parent's"=(?:true|false)\z/
-
   JUSTIFIED = [
     *%w[$0 __FILE__ $PROGRAM_NAME].map do |fact|
       Justification.new(fact:, reference: [/\A"main\.rb"\z/], app: [%r{\A"<app>/main\.rb"\z}], checks: %i[script],
@@ -187,19 +167,6 @@ class Parity
       platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", "x64-mingw-ucrt", "aarch64-mingw-ucrt", *MOBILE],
       reason: "Fledge's RubyGems defaults keep RubyGems to the runtime's gems; " \
         "the Ruby a runtime is built from ships no such file."),
-    Justification.new(fact: "gem commands", platforms: %w[x64-mingw-ucrt], checks: %i[windowed],
-      reference: WINDOWED_LOST_CHILD, app: WINDOWED_LOST_CHILD,
-      reason: "Quarantined (issue 342): in the windowed check, a console program either side starts can end with " \
-        "Windows' Ctrl-C exit (STATUS_CONTROL_C_EXIT, which Ruby reports as SIGINT), most often before it prints " \
-        "anything, on the reference side or the app's. On one x64 Windows 11 computer, 24 of 120 starts lost a child " \
-        "of the gem commands so, through backquotes, Open3, and Gem.bin_path, as often under RubyInstaller's Ruby " \
-        "as under Outfit's as the Ruby that ran the check. Only that end, against the child's usual answer, is " \
-        "allowed; the script check holds the same commands to ruby main.rb's answers from a console."),
-    Justification.new(fact: "Windows", platforms: %w[x64-mingw-ucrt], checks: %i[windowed],
-      reference: [WINDOWED_CHILD_COMPARISON], app: [WINDOWED_CHILD_COMPARISON],
-      reason: "Quarantined (issue 342), as for the gem commands: the child Ruby whose answer each of these compares " \
-        "with its parent's is a console program the windowed program starts, and one lost to Windows' Ctrl-C exit " \
-        "prints nothing, which reads as false. The script check holds both to ruby main.rb's from a console."),
     *MOBILE_JUSTIFIED,
   ].freeze
 

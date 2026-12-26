@@ -1,0 +1,210 @@
+# The unit tests on the systems fast.yml has no job for: arm64 macOS,
+# aarch64 Linux, ARM64 Windows, and Alpine on both processors. A push that breaks one
+# on such a system turns a run red within 20 minutes, where ci.yml's full
+# run, which may have to wait for the one before it, takes far longer
+# (issue 656).
+#
+# One run of trunk goes and one waits, and a newer push takes the place of
+# the one that waits, so a burst of pushes holds four runners, one of them a
+# Mac, and never more. A run in fast.yml for each push would hold four for
+# each. A replaced run leaves nothing unseen: the run that took its place
+# tests a commit that has its changes. Each job ends in under ten minutes,
+# so a push waits less than that for the run before it, and its own run
+# takes the rest of the 20.
+#
+# It is a workflow of its own, and no part of fast.yml, whose every push has
+# a run that nothing replaces and a verdict on its lint.
+#
+# The unit tests read no runtime (test/test_helper.rb refuses it), so
+# nothing here builds or waits for one. ci.yml runs them again on each
+# platform with more of what a developer may have installed, such as
+# mksquashfs, for which a test here skips.
+
+name: Unit
+
+on:
+  push:
+    branches: [trunk]
+
+permissions:
+  contents: read
+  # Reading earlier runs' jobs (tasks/suspects.rb).
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Install exactly what Gemfile.lock locks, or fail.
+  BUNDLE_FROZEN: "true"
+
+jobs:
+  unit:
+    name: Unit tests (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      # Each system says what is broken on it.
+      fail-fast: false
+      matrix:
+        include:
+          - name: arm64 macOS
+            os: macos-26
+            system: macOS
+            platform: arm64-darwin
+            mise: ruby usage rust
+          - name: aarch64 Linux
+            os: ubuntu-24.04-arm
+            system: Linux
+            platform: aarch64-linux
+            # The musl Linux platform this job tests in Alpine too, after
+            # its own, since a job for it alone would hold a fifth runner.
+            musl: aarch64-linux-musl
+            mise: ruby usage rust
+          - name: ARM64 Windows
+            os: windows-11-arm
+            system: Windows
+            platform: aarch64-mingw-ucrt
+            mise: ruby http:msys2 usage rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # As ci.yml's legs set each system up.
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        with:
+          cache: false
+          version: 2026.11.10
+          add_shims_to_path: ${{ runner.os != 'Windows' }}
+          mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
+          install: false
+          env: false
+
+      - name: Install the tools mise.toml pins
+        env:
+          TOOLS: ${{ matrix.mise }}
+        run: |
+          read -ra tools <<< "$TOOLS"
+          .github/scripts/mise-install.sh "${tools[@]}"
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        with:
+          cache: false
+          version: 2026.11.10
+          add_shims_to_path: ${{ runner.os != 'Windows' }}
+          mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
+          install: false
+
+      - name: Give Windows' Ruby the rest of setup-ruby's environment
+        if: matrix.system == 'Windows'
+        run: .github/scripts/windows-ruby-env.sh
+
+      # The bundle and its key are ci.yml's, so that each restores what the
+      # other saved.
+      - name: Place Bundler outside the checkout
+        id: paths
+        run: |
+          echo "ruby=$(ruby -e 'print RUBY_VERSION, "-", RUBY_REVISION, "-", RUBY_PLATFORM')" >> "$GITHUB_OUTPUT"
+          if [ "$RUNNER_OS" = Windows ]; then
+            echo "BUNDLE_PATH=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          else
+            echo "BUNDLE_PATH=$HOME/.cache/fledge/bundle" >> "$GITHUB_ENV"
+            echo "image=${ImageOS:?the runner sets no ImageOS}${ImageVersion:+-$ImageVersion}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: matrix.system != 'Windows'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/fledge/bundle
+          key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock') }}
+
+      - if: matrix.system == 'Windows'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bundle
+          key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock', 'mise.toml') }}
+
+      - name: Install the bundle
+        run: bundle install
+
+      - name: Run the unit tests
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: bundle exec ruby tasks/parallel_runs.rb unit "$PLATFORM" -- --verbose
+
+      # Whether or not the tests above passed, so that a run says what is
+      # broken in Alpine too.
+      - name: Key the bundle installed in Alpine
+        if: ${{ !cancelled() && matrix.musl }}
+        id: alpine-bundle
+        run: ruby .github/scripts/alpine_bundle_key.rb >> "$GITHUB_OUTPUT"
+
+      - if: ${{ !cancelled() && matrix.musl }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/fledge/alpine-bundle
+          key: alpine-gems-${{ matrix.musl }}-${{ steps.alpine-bundle.outputs.digest }}
+
+      - name: Run the unit tests in Alpine
+        if: ${{ !cancelled() && matrix.musl }}
+        env:
+          MUSL: ${{ matrix.musl }}
+          UNIT: "true"
+        run: |
+          export ALPINE_BUNDLE="$HOME/.cache/fledge/alpine-bundle"
+          .github/scripts/run-alpine-checks.sh "$MUSL"
+
+      - if: failure()
+        name: List the commits that could have broken it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB: Unit tests (${{ matrix.name }})
+        run: ruby tasks/suspects.rb unit.yml "$JOB"
+
+  # In the pinned image, started from the runner, as ci.yml's legs start it
+  # (.github/scripts/run-alpine-checks.sh). The runner's own Ruby reads the
+  # pins, and the image's runs the tests.
+  alpine:
+    name: Unit tests (Alpine on x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Key the bundle installed in Alpine
+        id: alpine-bundle
+        run: ruby .github/scripts/alpine_bundle_key.rb >> "$GITHUB_OUTPUT"
+
+      # The key is ci.yml's, so that each restores what the other saved.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/fledge/alpine-bundle
+          key: alpine-gems-x86_64-linux-musl-${{ steps.alpine-bundle.outputs.digest }}
+
+      - name: Run the unit tests
+        env:
+          UNIT: "true"
+        run: |
+          export ALPINE_BUNDLE="$HOME/.cache/fledge/alpine-bundle"
+          .github/scripts/run-alpine-checks.sh x86_64-linux-musl
+
+      - if: failure()
+        name: List the commits that could have broken it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby tasks/suspects.rb unit.yml "Unit tests (Alpine on x86_64)"

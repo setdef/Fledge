@@ -24,7 +24,7 @@ require_relative "passed_steps"
 # which any job but those three kinds ran a step and failed, or was
 # cancelled for another reason, so a real failure stays exactly as red
 # as it is, nor for any run but trunk's own, whoever asks.
-# .github/workflows/runnerless.yml calls it when a run of CI, Fast, or
+# .github/workflows/runnerless.yml calls it when a run of CI, Fast, Unit, or
 # ruby/spec on trunk ends red.
 #
 #   ruby tasks/runnerless_runs.rb RUN ATTEMPT [--dry-run] [--exit-status]
@@ -136,8 +136,8 @@ class RunnerlessRuns
   # attempt, commit, and message, as the block does. In ci.yml, a push
   # whose message starts as a release commit's, a dispatched run,
   # and every attempt after a run's first have a group named for their
-  # commit, and every other run shares trunk's; in fast.yml every run
-  # of trunk has its commit's own; ruby-spec.yml has none. A pull request's run, whose head branch can be a fork's
+  # commit, and every other run shares trunk's, as every run of unit.yml
+  # does; in fast.yml every run of trunk has its commit's own; ruby-spec.yml has none. A pull request's run, whose head branch can be a fork's
   # trunk, has its pull request's ref in its group, and shares none with
   # a run of trunk. Groups are compared only between runs of one workflow
   # and branch, so the workflow's name and the ref are left out.
@@ -148,6 +148,7 @@ class RunnerlessRuns
     when ".github/workflows/ci.yml"
       own_ci_group?(run) ? run.fetch("head_sha") : run.fetch("head_branch")
     when ".github/workflows/fast.yml" then run.fetch("head_sha")
+    when ".github/workflows/unit.yml" then run.fetch("head_branch")
     when ".github/workflows/ruby-spec.yml" then nil
     else :unknown
     end

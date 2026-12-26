@@ -143,6 +143,27 @@ Rejected:
 - **A workflow that starts the run when GitHub's schedule doesn't.** GitHub starts scheduled runs late or not at all ([issue 490](https://github.com/setdef/Fledge/issues/490)). A week without a run loses that week's reading and nothing else, and `workflow_dispatch` starts one.
 - **Line and branch coverage** (Ruby's `Coverage`, SimpleCov). It finds the code no test runs, and not the code whose tests pass whatever it does.
 
+## When a push's fault shows
+
+A push starts a run of three workflows, by how soon each can answer and how many runners it takes. setdef's repositories share 20 jobs at once on GitHub's Free plan, 5 of them on macOS.
+
+| Workflow | What it checks | Runs of `trunk` at once | When it answers |
+| - | - | - | - |
+| `fast.yml` | the lint, and the unit tests on x86_64 Linux and x64 Windows | one for every push | in about 8 minutes |
+| `unit.yml` | the unit tests on every other platform | one goes and one waits, which a newer push replaces | in at most 20 minutes, a wait for the run before it included |
+| `ci.yml` | everything, and the release | the same | [Planning a run of CI](#planning-a-run-of-ci) |
+
+Nothing goes unseen when a run is replaced. The run that took its place tests a commit with the same changes in it, so a fault still shows, and the failed job lists the commits that could have brought it ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)). Until `unit.yml`, the unit tests on macOS, ARM64, and musl Linux ran in `ci.yml` alone. On December 26, 2026, newer pushes replaced 70 of its 94 runs, and three faults in unit tests went unseen for hours ([issue 656](https://github.com/setdef/Fledge/issues/656)).
+
+The unit tests of aarch64 musl Linux run in the aarch64 Linux job of `unit.yml`, after its own. Alpine has the slowest setup, two to five minutes to compile the bundle's gems, so CI caches that bundle, under a digest of the image, the packages, and `Gemfile.lock` (`.github/scripts/alpine_bundle_key.rb`).
+
+Options that lost:
+
+- **Those jobs in `fast.yml`.** Each push would hold four more runners. 9 pushes came within 15 minutes on December 26, and would have asked for 36, 9 of them Macs. With a concurrency group for those jobs alone, a replaced job would leave its run canceled, and hide the run's verdict on the lint.
+- **A run of `ci.yml` for every push.** It takes about 240 runner-minutes, so that day's pushes would have held about 40 jobs at once, 8 of them Macs.
+- **`queue: max` in `ci.yml`,** with which GitHub keeps up to 100 runs waiting and replaces none. They would still go one at a time, so a fault would show, and a good commit would be released, only after every run before it.
+- **A merge queue.** It would hold each push until a build of it passed.
+
 ## Planning a run of CI
 
 A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each of five kinds of runner, one matrix. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
@@ -157,7 +178,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `setup_program.rb` | has this computer's makensis write setup programs, and on x64 Windows compares each system's with NSIS's own ([Setup programs](#setup-programs)) |
 | `cross_gems.rb` | compiles an app's C and C++ gems for another system, and runs the app on that system ([Gems compiled for another system](#gems-compiled-for-another-system)) |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
-| `suspects.rb`, `suspects/*.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary, and a failed job of `fast.yml` in its own ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
+| `suspects.rb`, `suspects/*.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary, and a failed job of `fast.yml` or `unit.yml` in its own ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
 
 musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `unit-` and `integration-` outputs for that platform say so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
 
@@ -185,7 +206,7 @@ Rejected: comparing with the last run that started, which loses what a red run n
 
 A red run checked every commit since the last green one, and its page names only the newest. So the plan job's summary lists, for each check the run does, the commits since that check last passed that touch a file it reads. The check's last pass can be in a red run, which another check failed, and is found by the artifact that each pass uploads. The files are the ones in the check's list in `step_inputs.rb`. The gate, the Fledge app, the apps, and ruby/spec leave no such artifact, so every commit since the last green run is listed for them.
 
-A job of `fast.yml` does one check, so it needs no list before it fails: a step that its failure starts asks GitHub in which earlier run the job passed, and lists every commit since, because the lints and the unit tests read nearly every file.
+A job of `fast.yml` or `unit.yml` does one check, so it needs no list before it fails: a step that its failure starts asks GitHub in which earlier run the job passed, and lists every commit since, because the lints and the unit tests read nearly every file.
 
 Options that lost:
 

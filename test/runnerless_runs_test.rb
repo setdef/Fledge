@@ -384,6 +384,15 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
+  # Every run of unit.yml on trunk shares one group, its reruns too, so a
+  # rerun would replace the run of a newer push that waits.
+  def test_a_unit_run_is_held_back_by_any_run_that_waits
+    path = ".github/workflows/unit.yml"
+    with_case("44513751573-1", run: { "path" => path }, waiting: [pending.merge("path" => path)]) do |_server, runs|
+      assert_equal :leave, runs.call(44_513_751_573, 1).action
+    end
+  end
+
   # A pull request's run is in its pull request's group, even when its
   # head branch is a fork's trunk: here release run 44513751573 as if its
   # message were an ordinary one, beside PENDING as if a pull request had
@@ -436,6 +445,7 @@ class RunnerlessRunsTest < Minitest::Test
     groups = {
       "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || (github.ref == 'refs/heads/trunk' && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
       "fast.yml" => trunk_group,
+      "unit.yml" => "${{ github.workflow }}-${{ github.ref }}",
       "ruby-spec.yml" => nil,
     }
     groups.each do |file, group|

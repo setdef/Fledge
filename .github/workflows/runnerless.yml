@@ -28,7 +28,7 @@ name: Runnerless jobs
 
 on:
   workflow_run:
-    workflows: [CI, Fast, ruby/spec]
+    workflows: [CI, Fast, Unit, ruby/spec]
     types: [completed]
     branches: [trunk]
   workflow_dispatch:

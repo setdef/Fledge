@@ -59,7 +59,7 @@ class WorkflowCachesTest < Minitest::Test
   def test_installed_gems_on_windows_are_keyed_by_the_tools_mise_pins_and_no_image
     windows = gems_caches.select { |_, job, step| windows?(job, step) }
 
-    assert_equal 2, windows.size
+    assert_equal 3, windows.size
     windows.each do |where, _, step|
       assert_includes step.dig("with", "key"), "'mise.toml'", where
       refute_includes step.dig("with", "key"), IMAGE, where

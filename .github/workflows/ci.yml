@@ -98,7 +98,8 @@ permissions:
 # failed job run again joins its run's group anew, and in trunk's
 # shared group the next push replaced it while it waited, so a red run
 # on trunk could never be put right while agents pushed (issue 75).
-# fast.yml judges every push alone. The expressions name trunk and never
+# fast.yml judges every push alone, and unit.yml runs the unit tests on
+# the systems it lacks. The expressions name trunk and never
 # read the repository's default branch, which may be another branch.
 concurrency:
   group: >-
@@ -956,6 +957,20 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+      # The bundle that alpine-checks.sh installs, whose gems take two to
+      # five minutes to compile, and which unit.yml's job in Alpine shares.
+      - name: Key the bundle installed in Alpine (${{ matrix.musl }})
+        id: alpine-bundle
+        if: matrix.musl && (steps.plan.outputs[format('unit-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('integration-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
+        run: ruby .github/scripts/alpine_bundle_key.rb >> "$GITHUB_OUTPUT"
+
+      - if: steps.alpine-bundle.outputs.digest != ''
+        name: Restore the bundle installed in Alpine, or save it after the leg (${{ matrix.musl }})
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/fledge/alpine-bundle
+          key: alpine-gems-${{ matrix.musl }}-${{ steps.alpine-bundle.outputs.digest }}
+
       # The musl Linux platform's tests and parity check, as a developer on
       # Alpine runs them (.github/scripts/alpine-checks.sh), the parity check
       # on the opt-in runtime too when its files differ, and ruby/spec in
@@ -976,7 +991,9 @@ jobs:
           OPT_IN: ${{ steps.compare-musl.outputs.differs }}
           RUBY_SPEC_DIR: ${{ runner.temp }}/ruby-spec/${{ matrix.musl }}
           FLEDGE_APP_DIR: ${{ steps.plan.outputs.fledge-app == 'true' && format('{0}/fledge-app/{1}', runner.temp, matrix.musl) || '' }}
-        run: .github/scripts/run-alpine-checks.sh "$MUSL" "$RUNNER_TEMP/runtimes/$MUSL"
+        run: |
+          export ALPINE_BUNDLE="$HOME/.cache/fledge/alpine-bundle"
+          .github/scripts/run-alpine-checks.sh "$MUSL" "$RUNNER_TEMP/runtimes/$MUSL"
 
       - if: matrix.musl && steps.plan.outputs.fledge-app == 'true'
         name: Give the run the Fledge app (${{ matrix.musl }})

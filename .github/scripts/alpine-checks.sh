@@ -23,12 +23,13 @@
 # pin, since Alpine packages none. Ruby's Docker images set
 # BUNDLE_APP_CONFIG, which would keep Bundler from reading each test
 # project's .bundle/config, so it is unset. The trap hands back what the
-# container wrote, in the checkout, the downloads, and RUBY_SPEC_OUT
+# container wrote, in the checkout, the downloads, BUNDLE_PATH, and
+# RUBY_SPEC_OUT
 # (.github/scripts/hand-back.sh).
 
 set -eu
 platform=${1:?usage: alpine-checks.sh PLATFORM}
-trap '.github/scripts/hand-back.sh /fledge /cache/fledge ${RUBY_SPEC_OUT:-} ${FLEDGE_APP_OUT:-}' EXIT
+trap '.github/scripts/hand-back.sh /fledge /cache/fledge ${BUNDLE_PATH:-} ${RUBY_SPEC_OUT:-} ${FLEDGE_APP_OUT:-}' EXIT
 
 .github/scripts/alpine-packages.sh tests
 unset BUNDLE_APP_CONFIG
@@ -37,8 +38,11 @@ app_out=${FLEDGE_APP_OUT:-}
 unset FLEDGE_APP_OUT
 git config --global --add safe.directory /fledge
 bundle install
-# The crates the app's build takes, which its test fetches none of.
-bundle exec ruby tasks/app_downloads.rb
+# The crates the app's build takes, which the integration tests and its own
+# test fetch none of.
+if [ "${INTEGRATION:-}" = true ] || [ -n "$app_out" ]; then
+  bundle exec ruby tasks/app_downloads.rb
+fi
 export FLEDGE_RUNTIME_DIR=/runtimes FLEDGE_RUNTIME_DIR_UNCHECKED=1
 
 # mise trusts this checkout's mise.toml, and leaves Ruby to the image:

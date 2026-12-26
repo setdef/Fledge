@@ -325,6 +325,7 @@ class PinWatchScriptTest < Minitest::Test
     File.write(File.join(@dir, "issues.json"), JSON.generate([
       { "number" => 7, "title" => "Pin held back: zlib 1.3.3", "state" => "CLOSED" },
       { "number" => 8, "title" => "Pin held back: openssl 3.5.11", "state" => "OPEN" },
+      { "number" => 12, "title" => "Internal (setdef/Fledge): Pin held back: nsis 3.12", "state" => "OPEN" },
     ]))
 
     out, status = watch
@@ -335,9 +336,9 @@ class PinWatchScriptTest < Minitest::Test
     gh = File.read(File.join(@dir, "gh.log"))
 
     assert_equal 1, gh.scan("issue create").size, gh
-    assert_includes gh, "--title Pin held back: libffi 3.7.1"
+    assert_includes gh, "--title Internal (setdef/Fledge): Pin held back: libffi 3.7.1 --label internal "
     assert_includes gh, "run view 42"
-    assert_match(/^issue close 8 /, gh)
+    assert_equal %w[12 8], gh.scan(/^issue close (\d+) /).flatten.sort
   end
 
   # A refused move fails the job, whose log nobody may read for days, so
@@ -351,6 +352,7 @@ class PinWatchScriptTest < Minitest::Test
       { "number" => 9, "title" => "Pin not moved: openssl 2", "state" => "OPEN" },
       { "number" => 10, "title" => "Pin not moved: zlib 2", "state" => "CLOSED" },
       { "number" => 11, "title" => "Pin not moved: libffi 2", "state" => "OPEN" },
+      { "number" => 13, "title" => "Internal (setdef/Fledge): Pin not moved: nsis 2", "state" => "OPEN" },
     ]))
 
     out, status = watch("GITHUB_RUN_ID" => "42")
@@ -358,10 +360,26 @@ class PinWatchScriptTest < Minitest::Test
 
     assert_equal 1, status.exitstatus, out
     assert_equal 1, gh.scan("issue create").size, gh
-    assert_includes gh, "--title Pin not moved: zlib 2"
+    assert_includes gh, "--title Internal (setdef/Fledge): Pin not moved: zlib 2 --label internal "
     assert_includes gh, "bin/check failed on zlib"
     assert_includes gh, "https://github.com/setdef/Fledge/actions/runs/42"
-    assert_equal ["11"], gh.scan(/^issue close (\d+) /).flatten
+    assert_equal %w[11 13], gh.scan(/^issue close (\d+) /).flatten.sort
+  end
+
+  # An issue of a move still refused is the watch's own under either title.
+  def test_a_move_still_refused_gets_no_second_issue
+    report("zlib" => "newer", "openssl" => "newer")
+    FileUtils.touch(File.join(@dir, "fail.check.zlib"))
+    FileUtils.touch(File.join(@dir, "fail.check.openssl"))
+    File.write(File.join(@dir, "issues.json"), JSON.generate([
+      { "number" => 9, "title" => "Pin not moved: openssl 2", "state" => "OPEN" },
+      { "number" => 13, "title" => "Internal (setdef/Fledge): Pin not moved: zlib 2", "state" => "OPEN" },
+    ]))
+
+    out, status = watch
+
+    assert_equal 1, status.exitstatus, out
+    refute_match(/^issue (create|close) /, File.read(File.join(@dir, "gh.log")))
   end
 
   # A run that tried no move says nothing of the moves refused before it.

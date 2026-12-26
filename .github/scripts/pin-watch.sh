@@ -24,7 +24,9 @@
 # titled "Pin held back: NAME VERSION", with the red run's failed log, and
 # one for each move it refused, titled "Pin not moved: NAME VERSION", with
 # why. It closes the issue of each hold that is gone, and of each move it
-# no longer refuses.
+# no longer refuses. Each title starts with "Internal (OWNER/REPO): " and
+# each issue has the label internal, since none is about what a user sees;
+# an issue titled without that start is still the watch's.
 #
 # It exits 1, after doing all it can, when a person is needed: an
 # upstream could not be read, a pin held for a person is overdue, a
@@ -43,6 +45,7 @@ server=${GITHUB_SERVER_URL:-https://github.com}
 bot=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
 title="Pin held back:"
 refused="Pin not moved:"
+internal="Internal ($GITHUB_REPOSITORY): "
 status=0
 
 mkdir -p tmp
@@ -211,9 +214,17 @@ if [ "$handed" != true ]; then
   exit 1
 fi
 
-# The issues titled with $1, open and closed.
+# The issues titled with $1, open and closed, each title without its
+# start.
 issues() {
-  gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$1\"" --json number,title,state
+  gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$1\"" --json number,title,state |
+    jq --arg start "$internal" 'map(.title |= ltrimstr($start))'
+}
+
+# Opens an issue titled $1, for Fledge's contributors, with the body in
+# tmp/pin-issue.md.
+open_issue() {
+  gh issue create --repo "$GITHUB_REPOSITORY" --title "$internal$1" --label internal --body-file tmp/pin-issue.md
 }
 
 # Closes each open issue of $1, titled with $2, whose pin and version no
@@ -253,7 +264,7 @@ while IFS=$'\t' read -r name version source; do
     *) echo "The revert names no red run: $server/$GITHUB_REPOSITORY/commit/$source" ;;
     esac
   } >tmp/pin-issue.md
-  gh issue create --repo "$GITHUB_REPOSITORY" --title "$heading" --body-file tmp/pin-issue.md
+  open_issue "$heading"
 done <tmp/pin-holds.txt
 close_gone tmp/pin-issues.json "$title" tmp/pin-holds.txt "The pin watch no longer holds back PIN from VERSION: the moves it hands on for trunk take the hold out of \`runtime/upstreams.yml\`."
 
@@ -276,7 +287,7 @@ if [ -f tmp/pin-refused.tsv ]; then
       tail -n 150 "tmp/pin-refused/$name.txt" | cut -c 1-300
       echo '~~~~'
     } >tmp/pin-issue.md
-    gh issue create --repo "$GITHUB_REPOSITORY" --title "$heading" --body-file tmp/pin-issue.md
+    open_issue "$heading"
   done <tmp/pin-refused.tsv
   close_gone tmp/pin-issues.json "$refused" tmp/pin-refused.tsv "A run of the pin watch no longer refuses the move of PIN to VERSION."
 fi

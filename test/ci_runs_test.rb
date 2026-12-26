@@ -40,6 +40,17 @@ class CIRunsTest < Minitest::Test
     end
   end
 
+  # The job that starts the documentation site publishes and proves
+  # nothing: it is skipped in a run that released nothing, and its failure
+  # leaves the run green.
+  def test_a_job_that_publishes_the_documentation_is_not_counted
+    %w[skipped failure].each do |conclusion|
+      with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Documentation site", conclusion)] }) do |_, runs|
+        assert_equal 7, runs.green(SHA, skipped: false), conclusion
+      end
+    end
+  end
+
   def test_refuses_a_run_with_a_failed_job_and_names_the_run_and_the_job
     with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (aarch64 Linux)", "failure")] }) do |_, runs|
       error = assert_raises(CIRuns::NotGreen) { runs.green(SHA) }

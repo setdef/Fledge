@@ -562,6 +562,28 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, or that failed because a job it waited for never got one, a bounded number of times. A job that fail-fast cancelled doesn't count among the red jobs, since the leg that failed is red itself. It leaves a run that a newer one of its workflow stands in for. |
 | `stale_caches.rb` | deletes the Actions cache entries no step reads any more: each whose key no step writes, and each but the newest of one step on one platform and branch, since GitHub keeps 10 GiB a repository and evicts the least recently used entry, live or not |
 
+## The documentation site
+
+[RDoculous](https://rdoculous.setdef.com/docs/) builds the site from the Markdown at the root and in `docs/`, for `trunk` and for each release tag it has pages for. `.config/rdoculous/config.kdl`, as `trunk` has it, applies to all of them, and a release can't be edited. So a setting that leaves a page out can leave a link in an old release leading nowhere, which stops the build, and a dated section of `CHANGELOG.md` that links to a heading keeps working only while the heading's old name is an `<a id="…"></a>` beside it.
+
+| File | Role |
+| - | - |
+| `docs_site.rb` (`bin/build-site`) | builds the site with the release of RDoculous that `.config/workflow-pins.yml` records, so a move of the pin moves the release that CI and contributors build with |
+| `.github/workflows/docs.yml` | has GitHub build and publish the site with RDoculous's workflow |
+
+**CI's build.** The x86_64 Linux leg builds the site when the files of its check (`StepInputs::SITE`) change. That list is shorter than the repository, so `test/docs_site_inputs_test.rb` fails when a page links to a file that isn't in it.
+
+**Publishing.** `ci.yml`'s job "Documentation site" starts `docs.yml` once a release is published. It is skipped in every other run, and its failure leaves the run green, so `tasks/ci_runs.rb` leaves it out when it judges whether a run is green: a version commit's run would otherwise do every check again. A failure to publish shows as a failed run of `docs.yml`. Start that workflow again from the Actions tab.
+
+**A Mac.** RDoculous has builds for Linux and Windows, so on a Mac `bin/build-site` runs the Linux one in a container, which downloads it on each build.
+
+Options that lost:
+
+- **RDoculous's workflow as a job of `ci.yml`.** A job that calls a reusable workflow can't set `continue-on-error`, so a failure to publish would turn the run red, and Cutter's build cop judges red runs.
+- **`docs.yml` on each push to `trunk`.** A push that releases nothing would take a runner to publish. A change of the settings reaches the GitHub Pages copy at the next release, or when a person starts the workflow.
+- **`on: release` or `on: push: tags`.** GitHub doesn't start a workflow for a release or a tag that a run makes with its token.
+- **RDoculous in `mise.toml`.** The pin would be in two files, and every contributor's setup on Linux and Windows would download it.
+
 ## Releasing
 
 | File | Role |

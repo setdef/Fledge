@@ -17,7 +17,8 @@ require "uri"
 # the commit alone; never a pull request's, which checks out a merge of
 # it. A run counts when it has finished and the latest attempt of every
 # one of its jobs passed, or, where allowed, was skipped or neutral, so a
-# run whose failed jobs were run again counts once they pass.
+# run whose failed jobs were run again counts once they pass. The jobs of
+# UNCOUNTED are left out of that.
 #
 #   ruby tasks/ci_runs.rb green COMMIT
 #
@@ -61,6 +62,11 @@ class CIRuns
   # that wants a person's action, keeps a run from counting.
   PASSED = %w[success skipped neutral].freeze
 
+  # The jobs that publish and prove nothing: ci.yml's job that starts the
+  # documentation site is skipped in a run that released nothing, and its
+  # failure leaves the run green.
+  UNCOUNTED = ["Documentation site"].freeze
+
   # How many times a request is made when GitHub fails on its side (5xx).
   ATTEMPTS = 4
 
@@ -102,7 +108,7 @@ class CIRuns
   private def problems(run, skipped:)
     @problems[[run.fetch("id"), skipped]] ||= if run.fetch("status") == "completed"
       jobs = all("actions/runs/#{run.fetch('id')}/jobs", "jobs", filter: "latest")
-      failed = jobs.reject { |job| job.fetch("status") == "completed" && passed?(job, skipped:) }
+      failed = jobs.reject { |job| UNCOUNTED.include?(job.fetch("name")) || (job.fetch("status") == "completed" && passed?(job, skipped:)) }
       list = failed.map { |job| "#{job.fetch('name')}: #{job['conclusion'] || job.fetch('status')}" }
       list << "the run's conclusion is #{run['conclusion']}" if list.empty? && run["conclusion"] != "success"
       list << "the run has no jobs" if jobs.empty?

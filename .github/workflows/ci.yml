@@ -59,6 +59,11 @@
 # (runtime/sources.yml, mobile.xcode). Every external input is pinned: actions by SHA, images by digest
 # (runtime/sources.yml), downloads by SHA-256.
 #
+# The x86_64 Linux leg builds the documentation site when what it is built
+# from has changed, so that a link that leads nowhere turns the run red
+# before a release has it. After a release, the last job starts the workflow
+# that publishes the site (docs.yml).
+#
 # A version commit's run (Cutter's "chore: write vX.Y.Z into the version
 # files") proves nothing its parent's run did not, when that run passed
 # every job (tasks/version_commit.rb): its legs check nothing, and take
@@ -520,6 +525,24 @@ jobs:
             echo "::error title=The gate failed::bundle exec rake changed files; run it locally and commit what it changes"
             exit 1
           fi
+
+      # The documentation site, built as it is published (bin/build-site),
+      # so that a commit that would stop its build turns trunk red before a
+      # release has it. The pages of each release come from its tag, which
+      # the leg's checkout lacks.
+      - name: Build the documentation site (x86_64-linux)
+        if: matrix.leg == 'linux-x64' && steps.plan.outputs.site == 'true'
+        timeout-minutes: 5
+        run: |
+          echo "Fetching the release tags from origin" >&2
+          git fetch --no-tags --depth 1 origin 'refs/tags/v*:refs/tags/v*'
+          .github/scripts/named-check.sh "The documentation site" mise x -- ruby bin/build-site "$RUNNER_TEMP/site"
+
+      - if: matrix.leg == 'linux-x64' && steps.plan.outputs.site == 'true'
+        name: Record that the documentation site built (x86_64-linux)
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs.site-marker }}
 
       # This leg's own runtime: on glibc Linux in the pinned manylinux image
       # of the runtime's glibc floor (Fledge::Platform::LINUX_FLOORS), with
@@ -1959,3 +1982,27 @@ jobs:
       app-environment: ${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  # Starts the workflow that publishes the documentation site (docs.yml),
+  # once a release is published, the tag v1.0.0's among them: GitHub doesn't
+  # start a workflow for a tag or a release that a run makes with its token,
+  # but does start one that a run dispatches. It dispatches on trunk, the
+  # one ref that may deploy to GitHub Pages. Its failure leaves the run
+  # green, so that the site never holds a release or has a commit reverted,
+  # and tasks/ci_runs.rb leaves it out of what a green run is.
+  docs:
+    name: Documentation site
+    needs: [check, release]
+    if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Start the documentation site's workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Asking GitHub to run docs.yml of $GITHUB_REPOSITORY on trunk" >&2
+          gh workflow run docs.yml --ref trunk --repo "$GITHUB_REPOSITORY"

@@ -15,9 +15,13 @@ class WorkflowReleaseTest < Minitest::Test
   end
 
   # A job left out of its needs could still be running when the release
-  # job starts, and Cutter would hold the release for it.
+  # job starts, and Cutter would hold the release for it. A job that needs
+  # the release starts after it.
   def test_the_release_job_needs_every_other_job
-    assert_equal (jobs.keys - ["release"]).sort, Array(jobs.fetch("release").fetch("needs")).sort
+    later = jobs.select { |_, job| Array(job["needs"]).include?("release") }.keys
+
+    assert_equal ["docs"], later
+    assert_equal (jobs.keys - ["release", *later]).sort, Array(jobs.fetch("release").fetch("needs")).sort
   end
 
   # Cutter releases nothing when the two pin different commits of it.

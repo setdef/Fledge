@@ -219,6 +219,20 @@ class StepInputs
     *RUNTIME,
   ].freeze
 
+  # What the documentation site is built from: its pages, the files they
+  # link to, its settings, and what builds it with which RDoculous.
+  SITE = %w[
+    *.md
+    docs/**/*
+    LICENSE
+    LICENSES/**/*
+    .config/rdoculous/**/*
+    .config/workflow-pins.yml
+    bin/build-site
+    tasks/docs_site.rb
+    .github/scripts/git-mounts.sh
+  ].freeze
+
   # The globs of each kind of check, by the first word of its name. One that
   # starts with "!" takes the files it matches back out.
   KINDS = {
@@ -235,6 +249,7 @@ class StepInputs
     "seal" => SEAL,
     "setup-program" => SETUP_PROGRAM,
     "cross-gems" => CROSS_GEMS,
+    "site" => SITE,
   }.freeze
 
   # The workflow whose legs run the checks.
@@ -258,6 +273,7 @@ class StepInputs
     "seal" => "outputs.seal",
     "setup-program" => "outputs.setup-program",
     "cross-gems" => "cross-gems",
+    "site" => "outputs.site",
   }.freeze
 
   # The kinds whose checks build or audit a runtime, and so read compiled

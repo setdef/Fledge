@@ -167,6 +167,8 @@ Build on each platform you ship for, by hand or with a CI service that has runne
 
 ## Documentation
 
+[The documentation site](https://fledge.setdef.com/docs/) has these pages for `trunk` and, from the first release after 0.34.0, for the newest release of each minor version.
+
 - [Tutorial](docs/tutorial.md): takes a two-line program to an app you can hand to someone, with a name, a gem, and an archive.
 - [How-to guides](docs/how-to/README.md): one task each, such as installing Fledge, making a windowed app, shipping gems with C extensions, signing, building for phones, making an app smaller, and building without reaching GitHub.
 - [Reference](docs/reference/README.md): every command, flag, and environment variable of `fledge` (as a [Usage](https://usage.jdx.dev) spec), every `fledge.kdl` node, the platforms, what a built app holds, under which licenses, and every difference from `ruby main.rb`.

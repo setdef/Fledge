@@ -37,6 +37,8 @@ require_relative "unreleased_entries"
 #   Windows leg, when the code that writes that package changes;
 # - ruby/spec when its pin (tasks/ruby_spec.rb) moves, or the Ruby Fledge
 #   releases with;
+# - the documentation site's build, on the x86_64 Linux leg, when what it is
+#   built from (StepInputs::SITE) changes;
 # - a runtime is built when its files changed and restored from the run
 #   that built it otherwise; its license checks run when it is built or
 #   when the audit's own files changed.
@@ -115,6 +117,7 @@ class CIPlan
       system-library-install-x86_64-linux
       cross-gems-x86_64-linux
       cross-gems-x86_64-linux-musl
+      site
     ],
     "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl unit-aarch64-linux integration-aarch64-linux unit-aarch64-linux-musl integration-aarch64-linux-musl audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux cross-gems-aarch64-linux cross-gems-aarch64-linux-musl],
     "macos" => %w[runtime-arm64-darwin runtime-ios unit-arm64-darwin integration-arm64-darwin ios-tests android-project-arm64-darwin seal],

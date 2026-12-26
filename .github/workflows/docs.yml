@@ -1,0 +1,26 @@
+# Builds the documentation site with RDoculous, from trunk and the release
+# tags, and publishes it to GitHub Pages. .config/rdoculous/config.kdl has the
+# site's settings.
+#
+# It is a workflow of its own because CI's runs are the ones that the build
+# cop judges and Cutter releases from, and publishing can fail for a reason
+# that no commit caused. ci.yml's last job starts it after each release, and
+# a person starts it from the Actions tab. A push doesn't start it, nor does a
+# release's tag, since GitHub doesn't start a workflow for a tag that a run
+# makes with its token.
+name: Documentation site
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # RDoculous's workflow builds with the release this pin names.
+  site:
+    name: Documentation site
+    uses: setdef/RDoculous/.github/workflows/github-pages.yml@e1368e36180fab653551c01126599121e3ff9511 # v0.10.3
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

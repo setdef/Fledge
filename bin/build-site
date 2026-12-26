@@ -1,0 +1,14 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds the documentation site from the commit that HEAD points to and from
+# the release tags, as it is published, into tmp/site or the folder named
+# (tasks/docs_site.rb):
+#
+#   mise x -- ruby bin/build-site [FOLDER]
+#
+# A Mac needs Docker.
+require_relative "../tasks/docs_site"
+
+site = DocsSite.new(root: File.expand_path("..", __dir__), output: ARGV.fetch(0, "tmp/site"))
+exit(site.build ? 0 : 1)

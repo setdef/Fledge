@@ -1,21 +1,30 @@
 # Runtimes
 
-A runtime is the part of an app Fledge doesn't build per app: a relocatable CRuby with its standard library and default and bundled gems, Fledge's launchers, the tools a build needs on that platform, and the notices of everything in it. Fledge's CI builds one per platform from pinned inputs, and the release publishes what Fledge adds to Outfit's ruby in each, its kit; `fledge build` joins the kit with Outfit's archive (ADR 112). This document maps both halves: building runtimes in `tasks/`, and putting them together in `lib/`.
+A runtime is the part of an app Fledge doesn't build per app: a relocatable CRuby with its standard library and default and bundled gems, Fledge's launchers, the tools a build needs on that platform, and the notices of everything in it. Fledge's CI builds one per platform from pinned inputs, and the release publishes what Fledge adds to Outfit's ruby in each, its kit; `fledge build` joins the kit with Outfit's archive (ADR 113). This document maps both halves: building runtimes in `tasks/`, and putting them together in `lib/`.
 
 ## Where fledge build finds a runtime
 
 `Runtimes#archive(platform)` answers a path to the platform's runtime, an archive named `fledge-runtime-VERSION-PLATFORM.tar.gz` that it [joins](#the-kit-and-the-join) from two parts: the kit, `fledge-kit-VERSION-PLATFORM.tar.gz`, and the archive of Outfit's ruby that the kit was tested with. Both names are the ones this Fledge's version builds. The parts come from one of two sources:
 
-1. **`FLEDGE_RUNTIME_DIR`,** when set (`Runtimes::Folder`), is the only place it looks. It holds each part under the name its release gives it. A kit there must match its SHA-256 unless `FLEDGE_RUNTIME_DIR_UNCHECKED` is set, and Outfit's archive must always match the kit. This is how a contributor builds apps on a runtime built locally.
+1. **`FLEDGE_RUNTIME_DIR`,** when set (`Runtimes::Folder`), is the only place it looks. It holds each part under the name its release gives it. A kit there must match its SHA-256 unless `FLEDGE_RUNTIME_DIR_UNCHECKED` is set, and Outfit's archive must always match the kit, or the choice below. This is how a contributor builds apps on a runtime built locally.
 2. **The release** (`Runtimes::Release`): the cache, `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, and for what it lacks or holds damaged, a download from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else the kit from Fledge's release and the archive from the URL the kit gives, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches. Outfit's archive is cached in `outfit/SHA256/`, so a Fledge on the same ruby takes it from there.
 
-`Runtimes::Joined` keeps each joined runtime under its name in a folder named for the kit's SHA-256, which stands for the pair, since a kit names one archive. Two builds can have different kits under one version, as CI's parallel tests and a contributor's rebuilds do, and with one path for a version each would replace the other's, which Windows refuses while a process has the file open. Beside the runtime is its SHA-256, so a damaged one is joined again, and a lock makes processes that want one runtime join it once. A joined archive's bytes can differ from CI's, since the compression library may, so nothing checks it against a published SHA-256; its parts are checked.
+`Runtimes::Joined` keeps each joined runtime under its name in a folder named for the kit's SHA-256, which stands for the pair, since a kit names the archive it was tested with, or for the kit and [the ruby that the project chose](#the-release-that-a-project-chose). Two builds can have different kits under one version, as CI's parallel tests and a contributor's rebuilds do, and with one path for a version each would replace the other's, which Windows refuses while a process has the file open. Beside the runtime is its SHA-256, so a damaged one is joined again, and a lock makes processes that want one runtime join it once. A joined archive's bytes can differ from CI's, since the compression library may, so nothing checks it against a published SHA-256; its parts are checked.
 
 A platform's opt-in runtime (ADR 111) has a kit of its own, `fledge-kit-VERSION-PLATFORM-optin.tar.gz`, found the same way by a `Runtimes` made with `opt_in: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
 
 A Fledge that has no SHA-256 for a kit refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
 
 `RuntimeContents.read` lists an archive with `tar` and reads its `rbconfig.rb` and `RUBY_DESCRIPTION` without unpacking it: the Ruby version and patch level, the arch, the gem folder and the gems it holds, its shared libraries, its RubyGems plugins, its executables, and its extension API folder. Gems, Linkage, and the CLI's Ruby check all read these instead of guessing.
+
+### The release that a project chose
+
+A project's [`ruby`](../../reference/fledge-kdl.md#ruby) node is a `RubyChoice`. `Runtimes` made with a `ChosenRuby` of it asks `Runtimes::ChosenRubies`, where it would ask `TestedRubies`, which archive a kit is joined with. The rest of a build doesn't know where a runtime's ruby came from unless it asks `Runtimes#choice`. That is `nil` when the project chose the release that the kit was tested with, so choosing it changes nothing.
+
+- **The archive is found by what the kit's is for.** `ChosenRuby` takes the release's archive for the same use, such as `x86_64_linux_optin`, and the same line of Ruby. The names in `SHA256SUMS` say both, so a release that lacks either is refused before 25 MB are downloaded.
+- **The runtime is checked before it is kept.** The join gives `ChosenRuby#check` the folder it laid the runtime out in. The check asks what CI would have asked of the kit's ruby: whether it needs a newer system than Fledge's apps (`OldestSystem`, which the pin watch asks of each release before it moves the pin), and, for a default runtime, whether Outfit rules all of it "both" (`DefaultContents`). A runtime in the cache has passed, so its folder is named for what it was checked for too: a project whose app needs a newer macOS can take a ruby that another project can't.
+- **The check is given to `Runtimes`,** which doesn't load it, since the build of a runtime loads `runtimes.rb` in a Ruby with no gems.
+- **This computer's Ruby is of the same release** when it compiles a gem for another platform, since the gem has to be compiled for the app's Ruby. `Runtimes#check_computer` asks whether the release has one before the compilers are downloaded.
 
 ## What a runtime holds
 
@@ -83,13 +92,13 @@ It is no part of a runtime, and is built with the default runtime of its platfor
 
 On Linux, `makensis_iconv.c` stands before musl's `iconv_open`. makensis asks for `CP1252//TRANSLIT`, whose suffix is GNU's, and musl refuses the name, so makensis stops as it starts. The linker's `--wrap` puts the function there and leaves NSIS's source as released.
 
-The options weighed, against "nothing that the developer installs", ADR 112's driver that Fledge releases by itself, and what each costs a developer who never builds for Windows. For what was chosen, that developer downloads nothing. One who builds for Windows downloads less than 1 MB with each version of Fledge.
+The options weighed, against "nothing that the developer installs", ADR 113's driver that Fledge releases by itself, and what each costs a developer who never builds for Windows. For what was chosen, that developer downloads nothing. One who builds for Windows downloads less than 1 MB with each version of Fledge.
 
 Options that lost:
 
 - **In every Windows runtime's kit,** beside `makensis.exe`. A folder or a mirror would hold one file less, but a Windows leg would wait for the Mac's and both Linux legs, and nobody could build a Windows runtime on one computer. Every developer on Windows would download three programs that can't run there.
 - **In the runtimes of macOS and Linux.** Every developer there would download it, whether or not they build for Windows, and `--target` doesn't take the runtime of the computer that builds.
-- **One release of it apart from Fledge's,** pinned by SHA-256 in `lib/` as rcodesign is. The file would download once for many versions. A person, or another workflow that pushes to `trunk`, would publish it and then commit its SHA-256 at each move of NSIS, which ADR 112 took out of Fledge's own releases.
+- **One release of it apart from Fledge's,** pinned by SHA-256 in `lib/` as rcodesign is. The file would download once for many versions. A person, or another workflow that pushes to `trunk`, would publish it and then commit its SHA-256 at each move of NSIS, which ADR 113 took out of Fledge's own releases.
 - **Homebrew's, Debian's, or electron-builder's build.** None is for every computer, and Debian's and electron-builder's write other bytes ([#599](https://github.com/setdef/Fledge/issues/599)).
 - **Compiling it on the developer's computer,** which needs a C++ compiler, Python, and zlib's headers there.
 - **GNU libiconv in place of `makensis_iconv.c`.** It is under the LGPL, whose duties the release would take on for one name.

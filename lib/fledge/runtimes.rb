@@ -14,7 +14,7 @@ module Fledge
   # Finds the runtime archive for each platform you build for.
   #
   # A runtime is a launcher and a relocatable Ruby that Fledge's CI built
-  # and tested (ADR 112). You should not need to build a Ruby, or own the
+  # and tested (ADR 113). You should not need to build a Ruby, or own the
   # toolchain that builds one, to ship an app, so <tt>fledge build</tt>
   # does not build runtimes itself. It fetches a runtime's two parts and
   # joins them (Fledge::RuntimeJoin): the kit, which holds what Fledge adds

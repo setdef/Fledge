@@ -1408,11 +1408,11 @@ class PinMoveTest < Minitest::Test
   # Android Gradle plugin or of Gradle regenerates
   # (tasks/gradle_dependencies.rb). The design document of the project's
   # tools names the releases its measurements and options were read at,
-  # which a move leaves true. ADR 112 names Fledge's 1.0.0 beside
+  # which a move leaves true. ADR 113 names Fledge's 1.0.0 beside
   # Outfit, whose release has that version too.
   RECORDS = Pins::FILES + %w[
     CHANGELOG.md
-    docs/contributors/adr/112.md
+    docs/contributors/adr/113.md
     docs/contributors/design/project-tools.md
     runtime/licenses.yml
     docs/reference/licensing.md

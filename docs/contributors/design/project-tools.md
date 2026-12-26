@@ -326,7 +326,7 @@ Options that lost:
 
 ### Apps on another release's ruby
 
-`Runtimes` can join its kits with another release of Outfit's rubies than the one they were tested with ([Runtimes](runtimes.md#what-the-join-fits-to-a-ruby)). So that a change that breaks this turns `trunk` red, `test/integration/chosen_rubies_test.rb` runs apps on two such releases, among each platform's integration tests: whatever changes the join or its callers changes what those tests read, so the plan needs no check of its own.
+A project can have its apps built on another release of Outfit's rubies than the one that Fledge's kits were tested with ([Runtimes](runtimes.md#the-release-that-a-project-chose)). So that a change that breaks this turns `trunk` red, `test/integration/chosen_rubies_test.rb` runs apps on two such releases, among each platform's integration tests: whatever changes the join or its callers changes what those tests read, so the plan needs no check of its own.
 
 The releases are `chosen-rubies` in `.config/ci-pins.yml`. One lays its files out as the tested release does, so that what differs is the build alone. The other is a preview, whose standard library is in another folder, so that the join has files to move. The pin watch leaves both alone: a pin that moved with `outfit` would join the kits with the rubies they were built on, and show nothing.
 
@@ -566,7 +566,7 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | `rake release` | refuses: no task here publishes to RubyGems.org |
 | `release_files.rb` | gathers what a release publishes from a run's kits, the SBOMs, NOTICES, and source bundles beside them, and its licensing page, and refuses a set that isn't exactly the release's, or that lacks a kit's runtime; and, in a run Cutter releases from, each desktop platform's Fledge app, under the name `fledge build` gives its archive, `fledge-PLATFORM.tar.gz` or `.zip`. A release publishes no gem, as setdef's other apps built with Fledge publish none: Fledge is installed as its app. |
 
-Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 112](../adr/112.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
+Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 113](../adr/113.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
 
 #### 1.0.0
 

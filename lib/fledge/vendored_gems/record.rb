@@ -66,11 +66,19 @@ module Fledge
       end
 
       # The bytes that +packed+ unpacks to. Raises Unusable once there are
-      # more than a file may have.
-      def self.unpacked(packed, reader: Zlib::GzipReader)
+      # more than a file may have, and Zlib::Error for a file that is cut
+      # short or goes on after its end. +inflate+ is zlib's reader of gzip,
+      # which compares the content with the checksum that ends the file. A
+      # Zlib::GzipReader asked for a number of bytes does so only once it is
+      # read past the last of them, or closed.
+      def self.unpacked(packed, inflate: Zlib::Inflate.new(Zlib::MAX_WBITS + 16))
         limit = [UNPACKED, packed.bytesize * RATIO].max
-        bytes = reader.new(StringIO.new(packed)).read(limit + 1).to_s
-        raise Unusable, "unpacks to far more than a compiled gem holds" if bytes.bytesize > limit
+        bytes = "".b
+        inflate.inflate(packed) do |piece|
+          bytes << piece
+          raise Unusable, "unpacks to far more than a compiled gem holds" if bytes.bytesize > limit
+        end
+        raise Zlib::DataError, "not one whole gzip file" unless inflate.finished? && inflate.total_in == packed.bytesize
 
         bytes
       end

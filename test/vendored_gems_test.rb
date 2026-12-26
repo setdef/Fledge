@@ -137,16 +137,39 @@ class VendoredGemsTest < Minitest::Test
   def test_a_file_that_unpacks_to_far_more_than_a_gem_holds_is_passed_over_before_it_is_unpacked
     keep(gem)
     limit = Fledge::VendoredGems::Record::UNPACKED
-    unpacked = 0
     Zlib::GzipWriter.open(file) { |gzip| ((limit / 0x100000) + 64).times { gzip.write("\0" * 0x100000) } }
-    counting = Module.new { define_method(:read) { |*size| super(*size).tap { |bytes| unpacked += bytes.to_s.bytesize } } }
-    reader = Class.new(Zlib::GzipReader) { prepend counting }
+    inflate = Zlib::Inflate.new(Zlib::MAX_WBITS + 16)
 
     assert_operator File.size(file) * Fledge::VendoredGems::Record::RATIO, :<, limit
-    error = assert_raises(Fledge::VendoredGems::Record::Unusable) { Fledge::VendoredGems::Record.unpacked(File.binread(file), reader:) }
+    error = assert_raises(Fledge::VendoredGems::Record::Unusable) { Fledge::VendoredGems::Record.unpacked(File.binread(file), inflate:) }
     assert_equal "unpacks to far more than a compiled gem holds", error.message
-    assert_operator unpacked, :<=, limit + 1
+    assert_operator inflate.total_out, :<, limit + 0x100000
     assert_equal [[], "#{PATH} unpacks to far more than a compiled gem holds"], found(gem)
+  end
+
+  # gzip ends with a checksum of what it packed. Which byte of the file is
+  # which depends on the system's zlib, so each is changed in turn: a file is
+  # refused, or holds what it held, as when a byte of gzip's header, such as
+  # its time, is another.
+  def test_a_file_with_any_byte_changed_or_missing_is_damaged_or_the_same
+    keep(gem)
+    whole = File.binread(file)
+    held = Fledge::VendoredGems::Record.read(file)
+    taken = whole.bytesize.times.select do |index|
+      File.binwrite(file, whole.dup.tap { |bytes| bytes.setbyte(index, bytes.getbyte(index) ^ 1) })
+      assert_equal held, Fledge::VendoredGems::Record.read(file), "byte #{index}"
+    rescue Fledge::VendoredGems::Record::Unusable => e
+      assert_equal "is damaged", e.message
+      false
+    end
+
+    assert_empty taken.select { |index| index >= whole.bytesize - 8 }, "the checksum and the size, which end the file"
+    whole.bytesize.times do |size|
+      File.binwrite(file, whole.byteslice(0, size))
+      assert_equal "is damaged", assert_raises(Fledge::VendoredGems::Record::Unusable, "cut to #{size}") { Fledge::VendoredGems::Record.read(file) }.message
+    end
+    File.binwrite(file, "#{whole}more")
+    assert_equal [[], "#{PATH} is damaged"], found(gem)
   end
 
   def test_a_file_in_a_form_this_fledge_does_not_know_is_passed_over

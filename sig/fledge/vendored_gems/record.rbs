@@ -47,7 +47,7 @@ module Fledge
       def self.read: (String path) -> Record
 
       # The bytes that +packed+ unpacks to.
-      def self.unpacked: (String packed, ?reader: singleton(Zlib::GzipReader)) -> String
+      def self.unpacked: (String packed, ?inflate: Zlib::Inflate) -> String
 
       private def self.entry: (said_entry said, Hash[String, String] members) -> Entry
 

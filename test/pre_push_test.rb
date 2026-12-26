@@ -112,12 +112,17 @@ class PrePushTest < Minitest::Test
   def test_a_working_tree_with_changes_no_commit_holds_is_refused_unchecked
     untracked = File.join(@fixture.repo, "untracked.txt")
     File.write(untracked, "")
+    # A person's setting that hides untracked files from git status must
+    # not let them through.
+    self.class.git(@fixture.repo, "config", "status.showUntrackedFiles", "no")
 
     assert_equal 1, hook(ref("refs/heads/trunk", @second, @first))
     assert_includes @err.string, "changes that no commit holds"
+    assert_includes @err.string, "?? untracked.txt"
     refute_path_exists @fixture.log
   ensure
     FileUtils.rm_f(untracked)
+    self.class.git(@fixture.repo, "config", "--unset", "status.showUntrackedFiles")
   end
 
   def test_the_check_starts_without_the_variables_git_gives_a_hook

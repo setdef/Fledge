@@ -36,13 +36,13 @@ class ChosenTestsTest < Minitest::Test
     "x86_64-linux" => { "test/build_test.rb" => 0.1 },
   }.freeze
 
-  def chosen(*changed, durations: {}, more: {})
+  def chosen(*changed, durations: {}, more: {}, untracked: [])
     Dir.mktmpdir do |root|
       FILES.merge(more).each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(root, path)))
         File.write(File.join(root, path), text)
       end
-      chosen = ChosenTests.new(root:, changed:, durations:)
+      chosen = ChosenTests.new(root:, changed:, durations:, untracked:)
       [chosen.files, chosen.slow]
     end
   end
@@ -112,5 +112,12 @@ class ChosenTestsTest < Minitest::Test
 
   def test_a_file_slow_on_any_system_is_left_to_ci_on_every_system
     assert_equal [%w[test/sbom_test.rb test/assembly_test.rb], %w[test/build_test.rb]], chosen("lib/fledge/sbom.rb", durations: DURATIONS)
+  end
+
+  def test_a_test_or_a_file_of_lib_that_git_does_not_track_is_never_read
+    more = { "test/new_test.rb" => "Fledge::Sbom\n", "test/new/a_test.rb" => "Dir[ROOT]\n", "lib/fledge/loose.rb" => "Groups.read\n" }
+
+    assert_equal %w[test/sbom_test.rb test/assembly_test.rb test/build_test.rb],
+      chosen("lib/fledge/sbom.rb", more:, untracked: %w[test/new_test.rb test/new/ lib/fledge/loose.rb]).first
   end
 end

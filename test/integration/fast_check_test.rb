@@ -87,15 +87,24 @@ class FastCheckTest < Minitest::Test
     assert_predicate check, :typed?
   end
 
-  # A new file nobody has run git add on yet is one the check lints: the
-  # pin prove test reached trunk with offenses RuboCop's autocorrect
-  # mended in the gate, because the file was new.
-  def test_a_new_file_git_does_not_track_yet_is_among_the_changed
+  # A file git neither tracks nor ignores is left out, so that a folder of
+  # them doesn't slow the check, and listed by its folder, so that one
+  # nobody has run git add on is noticed.
+  def test_an_untracked_file_is_left_out_of_the_changed_and_listed_by_its_folder
     two_commits
-    write("test/integration/new_test.rb" => "1\n", "tmp/ignored.rb" => "1\n", ".gitignore" => "tmp/\n")
+    write("dist/a.txt" => "1\n", "dist/b.txt" => "1\n", "lib/loose.rb" => "1\n", "tmp/ignored.rb" => "1\n", ".gitignore" => "tmp/\n")
     git("add", ".gitignore")
+    check = FastCheck.new(root: @root)
 
-    assert_equal %w[.gitignore README.md gone.rb lib/new.rb test/integration/new_test.rb], FastCheck.new(root: @root).changed
+    assert_equal %w[.gitignore README.md gone.rb lib/new.rb], check.changed
+    assert_equal %w[dist/ lib/loose.rb], check.untracked
+  end
+
+  def test_the_runtime_proof_reads_the_untracked_files_too_each_by_name
+    two_commits
+    write("dist/a.txt" => "1\n")
+
+    assert_equal %w[README.md dist/a.txt gone.rb lib/new.rb], FastCheck.new(root: @root).changed_and_untracked
   end
 
   # The shell scripts, workflows, and C the gate lints (LintFiles) that

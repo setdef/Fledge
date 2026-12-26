@@ -31,6 +31,7 @@ task :check, [:base] do |_task, arguments|
   require_relative "fast_check"
   require_relative "released_notes"
   require_relative "ruby_header"
+  require_relative "untracked_excludes"
 
   # The hook's 60 seconds, less what setup takes before the check starts.
   check_seconds = 40
@@ -55,14 +56,19 @@ task :check, [:base] do |_task, arguments|
     end)
   end
 
+  left_out = check.untracked
+  puts "Leaving out what git neither tracks nor ignores (git add it to check it):\n#{left_out.map { |path| "  #{path}" }.join("\n")}" unless left_out.empty?
+
   durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
-  chosen = ChosenTests.new(root:, changed: check.changed, durations:)
+  chosen = ChosenTests.new(root:, changed: check.changed, durations:, untracked: left_out)
   tests = chosen.files
-  steps = CheckSteps.new(check:, root:, tests:)
-  failures.concat(steps.problems)
   puts "Running #{tests.size} unit test file(s)"
   puts "Leaving #{chosen.slow.size} slow one(s) to CI: #{chosen.slow.join(' ')}" unless chosen.slow.empty?
-  results, unfinished = steps.run(ParallelRuns.new(grouped: false), check_seconds)
+  results, unfinished = UntrackedExcludes.environment(root, left_out) do |environment|
+    steps = CheckSteps.new(check:, root:, tests:, environment:)
+    failures.concat(steps.problems)
+    steps.run(ParallelRuns.new(grouped: false), check_seconds)
+  end
   failures.concat(results.reject(&:passed).map { |result| result.job.name })
   unless unfinished.empty?
     puts "⏱ Not finished within #{check_seconds} s, which CI runs after the push:\n#{unfinished.map { |job| "  #{job.name}" }.join("\n")}"

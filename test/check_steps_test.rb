@@ -42,9 +42,9 @@ class CheckStepsTest < Minitest::Test
 
   ROOT = File.expand_path("..", __dir__)
 
-  def steps(changed: [], typed: false, documented: false, restyled: false, shellcheck: "/bin/shellcheck", rubocop_inspects: nil, tests: [])
+  def steps(changed: [], typed: false, documented: false, restyled: false, shellcheck: "/bin/shellcheck", rubocop_inspects: nil, tests: [], environment: {})
     change = Change.new(changed, typed, documented, restyled)
-    CheckSteps.new(check: change, root: ROOT, tests:, lint_files: Files.new(shellcheck), rubocop_inspects:)
+    CheckSteps.new(check: change, root: ROOT, tests:, lint_files: Files.new(shellcheck), rubocop_inspects:, environment:)
   end
 
   def commands(jobs) = jobs.to_h { |job| [job.name, job.command] }
@@ -120,5 +120,15 @@ class CheckStepsTest < Minitest::Test
 
   def test_a_changed_usage_spec_runs_usage_lint
     assert_equal %w[bundle exec rake usage:lint], commands(steps(changed: %w[fledge.usage.kdl]).lints).fetch("rake usage:lint")
+  end
+
+  # REUSE and Alibi read every file git does not ignore, so they are told
+  # through the environment to ignore what the check leaves out.
+  def test_the_lints_that_read_every_file_start_in_the_environment_given
+    env = { "GIT_CONFIG_COUNT" => "1" }
+    jobs = commands(steps(environment: env).lints)
+
+    assert_equal [env, "reuse", "lint"], jobs.fetch("reuse lint")
+    assert_equal [env, "bundle", "exec", "rake", "lint:alibi"], jobs.fetch("rake lint:alibi")
   end
 end

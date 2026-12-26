@@ -4,7 +4,7 @@ require_relative "tasks/lint_files"
 
 # The files git tracks, as every check of the gate reads (tasks/lint_files.rb).
 target :lib do
-  signature(*LintFiles.tracked(__dir__, "sig").grep(/\.rbs\z/))
-  check(*LintFiles.tracked(__dir__, "lib").grep(/\.rb\z/))
+  signature(*LintFiles.signatures(__dir__))
+  check(*LintFiles.library(__dir__))
   library "ferro-kdl", "digest", "etc", "fileutils", "json", "net-http", "open3", "openssl", "pathname", "securerandom", "shellwords", "stringio", "tempfile", "tmpdir", "uri", "yaml", "zlib"
 end

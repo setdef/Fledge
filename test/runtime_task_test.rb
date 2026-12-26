@@ -25,7 +25,7 @@ class RuntimeTaskTest < Minitest::Test
   # What the task gives FastCheck.new and RuntimeProof.new, as
   # [the fast check's arguments, the proof's arguments], when invoked
   # with the +arguments+ array in a job of GitHub Actions or not.
-  def prove(arguments, actions: nil, fast: Struct.new(:changed).new(%w[lib/fledge.rb]))
+  def prove(arguments, actions: nil, fast: Struct.new(:changed_and_untracked).new(%w[lib/fledge.rb]))
     saved = ENV.fetch("GITHUB_ACTIONS", nil)
     ENV["GITHUB_ACTIONS"] = actions
     checked = []
@@ -73,7 +73,7 @@ class RuntimeTaskTest < Minitest::Test
   # backtrace, when the proof is run alone.
   def test_with_no_base_known_the_proof_stops_with_the_fast_checks_message
     unknown = Object.new
-    unknown.define_singleton_method(:changed) { raise FastCheck::Error, "no base to check the commits since" }
+    unknown.define_singleton_method(:changed_and_untracked) { raise FastCheck::Error, "no base to check the commits since" }
     _out, err = capture_io do
       assert_raises(SystemExit) { prove(%w[android], fast: unknown) }
     end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rbs"
+require_relative "lint_files"
 
 # Checks that signatures and implementations describe the same methods.
 #
@@ -239,7 +240,9 @@ class RbsParity
   private def load_environment
     # Only our own declarations matter, so skip RBS core and stdlib.
     loader = RBS::EnvironmentLoader.new(core_root: nil)
-    @sig_dirs.each { |dir| loader.add(path: Pathname(dir)) }
+    @sig_dirs.each do |dir|
+      LintFiles.tracked(dir, ".").grep(/\.rbs\z/).each { |file| loader.add(path: Pathname(File.join(dir, file))) }
+    end
     RBS::Environment.from_loader(loader).resolve_type_names
   end
 end
@@ -282,7 +285,7 @@ if $PROGRAM_NAME == __FILE__
   require "fiddle"
   options[:lib].each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) }
   options[:lib].each do |dir|
-    Dir.glob("**/*.rb", base: dir).sort.each { |file| require File.expand_path(file, dir) }
+    LintFiles.tracked(dir, ".").grep(/\.rb\z/).sort.each { |file| require File.expand_path(file, dir) }
   end
 
   found = RbsParity.new(sig_dirs: options[:sig], lib_dirs: options[:lib],

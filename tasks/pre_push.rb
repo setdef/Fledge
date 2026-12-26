@@ -73,8 +73,9 @@ class PrePush
 
       raise Refusal, "#{update.local_ref} is at #{update.local_oid}, but #{head || 'no commit'} is checked out, and the check runs on the checkout. Check it out and push again."
     end
-    git("status", "--porcelain") == "" or
-      raise Refusal, "the working tree has changes that no commit holds, and the check would run on them. Commit or remove them and push again."
+    changes = git("status", "--porcelain", "--untracked-files=normal")
+    changes == "" or
+      raise Refusal, "the working tree has changes that no commit holds, and the check runs on the checkout. Commit or remove them and push again:\n#{changes}"
   end
 
   private def base(update)

@@ -47,6 +47,21 @@ class LintFilesTest < Minitest::Test
     end
   end
 
+  def test_the_library_and_its_signatures_are_the_tracked_ones
+    in_repository(tracked: %w[lib/a.rb lib/a.txt sig/a.rbs], untracked: %w[lib/b.rb sig/b.rbs]) do |root|
+      assert_equal [%w[lib/a.rb], %w[sig/a.rbs]], [LintFiles.library(root), LintFiles.signatures(root)]
+    end
+  end
+
+  def test_rbs_reads_the_folder_of_signatures_unless_it_holds_a_file_git_does_not_track
+    in_repository(tracked: %w[sig/a.rbs], untracked: []) do |root|
+      assert_equal %w[sig], LintFiles.signature_sources(root)
+    end
+    in_repository(tracked: %w[sig/a.rbs], untracked: %w[sig/b.rbs]) do |root|
+      assert_equal %w[sig/a.rbs], LintFiles.signature_sources(root)
+    end
+  end
+
   def test_a_tracked_file_deleted_from_the_working_copy_is_in_no_list
     in_repository(tracked: %w[lib/a.rb lib/gone.rb], untracked: []) do |root|
       File.delete(File.join(root, "lib/gone.rb"))

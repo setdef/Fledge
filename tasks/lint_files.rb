@@ -42,6 +42,24 @@ module LintFiles
     tracked(root, "runtime/launcher", "runtime/mobile").grep(/\.[ch]\z/)
   end
 
+  # Fledge's Ruby, which Steep checks and RBS parity loads.
+  def library(root)
+    tracked(root, "lib").grep(/\.rb\z/)
+  end
+
+  # Fledge's signatures, which Steep and the RBS checks read.
+  def signatures(root)
+    tracked(root, "sig").grep(/\.rbs\z/)
+  end
+
+  # What rbs is given to read the signatures from: sig/, or, where sig/
+  # holds a file git doesn't track, each tracked one by name. The folder
+  # keeps the command short where the two hold the same.
+  def signature_sources(root)
+    loose = IO.popen(["git", "ls-files", "-z", "--others", "--exclude-standard", "--", "sig"], chdir: root, &:read)
+    loose.empty? ? ["sig"] : signatures(root)
+  end
+
   # The files RDoc documents and its coverage counts.
   def documented(root)
     tracked(root, "lib", "examples", "README.rdoc").grep(DOCUMENTED)

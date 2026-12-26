@@ -138,7 +138,8 @@ class RuntimeProof
   # the folder that holds the runtimes already built (a desktop
   # platform's default and opt-in runtimes), or nil to build them.
   # +changed+ lists the files the change to prove touches, relative to
-  # the checkout (FastCheck#changed), or is nil when they are not known;
+  # the checkout (FastCheck#changed_and_untracked), or is nil when they are
+  # not known;
   # #checks reads them. +host+ is the computer the proof runs on, a
   # Fledge::Platform, which decides whether the runtime builds here.
   def initialize(platform: Fledge::Platform.local.name, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", nil),

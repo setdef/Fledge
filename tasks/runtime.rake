@@ -21,7 +21,7 @@ namespace :runtime do
     require_relative "runtime_proof"
     require_relative "fast_check"
     # On GitHub Actions every check runs, whatever the commit touches.
-    changed = FastCheck.new(root: File.expand_path("..", __dir__), base: arguments[:base]).changed unless ENV["GITHUB_ACTIONS"] == "true"
+    changed = FastCheck.new(root: File.expand_path("..", __dir__), base: arguments[:base]).changed_and_untracked unless ENV["GITHUB_ACTIONS"] == "true"
     RuntimeProof.new(**{ platform: arguments[:platform] }.compact, changed:).call
   rescue RuntimeProof::Failed, FastCheck::Error => e
     abort "❌ #{e.message}"

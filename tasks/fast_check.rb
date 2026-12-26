@@ -5,8 +5,9 @@ require_relative "lint_files"
 
 # What the fast check before a push (bin/check, rake check;
 # CONTRIBUTING.md, "Committing to the trunk") reads from git: the commits about to
-# be pushed, and the files they and the working tree change, which decide
-# what it lints.
+# be pushed, the files they and the working tree change, which decide what
+# it lints, and the files git neither tracks nor ignores, which it leaves
+# out.
 # The commits are those since the base: the commit named, or else where
 # HEAD left its upstream, or else origin/trunk. With none of these
 # known, nothing says which commits are about to be pushed, so the check
@@ -52,13 +53,24 @@ class FastCheck
   # The files, relative to the root, that the commits checked and the
   # working tree change, sorted: those a change deletes, and a renamed
   # file's old path as well as its new one, since a check that reads a
-  # file it no longer finds is one the change reaches. A new file git
-  # does not track yet counts: the gate's rake tasks read git ls-files,
-  # and run after a push of the file, so a lint that skipped it here
-  # would first meet it there.
+  # file it no longer finds is one the change reaches. A file git doesn't
+  # track is none of them (#untracked).
   def changed
-    @changed ||= (git("diff", "--name-only", "--no-renames", "-z", base).split("\0") +
-      untracked).uniq.sort
+    @changed ||= git("diff", "--name-only", "--no-renames", "-z", base).split("\0").sort
+  end
+
+  # What git neither tracks nor ignores, relative to the root: each file,
+  # or in place of its files the folder, ending in "/", that git tracks
+  # nothing in.
+  def untracked
+    @untracked ||= others("--directory", "--no-empty-directory")
+  end
+
+  # #changed, and each file git neither tracks nor ignores, which the
+  # runtime proof chooses its checks by, since it builds what is in the
+  # working tree.
+  def changed_and_untracked
+    (changed | others).sort
   end
 
   # The text of the file at +path+ as the base has it, or nil where the
@@ -96,9 +108,7 @@ class FastCheck
     changed.any? { |path| path.match?(pattern) }
   end
 
-  private def untracked
-    @untracked ||= git("ls-files", "--others", "--exclude-standard", "-z").split("\0")
-  end
+  private def others(*) = git("ls-files", "--others", "--exclude-standard", "-z", *).split("\0")
 
   # Git's output comes in the computer's encoding, and the files are
   # UTF-8.

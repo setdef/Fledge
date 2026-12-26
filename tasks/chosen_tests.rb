@@ -45,8 +45,11 @@ class ChosenTests
 
   # The tests of the repository at +root+ that a change to +changed+, paths
   # in it, calls for;
-  # +durations+ is test/durations.yml, each file's seconds by platform.
-  def initialize(root:, changed:, durations:)
+  # +durations+ is test/durations.yml, each file's seconds by platform,
+  # and +untracked+ what git neither tracks nor ignores
+  # (FastCheck#untracked), none of which is read.
+  def initialize(root:, changed:, durations:, untracked: [])
+    @untracked = untracked
     @root = root
     @changed = changed
     @durations = durations
@@ -70,7 +73,11 @@ class ChosenTests
     tests.select { |test| text(test).then { |text| text.match?(LISTS) && text.match?(REPOSITORY) } }
   end
 
-  private def tests = @tests ||= TestTiers.files(:unit, @root)
+  private def tests = @tests ||= tracked(TestTiers.files(:unit, @root))
+
+  private def tracked(paths)
+    paths.reject { |path| @untracked.any? { |left| left.end_with?("/") ? path.start_with?(left) : path == left } }
+  end
 
   private def named_for(path)
     stem = File.basename(path, ".*")
@@ -109,7 +116,7 @@ class ChosenTests
     /\b(?=[A-Z])(?i:#{names.map { |name| Regexp.escape(name.delete('_')) }.join('::')})\b/
   end
 
-  private def lib = @lib ||= Dir.glob("lib/**/*.rb", base: @root).sort
+  private def lib = @lib ||= tracked(Dir.glob("lib/**/*.rb", base: @root)).sort
 
   private def mentioning(path)
     reached = requirers(path)
@@ -135,7 +142,7 @@ class ChosenTests
   end
 
   private def required_by
-    @required_by ||= Dir.glob(SCRIPTS, base: @root).grep_v(UNFOLLOWED).each_with_object({}) do |file, found|
+    @required_by ||= tracked(Dir.glob(SCRIPTS, base: @root)).grep_v(UNFOLLOWED).each_with_object({}) do |file, found|
       text(file).scan(REQUIRED) do |(name)|
         target = File.expand_path(name.end_with?(".rb") ? name : "#{name}.rb", File.join(@root, File.dirname(file)))
         (found[target.delete_prefix("#{File.expand_path(@root)}/")] ||= []) << file

@@ -181,6 +181,13 @@ class ParallelRunsTest < Minitest::Test
     assert_includes out.string, "no-such-tool-in-fledge-check: "
   end
 
+  def test_a_command_with_an_environment_that_cannot_start_is_named_by_its_program
+    out = StringIO.new
+    ParallelRuns.new(processes: 1, out:, grouped: false).run([job("missing", { "A" => "1" }, "no-such-tool-in-fledge-check")])
+
+    assert_match(/^no-such-tool-in-fledge-check: /, out.string)
+  end
+
   def test_every_alone_file_is_a_test_file
     ParallelRuns::ALONE.each { |file| assert_path_exists File.expand_path("../#{file}", __dir__) }
   end

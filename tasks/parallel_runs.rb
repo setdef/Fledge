@@ -32,7 +32,7 @@ require_relative "test_tiers"
 # stopped run leaves nothing running. SIGKILL gives it no such chance.
 class ParallelRuns
   # One process: its name, for the log, its command, an array that no
-  # shell reads, and whether its output is printed only when it fails.
+  # shell reads (an environment first, if any), and whether its output is printed only when it fails.
   Job = Data.define(:name, :command, :quiet) do
     def initialize(name:, command:, quiet: false) = super
   end
@@ -283,7 +283,7 @@ class ParallelRuns
       @lock.synchronize { @started.delete(pid) }
     end
   rescue SystemCallError => e
-    File.write(log, "#{command.first}: #{e.message}\n")
+    File.write(log, "#{command.grep(String).first}: #{e.message}\n")
     false
   end
 end

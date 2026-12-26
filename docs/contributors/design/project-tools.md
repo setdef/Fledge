@@ -8,7 +8,8 @@
 | - | - |
 | the `setup` task of `mise.toml` (`bin/setup`, which `bin/check` runs first) | installs the gems `Gemfile.lock` locks with `bundle install`, after `mise run` has installed the tools `mise.toml` pins ([Setting up](#setting-up)) |
 | `check_setup.rb` (`bin/check`) | runs the setup the check starts with, with Bundler frozen ([Setting up](#setting-up)) |
-| `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), and which files they changed |
+| `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), which files they changed, and which files git neither tracks nor ignores |
+| `untracked_excludes.rb` | has git ignore, for the check's lints, the files git neither tracks nor ignores ([Files git doesn't track](#files-git-doesnt-track)) |
 | `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
 | `check_steps.rb`, `chosen_tests.rb` | the steps of that check, each a command: the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, and Alibi; and each unit test file the change calls for, but the slow ones ([Which unit tests the check runs](#which-unit-tests-the-check-runs)) |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
@@ -78,6 +79,19 @@ Rejected:
 - **Every unit test in several processes:** 34 to 69 seconds of tests alone on a Windows computer that does nothing else, and more on one that does (issue 423).
 - **Reusing each file's pass on the systems that fork,** as the check did: it gives two kinds of check, and leaves Windows with every test.
 - **A limit that fails the push:** a busy computer would then refuse a good one.
+
+### Files git doesn't track
+
+The check leaves out what git neither tracks nor ignores, and lists it, by folder where git tracks nothing in one. A folder of build output can hold thousands of such files, and choosing tests for each takes the time the tests need. Listing them means that a new file nobody has added is noticed, and the hook refuses a push while there is one.
+
+Leaving them out of the changed files isn't enough, because a tool that reads the whole tree finds them there. RuboCop, shellcheck, RDoc, and Steep are given the files git tracks (`lint_files.rb`), and so are RBS parity and validation. REUSE and Alibi can't be given one, but each asks git what to ignore, so the check starts them with `core.excludesFile` set, through `GIT_CONFIG_COUNT`, to a file that lists these files after what the person's own excludes file does.
+
+The tests don't get that variable: a test makes repositories of its own, where the patterns would apply too. The runtime proof (`bin/check --runtime`) reads untracked files, since it builds what is in the working tree.
+
+Rejected:
+
+- **Writing the patterns to `.git/info/exclude`:** a check that was killed would leave the clone ignoring the files.
+- **A copy of the tracked files to check:** it costs time on every push, for files most checkouts don't hold.
 
 ### How a step runs
 

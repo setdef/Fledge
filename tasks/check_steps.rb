@@ -24,8 +24,11 @@ class CheckSteps
   # +lint_files+ (LintFiles) which files in +root+, the repository, each
   # lint reads, the files RuboCop inspects (+rubocop_inspects+) among
   # them, and where an executable is on the PATH, if it is. +tests+ are
-  # the unit test files to run (ChosenTests#files).
-  def initialize(check:, root:, tests:, lint_files: LintFiles, rubocop_inspects: nil)
+  # the unit test files to run (ChosenTests#files). +environment+ is what
+  # the lints that read every file git doesn't ignore start in
+  # (UntrackedExcludes).
+  def initialize(check:, root:, tests:, lint_files: LintFiles, rubocop_inspects: nil, environment: {})
+    @environment = environment
     @check = check
     @root = root
     @test_files = tests
@@ -60,7 +63,9 @@ class CheckSteps
 
   private def rake(*tasks) = ["bundle", "exec", "rake", *tasks]
 
-  private def job(name, *command) = ParallelRuns::Job.new(name:, command:)
+  # An empty environment is left out of the command, which is then the
+  # program and its arguments alone.
+  private def job(name, *command) = ParallelRuns::Job.new(name:, command: command - [{}])
 
   private def rubocop
     inspected = @rubocop_inspects || @lint_files.rubocop_inspects
@@ -99,9 +104,9 @@ class CheckSteps
   # gate's task, which lints each.
   private def usage = @check.among(@lint_files.usage_specs(@root)).empty? ? [] : [job("rake usage:lint", *rake("usage:lint"))]
 
-  private def reuse = job("reuse lint", "reuse", "lint")
+  private def reuse = job("reuse lint", @environment, "reuse", "lint")
 
-  private def alibi = job("rake lint:alibi", *rake("lint:alibi"))
+  private def alibi = job("rake lint:alibi", @environment, *rake("lint:alibi"))
 
   private def typed
     return [] unless @check.typed?

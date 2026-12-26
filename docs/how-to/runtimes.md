@@ -21,7 +21,7 @@ On a computer that can reach GitHub, one build fills the cache for its platform.
 
 ## Keep the files in a folder
 
-To keep the files with a project, or on a shared drive, download the kit from [Fledge's release](https://github.com/setdef/Fledge/releases/tag/v0.33.1) and the archive from Outfit's into one folder, each under the name its release gives it, and point fledge at it:
+To keep the files with a project, or on a shared drive, download the kit from [Fledge's release](https://github.com/setdef/Fledge/releases/tag/v0.34.0) and the archive from Outfit's into one folder, each under the name its release gives it, and point fledge at it:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -50,7 +50,7 @@ Keep a folder for each version of Fledge. Outfit publishes the archive of one Ru
 
 ## Mirror the releases
 
-A company that proxies downloads can serve the files from its own server. fledge downloads both from `MIRROR/v0.33.1/NAME`, so lay the files out by Fledge's release tag:
+A company that proxies downloads can serve the files from its own server. fledge downloads both from `MIRROR/v0.34.0/NAME`, so lay the files out by Fledge's release tag:
 
 <!-- SPDX-SnippetBegin -->
 <!--

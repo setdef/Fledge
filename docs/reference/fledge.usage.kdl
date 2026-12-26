@@ -6,7 +6,7 @@ min_usage_version "7.0"
 
 name "Fledge"
 bin "fledge"
-version "0.33.1"
+version "0.34.0"
 author "setdef"
 license "MIT"
 repository "https://github.com/setdef/Fledge"
@@ -59,7 +59,7 @@ config {
     prop "runtime.mirror" type="url" help="A server that holds copies of the files of Fledge's and Outfit's releases" {
         env "FLEDGE_RUNTIME_MIRROR"
         long_help """
-            fledge downloads the kit, Outfit's archive, and rcodesign from MIRROR/v0.33.1/NAME in place of the two releases, and checks their SHA-256s. A mirror that lacks a file, or serves other bytes, fails the build: fledge never falls back to a release. runtime.dir wins over a mirror.
+            fledge downloads the kit, Outfit's archive, and rcodesign from MIRROR/v0.34.0/NAME in place of the two releases, and checks their SHA-256s. A mirror that lacks a file, or serves other bytes, fails the build: fledge never falls back to a release. runtime.dir wins over a mirror.
             """
     }
     prop "cache.home" type="path" default_note="~/.cache" help="The folder of every program's cache, which holds fledge's in its fledge folder" {

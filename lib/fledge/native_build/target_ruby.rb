@@ -50,17 +50,29 @@ module Fledge
             end
           end)
 
-          # Notes each library that a gem's build looks for, and whether it is
-          # there (Fledge::NativeBuild::Sought). mkmf reopens this module when
+          # Notes each library, header, and package of pkg-config that a gem's
+          # build looks for, and whether it is there (Fledge::NativeBuild::Sought). mkmf reopens this module when
           # it loads, so what is prepended here comes before what it defines.
           module MakeMakefile
             prepend(Module.new do
               def have_library(library, *, &)
-                super.tap { |found| fledge_note(library, found) }
+                super.tap { |found| fledge_note("library", library, found) }
               end
 
               def find_library(library, *, &)
-                super.tap { |found| fledge_note(library, found) }
+                super.tap { |found| fledge_note("library", library, found) }
+              end
+
+              def have_header(header, *, &)
+                super.tap { |found| fledge_note("header", header, found) }
+              end
+
+              def find_header(header, *)
+                super.tap { |found| fledge_note("header", header, found) }
+              end
+
+              def pkg_config(package, *)
+                super.tap { |found| fledge_note("package", package, found) }
               end
 
               # rb_sys runs Apple's tool on what it built wherever it finds
@@ -69,9 +81,9 @@ module Fledge
                 super unless name == "install_name_tool"
               end
 
-              private def fledge_note(library, found)
-                name = library.to_s
-                File.write(ENV.fetch("FLEDGE_SOUGHT"), "#{found ? 'found' : 'missed'} #{name}\n", mode: "a") unless name.empty?
+              private def fledge_note(kind, name, found)
+                name = [*name].join(" ")
+                File.write(ENV.fetch("FLEDGE_SOUGHT"), "#{found ? 'found' : 'missed'} #{kind} #{name}\n", mode: "a") unless name.empty?
               end
             end)
           end

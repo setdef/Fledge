@@ -3,19 +3,27 @@ module Fledge
     # The libraries that a gem's extconf.rb looked for as it was compiled for
     # another platform.
     class Sought
+      ANSWER: Regexp
+      SYSTEMS: Regexp
+      OTHERS: Array[String]
+
       @missed: Array[String]
 
       def initialize: (Array[String] lines) -> void
 
       # The warnings about +gem+, which compiled for +platform+.
-      def warnings: (locked_gem gem, Platform platform) -> Array[String]
+      def warnings: (locked_gem gem, Platform platform, ?files: Array[String]) -> Array[String]
 
       # What to say after a gem that failed to compile for +platform+.
       def advice: (Platform platform) -> Array[String]
 
-      private def named: (String answer, Array[String] lines) -> Array[String]
+      private def missing: (Array[Array[String?]] answers, String kind) ?{ (String? name) -> String } -> Array[String]
 
-      private def names: () -> String
+      private def packages: (Array[Array[String?]] answers) -> Array[String]
+
+      private def stem: (String name) -> String
+
+      private def names: (Array[String] missed) -> String
     end
   end
 end

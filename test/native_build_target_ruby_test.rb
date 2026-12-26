@@ -96,20 +96,26 @@ class NativeBuildTargetRubyTest < Minitest::Test
     assert_equal [nil, "/usr/bin/cmake"], found
   end
 
-  # mkmf defines have_library after this is loaded, in a module it reopens.
-  def test_each_library_a_build_looks_for_is_noted
+  # mkmf defines these after this is loaded, in a module it reopens.
+  def test_each_library_header_and_package_a_build_looks_for_is_noted
     answer(<<~RUBY)
       module MakeMakefile
         def have_library(library, function = nil, headers = nil, option = "") = library == "z"
         def find_library(library, function, *paths) = false
+        def have_header(header, preheaders = nil, option = "") = header == "zlib.h"
+        def find_header(header, *paths) = false
+        def pkg_config(package, *options) = nil
       end
       include MakeMakefile
       have_library("z", "deflate")
       have_library(nil, "main")
       find_library("pq", "PQconnectdb", "/a", "/b")
+      have_header("zlib.h")
+      find_header("libpq-fe.h", "/a")
+      pkg_config("vips")
       puts JSON.generate(true)
     RUBY
 
-    assert_equal ["found z", "missed pq"], File.readlines(File.join(@dir, "sought"), chomp: true)
+    assert_equal ["found library z", "missed library pq", "found header zlib.h", "missed header libpq-fe.h", "missed package vips"], File.readlines(File.join(@dir, "sought"), chomp: true)
   end
 end

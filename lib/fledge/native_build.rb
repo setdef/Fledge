@@ -171,7 +171,7 @@ module Fledge
     #++
     def self.compiled(gem, package, built:, extensions:, extension_dir:, build_args:, platform:, floor:, sought: [])
       loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions
-      warnings = Sought.new(sought).warnings(gem, platform) + Floors.warnings(gem, loaded, platform, floor:) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded)
+      warnings = Sought.new(sought).warnings(gem, platform, files: package.spec.files) + Floors.warnings(gem, loaded, platform, floor:) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded)
       CompiledGem.new(package:, built:, extensions:, extension_dir:, build_args:, problems: Floors.problems(gem, loaded, platform), warnings:)
     end
 

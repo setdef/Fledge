@@ -106,7 +106,7 @@ For Windows on ARM64, add `aarch64-pc-windows-gnullvm`, and for Linux on x86-64 
 A gem compiled this way never links a library of your computer's. It finds the ones that the app's Ruby is built with (OpenSSL and libyaml), the system's own, and whatever the gem builds. When its `extconf.rb` looks for another, one of two things happens:
 
 - The gem doesn't compile. fledge says which library it looked for.
-- The gem compiles without it. fledge prints a warning that names the gem and the library, since the gem may lack a feature that it has when it is compiled on a computer of the platform where that library is installed.
+- The gem compiles without it. fledge prints a warning that names the gem and the library, or the header or pkg-config package that its `extconf.rb` looked for, since the gem may lack a feature that it has when it is compiled on a computer of the platform where that library is installed.
 
 ### When a gem doesn't compile
 

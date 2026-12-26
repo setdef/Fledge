@@ -23,9 +23,9 @@ class LinuxSystemFilesTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  def fetch(pins)
+  def fetch(pins, platform = @platform)
     runtimes = Fledge::Runtimes.new(folder: @folder, cache_home: File.join(@dir, "cache"))
-    Fledge::LinuxSystemFiles.fetch(@platform, llvm_mingw: @llvm_mingw, runtimes:, pins:)
+    Fledge::LinuxSystemFiles.fetch(platform, llvm_mingw: @llvm_mingw, runtimes:, pins:)
   end
 
   def test_the_packages_are_unpacked_once_into_the_cache
@@ -38,6 +38,20 @@ class LinuxSystemFilesTest < Minitest::Test
     assert first.folder.start_with?(File.join(@dir, "cache", "fledge", "runtimes", "tools"))
   end
 
+  # A program that a gem's build leaves for ARM64 starts by Fledge's code, as
+  # glibc 2.28's is under a license that not every app may hold.
+  def test_a_program_for_arm64_starts_by_code_that_any_app_may_hold
+    clang = "File.write(ARGV[ARGV.index(\"-o\") + 1], ARGV.join(\" \"))"
+    StandInProgram.write(@llvm_mingw.program("clang"), clang)
+    arm64 = Fledge::Platform.find("aarch64-linux")
+
+    folder = File.join(fetch(DebianPackage.write(@folder, arm64), arm64).folder, "usr", "lib", "aarch64-linux-gnu")
+
+    %w[crt1.o Scrt1.o].each do |name|
+      assert_match(%r{\A--target=aarch64-linux-gnu .*-c \S+/linux_system_files/start\.c -o }, File.read(File.join(folder, name)))
+    end
+  end
+
   # A person copies them all at once.
   def test_the_folder_that_lacks_them_says_each_to_copy_and_how_much_they_are
     pins = DebianPackage.write(@folder, @platform, names: %w[one.deb two.deb three.deb])
@@ -47,16 +61,16 @@ class LinuxSystemFilesTest < Minitest::Test
 
     assert_equal(%w[one.deb three.deb].map do |name|
       "FLEDGE_RUNTIME_DIR is #{@folder}, which has no #{name}: copy it there from https://example.com/pool/#{name}. " \
-        "It is 1.5 MB of the 4.5 MB of Debian 10's files that gems for x86_64-linux compile against."
+        "It is 1.5 MB of the 4.5 MB of Debian's files that gems for x86_64-linux compile against."
     end, error.message.lines(chomp: true))
   end
 
   # The packages of both processors have to come from one release of Debian,
-  # over HTTPS, and only one of each is taken.
+  # but for ARM64's libgcc, over HTTPS, and only one of each is taken.
   def test_each_platform_has_the_same_packages_of_debian
     pins = YAML.safe_load_file(Fledge::LinuxSystemFiles::PINS).fetch("debian-for-gems")
 
-    names = pins.transform_values { |files| files.map { |file| File.basename(file.fetch("url")).sub(/_(?:amd64|arm64)\.deb\z/, "") } }
+    names = pins.transform_values { |files| files.map { |file| File.basename(file.fetch("url")).sub(/_(?:amd64|arm64)\.deb\z/, "").sub("libgcc-10-dev_10.2.1-6", "libgcc-8-dev_8.3.0-6") }.sort }
     assert_equal 1, names.values.uniq.size, names.inspect
     assert_equal %w[libc6 libc6-dev libgcc-8-dev libgcc1 libstdc++-8-dev libstdc++6 linux-libc-dev], names.values.first.map { |name| name[/\A[^_]+/] }.sort
     files = pins.values.flatten

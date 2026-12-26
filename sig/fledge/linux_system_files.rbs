@@ -5,6 +5,7 @@ module Fledge
     PINS: String
     FORMAT: Integer
     DATA: String
+    START: String
 
     # One archive of a platform's.
     class Pin < Data
@@ -26,7 +27,9 @@ module Fledge
 
     private def self.megabytes: (Integer bytes) -> String
 
-    private def self.unpack: (Array[String] archives, String folder, LlvmMingw llvm_mingw) -> String
+    private def self.unpack: (Array[String] archives, String folder, LlvmMingw llvm_mingw) -> void
+
+    private def self.write_start: (String folder, LlvmMingw llvm_mingw) -> void
 
     # The folder they are unpacked in, which is laid out as the system's top.
     attr_reader folder: String

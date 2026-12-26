@@ -22,6 +22,11 @@ module Fledge
       # llvm-mingw's clang links for Windows.
       GCC = %w[-fuse-ld=lld -rtlib=libgcc -unwindlib=libgcc -stdlib=libstdc++].freeze
 
+      # What a link for each platform needs beside them. ARM64's default
+      # runtime needs a newer glibc than the system's files have, so its libruby
+      # asks for functions that a link doesn't find there.
+      OPTIONS = { "aarch64-linux" => %w[-Wl,--allow-shlib-undefined] }.freeze
+
       # An option that rbconfig.rb records for the linker, for debugging
       # information, which a link leaves out. llvm-mingw's linker for Windows
       # refuses it, having no zlib.
@@ -56,7 +61,7 @@ module Fledge
       # The command that starts llvm-mingw's +name+, clang or clang++, for the
       # platform.
       private def compiler(name)
-        [llvm_mingw.program(name), "--target=#{triple}", "--sysroot=#{system_files.folder}", *GCC, *same_paths]
+        [llvm_mingw.program(name), "--target=#{triple}", "--sysroot=#{system_files.folder}", *GCC, *OPTIONS.fetch(@platform.name, []), *same_paths]
       end
     end
   end

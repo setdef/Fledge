@@ -85,6 +85,24 @@ links: { "lib/x86_64-linux-gnu/libdl.so.2" => "libdl-2.28.so" },
     assert_equal kept.sort, unpack({ files: [*kept, *left].to_h { |path| [path, ""] } })
   end
 
+  # Before 2.37, glibc's start code for ARM64 has no such exception, and
+  # x86-64's has.
+  def test_arm64s_start_files_are_left_out
+    left = %w[crt1.o Scrt1.o].map { |name| "usr/lib/aarch64-linux-gnu/#{name}" }
+    kept = ["usr/lib/aarch64-linux-gnu/crti.o", "#{LIBRARIES}/Scrt1.o", "#{LIBRARIES}/crt1.o"]
+
+    assert_equal kept.sort, unpack({ files: [*kept, *left].to_h { |path| [path, ""] } })
+  end
+
+  # Clang takes libgcc and libstdc++ from the folder of one GCC.
+  def test_arm64s_newer_libgcc_goes_beside_its_libstdcxx
+    unpack({ files: { "usr/lib/gcc/aarch64-linux-gnu/10/libgcc.a" => "10" }, links: { "usr/lib/gcc/aarch64-linux-gnu/10/libgcc_s.so" => "/lib/libgcc_s.so.1" } },
+      { files: { "usr/lib/gcc/aarch64-linux-gnu/8/libstdc++.a" => "8", "lib/libgcc_s.so.1" => "s" } })
+
+    assert_equal %w[libgcc.a libgcc_s.so libstdc++.a], Dir.children(File.join(@dir, "usr/lib/gcc/aarch64-linux-gnu/8")).sort
+    refute_path_exists File.join(@dir, "usr/lib/gcc/aarch64-linux-gnu/10")
+  end
+
   # x86-64's libm.so is a text that names libmvec_nonshared.a.
   def test_the_math_library_is_the_shared_one_alone
     unpack({

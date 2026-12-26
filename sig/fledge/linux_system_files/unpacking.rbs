@@ -4,6 +4,9 @@ module Fledge
     # folder, the same files on every computer.
     class Unpacking
       STATIC: Array[String]
+      ARM64_START: Regexp
+      LIBGCC: String
+      GCC: String
       FOLDERS: Regexp
       GCC_HEADERS: Regexp
       LIBM: Regexp

@@ -22,7 +22,7 @@ module Fledge
       end
 
       # The platforms that gems are compiled for on macOS and another Linux.
-      COMPILED = %w[x86_64-linux].freeze
+      COMPILED = %w[x86_64-linux aarch64-linux].freeze
 
       # Why the gem in +package+ can't be compiled for the platform here.
       def package_problem(package, reason: nil, args: [])

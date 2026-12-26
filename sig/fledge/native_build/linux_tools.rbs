@@ -5,6 +5,7 @@ module Fledge
       FORMATS: Hash[String, String]
       TOOLS: Array[String]
       GCC: Array[String]
+      OPTIONS: Hash[String, Array[String]]
       UNWANTED: String
 
       @files: String

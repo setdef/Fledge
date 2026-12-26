@@ -9,12 +9,13 @@ require "yaml"
 # takes, for a test that has Fledge fetch them.
 module DebianPackage
   # A tar compressed by xz, which not every computer that runs the tests
-  # has, of one file, ./usr/include/one.h.
+  # has, of two files, ./usr/include/one.h and
+  # ./usr/lib/aarch64-linux-gnu/crti.o.
   DATA = <<~BASE64.unpack1("m").freeze
-    /Td6WFoAAAFpIt42BMBxgBAhARwAAAAAAAAAAICcwIXgB/8AaV0AFwvLJ4ny7RuLjJI5UCEra31m
+    /Td6WFoAAAFpIt42BMCmAYAYIQEcAAAAAAAAALqbtz/gC/8Anl0AFwvLJ4ny7RuLjJI5UCEra31m
     h85y52FChjDmWCrROZnKmE1XTSjshLlumw+De40P2aTc9inKMw5hMPCJYsYl6//uJSvEB9ZDR2Bc
-    tk4VAvQ0OEiUZOMnyt0XZB5LS7hscl89Y9rN5agAAAAAAAjO6x0AAYkBgBAAADat9TY+MA2LAgAA
-    AAABWVo=
+    tk4VAvQ0OEiUZOMnyt0XZB5LS7Ld7sMhu4ytR6CFHj8A+jhsDvigi5hKwYNCwc59CnvY4fut421g
+    RqE43LWubJTHG9q5K4LX5ih1kjsIpneQWeAAAADaAxThAAG+AYAYAACby5khPjANiwIAAAAAAVla
   BASE64
 
   # A stand-in for llvm-ar, for a package that is DATA alone.

@@ -44,6 +44,15 @@ module Fledge
         Scrt1.o
       ].freeze
 
+      # ARM64's start files, which are under the LGPL with no exception for
+      # linking before glibc 2.37, and whose place START takes.
+      ARM64_START = %r{\Ausr/lib/aarch64-linux-gnu/S?crt1\.o\z}
+
+      # Where ARM64's libgcc is, of a newer GCC than its C++ library, and the
+      # folder of that library's GCC, in which Clang looks for both.
+      LIBGCC = "usr/lib/gcc/aarch64-linux-gnu/10/"
+      GCC = "usr/lib/gcc/aarch64-linux-gnu/8/"
+
       # The folders of headers and libraries. Clang has headers of its own in
       # place of GCC's.
       FOLDERS = %r{\A(?:usr/include|(?:usr/)?lib)/}
@@ -67,6 +76,7 @@ module Fledge
           next unless wanted?(path)
           raise Error, "#{name} holds #{path}, which is not a safe path" unless Entry.safe_path?(path)
 
+          path = path.sub(LIBGCC, GCC)
           case block.header.typeflag
           when "0" then file(path, block)
           when "2" then @links[path] = link.start_with?("/") ? link.delete_prefix("/") : File.join(File.dirname(path), link)
@@ -83,7 +93,7 @@ module Fledge
       end
 
       private def wanted?(path)
-        path.match?(FOLDERS) && !path.match?(GCC_HEADERS) && (!path.end_with?(".a", ".o") || STATIC.include?(File.basename(path)))
+        path.match?(FOLDERS) && !path.match?(GCC_HEADERS) && !path.match?(ARM64_START) && (!path.end_with?(".a", ".o") || STATIC.include?(File.basename(path)))
       end
 
       private def file(path, block)

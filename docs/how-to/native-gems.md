@@ -23,7 +23,7 @@ When a gem's extension fails to compile, fledge prints the compiler's output and
 > [!WARNING]
 > Some gems' `extconf.rb` skips the build and exits successfully when a library it needs is missing. The app would then carry the gem without its extension, and fail when the program requires it. fledge warns when a gem that lists an extension leaves no shared library: read the build's output above the warning, and install what it names.
 
-Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app, and a Linux app on x86-64, `fledge build` also [compiles them on another computer](#compile-for-another-platform).
+Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app, and a Linux app with glibc, `fledge build` also [compiles them on another computer](#compile-for-another-platform).
 
 <a id="compile-for-windows-on-another-computer"></a>
 
@@ -34,7 +34,7 @@ Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux o
 | Platform | Computers that compile its gems |
 | - | - |
 | `x64-mingw-ucrt`, `aarch64-mingw-ucrt` | a Mac, Linux with glibc, and Windows with the other processor |
-| `x86_64-linux` | a Mac, and Linux with glibc on ARM64 |
+| `x86_64-linux`, `aarch64-linux` | a Mac, and Linux with glibc on the other processor |
 
 For Windows on x64:
 
@@ -66,8 +66,9 @@ For a Linux app, the first build also downloads the system's files that a gem co
 | Platform | Files | Download | Once unpacked |
 | - | - | - | - |
 | `x86_64-linux` | seven packages of Debian 10, from `archive.debian.org` | 11 MB | 50 MB |
+| `aarch64-linux` | six of the same for ARM64, and one of Debian 11 | 9 MB | 41 MB |
 
-A gem compiled with them needs glibc 2.28 at most, the oldest that Fledge's runtime runs on.
+A gem compiled with them needs glibc 2.28 at most, so it runs wherever the app's runtime does.
 
 fledge keeps the downloads and what it unpacks in its cache, in `~/.cache/fledge/runtimes/tools`, or below `XDG_CACHE_HOME` when that is set. You can delete the folder: the next build that needs one downloads it again. A computer that can't reach the internet takes them [from a folder, a mirror, or a copied cache](runtimes.md#llvm-mingw-for-gems-compiled-for-another-platform).
 
@@ -95,7 +96,7 @@ $ rustup target add x86_64-pc-windows-gnullvm
 ```
 <!-- SPDX-SnippetEnd -->
 
-For Windows on ARM64, add `aarch64-pc-windows-gnullvm`, and for Linux on x86-64, `x86_64-unknown-linux-gnu`. A gem that uses `rb_sys` also needs `libclang`, as it does when it compiles for your computer.
+For Windows on ARM64, add `aarch64-pc-windows-gnullvm`, for Linux on x86-64, `x86_64-unknown-linux-gnu`, and for Linux on ARM64, `aarch64-unknown-linux-gnu`. A gem that uses `rb_sys` also needs `libclang`, as it does when it compiles for your computer.
 
 ### Libraries
 
@@ -151,7 +152,7 @@ A compiled file needs the glibc it was compiled against, or a newer one. Fledge'
 
 To keep an app running on older distributions:
 
-- For a gem compiled from source, [compile it on another computer](#compile-for-another-platform) when you build for x86-64. It then needs glibc 2.28 at most.
+- For a gem compiled from source, [compile it on another computer](#compile-for-another-platform). It then needs glibc 2.28 at most.
 - Or build on a Linux with an older glibc, such as AlmaLinux 8, whose glibc is 2.28. For the default runtime on ARM64, the oldest is AlmaLinux 10, whose glibc is 2.39, since the runtime's Ruby compiles the gem and doesn't start on an older one.
 - For a precompiled gem, lock a build for an older glibc if the gem has one, or compile it from source on an old-glibc Linux, with `force_ruby_platform: true` on its line in the `Gemfile`.
 

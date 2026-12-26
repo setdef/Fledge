@@ -56,14 +56,14 @@ class ArchiveTest < Minitest::Test
   end
 
   def test_a_tar_compressed_by_xz_is_read
-    assert_equal ["usr/include/one.h"], names_unpacked_by("xz")
+    assert_equal %w[usr/include/one.h usr/lib/aarch64-linux-gnu/crti.o], names_unpacked_by("xz")
   end
 
   # The tar of macOS and Windows takes the place of xz, which they lack. GNU
   # tar can't: it runs xz itself.
   def test_a_computer_without_xz_reads_it_with_its_tar_or_is_told_to_install_xz
     if IO.popen([Fledge::Archive.tar, "--version"], &:read).include?("bsdtar")
-      assert_equal ["usr/include/one.h"], names_unpacked_by("no-such-xz")
+      assert_equal %w[usr/include/one.h usr/lib/aarch64-linux-gnu/crti.o], names_unpacked_by("no-such-xz")
     else
       error = assert_raises(Fledge::Command::Missing) { names_unpacked_by("no-such-xz") }
       assert_includes error.message, "Install xz"

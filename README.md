@@ -73,7 +73,7 @@ Hello, Ada!
 
 ## Compatibility
 
-`fledge build` builds for the computer it runs on. [`fledge build --target`](docs/reference/platforms.md#build-for-another-platform) also builds a Windows, Linux, or Mac app on another system, when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them](docs/how-to/native-gems.md#compile-for-another-platform) for Windows and for Linux on x86-64 with glibc, and for a Mac app, a Mac [compiles them once](docs/how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform, or a CI runner of it. A phone's project is written on a desktop and built with Xcode or Gradle.
+`fledge build` builds for the computer it runs on. [`fledge build --target`](docs/reference/platforms.md#build-for-another-platform) also builds a Windows, Linux, or Mac app on another system, when none of its gems has to be compiled. When some have to be, `fledge build` [compiles them](docs/how-to/native-gems.md#compile-for-another-platform) for Windows and for Linux with glibc, and for a Mac app, a Mac [compiles them once](docs/how-to/compile-once-on-a-mac.md). Every other app is built on a computer of its platform, or a CI runner of it. A phone's project is written on a desktop and built with Xcode or Gradle.
 
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |

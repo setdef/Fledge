@@ -21,12 +21,16 @@ class NativeBuildLinuxToolsTest < Minitest::Test
     printing = %w[clang++ ld.lld llvm-nm llvm-ranlib llvm-strip].to_h { |name| [name, PRINT] }
     @pins = LlvmMingwRelease.write(@folder, @computer, programs: { "clang" => PRINT, "llvm-ar" => DebianPackage::LLVM_AR, **printing })
     @ruby = File.join(@dir, "target")
-    @platform = Fledge::Platform.find("x86_64-linux")
-    @files = DebianPackage.write(@folder, @platform)
+    compile_for("x86_64-linux")
   end
 
   def teardown
     FileUtils.rm_rf(@dir)
+  end
+
+  def compile_for(name)
+    @platform = Fledge::Platform.find(name)
+    @files = DebianPackage.write(@folder, @platform)
   end
 
   def environment
@@ -60,6 +64,18 @@ class NativeBuildLinuxToolsTest < Minitest::Test
         assert_equal ["-c", "a b.c"], arguments.last(2)
       end
     end
+  end
+
+  # ARM64's default runtime needs a newer glibc than the system's files have,
+  # so mkmf's links find none of what its libruby asks of one.
+  def test_a_link_for_arm64_passes_over_what_libruby_needs_of_a_newer_glibc
+    compile_for("aarch64-linux")
+
+    _, arguments = started("cc", "a.o")
+
+    assert_equal "--target=aarch64-linux-gnu", arguments.first
+    assert_includes arguments, "-Wl,--allow-shlib-undefined"
+    assert_equal ["ld.lld", ["-m", "aarch64linux", "--sysroot=#{system_files}"]], started("aarch64-linux-gnu-ld")
   end
 
   # rbconfig.rb records gcc-ar, gcc-nm, and gcc-ranlib.

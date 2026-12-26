@@ -513,7 +513,7 @@ class CrossBuildTest < Minitest::Test
   def test_the_gems_that_need_compiling_for_linux_are_named_at_once_where_none_compiles
     root = compiled_project("one" => {}, "two" => {})
     {
-      %w[aarch64-linux arm64-darwin-25] => "for aarch64-linux only on an aarch64-linux computer.",
+      %w[aarch64-linux-musl arm64-darwin-25] => "for aarch64-linux-musl only on an aarch64-linux-musl computer.",
       %w[x86_64-linux x64-mingw-ucrt] => "for x86_64-linux on Linux and macOS, and not on Windows.",
     }.each do |(target, host), where|
       out, err, status = cross(root, target, host:)
@@ -531,8 +531,8 @@ class CrossBuildTest < Minitest::Test
   def test_a_gem_for_linux_compiles_on_another_computer
     root = compiled_project("one" => {})
 
-    %w[arm64-darwin-25 aarch64-linux].each do |host|
-      _, err, status = cross(root, "x86_64-linux", host:)
+    { "arm64-darwin-25" => "x86_64-linux", "aarch64-linux" => "x86_64-linux", "x86_64-linux" => "aarch64-linux" }.each do |host, target|
+      _, err, status = cross(root, target, host:)
 
       assert_equal 1, status
       assert_match(/has no llvm-mingw-\S+: copy it there from https:\S+\. It is llvm-mingw \d+ \(\d+\.\d MB\), which compiles gems for Windows and Linux/, err)

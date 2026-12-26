@@ -267,6 +267,7 @@ class NsisTest < Minitest::Test
     lines = script.lines.map(&:chomp)
 
     assert_includes lines, "VIProductVersion 1.2.3.0"
+    assert_includes script(identity: identity(version: "3.4rc1")), "VIProductVersion 3.4.0.0\nVIFileVersion 3.4.0.0\n"
     assert_includes lines, "VIAddVersionKey ProductVersion \"1.2.3.pre.4\""
     assert_includes lines, "VIAddVersionKey FileDescription \"My App Setup\""
     assert_includes lines, "VIAddVersionKey LegalCopyright \"© 2026 Example, Inc.\""

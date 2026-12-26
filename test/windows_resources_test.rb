@@ -61,6 +61,7 @@ class WindowsResourcesTest < Minitest::Test
       at = info.index([0xFEEF04BD].pack("V"))
       file, product = [8, 16].map { |offset| info.unpack("VV", offset: at + offset).flat_map { |word| [word >> 16, word & 0xFFFF] } }
       assert_equal [expected, expected], [file, product], version
+      assert_equal expected, Fledge::WindowsResources.numbers(version), version
     end
   end
 

@@ -47,8 +47,7 @@ module Fledge
     MAX_PART = 65_535
 
     # The numbers a version begins with, though a letter or a hyphen
-    # follows the last without a period: 3.4 of 3.4rc1, which .numbers
-    # alone reads as 3.
+    # follows the last without a period: 3.4 of 3.4rc1.
     LEADING_NUMBERS = /\A\d+(?:\.\d+)*/
 
     # Writes the identity +identity+ into the Windows program at +program+.
@@ -69,7 +68,7 @@ module Fledge
     def self.apply(program, identity:)
       name = File.basename(program)
       version = identity.version
-      info = VersionInfo.new(numbers: numbers(version[LEADING_NUMBERS] || version),
+      info = VersionInfo.new(numbers: numbers(version),
         strings: strings(identity, name).merge("FileVersion" => version, "ProductVersion" => version))
       executable = Executable.new(File.binread(program), name:)
       resources = executable.resources.replace(info.resources)
@@ -107,7 +106,7 @@ module Fledge
     end
 
     # The four numbers of a Windows version, FILEVERSION's and
-    # VIProductVersion's, from +version+: its leading numbers, at most
+    # VIProductVersion's, from +version+: its LEADING_NUMBERS, at most
     # four, padded with zeros. Raises Fledge::Error when it begins with no
     # number or a part is larger than MAX_PART.
     #
@@ -123,7 +122,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.numbers(version)
-      parts = version.split(".").take_while { |part| part.match?(/\A\d+\z/) }.first(4).map(&:to_i)
+      parts = version[LEADING_NUMBERS].to_s.split(".").first(4).map(&:to_i)
       raise Error, "the version #{version} does not begin with a number" if parts.empty?
 
       too_large = parts.find { |part| part > MAX_PART }

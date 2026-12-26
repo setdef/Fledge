@@ -60,7 +60,9 @@ class MsixTest < Minitest::Test
     assert_equal ["com.example.MyApp", UNSIGNED_PUBLISHER, "1.2.3.0", "x64"], %w[Name Publisher Version ProcessorArchitecture].map { |key| identity.attributes[key] }
     named = first(manifest(windows: windows(msix_name: "12345Example.MyApp"), platform: ARM64), "/m:Package/m:Identity")
     assert_equal %w[12345Example.MyApp arm64], [named.attributes["Name"], named.attributes["ProcessorArchitecture"]]
-    assert_equal "7.0.0.0", first(manifest(identity: identity(version: "7")), "/m:Package/m:Identity").attributes["Version"]
+    { "7" => "7.0.0.0", "3.4rc1" => "3.4.0.0" }.each do |version, expected|
+      assert_equal expected, first(manifest(identity: identity(version:)), "/m:Package/m:Identity").attributes["Version"], version
+    end
   end
 
   # Microsoft's "Run unsigned packages" says an unsigned package must

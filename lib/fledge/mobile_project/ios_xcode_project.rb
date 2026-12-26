@@ -60,13 +60,18 @@ module Fledge
         @ldflags = ldflags
       end
 
+      # The files of the project of the app +name+, which each writer of one
+      # writes: its settings, and the scheme that builds it.
+      def self.files(name)
+        ["#{name}.xcodeproj/project.pbxproj", "#{name}.xcodeproj/xcshareddata/xcschemes/#{name}.xcscheme"]
+      end
+
       # Writes NAME.xcodeproj into the folder +project+.
       def write(project)
-        folder = File.join(project, "#{@name}.xcodeproj")
-        schemes = File.join(folder, "xcshareddata", "xcschemes")
-        FileUtils.mkdir_p(schemes)
-        fill("project.pbxproj", File.join(folder, "project.pbxproj"), project_values)
-        fill("app.xcscheme", File.join(schemes, "#{@name}.xcscheme"), "NAME" => attribute(@name))
+        settings, scheme = IOSXcodeProject.files(@name).map { |path| File.join(project, path) }
+        FileUtils.mkdir_p(File.dirname(scheme.to_s))
+        fill("project.pbxproj", settings.to_s, project_values)
+        fill("app.xcscheme", scheme.to_s, "NAME" => attribute(@name))
       end
 
       # The values of the project file's marks, each as the file writes it:

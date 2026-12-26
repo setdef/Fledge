@@ -41,7 +41,10 @@ module Fledge
 
     private def listed?: (String path) -> bool
 
-    private def fill: (String path) -> void
+    # Raises Fledge::Error when a host's link is at +path+ or on the way there.
+    private def refuse_link: (String path, String project) -> void
+
+    private def fill: (String path, String project) -> void
 
     private def place_icon: (String png, String path, String project) -> void
 

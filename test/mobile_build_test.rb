@@ -640,6 +640,46 @@ class MobileBuildTest < Minitest::Test
     end
   end
 
+  # What fledge writes and deletes after it lays the host over the project
+  # stays in the project, where the host can hold a link to anywhere.
+  def test_nothing_is_written_or_deleted_where_a_hosts_links_lead
+    return if Gem.win_platform?
+
+    held = {
+      "AndroidManifest.xml" => "@@NAME@@\n",
+      "res/values/strings.xml" => "@@NAME@@\n",
+      "res/mipmap-hdpi/ic_launcher.png" => "theirs",
+      "Assets.xcassets/theirs.png" => "theirs",
+      "main.m" => "int main(void) { return 0; }\n",
+      "list" => "theirs",
+      "project.pbxproj" => "theirs",
+    }
+    {
+      ["android", "src/main", ""] => "host/android/src/main is a link, and fledge writes src/main/AndroidManifest.xml in the project itself. Take the link out of the host.",
+      ["ios", "Host", ""] => nil,
+      ["android", "src/main/res/mipmap-hdpi", "res/mipmap-hdpi", "icon"] => "host/android/src/main/res/mipmap-hdpi is in the way of the app's icon, which fledge writes to src/main/res/mipmap-hdpi/ic_launcher.png.",
+      ["ios", "Host", "", "icon"] => "host/ios/Host is in the way of the app's icon, which fledge writes to Host/Assets.xcassets/AppIcon.appiconset/AppIcon.png.",
+      ["ios", "fledge.symlinks", "list"] => "host/ios/fledge.symlinks is a link, and fledge writes fledge.symlinks in the project itself. Take the link out of the host.",
+      ["ios", "Hello.xcodeproj/xcshareddata", ""] => "host/ios/Hello.xcodeproj/xcshareddata is a link, and fledge writes Hello.xcodeproj/xcshareddata/xcschemes/Hello.xcscheme in the project itself. Take the link out of the host.",
+    }.each do |(phone, link, target, icon), refusal|
+      outside = File.join(Dir.mktmpdir("outside", @dir), "folder")
+      host_files(@dir, outside.delete_prefix("#{@dir}/"), held)
+      root = script_app("identifier \"com.example.Hello\"\n#{'icon "icons/app"' if icon}\n#{phone} {\n    host \"host/#{phone}\"\n}\n",
+        icons: icon ? [Fledge::Icon::IOS, *Fledge::Icon::ANDROID.values] : [])
+      FileUtils.mkdir_p(File.dirname(File.join(root, "host", phone, link)))
+      File.symlink(File.join(outside, target), File.join(root, "host", phone, link))
+
+      _, err, status = build(phone, root, host: "arm64-darwin-24")
+
+      assert_equal held, Dir.glob("**/*", base: outside).select { |path| File.file?(File.join(outside, path)) }.to_h { |path| [path, File.read(File.join(outside, path))] }
+        .slice(*held.keys), "#{phone} #{link}: #{err}"
+      assert_empty Dir.glob("**/*", base: outside).select { |path| File.file?(File.join(outside, path)) } - held.keys, "#{phone} #{link}"
+      assert_equal 1, status, "#{phone} #{link}: #{err}" if refusal
+      assert_includes err, refusal if refusal
+      FileUtils.rm_rf([File.join(@dir, "hello"), File.join(@dir, "dist")])
+    end
+  end
+
   # XcodeGen reads the host's project.yml, and refuses one that is not a
   # file in its own words, which fledge prints.
   def test_an_ios_hosts_project_yml_that_is_a_folder_or_a_link_to_nothing_is_refused_by_xcodegen

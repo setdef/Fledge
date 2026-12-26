@@ -30,6 +30,8 @@ module Fledge
 
     def self.safe_path?: (String path) -> bool
 
+    def self.leads_out?: (String root, String path) -> bool
+
     def self.link_at: (String root, String path) -> String?
 
     def write_into: (String root) -> void

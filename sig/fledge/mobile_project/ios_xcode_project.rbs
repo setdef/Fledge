@@ -12,6 +12,9 @@ module Fledge
 
       def initialize: (name: String, identifier: String, version: String, build: String, app_icon: String, ldflags: Array[String]) -> void
 
+      # The files of the project of the app +name+.
+      def self.files: (String name) -> Array[String]
+
       def write: (String project) -> void
 
       private def project_values: () -> Hash[String, String]

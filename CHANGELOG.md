@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Mac or iOS app no longer holds the paths of your home folder, your project, or the build's temporary folder in the files that a gem's build wrote, as every app with a Rust extension did: underscores take their place ([What a gem's build writes for itself](docs/reference/differences.md#what-a-gems-build-writes-for-itself)).
 - Xcode signs an iOS app again when what its build put in the app changed. A build after a change to your program or your gems could keep the signature of the build before, which `codesign --verify` refuses.
 - `fledge ios run` returns the program's status for an app whose name has a letter outside ASCII, such as `é`, where it said the app ended without one, since Xcode writes such a letter as a letter and its mark.
+- **Security:** a build writes and deletes only in its own folders, whatever a gem or a phone's host holds. A gem from git or from a folder could have a build write over a gemspec elsewhere on the computer, through a symbolic link, and a gem's name in `Gemfile.lock` or in a `.gem` file could be a path to another folder. A host's symbolic link could have `fledge ios project` and `fledge android project` write, and delete an icon, where it leads. fledge refuses such a name, such a host, and a gem whose extension is outside it, where a link leads.
 
 ### Changed
 

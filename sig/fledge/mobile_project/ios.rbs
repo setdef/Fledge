@@ -51,6 +51,9 @@ module Fledge
 
       private def place_icons: (String project) -> void
 
+      # Removes the icon's catalog of an app with none.
+      private def remove_assets: (String project) -> void
+
       private def finish: (String project) -> void
     end
   end

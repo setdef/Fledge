@@ -249,6 +249,30 @@ module Fledge
       (1..(names.size)).map { |count| names.first(count).join("/") }.find { |step| File.symlink?(File.join(root, step)) }
     end
 
+    # Whether +path+ under +root+ is outside +root+ once each symlink on the
+    # way, and one at +path+, is followed, as a program that opens it does. A
+    # link to nothing counts as outside.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Entry.leads_out?("gems/greet", "ext/extconf.rb") # => true, when ext is a link to another folder
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.leads_out?(root, path)
+      inside = File.realpath(root)
+      full = File.join(root, path)
+      full = File.dirname(full) until File.exist?(full) || File.symlink?(full)
+      !"#{File.realpath(full)}/".start_with?("#{inside.delete_suffix('/')}/")
+    rescue SystemCallError
+      true
+    end
+
     # Writes the entry under the folder +root+. Raises Fledge::Error
     # when a symlink is at its path or on the way there, so an archive
     # cannot write through a link it planted earlier: a file's bytes and

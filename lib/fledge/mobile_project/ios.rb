@@ -243,15 +243,23 @@ module Fledge
 
       private def place_icons(project)
         icon = @app.identity.icon
-        return FileUtils.rm_rf(File.join(project, ASSETS)) unless icon
+        return remove_assets(project) unless icon
 
         place_icon(icon.png(Icon::IOS, "ios"), "#{ASSETS}/AppIcon.appiconset/AppIcon.png", project)
+      end
+
+      # Removes the icon's catalog of an app with none, or the link a host has
+      # at its path, but nothing outside the project, where a host's link can
+      # have its folder.
+      private def remove_assets(project)
+        FileUtils.rm_rf(File.join(project, ASSETS)) unless Entry.leads_out?(project, File.dirname(ASSETS))
       end
 
       # Writes the Xcode project: XcodeGen's, from a host's
       # <tt>project.yml</tt>, or else Fledge's, which leaves no
       # <tt>project.yml</tt> or SPEC that nothing reads.
       private def finish(project)
+        [IOSEntries::LINKS, *IOSXcodeProject.files(@app.name)].each { |path| refuse_link(path, project) }
         entries.write_links(project)
         return IOSXcodeGen.new(project, app_name: @app.name, spec_name: shown("project.yml")).call if @host&.holds?("project.yml")
 

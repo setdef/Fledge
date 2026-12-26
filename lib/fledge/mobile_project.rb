@@ -232,7 +232,7 @@ module Fledge
       place_links(root) if @built
       place_apart(root) if @built
       place_host(host, project) if host
-      template_files.each { |path| fill(File.join(project, path)) }
+      template_files.each { |path| fill(path, project) }
       place_icons(project)
       finish(project)
     end
@@ -282,10 +282,21 @@ module Fledge
       false
     end
 
-    # Replaces each TOKEN in the file at +path+ with the app's value
-    # (#tokens). Raises KeyError for a token the template has and
-    # the writer does not fill.
-    private def fill(path)
+    # Raises Fledge::Error when a host's link is at +path+ in +project+ or on
+    # the way there, for a file or folder that fledge writes there itself,
+    # which would go where the link leads.
+    private def refuse_link(path, project)
+      link = Entry.link_at(project, path) or return
+      raise Error, "#{shown(link)} is a link, and fledge writes #{path} in the project itself. Take the link out of the host."
+    end
+
+    # Replaces each TOKEN in the file at +path+ in +project+ with the app's
+    # value (#tokens). Raises KeyError for a token the template has and
+    # the writer does not fill, and Fledge::Error for a file in a folder that
+    # a host's link has outside the project.
+    private def fill(path, project)
+      refuse_link(path, project) if Entry.leads_out?(project, File.dirname(path))
+      path = File.join(project, path)
       return unless File.file?(path) && !File.symlink?(path)
 
       # In binary, so that a project written on Windows holds the lines of
@@ -295,16 +306,18 @@ module Fledge
 
     # Writes the app's icon, the file +png+, at +path+ in +project+, in
     # place of whatever is there, never through a link. Raises
-    # Fledge::Error when a file or a link to nothing, which a host put in
-    # a folder of +path+, leaves no place for it.
+    # Fledge::Error when a file, a link to nothing, or a link out of the
+    # project, which a host put in a folder of +path+, leaves no place for it.
     private def place_icon(png, path, project)
       target = File.join(project, path)
+      raise Errno::EXDEV, path if Entry.leads_out?(project, File.dirname(path))
+
       FileUtils.mkdir_p(File.dirname(target))
       FileUtils.rm_rf(target)
       FileUtils.cp(png, target)
     rescue SystemCallError
       parts = path.split("/")
-      blocking = (1..(parts.size)).map { |size| parts.first(size).join("/") }.find { |part| !File.directory?(File.join(project, part)) } || path
+      blocking = (1..(parts.size)).map { |size| parts.first(size).join("/") }.find { |part| !File.directory?(File.join(project, part)) || Entry.leads_out?(project, part) } || path
       raise Error, "#{shown(blocking)} is in the way of the app's icon, which fledge writes to #{path}. Make it a folder fledge can write " \
         "the icon into, or take it out of the host, or leave the icon out of #{Config::FILE}."
     end

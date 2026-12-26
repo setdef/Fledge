@@ -18,7 +18,6 @@ The project practices trunk-based development.
 
 - **Run the tests** with `mise x -- ruby bin/check`.
 - **Check code or tests that behave differently on Windows, on Windows.** This covers anything that reads `File::ALT_SEPARATOR` or `Gem.win_platform?`, and anything that depends on paths, line endings, `fork`, or signals.
-- **Build the documentation site** with `mise x -- ruby bin/build-site` after you move or rename a page, a heading, or a file that a page links to. It builds your last commit and every release tag into `tmp/site`, and fails for a link that leads nowhere. On a Mac, it needs Docker.
 - **Check a change to `.github/workflows/*.yml`** by loading the file with `YAML.safe_load_file` and running each changed `run:` string exactly as YAML parsed it.
 - **When the push is refused because `trunk` moved,** read the diff, rebase, run the gate again if risky, and push again. Read the diff every time, even when the incoming commit messages look unrelated: two changes can rebase cleanly and still break each other.
 - **After you push, wait for nothing.** Don't watch a CI/Proof run or poll for its result. Check work before the push, not after it.

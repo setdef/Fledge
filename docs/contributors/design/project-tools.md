@@ -566,6 +566,8 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 
 [RDoculous](https://rdoculous.setdef.com/docs/) builds the site from the Markdown at the root and in `docs/`, for `trunk` and for each release tag it has pages for. `.config/rdoculous/config.kdl`, as `trunk` has it, applies to all of them, and a release can't be edited. So a setting that leaves a page out can leave a link in an old release leading nowhere, which stops the build, and a dated section of `CHANGELOG.md` that links to a heading keeps working only while the heading's old name is an `<a id="…"></a>` beside it.
 
+**On your computer.** After you move or rename a page, a heading, or a file that a page links to, commit and run `mise x -- ruby bin/build-site`. It builds the site from that commit and the release tags into `tmp/site`, and fails for a link that leads nowhere. RDoculous has builds for Linux and Windows, so on a Mac the command needs Docker: it runs the Linux build in a container, which downloads RDoculous each time.
+
 | File | Role |
 | - | - |
 | `docs_site.rb` (`bin/build-site`) | builds the site with the release of RDoculous that `.config/workflow-pins.yml` records, so a move of the pin moves the release that CI and contributors build with |
@@ -574,8 +576,6 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 **CI's build.** The x86_64 Linux leg builds the site when the files of its check (`StepInputs::SITE`) change. That list is shorter than the repository, so `test/docs_site_inputs_test.rb` fails when a page links to a file that isn't in it.
 
 **Publishing.** `ci.yml`'s job "Documentation site" starts `docs.yml` once a release is published. It is skipped in every other run, and its failure leaves the run green, so `tasks/ci_runs.rb` leaves it out when it judges whether a run is green: a version commit's run would otherwise do every check again. A failure to publish shows as a failed run of `docs.yml`. Start that workflow again from the Actions tab.
-
-**A Mac.** RDoculous has builds for Linux and Windows, so on a Mac `bin/build-site` runs the Linux one in a container, which downloads it on each build.
 
 Options that lost:
 

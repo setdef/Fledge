@@ -127,6 +127,63 @@ class LauncherLoadedRubyTest < Minitest::Test
     end
   end
 
+  # A person who runs a console program on a Mac older than its app's is
+  # told so before Ruby starts. The numbers compare as numbers, not text:
+  # 27.100 is newer than 27.2. Other systems' apps have no such key, and
+  # their launchers ignore it.
+  def test_a_mac_older_than_the_apps_says_so_before_ruby_starts
+    Dir.mktmpdir do |dir|
+      launcher = loaded_app(dir)
+      config = File.join(File.dirname(launcher), "fledge.cfg")
+      newer = [mac_version.to_i, 100].join(".")
+      File.write(config, "entry = main.rb\nmacos_minimum = #{newer}\n")
+
+      out, err, status = run_for(launcher, seconds: 30)
+
+      refusal = "Probe: this app needs macOS #{newer} or newer, and this computer has macOS #{mac_version}. Update macOS, then run the app again\n"
+      expected = mac? ? ["", refusal, 72] : ["the stand-in's ruby_run_node ran\n", "", 0]
+      assert_equal expected, [out, err, status.exitstatus]
+    end
+  end
+
+  def test_a_mac_as_new_as_the_apps_runs_it
+    Dir.mktmpdir do |dir|
+      launcher = loaded_app(dir)
+      config = File.join(File.dirname(launcher), "fledge.cfg")
+
+      ["1.0", mac_version, "#{mac_version}.0"].each do |needed|
+        File.write(config, "entry = main.rb\nmacos_minimum = #{needed}\n")
+        out, err, status = run_for(launcher, seconds: 30)
+
+        assert_equal ["the stand-in's ruby_run_node ran\n", "", 0], [out, err, status.exitstatus], "needing macOS #{needed}"
+      end
+    end
+  end
+
+  def test_a_macos_that_is_not_a_version_is_damage
+    Dir.mktmpdir do |dir|
+      launcher = loaded_app(dir)
+      config = File.join(File.dirname(launcher), "fledge.cfg")
+
+      ["", "27.", ".27", "27..0", "27.0-beta", "1" * 33].each do |wrong|
+        File.write(config, "entry = main.rb\nmacos_minimum = #{wrong}\n")
+        out, err, status = run_for(launcher, seconds: 30)
+
+        assert_equal ["", "Probe: this app is damaged: #{config} names a macOS that is not a version\n", 70],
+          [out, err, status.exitstatus], "with #{wrong.inspect}"
+      end
+    end
+  end
+
+  private def mac?
+    RUBY_PLATFORM.include?("darwin")
+  end
+
+  # This computer's macOS version, or, off a Mac, any version.
+  private def mac_version
+    @mac_version ||= mac? ? Open3.capture2("sysctl", "-n", "kern.osproductversion").first.chomp : "27.2"
+  end
+
   # A copy of +launcher+ in its app's tools/fledge, whose fledge.cfg names
   # +ruby+.
   private def tool_of(launcher, ruby: "../..")
@@ -151,7 +208,7 @@ class LauncherLoadedRubyTest < Minitest::Test
     _, err, status = Open3.capture3(@compiler, "-std=gnu11", "-shared", "-fPIC", *flags, stand_in, "-o", File.join(root, "lib", LIBRUBY))
     assert status.success?, err
 
-    darwin = RUBY_PLATFORM.include?("darwin")
+    darwin = mac?
     os_files = darwin ? %w[documents.c darwin.c] : %w[linux.c]
     sources = (%w[unix.c loaded_ruby.c scrub.c config.c bundler.c] + os_files).map { |file| File.join(LAUNCHER, file) }
     libraries = darwin ? %w[-framework CoreServices -framework Carbon] : %w[-ldl]

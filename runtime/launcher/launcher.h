@@ -33,9 +33,9 @@
  * The exit statuses of a launcher that cannot start its app, from
  * sysexits(3): EX_NOINPUT when the program the app runs, or the
  * fledge.cfg that names it, is missing, EX_OSFILE when a library the app's
- * gems load from the Linux distribution is not on the computer,
- * and EX_SOFTWARE when anything else about the app or its runtime is
- * broken. An app's own failures exit with
+ * gems load from the Linux distribution is not on the computer, or the
+ * computer's macOS is older than the app's, and EX_SOFTWARE when
+ * anything else about the app or its runtime is broken. An app's own failures exit with
  * the app's status instead, as under ruby.
  */
 enum { FLEDGE_EXIT_NO_APP = 66, FLEDGE_EXIT_SOFTWARE = 70, FLEDGE_EXIT_OSFILE = 72 };
@@ -100,7 +100,9 @@ int fledge_bundler_code(char *code, size_t size, const char *version, int setup)
  * libraries its gems load from the Linux distribution, between spaces, or
  * NULL for none, the typelibs they load from it, NAMESPACE-VERSION between
  * spaces, or NULL for none, and the DLLs of Microsoft's Visual C++ runtime
- * its gems need from System32, between spaces, or NULL for none. ruby is
+ * its gems need from System32, between spaces, or NULL for none,
+ * macos_minimum the oldest macOS the app runs on, when that is newer than
+ * the runtime's, or NULL. ruby is
  * FLEDGE_OUTER_RUBY for a program that runs on the Ruby of the app it is
  * in, or NULL for one with its Ruby beside it.
  */
@@ -112,6 +114,7 @@ struct fledge_config {
     const char *system_libraries;
     const char *system_typelibs;
     const char *visual_c_runtime;
+    const char *macos_minimum;
     const char *ruby;
 };
 
@@ -150,6 +153,19 @@ int fledge_parse_config(char *text, const char *program, fledge_same_name same_n
 int fledge_executable_path(char *out, size_t size);
 
 #ifdef __APPLE__
+/*
+ * Writes this computer's macOS version, such as "27.2.1", into out, which
+ * holds size bytes (darwin.c). Returns 0, or -1 with errno set.
+ */
+int fledge_macos_version(char *out, size_t size);
+
+/*
+ * Whether the version found is older than the version needed, comparing
+ * their numbers between periods in turn, with a number that is missing
+ * as 0 (darwin.c).
+ */
+int fledge_older_version(const char *found, const char *needed);
+
 /*
  * On macOS, when Launch Services started this bundle with documents,
  * sets paths to their paths, in the order the event lists them, and

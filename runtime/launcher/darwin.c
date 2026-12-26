@@ -4,7 +4,7 @@
  */
 
 /*
- * Finds the launcher on macOS.
+ * Finds the launcher, and this computer's version, on macOS.
  *
  * dyld records the path the executable was loaded from, which
  * _NSGetExecutablePath returns (dyld(3)). That path may still go
@@ -20,6 +20,31 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/sysctl.h>
+
+/* The kernel's answer, rather than SystemVersion.plist, which macOS can
+ * show a program as another version. */
+int
+fledge_macos_version(char *out, size_t size)
+{
+    return sysctlbyname("kern.osproductversion", out, &size, NULL, 0);
+}
+
+int
+fledge_older_version(const char *found, const char *needed)
+{
+    while (*found != '\0' || *needed != '\0') {
+        char *found_end;
+        char *needed_end;
+        unsigned long have = strtoul(found, &found_end, 10);
+        unsigned long want = strtoul(needed, &needed_end, 10);
+
+        if (have != want) return have < want;
+        found = *found_end == '.' ? found_end + 1 : found_end;
+        needed = *needed_end == '.' ? needed_end + 1 : needed_end;
+    }
+    return 0;
+}
 
 int
 fledge_executable_path(char *out, size_t size)

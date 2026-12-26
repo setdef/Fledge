@@ -36,7 +36,10 @@
  * visual_c_runtime, on Windows, names the DLLs of
  * Microsoft's Visual C++ runtime the app's gems need and the app does not
  * carry, between spaces, written as system_libraries is, which the
- * launcher looks for in System32 before Ruby starts. ruby says that the
+ * launcher looks for in System32 before Ruby starts. macos_minimum, on
+ * macOS, is the oldest macOS the app runs on, when that is newer than the
+ * runtime's, which the launcher compares with the computer's before Ruby
+ * starts: digits, in one or more parts between periods. ruby says that the
  * program has no Ruby beside it and runs on the one of the app it is in,
  * two folders up (launcher.h, FLEDGE_OUTER_RUBY), which is its only
  * value, so that no fledge.cfg can lead a launcher to any other folder.
@@ -64,7 +67,8 @@
  * Each copy reads the section whose name is its own file's name. A
  * section holds only entry and identifier, and a file with sections
  * holds neither outside them. gemfile, bundler, system_libraries,
- * system_typelibs, visual_c_runtime, and ruby are the whole app's, so they stay outside the sections. A copy renamed by
+ * system_typelibs, visual_c_runtime, macos_minimum, and ruby are the
+ * whole app's, so they stay outside the sections. A copy renamed by
  * hand finds no section, which is a missing input, as a missing entry is.
  */
 
@@ -169,6 +173,18 @@ safe_version(const char *version)
     return 1;
 }
 
+/* Whether version is one fledge build writes of a macOS: at most 32
+ * digits and periods, with digits on both sides of each period. */
+static int
+safe_system_version(const char *version)
+{
+    size_t length = strlen(version);
+
+    if (length == 0 || length > 32 || version[0] == '.' || version[length - 1] == '.') return 0;
+    if (strstr(version, "..") != NULL) return 0;
+    return strspn(version, "0123456789.") == length;
+}
+
 /* Whether identifier is one fledge build writes: 1 to FLEDGE_IDENTIFIER_MAX
  * letters, digits, hyphens, and dots. */
 static int
@@ -213,6 +229,7 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
     config->system_libraries = NULL;
     config->system_typelibs = NULL;
     config->visual_c_runtime = NULL;
+    config->macos_minimum = NULL;
     config->ruby = NULL;
 
     char *line = text;
@@ -251,7 +268,7 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
         const char *key = trim(content);
         const char *value = trim(equals + 1);
         const char **slot;
-        enum { PATH, IDENTIFIER, LIBRARIES, TYPELIBS, VERSION, OUTER_RUBY } kind = PATH;
+        enum { PATH, IDENTIFIER, LIBRARIES, TYPELIBS, VERSION, SYSTEM_VERSION, OUTER_RUBY } kind = PATH;
         if (strcmp(key, "entry") == 0) {
             slot = &config->entry;
         } else if (strcmp(key, "gemfile") == 0) {
@@ -291,6 +308,13 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
             }
             slot = &config->visual_c_runtime;
             kind = LIBRARIES;
+        } else if (strcmp(key, "macos_minimum") == 0) {
+            if (sectioned) {
+                *problem = "names macos_minimum inside a program's section";
+                return -1;
+            }
+            slot = &config->macos_minimum;
+            kind = SYSTEM_VERSION;
         } else if (strcmp(key, "ruby") == 0) {
             if (sectioned) {
                 *problem = "names ruby inside a program's section";
@@ -316,6 +340,10 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
         }
         if (kind == VERSION && !safe_version(value)) {
             *problem = "names a Bundler that is not a version";
+            return -1;
+        }
+        if (kind == SYSTEM_VERSION && !safe_system_version(value)) {
+            *problem = "names a macOS that is not a version";
             return -1;
         }
         if (kind == OUTER_RUBY && strcmp(value, FLEDGE_OUTER_RUBY) != 0) {

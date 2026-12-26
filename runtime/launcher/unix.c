@@ -44,7 +44,9 @@
  *      names the first one this computer lacks instead of starting Ruby
  *      (find_system_libraries, linux.c), and then has libgirepository
  *      load each typelib they load, which fledge.cfg also lists
- *      (find_system_typelibs).
+ *      (find_system_typelibs). On macOS, it instead refuses a computer
+ *      older than the macOS that fledge.cfg gives for the app
+ *      (check_macos_version).
  *   2. It sets aside every environment variable through which a Ruby
  *      that happens to be installed on the computer could change how
  *      Ruby boots: RUBYOPT, RUBYLIB, GEM_HOME, BUNDLE_GEMFILE, and the
@@ -473,6 +475,28 @@ find_system_typelibs(void)
 }
 #endif
 
+#ifdef __APPLE__
+/*
+ * On macOS, refuses to start an app on a Mac older than the app's
+ * (fledge.cfg's macos_minimum), with EX_OSFILE. Launch Services already
+ * refuses to open such a windowed app, by its Info.plist; nothing else
+ * would tell the person who runs a console program, or runs a bundle's
+ * program from a terminal.
+ */
+static void
+check_macos_version(void)
+{
+    char found[64];
+
+    if (app_config.macos_minimum == NULL) return;
+    if (fledge_macos_version(found, sizeof found) != 0) fail("could not read this Mac's version: %s", strerror(errno));
+    if (!fledge_older_version(found, app_config.macos_minimum)) return;
+    fail_with(FLEDGE_EXIT_OSFILE,
+              "this app needs macOS %s or newer, and this computer has macOS %s. Update macOS, then run the app again",
+              app_config.macos_minimum, found);
+}
+#endif
+
 /*
  * Finds the app folder beside the launcher, ROOT/app, by its real path.
  * In a macOS .app, ROOT is Contents/MacOS and its app is a link to
@@ -606,6 +630,9 @@ main(int argc, char **argv)
 #ifdef __linux__
     find_system_libraries();
     find_system_typelibs();
+#endif
+#ifdef __APPLE__
+    check_macos_version();
 #endif
     find_app_folder();
     find_launch_documents();

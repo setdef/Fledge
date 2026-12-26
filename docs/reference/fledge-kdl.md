@@ -973,7 +973,7 @@ fledge refuses a release, before it compiles anything, when:
 > Nothing in a ruby for Windows says which Windows it needs, so fledge can't refuse one that needs a newer Windows than [its apps run on](platforms.md#desktops). Try the app on the oldest Windows you support.
 
 - **Gems compile for the chosen ruby.** A gem that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled for another ruby is never used, and the build names each one to compile again.
-- **`fledge build --from` keeps the old app's ruby,** and refuses a project that chooses another. When the project chooses none, the build says which ruby the app keeps.
+- **`fledge build --from` keeps the old app's ruby,** and refuses a project that chooses another. When the old app's ruby isn't the one your Fledge was tested with, the build says which release it is from.
 - **`fledge bundle` runs on Fledge's Ruby,** whatever the project chooses.
 - **The app's `notices/NOTICES.txt`** gives the address of the release that its ruby came from.
 

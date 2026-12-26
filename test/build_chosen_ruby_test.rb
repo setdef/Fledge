@@ -101,11 +101,11 @@ class BuildChosenRubyTest < Minitest::Test
     assert_includes err, "outfit-rb/builds 0.5.3, which the app keeps. #{UNTESTED}", "an app built from one built from it says so too"
   end
 
-  def test_an_app_built_from_one_on_the_tested_ruby_says_which_unless_its_project_chose_it
+  def test_an_app_built_from_one_on_the_tested_ruby_says_nothing_of_its_ruby
     from = player
     said = ["", "#{TESTED.node}\n"].map { |config| build("--from", from, app("game", "name Game\n#{config}")).values_at(2, 1) }
 
-    assert_equal [[0, "Building on #{from}'s ruby, outfit-rb/builds 1.0.0, which the app keeps.\n"], [0, ""]], said
+    assert_equal [[0, ""], [0, ""]], said
   end
 
   def test_a_project_that_chose_another_ruby_than_the_old_apps_is_refused

@@ -252,7 +252,7 @@ module Fledge
       # and gems, downloading, installing, and compiling nothing.
       private def build_from(app, project, from, platform, out, signing)
         ruby = from.ruby
-        ruby.note(app.config.ruby)&.then { |note| @err.puts note }
+        ruby.note&.then { |note| @err.puts note }
         check_tools(app, ruby.chosen, ruby)
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)

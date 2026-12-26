@@ -53,14 +53,11 @@ module Fledge
           "Take the ruby node out to keep that ruby, or build this project with fledge build."
       end
 
-      # What a build from the app says of its ruby to a project that chose
-      # +choice+, or nil: which it is, for a project that chose none, and that
-      # Fledge's CI didn't test it.
-      def note(choice)
-        held = release
-        return if held.nil? || (choice && !chosen)
-
-        ["Building on #{@given}'s ruby, #{held}, which the app keeps.", (ChosenRuby::UNTESTED if chosen)].compact.join(" ")
+      # What a build from the app says of its ruby, or +nil+ for the ruby
+      # that its Fledge was tested with: which release the app keeps, and
+      # that Fledge's CI didn't test it.
+      def note
+        "Building on #{@given}'s ruby, #{chosen}, which the app keeps. #{ChosenRuby::UNTESTED}" if chosen
       end
 
       private def choice_in(pattern, text)

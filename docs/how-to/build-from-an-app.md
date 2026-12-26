@@ -44,7 +44,7 @@ The new app has the engine's runtime, gems, `Gemfile`, and lockfile, the new pro
 - no file at a path the old app takes from its project, such as its `Gemfile.lock` or a gem it carries from a folder;
 - no `program` nodes, and no `system-libraries`, `libraries`, `visual-c-runtime`, `ios`, or `android` in its `fledge.kdl`, since each changes the runtime or the gems;
 - the same choice of runtime as the old app's project made, which [`accept-additional-license-obligations`](../reference/fledge-kdl.md#accept-additional-license-obligations) states: `accept-additional-license-obligations { opt-in-components }` for an app built on an opt-in runtime, and no such node for any other;
-- no other release in [`ruby`](../reference/fledge-kdl.md#ruby) than the one the old app's ruby is from. A project that leaves the node out keeps that ruby, and the build says which it is.
+- no other release in [`ruby`](../reference/fledge-kdl.md#ruby) than the one the old app's ruby is from. A project that leaves the node out keeps that ruby. When it isn't the one your Fledge was tested with, the build says which release it is from.
 
 The old app must have been built by this same version of Fledge, for this platform. fledge refuses one built by another version, or for another platform, and says so.
 

@@ -23,8 +23,8 @@ module Fledge
       # Refuses a project that chose another release.
       def check: (RubyChoice? choice, String file) -> void
 
-      # What a build from the app says of its ruby.
-      def note: (RubyChoice? choice) -> String?
+      # What a build from the app says of a ruby that was chosen.
+      def note: () -> String?
 
       private def choice_in: (Regexp pattern, String text) -> RubyChoice?
     end

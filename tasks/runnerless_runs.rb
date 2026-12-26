@@ -13,13 +13,15 @@ require_relative "passed_steps"
 # skipped, and the run is red until a person runs its failed jobs
 # again, though nothing in it failed. A job of another leg that waits
 # for what that job uploads fails as soon as it has ended without it
-# (PassedSteps#wait), and is red for that alone. A release waits on the
+# (PassedSteps#wait), and is red for that alone, and with fail-fast on,
+# GitHub then cancels the legs still running. A release waits on the
 # run too, since Cutter releases only from a run that passed.
 #
 # This class tells such a run apart from every other red run, and asks
 # GitHub to run its failed jobs again, as <tt>gh run rerun --failed</tt>
-# does. It never asks for a run in
-# which any job but those two kinds ran a step and failed, or was
+# does. A job that fail-fast cancelled doesn't count among the red jobs,
+# since the leg that failed is red itself. It never asks for a run in
+# which any job but those three kinds ran a step and failed, or was
 # cancelled for another reason, so a real failure stays exactly as red
 # as it is, nor for any run but trunk's own, whoever asks. Nor does it
 # ask while a newer run of the workflow goes or waits that checks what
@@ -58,6 +60,11 @@ class RunnerlessRuns
   # took it.
   NOT_ACQUIRED = "The job was not acquired by Runner of type hosted"
 
+  # How the annotation begins that GitHub gives a job it cancelled
+  # because another leg of its matrix failed (strategy.fail-fast). It
+  # goes on to name that leg's matrix key.
+  FAIL_FAST = 'The strategy configuration was canceled because "'
+
   # The attempts a run may have before it is left for a person: this
   # class runs a run's failed jobs again at most twice.
   ATTEMPTS = 3
@@ -94,6 +101,9 @@ class RunnerlessRuns
     red = @github.all("actions/runs/#{run.fetch('id')}/attempts/#{attempt}/jobs", "jobs").reject { |job| PASSED.include?(job["conclusion"]) }
     return leave("it has no red job") if red.empty?
 
+    fail_fast, red = red.partition { |job| fail_fast?(job) }
+    return leave("fail-fast cancelled #{names(fail_fast)}, and no other job is red") if red.empty?
+
     runnerless, others = red.partition { |job| runnerless?(job) }
     waiters, real = others.partition { |job| waited_for?(job, runnerless) }
     return leave("#{names(real)} ran or was cancelled for another reason") unless real.empty?
@@ -103,12 +113,13 @@ class RunnerlessRuns
     newer = covering(run)
     return leave("newer run #{newer.join(', ')} goes or waits, which checks what it would") unless newer.empty?
 
-    Verdict.new(action: :rerun, reason: rerun_reason(runnerless, waiters))
+    Verdict.new(action: :rerun, reason: rerun_reason(runnerless, waiters, fail_fast))
   end
 
-  private def rerun_reason(runnerless, waiters)
+  private def rerun_reason(runnerless, waiters, fail_fast)
     reason = "#{names(runnerless)} never got a runner"
-    waiters.empty? ? reason : "#{reason}, and #{names(waiters)} waited for it"
+    reason = "#{reason}, and #{names(waiters)} waited for it" unless waiters.empty?
+    fail_fast.empty? ? reason : "#{reason}; fail-fast cancelled #{names(fail_fast)}"
   end
 
   private def trunks?(run)
@@ -146,6 +157,13 @@ class RunnerlessRuns
     return false unless job["conclusion"] == "cancelled" && job.fetch("steps").empty? && job["runner_name"].to_s.empty?
 
     annotated?(job, NOT_ACQUIRED)
+  end
+
+  # A job GitHub cancelled because another leg of its matrix failed. It
+  # ran steps on a runner, and the leg that failed is red itself, so this
+  # job adds nothing to the run's causes.
+  private def fail_fast?(job)
+    job["conclusion"] == "cancelled" && annotated?(job, FAIL_FAST)
   end
 
   # A job that failed because a job it waits for (PassedSteps#wait) ended

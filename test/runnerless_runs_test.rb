@@ -54,13 +54,51 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
-  # A leg that was cancelled though it had a runner, such as by the run's
+  # With fail-fast on, GitHub cancels the legs still running when the
+  # waiting leg fails. Each of them ran steps on a runner, and its
+  # annotation says which leg's failure cancelled it. The failed leg is
+  # judged on its own, so the legs it cancelled add nothing: here run
+  # 49288449369 with its x64 Windows leg cancelled that way.
+  def test_runs_again_a_run_whose_legs_fail_fast_cancelled_beside_the_jobs_it_runs_again_for
+    with_waiting_case(windows: { "conclusion" => "cancelled" }, annotations: { "151659096696" => fail_fast_annotations }) do |server, runs|
+      verdict = runs.call(49_288_449_369, 1)
+      assert_equal :rerun, verdict.action
+      assert_equal "Check (arm64 macOS) never got a runner, and Check (x86_64 Linux) waited for it; fail-fast cancelled Check (x64 Windows)", verdict.reason
+      assert_equal ["POST /repos/setdef/Fledge/actions/runs/49288449369/rerun-failed-jobs"], posts(server)
+    end
+  end
+
+  # A leg that was cancelled for another reason, such as the run's
   # cancellation or its time limit, keeps the run as it is.
-  def test_leaves_a_run_with_a_leg_cancelled_for_another_reason
+  def test_leaves_a_run_with_a_leg_cancelled_for_a_reason_other_than_fail_fast
     with_waiting_case(windows: { "conclusion" => "cancelled" }, annotations: { "151659096696" => [annotation("The operation was canceled.")] }) do |server, runs|
       verdict = runs.call(49_288_449_369, 1)
       assert_equal :leave, verdict.action
       assert_equal "Check (x64 Windows) ran or was cancelled for another reason", verdict.reason
+      assert_empty posts(server)
+    end
+  end
+
+  # A leg that failed for itself and the legs it cancelled, as in run
+  # 49303627272, where the x64 Windows leg failed a step: the run stays
+  # as it is, and only the leg that failed is named.
+  def test_leaves_a_run_whose_failed_leg_fail_fast_cancelled_the_others
+    with_case("49303627272-1") do |server, runs|
+      verdict = runs.call(49_303_627_272, 1)
+      assert_equal :leave, verdict.action
+      assert_equal "Check (x64 Windows) ran or was cancelled for another reason", verdict.reason
+      assert_empty posts(server)
+    end
+  end
+
+  # Legs that fail-fast cancelled are no reason to run a run again when
+  # the leg that cancelled them is not red: here run 49303627272 with
+  # its x64 Windows leg as if it had passed.
+  def test_leaves_a_run_whose_only_red_jobs_are_legs_fail_fast_cancelled
+    with_case("49303627272-1", job: { 151_732_696_533 => { "conclusion" => "success" } }) do |server, runs|
+      verdict = runs.call(49_303_627_272, 1)
+      assert_equal :leave, verdict.action
+      assert_includes verdict.reason, "fail-fast"
       assert_empty posts(server)
     end
   end
@@ -427,6 +465,12 @@ class RunnerlessRunsTest < Minitest::Test
     with_case("49288449369-1", conclusion: "failure", attempt: 1, run: { "status" => "completed" },
       annotations: { "151659096709" => [annotation(message)], "151659096696" => [annotation("Process completed with exit code 1.")] }.merge(annotations),
       job: { 151_659_096_709 => linux, 151_659_096_779 => macos, 151_659_096_696 => windows, 151_685_512_479 => skipped }, &)
+  end
+
+  # What GitHub says of a leg that fail-fast cancelled, as recorded for
+  # run 49303627272, KEY and all.
+  private def fail_fast_annotations
+    [annotation('The strategy configuration was canceled because "check.windows-x64_x64_Windows_w" failed'), annotation("The operation was canceled.")]
   end
 
   private def annotation(message)

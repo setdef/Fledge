@@ -33,9 +33,8 @@
 # chooses a job's runner before its steps run, so the plan is a job of
 # its own, before the matrix.
 #
-# One matrix, with fail-fast off: a failing step ends its leg, and the
-# others go on, so that a red run says what is broken on every system, and
-# each check that passed is recorded and not done again (issue 656). A leg that
+# One matrix, with fail-fast on, so that the first failing step fails its
+# leg and the run, and GitHub cancels the other legs at once. A leg that
 # needs what another builds, such as a macOS or Windows leg the Android
 # runtime for its Android project, waits for the artifact
 # (.github/actions/from-leg); each leg builds its own runtime. Each leg runs its tests,
@@ -203,7 +202,7 @@ jobs:
     # GitHub's six hours.
     timeout-minutes: ${{ matrix.minutes }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
           - leg: linux-x64
@@ -306,7 +305,7 @@ jobs:
     # After the setup, each leg's checks run in the order of how often each
     # failed on trunk per minute it took, highest first, over the 877 runs
     # of 2026-11-07 to 2026-12-07 (issue 307, requirement 3), each after
-    # the steps it needs. A failure ends its leg, and so shows as early as it
+    # the steps it needs. A failure then cancels the run as early as it
     # can. The order was set once, to be weighed again from three months
     # of history, not each run.
     steps:

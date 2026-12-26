@@ -128,7 +128,7 @@ module Fledge
       # for a phone's name with no such folder.
       def perform(options)
         computer = @workshop.computer
-        @cross = CrossBuild.new(computer:, target: options.target ? Platform.find(options.target) : computer)
+        @cross = CrossBuild.new(computer:, target: options.target ? Platform.find(options.target) : computer, env: @env)
         platform = @cross.target
         from = options.from&.then { |path| BuiltApp.at(path, platform:, runtimes: @workshop.runtimes) unless @cross.cross? }
         phone = @phone

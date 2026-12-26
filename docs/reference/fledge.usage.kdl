@@ -112,7 +112,7 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
 
     flag "--target <platform>" help="Build for another platform than this computer's" {
         long_help """
-            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. Installers: deb and nsis. Gems compile only for Windows (see fledge vendor). A Mac app is signed ad hoc there.
+            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. Installers: deb, nsis, appimage. Gems compile only for Windows (see fledge vendor). A Mac app is signed ad hoc.
             """
     }
 

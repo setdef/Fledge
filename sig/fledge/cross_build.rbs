@@ -10,8 +10,13 @@ module Fledge
 
     attr_reader computer: Platform
     attr_reader target: Platform
+    attr_reader env: Runtimes::_Env
 
-    def self.new: (computer: Platform, target: Platform) -> instance
+    NO_MKSQUASHFS: String
+
+    def self.new: (computer: Platform, target: Platform, ?env: Runtimes::_Env) -> instance
+
+    def initialize: (computer: Platform, target: Platform, ?env: Runtimes::_Env) -> void
 
     def cross?: () -> bool
 
@@ -50,9 +55,9 @@ module Fledge
 
     private def system: () -> system_target
 
-    private def unwritten: (App app) -> Array[String]
+    private def unwritten: (App app) -> Array[[String, String]]
 
-    private def where: () -> String
+    private def obstacle: (String format) -> String?
 
     private def installer_problem: (App app) -> String?
 

@@ -3,19 +3,19 @@
 require_relative "test_helper"
 require "open3"
 
-# Fledge::AppImage on Linux, where AppImages are built: the
+# Fledge::AppImage on macOS and Linux, where AppImages are written: the
 # runtime, then the SquashFS that mksquashfs wrote of the app's folder
 # laid out as an AppDir, read back with unsquashfs. installed.yml runs a
 # real one, with FUSE and without (.github/scripts/deliver-appimage.sh).
 # Without mksquashfs the tests skip, unless FLEDGE_REQUIRE_MKSQUASHFS is
-# set, as CI sets it on Linux.
+# set, as CI sets it on macOS and Linux.
 class AppImageTest < Minitest::Test
   RUNTIME = Fledge::Entry.file("appimage-runtime", "\x7FELF#{'runtime' * 100}".b, mode: 0o755)
 
   def setup
-    return if RUBY_PLATFORM.include?("linux") && system("mksquashfs", "-version", out: File::NULL, err: File::NULL)
+    return if !Gem.win_platform? && system("mksquashfs", "-version", out: File::NULL, err: File::NULL)
 
-    message = "an AppImage is built on Linux, with squashfs-tools' mksquashfs"
+    message = "an AppImage is written on macOS or Linux, with squashfs-tools' mksquashfs"
     ENV["FLEDGE_REQUIRE_MKSQUASHFS"] ? flunk(message) : skip(message)
   end
 
@@ -53,7 +53,7 @@ class AppImageTest < Minitest::Test
       assert_equal RUNTIME.content, bytes.byteslice(0, RUNTIME.content.bytesize)
       assert_equal "hsqs", bytes.byteslice(RUNTIME.content.bytesize, 4)
       assert_equal 0o755, File.stat(path).mode & 0o777
-      assert_match %r{^-rwxr-xr-x root/root .* /My App$}, listing(path)
+      assert_match %r{^-rwxr-xr-x root/(?:root|wheel) .* /My App$}, listing(path)
     end
   end
 
@@ -103,7 +103,7 @@ class AppImageTest < Minitest::Test
     Dir.mktmpdir do |dir|
       listed = with_env("SOURCE_DATE_EPOCH" => "1700000000", "TZ" => "UTC") { listing(build(dir, timestamped: true)) }
 
-      assert_match %r{^-rwxr-xr-x root/root .* 2023-11-14 22:13 /My App$}, listed
+      assert_match %r{^-rwxr-xr-x root/(?:root|wheel) .* 2023-11-14 22:13 /My App$}, listed
     end
   end
 

@@ -51,7 +51,13 @@ $ fledge build --target x64-mingw-ucrt
 
 The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
 
-The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. It can't write an MSIX package, an AppImage, or a disk image here. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
+The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. On macOS and Linux it writes a Linux app's [AppImage](fledge-kdl.md#appimage-and-fuse) too, for a project that opts in, with your `mksquashfs` ([An AppImage built on macOS or another Linux](#an-appimage-built-on-macos-or-another-linux)). It can't write an MSIX package or a disk image here, or an AppImage on Windows. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
+
+### An AppImage built on macOS or another Linux
+
+A build of a Linux app on a Mac, or on Linux for another processor or C library, writes the AppImage with the `mksquashfs` on your `PATH`: `brew install squashfs` on a Mac, `sudo apt install squashfs-tools` or `sudo dnf install squashfs-tools` on Linux. fledge downloads none, since `mksquashfs` is under the GPL. Without it, a build whose [`installers`](fledge-kdl.md#installers) lists `appimage` stops before it starts, and one that gets an AppImage by default leaves it out and says so.
+
+You can't build an AppImage on Windows: its disks don't record which files are executable, so the programs in an image packed there don't run.
 
 <a id="a-windows-app-built-on-macos-or-linux"></a>
 
@@ -95,7 +101,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 | `.deb` | any | nothing to install; `dpkg-shlibdeps`, from dpkg-dev, for the packages of `system-libraries` |
 | setup program (`nsis`) | any | nothing to install |
 | `.msix` | Windows | the Windows SDK's `makeappx` |
-| AppImage | Linux | `mksquashfs`, from squashfs-tools |
+| AppImage | macOS or Linux | `mksquashfs`, from squashfs-tools |
 | `.dmg` | a Mac | nothing to install, since macOS has `hdiutil` |
 | `--sign` for a Mac app | a Mac | Xcode's command line tools, and your certificate |
 | `--notarize` | a Mac | Xcode's command line tools, and your Apple credentials |

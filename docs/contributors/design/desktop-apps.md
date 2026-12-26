@@ -78,9 +78,19 @@ Options that lost:
 
 - **`Dmg`** stages the bundle and a link to `/Applications`, and runs `hdiutil create`, retrying while the volume is busy.
 - **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, or on macOS and Linux with [Fledge's build of it](#a-setup-program-written-on-macos-or-linux), with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
-- **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
+- **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. It leaves out extended attributes, which are the building computer's. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
 - **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
 - **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to a writer: the Windows SDK's `makeappx` on Windows, and `Msix::Package` elsewhere. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
+
+### An AppImage away from its system
+
+A Mac, and a Linux of another processor or C library, writes an AppImage as the app's Linux does, with the `mksquashfs` the developer installs and the AppImage runtime of the target's runtime. `CrossBuild` looks for `mksquashfs` on `PATH` before the build starts, so that a listed AppImage that can't be written stops it before anything is downloaded. A Windows computer can't: `mksquashfs` takes each file's mode from the disk, and NTFS doesn't store an executable bit.
+
+Options that lost, for writing the image with no `mksquashfs`:
+
+- **A SquashFS library in Go or Rust** ([KarpelesLab/squashfs](https://github.com/KarpelesLab/squashfs), [go-diskfs](https://github.com/diskfs/go-diskfs), [backhand](https://github.com/wcampbell0x2a/backhand)): each needs a program around it, which Fledge would build, publish, and keep for every computer that builds.
+- **`gensquashfs`,** of squashfs-tools-ng (GPL-3.0-or-later): one more program for the developer to find, where Linux developers have `mksquashfs` already.
+- **Publishing `mksquashfs`** with Fledge's releases: Fledge would distribute a program under the GPL.
 
 ### Writing an MSIX package
 

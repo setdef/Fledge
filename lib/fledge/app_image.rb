@@ -60,12 +60,15 @@ module Fledge
     ADDED = %w[AppRun .DirIcon].freeze
 
     # What to do when this computer has no mksquashfs.
-    INSTALL = "Install squashfs-tools 4.4 or newer, such as with sudo apt install squashfs-tools or sudo dnf install squashfs-tools."
+    INSTALL = "Install squashfs-tools 4.4 or newer, such as with brew install squashfs, sudo apt install squashfs-tools, " \
+      "or sudo dnf install squashfs-tools."
 
     # mksquashfs's options, appimagetool's: zstd, which AppImage's
     # runtime reads, in blocks of 128 KiB, every item owned by root,
-    # replacing anything there, and dated 0 (see MKFS_TIME).
-    OPTIONS = %w[-comp zstd -b 128K -root-owned -noappend -quiet].freeze
+    # replacing anything there, and dated 0 (see MKFS_TIME). And no
+    # extended attributes, which are the building computer's own, such as
+    # the ones macOS puts on a file it downloaded.
+    OPTIONS = %w[-comp zstd -b 128K -root-owned -noappend -no-xattrs -quiet].freeze
 
     # The option that dates the file system 0, as appimagetool gives it
     # unless +SOURCE_DATE_EPOCH+ is in the environment
@@ -75,6 +78,24 @@ module Fledge
     # file system's time from it, clamps every file's time to it, and
     # judges its value itself.
     MKFS_TIME = %w[-mkfs-time 0].freeze
+
+    # Whether a folder of +env+'s PATH has mksquashfs, for a build to ask
+    # before it writes anything.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::AppImage.mksquashfs?({ "PATH" => "/usr/bin" }) # => true
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.mksquashfs?(env)
+      env["PATH"].to_s.split(File::PATH_SEPARATOR).any? { |folder| !folder.empty? && File.file?(File.join(folder, "mksquashfs")) }
+    end
 
     # Writes the AppImage of the app whose Fledge::Identity is +identity+
     # and whose built folder is +folder+ to +to+, with the runtime in

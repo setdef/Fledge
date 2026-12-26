@@ -616,16 +616,59 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     assert_equal ["2", "start.sh"], [installed(deb, "#{app}/app/latest").type, installed(deb, "#{app}/app/latest").link]
   end
 
-  # A default that this computer can't write is left out, and said to be.
-  def test_an_installer_left_out_of_the_defaults_is_named
-    root = pure_project
-    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n" \
-      "accept-additional-license-obligations { opt-in-components }\n")
-    target = Fledge::CrossBuild.new(computer: Fledge::Platform.find("arm64-darwin"), target: Fledge::Platform.find("x86_64-linux"))
-    app = Fledge::App.at(File.join(root, "exe/my_app"))
+  APPIMAGE = "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n" \
+    "accept-additional-license-obligations { opt-in-components }\n"
 
-    assert_equal [], target.installers(app)
-    assert_equal "Left out the appimage installer, which fledge build writes for x86_64-linux only on an x86_64-linux computer.", target.left_out(app)
+  MKSQUASHFS = "which takes mksquashfs 4.4 or newer, from squashfs-tools, such as with brew install squashfs or " \
+    "sudo apt install squashfs-tools, and this computer has none"
+
+  # The build of the Linux app at +target+ on +computer+, which has a
+  # mksquashfs on its PATH when +mksquashfs+, and the app.
+  def linux_build(computer, target = "x86_64-linux", mksquashfs: true, installers: "")
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "#{APPIMAGE}#{installers}")
+    bin = File.join(@dir, "bin")
+    FileUtils.mkdir_p(bin)
+    File.write(File.join(bin, "mksquashfs"), "") if mksquashfs
+    build = Fledge::CrossBuild.new(computer: Fledge::Platform.find(computer), target: Fledge::Platform.find(target), env: { "PATH" => bin })
+    [build, Fledge::App.at(File.join(root, "exe/my_app"))]
+  end
+
+  # mksquashfs runs on macOS and Linux, whatever processor and C library
+  # the app is for.
+  def test_an_appimage_is_written_on_macos_and_other_linuxes_that_have_mksquashfs
+    [%w[arm64-darwin x86_64-linux], %w[x86_64-linux aarch64-linux], %w[x86_64-linux x86_64-linux-musl], %w[aarch64-linux-musl x86_64-linux]].each do |computer, target|
+      build, app = linux_build(computer, target)
+
+      assert_includes build.installers(app), "appimage", "#{computer} to #{target}"
+      assert_nil build.left_out(app)
+    end
+  end
+
+  # A default that this computer can't write is left out, and said to be.
+  def test_an_appimage_of_the_defaults_is_left_out_where_it_cant_be_written
+    {
+      { mksquashfs: false } => ["arm64-darwin", MKSQUASHFS],
+      {} => ["x64-mingw-ucrt", "which fledge build writes for x86_64-linux only on macOS or Linux"],
+    }.each do |options, (computer, why)|
+      build, app = linux_build(computer, **options)
+
+      assert_equal [], build.installers(app), computer
+      assert_equal "Left out the appimage installer, #{why}.", build.left_out(app)
+    end
+  end
+
+  def test_a_listed_appimage_that_cant_be_written_stops_the_build
+    {
+      { mksquashfs: false } => ["arm64-darwin", "#{MKSQUASHFS}. Install it, or take appimage out of installers."],
+      {} => ["x64-mingw-ucrt", "which fledge build writes for x86_64-linux only on macOS or Linux. Build there, or take appimage out of installers."],
+    }.each do |options, (computer, says)|
+      build, app = linux_build(computer, installers: "installers appimage deb\n", **options)
+
+      error = assert_raises(Fledge::Error) { build.check(app, Fledge::CLI::Build::Options.new(out: "dist", path: "."), sign_command: nil) { nil } }
+
+      assert_equal "fledge.kdl's installers has appimage, #{says}", error.message
+    end
   end
 
   def test_a_signature_asked_for_a_linux_app_is_refused_not_left_out

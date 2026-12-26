@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "app_image"
 require_relative "config"
 require_relative "error"
 require_relative "installers"
@@ -32,10 +33,14 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class CrossBuild < Data.define(:computer, :target)
+  class CrossBuild < Data.define(:computer, :target, :env)
     # The installers fledge build writes on every computer, whatever
     # system they are for.
     ANYWHERE = %w[deb nsis].freeze
+
+    # What mksquashfs, which writes an AppImage, comes from.
+    NO_MKSQUASHFS = "which takes mksquashfs 4.4 or newer, from squashfs-tools, such as with brew install squashfs or " \
+      "sudo apt install squashfs-tools, and this computer has none"
 
     ##
     # :attr_reader: computer
@@ -44,6 +49,14 @@ module Fledge
     ##
     # :attr_reader: target
     # The Fledge::Platform the app is for.
+
+    ##
+    # :attr_reader: env
+    # The environment whose PATH says which tools the computer has.
+
+    def initialize(computer:, target:, env: ENV)
+      super
+    end
 
     # Whether the app is for another platform than the computer's.
     def cross?
@@ -93,8 +106,7 @@ module Fledge
     # Which of the installers +app+ gets for the target (Installers.formats)
     # the build writes.
     def installers(app)
-      formats = Installers.formats(app, target)
-      cross? ? formats & ANYWHERE : formats
+      Installers.formats(app, target).reject { |format| obstacle(format) }
     end
 
     # The path of the makensis that writes +app+'s setup program, for a build
@@ -109,10 +121,8 @@ module Fledge
     # build leaves out, or +nil+ when it leaves out none. A listed one
     # stops the build instead (#check).
     def left_out(app)
-      formats = unwritten(app)
-      return if formats.empty?
-
-      "Left out the #{formats.join(' and ')} installer, which #{where}."
+      lines = unwritten(app).map { |format, why| "Left out the #{format} installer, #{why}." }
+      lines.join(" ") unless lines.empty?
     end
 
     # What the developer is told of the signature of +app+ when this build
@@ -126,24 +136,31 @@ module Fledge
       Target.for(target, host: computer)
     end
 
-    # The installers +app+ would have that this computer can't write.
+    # The installers +app+ would have that this computer can't write, each
+    # with why.
     private def unwritten(app)
-      Installers.formats(app, target) - installers(app)
+      Installers.formats(app, target).filter_map { |format| (why = obstacle(format)) && [format, why] }
     end
 
-    # Where the installers this computer can't write are written.
-    private def where
-      "fledge build writes for #{target} only on #{system.computer}"
+    # Why this computer can't write the +format+ installer, or +nil+.
+    private def obstacle(format)
+      return if !cross? || ANYWHERE.include?(format)
+      return "which fledge build writes for #{target} only on #{system.computer}" unless format == "appimage"
+      return "which fledge build writes for #{target} only on macOS or Linux" if computer.windows?
+
+      NO_MKSQUASHFS unless AppImage.mksquashfs?(env)
     end
 
     # A project that lists an installer has asked for it, so a build that
     # can't write it stops, where one of the defaults is left out.
     private def installer_problem(app)
-      formats = unwritten(app)
-      return if formats.empty? || !app.config.installers
+      return unless app.config.installers
 
-      names = formats.join(" and ")
-      "#{Config::FILE}'s installers has #{names}, which #{where}. Build there, or take #{names} out of installers."
+      problems = unwritten(app).uniq.map do |format, why|
+        remedy = (why == NO_MKSQUASHFS) ? "Install it" : "Build there"
+        "#{Config::FILE}'s installers has #{format}, #{why}. #{remedy}, or take #{format} out of installers."
+      end
+      problems.join("\n") unless problems.empty?
     end
 
     private def option_problems(options, sign_command)

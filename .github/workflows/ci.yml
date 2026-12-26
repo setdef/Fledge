@@ -711,6 +711,16 @@ jobs:
         if: matrix.system == 'macOS' && steps.plan.outputs.tests-arm64-darwin == 'true'
         run: .github/scripts/make-test-identity.sh
 
+      # squashfs-tools' mksquashfs, with which a Mac writes a Linux app's
+      # AppImage (Fledge::AppImage), so that test/app_image_test.rb runs
+      # here too. Homebrew's build, which a developer installs and which
+      # takes no version to pin it by.
+      - name: Install mksquashfs (arm64-darwin)
+        if: matrix.system == 'macOS' && steps.plan.outputs.tests-arm64-darwin == 'true'
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install squashfs
+          echo "FLEDGE_REQUIRE_MKSQUASHFS=1" >> "$GITHUB_ENV"
+
       - name: Make a code signing certificate (${{ matrix.platform }})
         if: matrix.system == 'Windows' && steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
         shell: pwsh

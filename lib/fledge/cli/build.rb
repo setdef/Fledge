@@ -13,6 +13,7 @@ require_relative "../cross_build"
 require_relative "../error"
 require_relative "../gem_fetcher"
 require_relative "../git_checkout"
+require_relative "../hidden_folders"
 require_relative "../installers"
 require_relative "../license_expression"
 require_relative "../long_path"
@@ -304,7 +305,7 @@ module Fledge
             gems&.notes&.each { |note| @err.puts note }
             app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
             gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
-            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents, names),
+            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(app, gems, phone, host, runtimes, work, contents, names),
               host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
           end
           folder = File.join(out_dir, File.basename(written))
@@ -345,7 +346,7 @@ module Fledge
       # The compiler of the app's gems' extensions for +phone+, against the
       # runtime whose RuntimeContents are +contents+, or +nil+ for an app with
       # none.
-      private def extensions(gems, phone, host, runtimes, work, contents, names)
+      private def extensions(app, gems, phone, host, runtimes, work, contents, names)
         return nil unless gems
 
         packages = gems.extension_packages
@@ -353,7 +354,7 @@ module Fledge
 
         MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,
           work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
-          dependencies: gems.extension_dependencies, names:, **@settings.android)
+          dependencies: gems.extension_dependencies, names:, hidden: (hidden(app, work) if phone.name == "ios"), **@settings.android)
       end
 
       # The app's gems, for an app with a Gemfile: Fledge keeps the gems it
@@ -366,7 +367,7 @@ module Fledge
         cache = File.dirname(runtimes.cache)
         fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
         checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
-        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler: @cross.compiler(compiler(runtimes, work)), system32: VisualCRuntime.system32(@env),
+        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler: @cross.compiler(compiler(app, runtimes, work)), system32: VisualCRuntime.system32(@env),
           project:, disk: @disk)
       end
 
@@ -389,8 +390,15 @@ module Fledge
         end
       end
 
-      private def compiler(runtimes, work)
-        NativeBuild.new(platform: Platform.local(@host), runtimes:, work:, log: @err, env: @env)
+      private def compiler(app, runtimes, work)
+        platform = Platform.local(@host)
+        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, hidden: (platform.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
+      end
+
+      # This Mac's folders, which no file it compiles for +app+ in +work+
+      # may tell of.
+      private def hidden(app, work)
+        HiddenFolders.of(app.root, work, env: @env)
       end
     end
   end

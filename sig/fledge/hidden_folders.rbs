@@ -1,0 +1,40 @@
+module Fledge
+  # The folders of the computer that compiles a gem, taken out of the files
+  # its build left.
+  class HiddenFolders
+    # The variables that hold a folder of the developer's.
+    VARIABLES: Array[String]
+
+    # The temporary folders that every Mac has.
+    EVERYONES: Array[String]
+
+    @folders: Array[String]
+    @pattern: Regexp?
+
+    # +folders+, the home and temporary folders, and those +env+ names.
+    def self.of: (*String folders, ?env: Runtimes::_Env) -> HiddenFolders
+
+    # Notes +folders+, each as it is spelled and as its links lead.
+    def initialize: (Array[String] folders) -> void
+
+    # These folders and +folder+.
+    def with: (String folder) -> HiddenFolders
+
+    # +content+, a file's bytes, with underscores over each of the folders.
+    def hide: (String content, name: String) -> String
+
+    # +entries+ with the bytes of each file as #hide gives them.
+    def hide_in: (Array[Entry] entries) -> Array[Entry]
+
+    # Hides the folders in the library for a phone at +path+, and takes out
+    # its absolute run paths.
+    def hide_in_library: (String path) -> void
+
+    # Whether +content+ holds the path of one of the folders.
+    def held?: (String content) -> bool
+
+    private def over: (String content) -> String
+
+    private def pattern: () -> Regexp
+  end
+end

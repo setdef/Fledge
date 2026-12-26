@@ -24,6 +24,8 @@ module MachO
 
     def serialize: () -> String
 
+    def populate_fields: () -> void
+
     def codesign!: (?identifier: String?) -> void
   end
 
@@ -44,11 +46,20 @@ module MachO
 
     CSSLOT_CODEDIRECTORY: Integer
 
+    CS_LINKER_SIGNED: Integer
+
     class CodeDirectory
       def self.new: (String data) -> CodeDirectory
 
       def identifier: () -> String
+
+      def flags: () -> Integer
     end
+  end
+
+  # Where a structure is in its file.
+  interface _View
+    def offset: () -> Integer
   end
 
   module LoadCommands
@@ -56,6 +67,10 @@ module MachO
     # class has only some of these.
     interface _Command
       def offset: () -> Integer
+
+      def view: () -> _View
+
+      def cmdsize: () -> Integer
 
       def name: () -> _Text
 

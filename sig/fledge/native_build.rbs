@@ -8,12 +8,13 @@ module Fledge
     SCRIPT: String
 
     @floor: LinuxFloor?
+    @hidden: HiddenFolders
     @work: String
     @runtime_ruby: RuntimeRuby
 
     attr_reader platform: Platform
 
-    def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?env: Runtimes::_Env) -> void
+    def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, ?env: Runtimes::_Env, ?hidden: HiddenFolders) -> void
 
     def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
 

@@ -209,6 +209,8 @@ class MobileExtensionsProjectTest < Minitest::Test
     { "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }.each do |slice, platform|
       binary = File.join(project, "Libraries", slice, name)
       assert_equal "DYLIB", Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split[4], slice
+      held = File.binread(binary)
+      [Dir.home, File.realpath(Dir.tmpdir)].each { |mine| refute_includes held, mine, "#{slice}: the library tells of the Mac that compiled it" }
       assert_equal platform, Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1], slice
       if symbol
         assert_includes Open3.capture2("xcrun", "otool", "-L", binary).first, "@rpath/OutfittedRuby.framework/OutfittedRuby", "#{slice}: Ruby is the runtime's"

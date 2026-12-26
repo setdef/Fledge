@@ -45,6 +45,7 @@ module Fledge
     @host_tree: String?
     @load_path: Array[String]?
     @names: SpacelessNames
+    @hidden: HiddenFolders?
     @temporary: Hash[String, String]
     @left: Hash[String, Hash[String, Array[Entry]]]
 
@@ -54,7 +55,7 @@ module Fledge
     def self.rake?: (String path) -> bool
 
 
-    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?host_tree: String?, ?ndk_places: NDK::Places, names: SpacelessNames) -> void
+    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?host_tree: String?, ?ndk_places: NDK::Places, names: SpacelessNames, ?hidden: HiddenFolders?) -> void
 
     def call: (String tree) -> Built
 

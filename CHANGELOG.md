@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A Windows app's setup program and MSIX package take their version numbers as its program does, from the numbers the version begins with: `3.4rc1` is 3.4.0.0 in them, where it was 3.0.0.0, and `2.10.3-beta.1` is 2.10.3.0, where it was 2.10.0.0.
 - An app no longer holds what a gem's build left of a `.dSYM` folder of debug symbols, as an iOS app did of each extension an `extconf.rb` builds.
+- A Mac or iOS app no longer holds the paths of your home folder, your project, or the build's temporary folder in the files that a gem's build wrote, as every app with a Rust extension did: underscores take their place ([What a gem's build writes for itself](docs/reference/differences.md#what-a-gems-build-writes-for-itself)).
 - Xcode signs an iOS app again when what its build put in the app changed. A build after a change to your program or your gems could keep the signature of the build before, which `codesign --verify` refuses.
 - `fledge ios run` returns the program's status for an app whose name has a letter outside ASCII, such as `é`, where it said the app ended without one, since Xcode writes such a letter as a letter and its mark.
 

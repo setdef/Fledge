@@ -44,6 +44,22 @@ class MachoEditCodesignTest < Minitest::Test
     assert_includes run!("codesign", "--display", "--verbose", path), "Identifier=#{identifier}\n"
   end
 
+  # The build phase of an iOS project gives each library an install name with
+  # install_name_tool, which signs again only a file the linker signed, and
+  # a build for the Simulator signs nothing else.
+  def test_a_file_the_linker_signed_is_still_one_install_name_tool_signs_again
+    source = File.join(@dir, "gem.c")
+    path = File.join(@dir, "gem.dylib")
+    File.write(source, "const char *where(void) { return __FILE__; }\n")
+    run!("clang", "-arch", "arm64", "-dynamiclib", source, "-Wl,-headerpad_max_install_names", "-o", path)
+
+    File.binwrite(path, Fledge::HiddenFolders.new([@dir]).hide(File.binread(path), name: "gem.dylib"))
+    refute_includes File.binread(path), @dir
+    run!("install_name_tool", "-id", "@rpath/gem.framework/gem", path)
+
+    run!("codesign", "--verify", "--strict", path)
+  end
+
   def test_an_edited_file_that_codesign_signed_keeps_its_identifier_and_verifies
     %w[arm64 x86_64].each do |arch|
       edited, = Fledge::MachoEdit.delete_run_paths(signed(arch, "com.example.gem"), name: "gem.bundle") { true }

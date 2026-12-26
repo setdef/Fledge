@@ -234,6 +234,8 @@ class NativeBuildTest < Minitest::Test
 
     minimum = Fledge::Binary.read([compiled]).fetch(compiled).macos_minimum
     assert_operator Gem::Version.new(minimum), :<=, Gem::Version.new(Fledge::Platform::MACOS_MINIMUM)
+    held = File.binread(compiled)
+    [Dir.home, Dir.tmpdir, File.realpath(Dir.tmpdir)].each { |mine| refute_includes held, mine, "the compiled file tells of the computer that compiled it" }
   end
 
   # The run paths of each of +paths+, the app's compiled files, which

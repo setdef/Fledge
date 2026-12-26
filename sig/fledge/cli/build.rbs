@@ -55,7 +55,7 @@ module Fledge
 
       private def minor: (String version) -> String
 
-      private def extensions: (AppGems? gems, MobilePlatform phone, Platform host, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names) -> MobileExtensions?
+      private def extensions: (App app, AppGems? gems, MobilePlatform phone, Platform host, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names) -> MobileExtensions?
 
       private def gems_for: (App app, ProjectFiles project, Runtimes runtimes, String work) -> AppGems?
 
@@ -63,7 +63,9 @@ module Fledge
 
       private def build_folders: [T] (Platform host) { (String work, MobileExtensions::SpacelessNames names) -> T } -> T
 
-      private def compiler: (Runtimes runtimes, String work) -> NativeBuild
+      private def compiler: (App app, Runtimes runtimes, String work) -> NativeBuild
+
+      private def hidden: (App app, String work) -> HiddenFolders
     end
   end
 end

@@ -5,6 +5,7 @@ require_relative "archive"
 require_relative "command"
 require_relative "entry"
 require_relative "error"
+require_relative "hidden_folders"
 require_relative "mobile_extensions/built_for"
 require_relative "mobile_extensions/extconf_build"
 require_relative "mobile_extensions/ffi_library"
@@ -404,7 +405,9 @@ module Fledge
     # [host_tree] The root of this computer's runtime, already unpacked,
     #             which the build runs and never changes (default: the
     #             runtime unpacked into +work+).
-    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, host_tree: nil, ndk_places: NDK::Places.new, names:)
+    # [hidden] The Fledge::HiddenFolders to take out of what the builds
+    #          leave (default: none).
+    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, host_tree: nil, ndk_places: NDK::Places.new, names:, hidden: nil)
       @platform = platform
       @gem_dir = gem_dir
       @packages = packages
@@ -416,6 +419,7 @@ module Fledge
       @work = work
       @env = env
       @ndk_places = ndk_places
+      @hidden = hidden
       @names = names
       @temporary = {} # : Hash[String, String]
       @log = log
@@ -452,7 +456,9 @@ module Fledge
         built = compile_target(target)
         libraries = built.grep(Library) # : Array[Library]
         ffi_libraries = built.grep(FfiLibrary) # : Array[FfiLibrary]
-        [target.name, TargetBuild.new(target:, libraries:, ffi_libraries:, foreign_libraries: extconf_build.foreign_libraries(target))]
+        foreign_libraries = extconf_build.foreign_libraries(target)
+        [*built, *foreign_libraries].each { |library| @hidden&.hide_in_library(library.path) }
+        [target.name, TargetBuild.new(target:, libraries:, ffi_libraries:, foreign_libraries:)]
       end
       same_files(builds.values)
       left = @left.values.flat_map { |each| LeftFiles.common(each.values) }
@@ -464,6 +470,7 @@ module Fledge
     # space in them (SpacelessNames), before anything compiles.
     private def targets(tree, ndk)
       @work = @names.fresh(@work)
+      @hidden = @hidden&.with(@work)
       @temporary = @names.temporary_environment
       aimed = ndk && NDK.new(@names.link(ndk.root), host: @host)
       Targets.new(work: @work).call(@names.link(tree), aimed)
@@ -518,7 +525,8 @@ module Fledge
         reports << extconf(target, gem, package, root, extension, args)
       end
       where = package.installed_path(@gem_dir)
-      (@left[gem.name] ||= {})[target.name] = LeftFiles.of(package, root).map { |entry| entry.with(path: "#{where}/#{entry.path}") }
+      left = LeftFiles.of(package, root).map { |entry| entry.with(path: "#{where}/#{entry.path}") }
+      (@left[gem.name] ||= {})[target.name] = @hidden&.hide_in(left) || left
       reports
     end
 

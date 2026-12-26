@@ -4,6 +4,7 @@ require_relative "binary"
 require_relative "compiled_gem"
 require_relative "error"
 require_relative "git_package"
+require_relative "hidden_folders"
 require_relative "path_package"
 require_relative "native_build/msys2"
 require_relative "native_build/gcc_runtime"
@@ -149,8 +150,11 @@ module Fledge
     # [work] The build's own folder, which the caller removes.
     # [log] Where the compiler's output goes, such as <tt>$stderr</tt>.
     # [env] The environment to start from (default: +ENV+).
-    def initialize(platform:, runtimes:, work:, log:, env: ENV)
+    # [hidden] The Fledge::HiddenFolders to take out of what the builds
+    #          leave (default: none).
+    def initialize(platform:, runtimes:, work:, log:, env: ENV, hidden: HiddenFolders.new([]))
       @platform = platform
+      @hidden = hidden
       @floor = runtimes.linux_floor(platform)
       @work = File.join(work, "native-#{platform}")
       @runtime_ruby = RuntimeRuby.new(platform:, runtimes:, work: @work, log:, env:)
@@ -235,8 +239,8 @@ module Fledge
     private def compiled_gem(gem, package, args, result)
       gem_dir = result.fetch("gem_dir").to_s
       extension_dir = result.fetch("extension_dir").to_s
-      built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside)
-      extensions = files_in(extension_dir).reject { |entry| entry.path.match?(BuiltFiles::OWN_USE) }
+      built = @hidden.hide_in(BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside))
+      extensions = @hidden.hide_in(files_in(extension_dir).reject { |entry| entry.path.match?(BuiltFiles::OWN_USE) })
       loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions
       CompiledGem.new(
         package:, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args,

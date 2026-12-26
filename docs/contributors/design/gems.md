@@ -21,7 +21,8 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild` | compiles packages with extensions, by running a script on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
 | `RunPaths` | takes every run path that isn't relative to the file out of the files an app's gems carry in its system's format (ELF or Mach-O), and out of the libraries a Mac app ships |
-| `MachoEdit` | changes a Mach-O file's load commands with ruby-macho and signs it ad hoc |
+| `HiddenFolders` | writes over the paths of the computer that compiled a gem for macOS or iOS ([The folders of the computer that compiles](#the-folders-of-the-computer-that-compiles)) |
+| `MachoEdit` | changes a Mach-O file with ruby-macho and signs it ad hoc |
 | `LinuxFloor` | the oldest Linux a runtime's apps run on: its glibc, the libstdc++ every Linux with that glibc has, and a distribution to build on |
 | `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS, glibc, and libstdc++ a compiled file needs; extensions that built nothing; which built files ship |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
@@ -88,6 +89,18 @@ Options that lost:
 
 Fledge can't tell which file a gem's Ruby reads, and an app that has everything it needs matters more than a stray header, such as an `extconf.h`, which still ships.
 
+### The folders of the computer that compiles
+
+What a build leaves for the app also tells of the computer it ran on. Xcode's linker lists each object file it read by its path, for a debugger. A C file's `__FILE__` is the path the compiler was given, which CMake makes absolute. Rust puts the path of each source file that can panic into the library, under `~/.cargo`, so an app told everyone the name of its developer's account. For macOS and iOS, `HiddenFolders` writes underscores over the home folder, the project's, the build's, and Cargo's, as many bytes as each had, so nothing in a file moves, and `MachoEdit` signs the file again.
+
+It runs where a gem is compiled (`NativeBuild` and `MobileExtensions`), so every later step, and every file Fledge writes of a compiled gem, has the same bytes. In a desktop's Mach-O file it leaves the load commands that list libraries and run paths, by which `ShippedLibraries` searches this computer, and which `RunPaths` and `Linkage` then judge. On iOS, where nothing searches, the absolute run paths go in the same step.
+
+Options that lost:
+
+- **Compilers' flags** (`-ffile-prefix-map`, `--remap-path-prefix`, and the linker's `-oso_prefix`). Each covers one tool, the flags in a gem's `extconf.rb` can replace them, and `RUSTFLAGS` makes Cargo ignore the flags in a gem's `.cargo/config.toml`.
+- **`strip -S`.** It takes out the linker's list of object files, and neither `__FILE__` nor Rust's paths.
+- **Refusing a file that holds such a path.** Nearly every gem with a Rust extension would be refused, and its author could do nothing about it.
+
 ### GCC's runtime on x64 Windows and musl Linux
 
 MSYS2's `g++` links an extension against `libstdc++-6.dll`, which no computer without MSYS2 has and no runtime contains: a DLL shipped on its own isn't covered by the GCC Runtime Library Exception, so it is under the GPL (outfit-rb/build-tools#11). Linked into the extension, the runtime is covered. So before the gems compile, `NativeBuild::GccRuntime` copies `libstdc++.a`, `libwinpthread.a`, and `libpthread.a` from the developer's MSYS2 into the `lib` folder of the build's copy of the runtime. mkmf has the linker search that folder before the compiler's, and the linker takes a static library from the first folder that has the name, so the extension imports only Ruby's DLL and Windows'. Each extension grows by about 2.6 MB (GCC 16.2.0). The libraries come from the developer's MSYS2 because a static libstdc++ has to match the headers the gem compiles with. No app gets them: `Assembly` unpacks the runtime again from its archive.
@@ -141,7 +154,7 @@ On macOS, `ShippedLibraries` first searches this computer for each listed librar
 
 An ELF file is edited with the `patchelf` gem, and a Mach-O file with the `ruby-macho` gem (`MachoEdit`, which `ShippedLibraries` uses for its edits too), then signed ad hoc with ruby-macho's `codesign!`, since Apple Silicon runs only signed code and an edit breaks a signature. Every computer edits and signs by the same code, so one file gives the same bytes wherever the app is built. Assembly signs every Mach-O file again with the developer's identity ([signing](signing.md#where-signing-comes-in-the-build)). A Mach-O file that Fledge can't read or edit stops the build naming the file, as an ELF file does. A universal file is edited and signed a part at a time, since its parts may list different run paths.
 
-Two things `MachoEdit` does before it asks ruby-macho to sign. It takes the old signature out, keeping only its identifier, so that nothing else of the signature is kept, as `codesign --force` keeps nothing, and so that ruby-macho never walks an index of blobs that a file made up. And it passes an identifier, the old signature's or else the file's name, since ruby-macho would otherwise work one out from the file.
+Two things `MachoEdit` does before it asks ruby-macho to sign. It takes the old signature out, keeping only its identifier and whether the linker made it, so that nothing else of the signature is kept, as `codesign --force` keeps nothing, and so that ruby-macho never walks an index of blobs that a file made up. A signature the linker made stays marked as one, because Xcode's `install_name_tool`, which the build phase of an iOS project runs, signs again only such a file, and a build for the Simulator signs nothing after it. And it passes an identifier, the old signature's or else the file's name, since ruby-macho would otherwise work one out from the file.
 
 Options that lost for the edits:
 

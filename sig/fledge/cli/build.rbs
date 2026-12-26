@@ -4,16 +4,11 @@ module Fledge
       @out: CLI::_Output
       @err: CLI::_Output
       @env: Runtimes::_Env
-      @settings: Settings
-      @host: Gem::Platform
-      @ruby: String
-      @sums: String?
-      @gemspec_loads: Bundle::_GemspecLoads
+      @workshop: Workshop
 
       @phone: MobilePlatform?
       @name: String
       @fledge: Assembly::FledgeTool
-      @bundle: Bundle?
       @cross: CrossBuild
       @disk: Disk
 
@@ -29,11 +24,9 @@ module Fledge
 
       private def check_target: (App app, Options options) -> void
 
-      private def bundle: (App app) -> Bundle
-
       private def signing: (Options options, Platform computer, Platform platform) -> Signing::signer?
 
-      private def finder: (?opt_in: bool) -> Runtimes
+      private def settings: () -> Settings
 
       private def build: (App app, ProjectFiles project, Platform platform, String out, Signing::signer? signing) -> void
 
@@ -49,23 +42,8 @@ module Fledge
 
       private def build_project: (App app, ProjectFiles project, MobilePlatform phone, Platform host, String out) -> void
 
-      private def advising: [T] (RuntimeContents contents, AppGems? gems) { () -> T } -> T
-
-      private def same_ruby: (RuntimeContents contents, Platform | MobilePlatform platform) -> RuntimeContents
-
-      private def minor: (String version) -> String
-
-      private def extensions: (App app, AppGems? gems, MobilePlatform phone, Platform host, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names) -> MobileExtensions?
-
       private def gems_for: (App app, ProjectFiles project, Runtimes runtimes, String work) -> AppGems?
 
-      private def work_folder: [T] () { (String work) -> T } -> T
-
-      private def build_folders: [T] (Platform host) { (String work, MobileExtensions::SpacelessNames names) -> T } -> T
-
-      private def compiler: (App app, Runtimes runtimes, String work) -> NativeBuild
-
-      private def hidden: (App app, String work) -> HiddenFolders
     end
   end
 end

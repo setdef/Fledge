@@ -1,36 +1,24 @@
 # frozen_string_literal: true
 
-require "tmpdir"
 require_relative "../app"
-require_relative "../app_gems"
 require_relative "../archive"
 require_relative "../assembly"
 require_relative "../built_app"
-require_relative "../bundle"
-require_relative "../carried_versions"
 require_relative "../checksum"
 require_relative "../cross_build"
 require_relative "../error"
-require_relative "../gem_fetcher"
-require_relative "../git_checkout"
-require_relative "../hidden_folders"
 require_relative "../installers"
 require_relative "../license_expression"
-require_relative "../long_path"
-require_relative "../mobile_extensions"
 require_relative "../mobile_platform"
 require_relative "../mobile_project"
 require_relative "../obligations_report"
 require_relative "../packages"
-require_relative "../native_build"
 require_relative "../platform"
 require_relative "../project_files"
-require_relative "../runtime_contents"
-require_relative "../runtimes"
 require_relative "../signing"
 require_relative "build/options"
 require_relative "command_line"
-require_relative "settings"
+require_relative "workshop"
 
 module Fledge
   class CLI
@@ -107,14 +95,9 @@ module Fledge
         @out = out
         @err = err
         @env = env
-        @settings = Settings.new(env)
-        @host = host
-        @ruby = ruby
-        @sums = sums
-        @gemspec_loads = gemspec_loads
+        @workshop = Workshop.new(err:, env:, host:, ruby:, sums:, gemspec_loads:)
         @phone = phone
         @fledge = fledge
-        @bundle = nil # : Bundle?
         @name = name || (phone ? phone.project_command : "fledge build")
       end
 
@@ -143,10 +126,10 @@ module Fledge
       # 0 when every target built, 1 otherwise. Raises Fledge::UsageError
       # for a phone's name with no such folder.
       def perform(options)
-        computer = Platform.local(@host)
+        computer = @workshop.computer
         @cross = CrossBuild.new(computer:, target: options.target ? Platform.find(options.target) : computer)
         platform = @cross.target
-        from = options.from&.then { |path| BuiltApp.at(path, platform:, runtimes: finder) unless @cross.cross? }
+        from = options.from&.then { |path| BuiltApp.at(path, platform:, runtimes: @workshop.runtimes) unless @cross.cross? }
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
@@ -196,35 +179,30 @@ module Fledge
       # Refuses what a build for another platform can't do, before
       # anything is downloaded.
       private def check_target(app, options)
-        @cross.check(app, options, sign_command: @settings.sign_command) do
-          bundle(app).check_locks(@cross.target) if app.gemfile
+        @cross.check(app, options, sign_command: settings.sign_command) do
+          @workshop.bundle(app).check_locks(@cross.target) if app.gemfile
         end
-      end
-
-      private def bundle(app)
-        @bundle ||= Bundle.new(app, gemspec_loads: @gemspec_loads)
       end
 
       private def signing(options, computer, platform)
         command = options.sign_command
-        command ||= @settings.sign_command if computer.windows? && platform.windows? && !options.sign
+        command ||= settings.sign_command if computer.windows? && platform.windows? && !options.sign
         Signing.for(platform, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
       end
 
-      # The finder of runtimes, as the settings have it.
-      private def finder(**)
-        Runtimes.new(folder: @settings["runtime.dir"], unchecked: @settings.on?("runtime.unchecked"), mirror: @settings["runtime.mirror"],
-          cache_home: @settings["cache.home"], log: @err, sums: @sums, env: @env, **)
+      # The settings of the environment.
+      private def settings
+        @workshop.settings
       end
 
       private def build(app, project, platform, out, signing)
         out_dir = out_dir(app, out)
-        runtimes = finder(opt_in: app.config.opt_in_components?)
-        work_folder do |work|
+        runtimes = @workshop.runtimes(opt_in: app.config.opt_in_components?)
+        @workshop.folder do |work|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(platform)
-          contents = same_ruby(RuntimeContents.read(runtime), platform)
-          files = gems ? advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
+          contents = @workshop.contents(runtime, platform)
+          files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
           gems&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
@@ -232,7 +210,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage, fledge: @fledge, installers: @cross.installers?, disk: @cross.disk,
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.appimage, fledge: @fledge, installers: @cross.installers?, disk: @cross.disk,
             seal: @cross.seal(app, runtimes:, work:)), out_dir, app)
         end
       end
@@ -243,7 +221,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **@settings.appimage, fledge: @fledge), out_dir, app)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.appimage, fledge: @fledge), out_dir, app)
       end
 
       # Says what the project's accept-additional-license-obligations
@@ -293,19 +271,19 @@ module Fledge
         phone.check_host(host)
         out_dir = out_dir(app, out)
 
-        runtimes = finder(opt_in: app.config.opt_in_components?)
+        runtimes = @workshop.runtimes(opt_in: app.config.opt_in_components?)
         writer = MobileProject.for(phone)
-        build_folders(host) do |work, names|
+        @workshop.folders do |work, names|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(phone)
-          contents = same_ruby(RuntimeContents.read(runtime, under: writer.ruby_under), phone)
+          contents = @workshop.contents(runtime, phone, under: writer.ruby_under)
           say_obligations(app, phone, contents)
-          written = advising(contents, gems) do
+          written = @workshop.advising(contents, gems) do
             files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
             gems&.notes&.each { |note| @err.puts note }
             app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
             gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
-            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(app, gems, phone, host, runtimes, work, contents, names),
+            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: gems && @workshop.extensions(app, gems, phone, runtimes, work, contents, names),
               host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
           end
           folder = File.join(out_dir, File.basename(written))
@@ -315,90 +293,11 @@ module Fledge
         end
       end
 
-      # Yields, and, when the block fails over some of +gems+ (the app's
-      # AppGems, or +nil+), says first which of them the runtime whose
-      # RuntimeContents are +contents+ carries at another version than the
-      # lockfile's (CarriedVersions).
-      private def advising(contents, gems)
-        yield
-      rescue GemError => e
-        raise CarriedVersions.new(contents.gems).advised(e, gems ? gems.locked : [])
-      end
-
-      # The runtime +contents+ for +platform+, when its Ruby has the minor
-      # version of the Ruby running the build. Fledge has no default Ruby:
-      # an app runs on the Ruby its developer runs it with, as Briefcase
-      # and PyInstaller package the Python that runs them, at the patch
-      # level of Fledge's runtime. Raises Fledge::Error otherwise.
-      private def same_ruby(contents, platform)
-        return contents if minor(contents.ruby_version) == minor(@ruby)
-
-        raise Error, "You are running Ruby #{@ruby}, and Fledge #{VERSION}'s runtime for #{platform} is Ruby #{contents.ruby_version}.\n" \
-          "An app runs on the Ruby you build it with: run fledge build with Ruby #{minor(contents.ruby_version)}, " \
-          "or use a Fledge release that has a runtime for Ruby #{minor(@ruby)}."
-      end
-
-      # The major and minor version of the Ruby version +version+.
-      private def minor(version)
-        version.split(".").first(2).join(".")
-      end
-
-      # The compiler of the app's gems' extensions for +phone+, against the
-      # runtime whose RuntimeContents are +contents+, or +nil+ for an app with
-      # none.
-      private def extensions(app, gems, phone, host, runtimes, work, contents, names)
-        return nil unless gems
-
-        packages = gems.extension_packages
-        return nil if packages.empty?
-
-        MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,
-          work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
-          dependencies: gems.extension_dependencies, names:, hidden: (hidden(app, work) if phone.name == "ios"), **@settings.android)
-      end
-
-      # The app's gems, for an app with a Gemfile: Fledge keeps the gems it
-      # downloads beside its runtimes, in <tt>~/.cache/fledge/gems</tt>,
-      # and the git repositories it fetches in <tt>~/.cache/fledge/git</tt>,
-      # and compiles gems for the platform it runs on.
+      # The gems of +app+, or +nil+ for an app with no Gemfile.
       private def gems_for(app, project, runtimes, work)
         return nil unless app.gemfile
 
-        cache = File.dirname(runtimes.cache)
-        fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
-        checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
-        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler: @cross.compiler(compiler(app, runtimes, work)), system32: VisualCRuntime.system32(@env),
-          project:, disk: @disk)
-      end
-
-      # Makes the build's work folder, where gems compile, in the
-      # computer's temporary folder, yields it, and removes it. Its path
-      # names each folder by its long name (Fledge::LongPath), whatever
-      # +TMP+ says: a gem's build may escape it for a POSIX shell and run
-      # that through cmd.exe, as mini_portile2 does, where an 8.3 name's
-      # escaped tilde names no file.
-      private def work_folder(&)
-        Dir.mktmpdir("fledge-build", LongPath.of(Dir.tmpdir), &)
-      end
-
-      # Yields a build's work folder and, for a phone's build, the names
-      # with no space in them its compilers take
-      # (MobileExtensions::SpacelessNames), and removes both.
-      private def build_folders(host)
-        work_folder do |work|
-          MobileExtensions::SpacelessNames.open(host:) { |names| yield work, names }
-        end
-      end
-
-      private def compiler(app, runtimes, work)
-        platform = Platform.local(@host)
-        NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, hidden: (platform.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
-      end
-
-      # This Mac's folders, which no file it compiles for +app+ in +work+
-      # may tell of.
-      private def hidden(app, work)
-        HiddenFolders.of(app.root, work, env: @env)
+        @workshop.gems(app, project:, runtimes:, work:, compiler: @cross.compiler(@workshop.compiler(app, runtimes, work)), disk: @disk)
       end
     end
   end

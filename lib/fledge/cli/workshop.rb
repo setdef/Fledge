@@ -1,0 +1,144 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require_relative "../app_gems"
+require_relative "../bundle"
+require_relative "../carried_versions"
+require_relative "../error"
+require_relative "../gem_fetcher"
+require_relative "../git_checkout"
+require_relative "../hidden_folders"
+require_relative "../long_path"
+require_relative "../mobile_extensions"
+require_relative "../native_build"
+require_relative "../platform"
+require_relative "../runtime_contents"
+require_relative "../runtimes"
+require_relative "../visual_c_runtime"
+require_relative "settings"
+
+module Fledge
+  class CLI
+    # What the commands that make an app's gems ready for a platform share:
+    # this computer, the settings the environment gives, and with them the
+    # runtimes, the work folder, the gems, and the compilers of one app.
+    class Workshop # :nodoc:
+      # The settings of the environment.
+      attr_reader :settings
+
+      # Takes what Fledge::CLI::Build.new takes of the same names.
+      def initialize(err:, env:, host:, ruby:, sums:, gemspec_loads:)
+        @err = err
+        @env = env
+        @settings = Settings.new(env)
+        @host = host
+        @ruby = ruby
+        @sums = sums
+        @gemspec_loads = gemspec_loads
+        @bundle = nil # : Bundle?
+      end
+
+      # The Fledge::Platform of this computer. Raises Fledge::Error for one
+      # Fledge has no runtime for.
+      def computer
+        @computer ||= Platform.local(@host)
+      end
+
+      # The finder of runtimes, as the settings have it.
+      def runtimes(**)
+        Runtimes.new(folder: settings["runtime.dir"], unchecked: settings.on?("runtime.unchecked"), mirror: settings["runtime.mirror"],
+          cache_home: settings["cache.home"], log: @err, sums: @sums, env: @env, **)
+      end
+
+      # The bundle of +app+, which has a Gemfile, read once.
+      def bundle(app)
+        @bundle ||= Bundle.new(app, gemspec_loads: @gemspec_loads)
+      end
+
+      # The RuntimeContents of +platform+'s runtime at +runtime+, with its
+      # Ruby below the folder +under+, when its Ruby has the minor
+      # version of the Ruby running the build. Fledge has no default Ruby:
+      # an app runs on the Ruby its developer runs it with, as Briefcase
+      # and PyInstaller package the Python that runs them, at the patch
+      # level of Fledge's runtime. Raises Fledge::Error otherwise.
+      def contents(runtime, platform, under: "")
+        contents = RuntimeContents.read(runtime, under:)
+        return contents if minor(contents.ruby_version) == minor(@ruby)
+
+        raise Error, "You are running Ruby #{@ruby}, and Fledge #{VERSION}'s runtime for #{platform} is Ruby #{contents.ruby_version}.\n" \
+          "An app runs on the Ruby you build it with: run fledge build with Ruby #{minor(contents.ruby_version)}, " \
+          "or use a Fledge release that has a runtime for Ruby #{minor(@ruby)}."
+      end
+
+      # Yields, and, when the block fails over some of +gems+ (the app's
+      # AppGems, or +nil+), says first which of them the runtime whose
+      # RuntimeContents are +contents+ carries at another version than the
+      # lockfile's (CarriedVersions).
+      def advising(contents, gems)
+        yield
+      rescue GemError => e
+        raise CarriedVersions.new(contents.gems).advised(e, gems ? gems.locked : [])
+      end
+
+      # The gems of +app+, which has a Gemfile: Fledge keeps the gems it
+      # downloads beside its runtimes, in <tt>~/.cache/fledge/gems</tt>,
+      # and the git repositories it fetches in <tt>~/.cache/fledge/git</tt>.
+      # +compiler+ compiles them, and +project+ and +disk+ say what of
+      # their folders ships.
+      def gems(app, project:, runtimes:, work:, compiler:, disk:)
+        cache = File.dirname(runtimes.cache)
+        fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
+        checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
+        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(@env), project:, disk:)
+      end
+
+      # What compiles the gems of +app+ for this computer.
+      def compiler(app, runtimes, work)
+        NativeBuild.new(platform: computer, runtimes:, work:, log: @err, env: @env,
+          hidden: (computer.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
+      end
+
+      # The compiler for +phone+ of the extensions that +gems+, the gems of
+      # +app+, have, against the runtime whose RuntimeContents are
+      # +contents+, or +nil+ for an app with none.
+      def extensions(app, gems, phone, runtimes, work, contents, names)
+        packages = gems.extension_packages
+        return nil if packages.empty?
+
+        MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host: computer, runtimes:,
+          work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
+          dependencies: gems.extension_dependencies, names:, hidden: (hidden(app, work) if phone.name == "ios"), **settings.android)
+      end
+
+      # Makes the build's work folder, where gems compile, in the
+      # computer's temporary folder, yields it, and removes it. Its path
+      # names each folder by its long name (Fledge::LongPath), whatever
+      # +TMP+ says: a gem's build may escape it for a POSIX shell and run
+      # that through cmd.exe, as mini_portile2 does, where an 8.3 name's
+      # escaped tilde names no file.
+      def folder(&)
+        Dir.mktmpdir("fledge-build", LongPath.of(Dir.tmpdir), &)
+      end
+
+      # Yields a build's work folder and, for a phone's build, the names
+      # with no space in them its compilers take
+      # (MobileExtensions::SpacelessNames), and removes both.
+      def folders
+        folder do |work|
+          MobileExtensions::SpacelessNames.open(host: computer) { |names| yield work, names }
+        end
+      end
+
+      # This Mac's folders, which no file it compiles for +app+ in +work+
+      # may tell of.
+      private def hidden(app, work)
+        HiddenFolders.of(app.root, work, env: @env)
+      end
+
+      # The major and minor version of the Ruby version +version+.
+      private def minor(version)
+        version.split(".").first(2).join(".")
+      end
+    end
+  end
+end

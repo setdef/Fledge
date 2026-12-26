@@ -1,0 +1,57 @@
+module Fledge
+  class CLI
+    # What the commands that make an app's gems ready for a platform share.
+    class Workshop
+      @err: CLI::_Output
+      @env: Runtimes::_Env
+      @host: Gem::Platform
+      @computer: Platform?
+      @ruby: String
+      @sums: String?
+      @gemspec_loads: Bundle::_GemspecLoads
+      @bundle: Bundle?
+
+      # The settings of the environment.
+      attr_reader settings: Settings
+
+      # Takes what Build.new takes of the same names.
+      def initialize: (err: CLI::_Output, env: Runtimes::_Env, host: Gem::Platform, ruby: String, sums: String?, gemspec_loads: Bundle::_GemspecLoads) -> void
+
+      # The platform of this computer.
+      def computer: () -> Platform
+
+      # The finder of runtimes, as the settings have it.
+      def runtimes: (?opt_in: bool) -> Runtimes
+
+      # The bundle of +app+, read once.
+      def bundle: (App app) -> Bundle
+
+      # What the runtime at +runtime+ holds, when its Ruby is the minor
+      # version of the Ruby running the build.
+      def contents: (String runtime, Platform | MobilePlatform platform, ?under: String) -> RuntimeContents
+
+      # Yields, and says of a gem that fails which version of it the runtime
+      # carries.
+      def advising: [T] (RuntimeContents contents, AppGems? gems) { () -> T } -> T
+
+      # The gems of +app+, compiled with +compiler+.
+      def gems: (App app, project: ProjectFiles, runtimes: Runtimes, work: String, compiler: NativeBuild | CrossBuild::Compiler, disk: Disk) -> AppGems
+
+      # What compiles the gems of +app+ for this computer.
+      def compiler: (App app, Runtimes runtimes, String work) -> NativeBuild
+
+      # The compiler of the gems' extensions for +phone+, or +nil+.
+      def extensions: (App app, AppGems gems, MobilePlatform phone, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names) -> MobileExtensions?
+
+      # Yields the build's work folder, and removes it.
+      def folder: [T] () { (String work) -> T } -> T
+
+      # Yields the work folder and the names with no space in them.
+      def folders: [T] () { (String work, MobileExtensions::SpacelessNames names) -> T } -> T
+
+      private def hidden: (App app, String work) -> HiddenFolders
+
+      private def minor: (String version) -> String
+    end
+  end
+end

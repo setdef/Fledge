@@ -174,7 +174,7 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
   # GCC's static C++ runtime where the gems link it, it finds an MSYS2
   # of no libraries and no compiler, so it copies nothing into this
   # process's Ruby.
-  def test_the_build_script_with_no_gem_to_compile_compiles_none_and_says_what_it_does
+  def test_the_build_script_with_no_gem_to_compile_compiles_none
     Dir.mktmpdir do |dir|
       platform, runtimes = runtime_with_a_ruby(dir)
       msys2 = File.join(dir, "msys64")
@@ -185,7 +185,7 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
       ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log:, env: ENV.to_h, glibc: nil)
 
       assert_equal [], ruby.run([])
-      assert_equal "Compiling native gems for #{platform} with the runtime's Ruby\n", log.string
+      assert_empty log.string
     ensure
       ENV.update(kept) if kept
     end
@@ -274,7 +274,7 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
       error = assert_raises(Fledge::Error) { ruby.run([], source: "puts \"mkmf gave up\"\nexit 1\n") }
 
       assert_equal "a gem's extension did not compile for #{platform}; the compiler's output is above", error.message
-      assert_equal "Compiling native gems for #{platform} with the runtime's Ruby\nmkmf gave up\n", log.string
+      assert_equal "mkmf gave up\n", log.string
     end
   end
 end

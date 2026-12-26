@@ -12,9 +12,16 @@ module Fledge
 
       def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, env: Runtimes::_Env, ?prefix: String, ?glibc: String?) -> void
 
+      # What compiles, for a person.
+      def name: () -> String
+
       def run: (Array[Hash[String, String | Array[String]]] jobs, ?source: String) -> Array[Hash[String, String | Array[String]]]
 
       private def failed: (String result) -> Error
+
+      private def failure: (String? gem, Hash[String, String | Array[String]] written) -> String
+
+      private def unpack: (Platform platform, String name) -> String
 
       private def prepare: () -> String
 

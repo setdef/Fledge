@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `fledge build` names the gems it compiles, with the platform.
 - An app no longer holds the project's `vendor/fledge` folder, where `fledge vendor` keeps compiled gems. Move your files out of a folder of that name.
 - `fledge build` reads the gems' macOS compiled files itself, as it reads their Linux and Windows ones, and names one that is damaged. It changes and signs them itself too, so a build on a Mac no longer runs `install_name_tool`, `lipo`, or `plutil`.
 - `fledge ios project` writes the Xcode project itself, so XcodeGen is needed only for an app whose host has a `project.yml`. A project written without one holds no `project.yml` or `fledge-spec.yml`, and builds with Xcode 16 or later ([ios](docs/reference/fledge-kdl.md#ios)).

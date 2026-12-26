@@ -72,10 +72,9 @@ Downloading rack-session-2.1.2.gem from https://rubygems.org/
 Downloading rackup-2.3.1.gem from https://rubygems.org/
 Downloading sinatra-4.2.2.gem from https://rubygems.org/
 Downloading tilt-2.9.0.gem from https://rubygems.org/
-Compiling native gems for arm64-darwin with the runtime's Ruby
+Compiling nio4r 2.7.5, puma 8.1.2 for arm64-darwin with the runtime's Ruby
 Building native extensions. This could take a while...
 Building native extensions. This could take a while...
-Writing the gems' executables for arm64-darwin
 /Users/you/Fledge/dist/Drop-arm64-darwin.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->

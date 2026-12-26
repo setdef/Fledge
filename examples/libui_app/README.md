@@ -67,7 +67,6 @@ Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledg
 ```console
 $ fledge build examples/libui_app
 Downloading libui-0.2.5-arm64-darwin.gem from https://rubygems.org/
-Writing the gems' executables for arm64-darwin
 /Users/you/Fledge/dist/Focus Timer-arm64-darwin.tar.gz
 /Users/you/Fledge/dist/Focus Timer-arm64-darwin.dmg
 ```

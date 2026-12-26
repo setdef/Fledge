@@ -32,6 +32,11 @@ module Fledge
         @ruby = nil # : String?
       end
 
+      # What compiles, for a person.
+      def name
+        "the runtime's Ruby"
+      end
+
       # Runs +source+ (default: SCRIPT) on the runtime's Ruby for +jobs+, and
       # returns what it wrote for each: where each gem and its extensions
       # went.
@@ -42,7 +47,6 @@ module Fledge
         script = File.join(@work, "build.rb")
         File.write(script, source)
         File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result, "developers_ruby" => @prefix }))
-        @log.puts "Compiling native gems for #{@platform} with the runtime's Ruby"
         status = Open3.popen2e(env, ruby, script, plan) do |_, output, thread|
           output.each_line { |line| @log.puts line }
           thread.value
@@ -59,28 +63,37 @@ module Fledge
       # in the log. A compiler or make that SCRIPT found missing is said
       # last, with how to install it (Toolchain).
       private def failed(result)
-        failure = "a gem's extension did not compile for #{@platform}; the compiler's output is above"
         written = JSON.parse(File.read(result))
-        return Error.new(failure) unless written.is_a?(Hash)
+        return Error.new(failure(nil, {})) unless written.is_a?(Hash)
 
         gem = written["failed"]
-        message = gem ? "gem #{gem}'s extension did not compile for #{@platform}; the compiler's output is above" : failure
-        message = [message, Toolchain.advice(Array(written["missing"]), @platform)].compact.join("\n")
+        message = [failure(gem, written), Toolchain.advice(Array(written["missing"]), @platform)].compact.join("\n")
         gem ? GemError.new(message, gems: [written["name"].to_s]) : Error.new(message)
       rescue SystemCallError, JSON::ParserError
-        Error.new(failure)
+        Error.new(failure(nil, {}))
+      end
+
+      # What to say of a run that failed at +gem+, of which SCRIPT wrote
+      # +written+, or, with +nil+, of one that ended without naming a gem.
+      private def failure(gem, written)
+        "#{gem ? "gem #{gem}'s" : "a gem's"} extension did not compile for #{@platform}; the compiler's output is above"
       end
 
       # Unpacks the runtime, once, and returns the path of its Ruby.
       private def prepare
         @ruby ||= begin
           check_glibc
-          ruby = File.join(@work, "ruby")
-          FileUtils.rm_rf(ruby)
-          Archive.unpack(@runtimes.archive(@platform), into: ruby)
-          top = Dir.children(ruby).first.to_s
-          @platform.runtime_ruby(File.join(ruby, top))
+          unpack(@platform, "ruby")
         end
+      end
+
+      # Unpacks the runtime of +platform+ into the folder +name+ of the
+      # build's, and returns the path of its Ruby.
+      private def unpack(platform, name)
+        folder = File.join(@work, name)
+        FileUtils.rm_rf(folder)
+        Archive.unpack(@runtimes.archive(platform), into: folder)
+        platform.runtime_ruby(File.join(folder, Dir.children(folder).first.to_s))
       end
 
       # Raises when this computer's glibc is older than the runtime's Ruby

@@ -162,25 +162,27 @@ module Fledge
       CompiledGem.new(package:, built:, extensions:, extension_dir:, build_args:, problems: Floors.problems(gem, loaded, platform), warnings:)
     end
 
-    # The platform this build compiles for, which is the one Fledge runs
-    # on.
+    # The platform this build compiles for.
     attr_reader :platform
 
     # Creates the build.
     #
-    # [platform] The Fledge::Platform Fledge runs on.
+    # [platform] The Fledge::Platform to compile for: the one Fledge runs on,
+    #            or that of +ruby+'s target.
     # [runtimes] The Fledge::Runtimes that finds the runtime.
     # [work] The build's own folder, which the caller removes.
     # [log] Where the compiler's output goes, such as <tt>$stderr</tt>.
     # [env] The environment to start from (default: +ENV+).
     # [hidden] The Fledge::HiddenFolders to take out of what the builds
     #          leave (default: none).
-    def initialize(platform:, runtimes:, work:, log:, env: ENV, hidden: HiddenFolders.new([]))
+    # [ruby] The Ruby that compiles (default: the runtime's for +platform+,
+    #        NativeBuild::RuntimeRuby).
+    def initialize(platform:, runtimes:, work:, log:, env: ENV, hidden: HiddenFolders.new([]), ruby: nil)
       @platform = platform
       @hidden = hidden
       @floor = runtimes.linux_floor(platform)
-      @work = File.join(work, "native-#{platform}")
-      @runtime_ruby = RuntimeRuby.new(platform:, runtimes:, work: @work, log:, env:)
+      @log = log
+      @ruby = ruby || RuntimeRuby.new(platform:, runtimes:, work: File.join(work, "native-#{platform}"), log:, env:)
     end
 
     # Compiles each of +packages+ (Fledge::GemPackage, Fledge::GitPackage, or
@@ -206,7 +208,8 @@ module Fledge
       return packages if wanted.empty?
 
       jobs = install_order(packages, wanted).map { |gem| job(gem, packages.fetch(gem), build_args.fetch(gem.name, [])) }
-      results = @runtime_ruby.run(jobs.map { |job| job[2] })
+      @log.puts "Compiling #{wanted.keys.join(', ')} for #{@platform} with #{@ruby.name}"
+      results = @ruby.run(jobs.map { |job| job[2] })
       compiled = {} # : Hash[locked_gem, CompiledGem]
       jobs.zip(results).each do |(gem, package, _, args), result|
         compiled[gem] = compiled_gem(gem, package, args, result.to_h) if wanted.key?(gem)
@@ -255,7 +258,7 @@ module Fledge
 
     # The gem folder the runtime's Ruby installs into.
     private def home
-      @runtime_ruby.home
+      @ruby.home
     end
 
     # +package+, compiled, with what its build wrote into the gem's folder

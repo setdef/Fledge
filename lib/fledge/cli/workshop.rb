@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "securerandom"
 require "tmpdir"
 require_relative "../app_gems"
 require_relative "../bundle"
@@ -131,8 +133,18 @@ module Fledge
       # +TMP+ says: a gem's build may escape it for a POSIX shell and run
       # that through cmd.exe, as mini_portile2 does, where an 8.3 name's
       # escaped tilde names no file.
-      def folder(&)
-        Dir.mktmpdir("fledge-build", LongPath.of(Dir.tmpdir), &)
+      #
+      # It is as long each time, as Dir.mktmpdir's isn't, since
+      # Fledge::HiddenFolders writes over it in a compiled file at its
+      # length, and a gem compiled twice has the same bytes.
+      def folder
+        folder = File.join(LongPath.of(Dir.tmpdir), "fledge-build-#{SecureRandom.hex(8)}")
+        Dir.mkdir(folder, 0o700)
+        begin
+          yield folder
+        ensure
+          FileUtils.rm_rf(folder)
+        end
       end
 
       # Yields a build's work folder and, for a phone's build, the names
@@ -144,8 +156,8 @@ module Fledge
         end
       end
 
-      # This Mac's folders, which no file it compiles for +app+ in +work+
-      # may tell of.
+      # This computer's folders, which no file it compiles for +app+ in
+      # +work+ may tell of.
       def hidden(app, work)
         HiddenFolders.of(app.root, work, env: @env)
       end

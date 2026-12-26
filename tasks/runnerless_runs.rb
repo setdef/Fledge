@@ -23,7 +23,10 @@ require_relative "passed_steps"
 # since the leg that failed is red itself. It never asks for a run in
 # which any job but those three kinds ran a step and failed, or was
 # cancelled for another reason, so a real failure stays exactly as red
-# as it is, nor for any run but trunk's own, whoever asks.
+# as it is, nor for any run but trunk's own, whoever asks. Nor does it
+# ask while a newer run of the workflow goes or waits that checks what
+# the run would, since the two would compete for the runner that was
+# missing.
 # .github/workflows/runnerless.yml calls it when a run of CI, Fast, Unit, or
 # ruby/spec on trunk ends red.
 #
@@ -42,9 +45,13 @@ class RunnerlessRuns
   # pull request's run, whose head branch may be a fork's trunk.
   BRANCH = "trunk"
 
-  # How the message of a commit starts whose push gets a concurrency
-  # group of its own in ci.yml: a release commit's.
-  OWN_GROUP = ["chore: release "].freeze
+  # How the message of a release's commit starts. Its run of ci.yml checks
+  # everything since the last release, more than a later commit's does.
+  RELEASE = "chore: release "
+
+  # The workflows .github/workflows/runnerless.yml follows, by their files'
+  # paths.
+  FOLLOWED = %r{\A\.github/workflows/(?:ci|fast|ruby-spec|unit-[\w-]+)\.yml\z}
 
   # Items asked for on each page of the API's answers.
   PER_PAGE = GitHubAPI::PER_PAGE
@@ -101,11 +108,10 @@ class RunnerlessRuns
     waiters, real = others.partition { |job| waited_for?(job, runnerless) }
     return leave("#{names(real)} ran or was cancelled for another reason") unless real.empty?
 
-    mine = group(run.merge("run_attempt" => attempt + 1))
-    return leave("its workflow, #{run.fetch('path')}, has a concurrency group this does not know") if mine == :unknown
+    return leave("this does not know what its workflow, #{run.fetch('path')}, checks") unless FOLLOWED.match?(run.fetch("path"))
 
-    newer = mine.nil? ? [] : waiting_behind(run, mine)
-    return leave("run #{newer.join(', ')} waits in its concurrency group, which a rerun would replace") unless newer.empty?
+    newer = covering(run)
+    return leave("newer run #{newer.join(', ')} goes or waits, which checks what it would") unless newer.empty?
 
     Verdict.new(action: :rerun, reason: rerun_reason(runnerless, waiters, fail_fast))
   end
@@ -120,45 +126,28 @@ class RunnerlessRuns
     run["head_branch"] == BRANCH && run["event"] != "pull_request"
   end
 
-  # The IDs of the newer runs waiting in +mine+, the concurrency group
-  # +run+'s next attempt joins. GitHub keeps one run waiting in a group,
-  # so a rerun would replace any of them; a run waiting in another group
-  # it cannot touch.
-  private def waiting_behind(run, mine)
-    waiting = @github.all("actions/workflows/#{run.fetch('workflow_id')}/runs", "workflow_runs", branch: run.fetch("head_branch"), status: "pending")
-    waiting.select { |other| other.fetch("id") > run.fetch("id") && group(other) == mine }.map { |other| other.fetch("id") }
-  end
-
-  # The concurrency group a run of trunk is in, as its workflow's
-  # concurrency block names it, from what GitHub's API says of the run:
-  # +nil+ for none, and :unknown for a workflow this does not follow.
-  # The API names no run's group, so this reads it from the run's event,
-  # attempt, commit, and message, as the block does. In ci.yml, a push
-  # whose message starts as a release commit's, a dispatched run,
-  # and every attempt after a run's first have a group named for their
-  # commit, and every other run shares trunk's, as every run of the
-  # workflows that call unit.yml does; in fast.yml every run of trunk has its commit's own; ruby-spec.yml has none. A pull request's run, whose head branch can be a fork's
-  # trunk, has its pull request's ref in its group, and shares none with
-  # a run of trunk. Groups are compared only between runs of one workflow
-  # and branch, so the workflow's name and the ref are left out.
-  private def group(run)
-    return "a pull request's" if run["event"] == "pull_request"
-
-    case run.fetch("path")
-    when ".github/workflows/ci.yml"
-      own_ci_group?(run) ? run.fetch("head_sha") : run.fetch("head_branch")
-    when ".github/workflows/fast.yml" then run.fetch("head_sha")
-    when %r{\A\.github/workflows/unit-[\w-]+\.yml\z} then run.fetch("head_branch")
-    when ".github/workflows/ruby-spec.yml" then nil
-    else :unknown
+  # The IDs of the newer runs of +run+'s workflow on trunk that have not
+  # ended and check what +run+ would. A later commit's run checks what an
+  # earlier one's does, but for a run of fast.yml, whose lint is its
+  # commit's only verdict, and a release commit's run, which only another
+  # run of its commit stands in for. GitHub lists a workflow's runs newest
+  # first, so the unended ones are on the first page.
+  private def covering(run)
+    listed = @github.get("actions/workflows/#{run.fetch('workflow_id')}/runs", branch: BRANCH, per_page: PER_PAGE, page: 1)
+    newer = listed.fetch("workflow_runs").select do |other|
+      other.fetch("id") > run.fetch("id") && other["status"] != "completed" && other["event"] != "pull_request"
     end
+    newer = newer.select { |other| other["head_sha"] == run.fetch("head_sha") } if own_checks?(run)
+    newer.map { |other| other.fetch("id") }
   end
 
-  # Whether a run of ci.yml on trunk has a group named for its commit.
-  private def own_ci_group?(run)
-    return true if run["head_branch"] == BRANCH && (run["event"] == "workflow_dispatch" || run.fetch("run_attempt") > 1)
-
-    run["event"] == "push" && run.dig("head_commit", "message").to_s.start_with?(*OWN_GROUP)
+  # Whether +run+ checks what no run of another commit does.
+  private def own_checks?(run)
+    case run.fetch("path")
+    when ".github/workflows/fast.yml" then true
+    when ".github/workflows/ci.yml" then run.dig("head_commit", "message").to_s.start_with?(RELEASE)
+    else false
+    end
   end
 
   # A job GitHub cancelled before any runner took it: no runner, no

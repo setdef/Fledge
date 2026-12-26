@@ -556,7 +556,7 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | File | Role |
 | - | - |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
-| `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, or that failed because a job it waited for never got one, a bounded number of times. A job that fail-fast cancelled doesn't count among the red jobs, since the leg that failed is red itself. |
+| `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, or that failed because a job it waited for never got one, a bounded number of times. A job that fail-fast cancelled doesn't count among the red jobs, since the leg that failed is red itself. It leaves a run that a newer one of its workflow stands in for. |
 | `stale_caches.rb` | deletes the Actions cache entries no step reads any more: each whose key no step writes, and each but the newest of one step on one platform and branch, since GitHub keeps 10 GiB a repository and evicts the least recently used entry, live or not |
 
 ## Releasing

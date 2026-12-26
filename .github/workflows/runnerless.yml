@@ -7,7 +7,10 @@
 # job, or a job that failed because it waited for one (PassedSteps#wait).
 # Jobs that fail-fast cancelled don't count, so a job that ran a step and
 # failed for another reason, a run a person cancelled, and a run a newer
-# push replaced stay exactly as they are.
+# push replaced stay exactly as they are. So does a run that a newer run of
+# its workflow, going or waiting, stands in for, since the two would
+# compete for the runner that was missing. A run of Fast and a release
+# commit's run check what no other commit's run does.
 #
 # Only trunk's own runs, not a pull request's: on any other branch a run
 # queued again would cancel the newer run in progress there (concurrency

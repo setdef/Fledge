@@ -15,6 +15,9 @@ require "yaml"
 class RunnerlessRunsTest < Minitest::Test
   FIXTURES = File.expand_path("fixtures/runnerless", __dir__)
 
+  # The message of a commit that is no release's.
+  ORDINARY = { "head_commit" => { "message" => "docs: say what 0.14.0 left open" } }.freeze
+
   # Run 49288449369's arm64 macOS leg never got a runner, and its x86_64
   # Linux leg, which waits for that leg's runtime, failed as soon as the
   # macOS leg had ended without it (PassedSteps#wait). Here the run is as
@@ -323,111 +326,72 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
-  # Trunk's runs of CI share a concurrency group, in which GitHub keeps
-  # one run going and one waiting, and a run queued again takes the
-  # waiting one's place. Its second attempt and after have a group of
-  # their own, named for the commit (ci.yml's concurrency, issue 75), so
-  # a rerun replaces no newer push's run: here release run 44513751573
-  # as if its commit's message were an ordinary one, beside a newer run
-  # waiting in trunk's group (PENDING).
-  def test_a_rerun_of_a_run_in_trunks_group_is_not_held_back_by_a_newer_run_waiting_there
-    ordinary = { "head_commit" => { "message" => "docs: say what 0.14.0 left open" } }
-    with_case("44513751573-1", run: ordinary, waiting: [pending]) do |server, runs|
-      assert_equal :rerun, runs.call(44_513_751_573, 1).action
-      assert_equal 1, posts(server).size
-    end
-  end
-
-  # A run that waits in the group a rerun joins is one of the same
-  # commit's, an attempt after its first or a dispatched run, and the
-  # rerun would replace it: here PENDING as a second attempt of run
-  # 44513751573's commit.
-  def test_leaves_a_run_whose_rerun_would_replace_a_run_of_its_commit_waiting_in_its_group
-    ordinary = { "head_commit" => { "message" => "docs: say what 0.14.0 left open" } }
-    same = pending.merge("head_sha" => recorded_run("44513751573-1").fetch("head_sha"), "run_attempt" => 2)
-    with_case("44513751573-1", run: ordinary, waiting: [same]) do |server, runs|
-      verdict = runs.call(44_513_751_573, 1)
-      assert_equal :leave, verdict.action
-      assert_includes verdict.reason, pending.fetch("id").to_s
-      assert_empty posts(server)
-    end
-  end
-
-  # A release commit's run and a pin commit's each have a concurrency
-  # group of their own, named for the commit (the comment above
-  # concurrency: in ci.yml), so their rerun replaces nothing waiting in
-  # trunk's: here release run 44513751573 as recorded, and as if it were
-  # a pin commit's, beside a newer run waiting in trunk's group
-  # (PENDING).
-  def test_a_release_or_pin_commits_run_is_not_held_back_by_trunks_group
-    [{}, { "head_commit" => { "message" => "chore: pin 0.14.0's runtimes" } }].each do |change|
-      with_case("44513751573-1", run: change, waiting: [pending]) do |server, runs|
-        assert_equal :rerun, runs.call(44_513_751_573, 1).action, change
-        assert_equal 1, posts(server).size
-      end
-    end
-  end
-
-  # On trunk, every run of the fast tier has a group of its own commit,
-  # so only a run of the same commit shares it: here run 44513751573 and
-  # PENDING, both as if they were runs of fast.yml, and then as if both
-  # were of one commit.
-  def test_a_fast_run_is_held_back_only_by_a_run_of_its_own_commit
-    %w[fast.yml].each do |file|
+  # A newer run of trunk checks what an older one would, and a rerun would
+  # compete with it for the runner that was missing: here recorded release
+  # run 44513751573 as if its message were an ordinary one, beside a newer
+  # run (NEWER) in each state a run that has not ended has, and as if both
+  # were runs of another followed workflow.
+  def test_leaves_a_run_while_a_newer_run_of_its_workflow_goes_or_waits
+    %w[ci.yml unit-macos.yml ruby-spec.yml].product(%w[requested queued pending waiting in_progress]).each do |file, status|
       path = ".github/workflows/#{file}"
-      same = pending.merge("path" => path, "head_sha" => recorded_run("44513751573-1").fetch("head_sha"))
-      { pending.merge("path" => path) => :rerun, same => :leave }.each do |waiting, action|
-        with_case("44513751573-1", run: { "path" => path }, waiting: [waiting]) do |_server, runs|
-          assert_equal action, runs.call(44_513_751_573, 1).action, "#{file}, #{waiting.fetch('head_sha')}"
-        end
+      other = newer.merge("status" => status, "path" => path)
+      with_case("44513751573-1", run: ORDINARY.merge("path" => path), beside: [other]) do |server, runs|
+        verdict = runs.call(44_513_751_573, 1)
+        assert_equal :leave, verdict.action, "#{file}, #{status}"
+        assert_equal "newer run #{newer.fetch('id')} goes or waits, which checks what it would", verdict.reason
+        assert_empty posts(server)
       end
     end
   end
 
-  # Every run of a system's unit tests shares one group, its reruns too, so a
-  # rerun would replace the run of a newer push that waits.
-  def test_a_unit_run_is_held_back_by_any_run_that_waits
-    path = ".github/workflows/unit-macos.yml"
-    with_case("44513751573-1", run: { "path" => path }, waiting: [pending.merge("path" => path)]) do |_server, runs|
-      assert_equal :leave, runs.call(44_513_751_573, 1).action
-    end
-  end
-
-  # A pull request's run is in its pull request's group, even when its
-  # head branch is a fork's trunk: here release run 44513751573 as if its
-  # message were an ordinary one, beside PENDING as if a pull request had
-  # started it.
-  def test_a_pull_requests_run_waiting_does_not_hold_a_run_back
-    ordinary = { "head_commit" => { "message" => "docs: say what 0.14.0 left open" } }
-    with_case("44513751573-1", run: ordinary, waiting: [pending.merge("event" => "pull_request")]) do |server, runs|
+  # A newer run that has ended competes for no runner, an older run is no
+  # newer push, and a pull request's run, whose head branch can be a fork's
+  # trunk, checks no commit of trunk's.
+  def test_a_run_that_has_ended_an_older_one_or_a_pull_requests_does_not_hold_a_run_back
+    others = [
+      newer.merge("status" => "completed"),
+      newer.merge("event" => "pull_request"),
+      recorded_run("43687329712-1").merge("status" => "in_progress"),
+    ]
+    with_case("44513751573-1", run: ORDINARY, beside: others) do |server, runs|
       assert_equal :rerun, runs.call(44_513_751_573, 1).action
       assert_equal 1, posts(server).size
     end
   end
 
-  # Run 44536045262 beside run 44527956502 of trunk's group, recorded,
-  # as if it were waiting: an older run waiting is no newer push.
-  def test_an_older_run_waiting_does_not_hold_a_run_back
-    older = recorded_run("44527956502-1").merge("status" => "pending")
-    with_case("44536045262-1", waiting: [older]) do |server, runs|
-      assert_equal :rerun, runs.call(44_536_045_262, 1).action
+  # A release commit's run checks everything since the last release, and a
+  # later commit's less: here release run 44513751573 as recorded.
+  def test_runs_again_a_release_commits_run_beside_a_newer_run_of_another_commit
+    with_case("44513751573-1", beside: [newer]) do |server, runs|
+      assert_equal :rerun, runs.call(44_513_751_573, 1).action
       assert_equal 1, posts(server).size
     end
   end
 
-  # ruby/spec's workflow has no concurrency group, so nothing waits in
-  # one for its rerun to replace, and nothing is asked about it.
-  def test_a_run_with_no_concurrency_group_asks_for_no_waiting_run
-    with_case("44093239386-1") do |server, runs|
-      assert_equal :rerun, runs.call(44_093_239_386, 1).action
-      assert_empty(server.requests.grep(/status=pending/))
+  # The lint of a run of fast.yml is its commit's only verdict.
+  def test_runs_again_a_fast_run_beside_a_newer_run_of_another_commit
+    path = ".github/workflows/fast.yml"
+    with_case("44513751573-1", run: ORDINARY.merge("path" => path), beside: [newer.merge("path" => path)]) do |server, runs|
+      assert_equal :rerun, runs.call(44_513_751_573, 1).action
+      assert_equal 1, posts(server).size
     end
   end
 
-  # A workflow this does not know the group of may share one with
-  # anything, so its run is left: here run 44536045262, as if it were a
-  # run of a workflow added later.
-  def test_leaves_a_run_whose_concurrency_group_it_does_not_know
+  # A newer run of the same commit does check what these would.
+  def test_leaves_a_fast_or_release_commits_run_beside_a_newer_run_of_its_commit
+    same = newer.merge("head_sha" => recorded_run("44513751573-1").fetch("head_sha"))
+    [{}, ORDINARY.merge("path" => ".github/workflows/fast.yml")].each do |change|
+      with_case("44513751573-1", run: change, beside: [same]) do |server, runs|
+        assert_equal :leave, runs.call(44_513_751_573, 1).action, change
+        assert_empty posts(server)
+      end
+    end
+  end
+
+  # What a workflow this does not follow checks is unknown, so its run is
+  # left: here run 44536045262, as if it were a run of a workflow added
+  # later.
+  def test_leaves_a_run_of_a_workflow_it_does_not_know
     with_case("44536045262-1", run: { "path" => ".github/workflows/nightly.yml" }) do |server, runs|
       verdict = runs.call(44_536_045_262, 1)
       assert_equal :leave, verdict.action
@@ -436,26 +400,17 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
-  # RunnerlessRuns reads each run's concurrency group from what the API
-  # says of it, since the API names none, so it holds a copy of each
-  # followed workflow's concurrency block. A change to a block fails here
-  # until RunnerlessRuns#group reads the new one.
-  def test_it_knows_the_concurrency_group_of_every_workflow_it_follows
-    trunk_group = "${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/trunk' && github.sha || 'branch' }}"
-    groups = {
-      "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || (github.ref == 'refs/heads/trunk' && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
-      "fast.yml" => trunk_group,
-      "unit-macos.yml" => "${{ github.workflow }}-${{ github.ref }}",
-      "unit-linux-arm64.yml" => "${{ github.workflow }}-${{ github.ref }}",
-      "unit-windows-arm64.yml" => "${{ github.workflow }}-${{ github.ref }}",
-      "unit-alpine.yml" => "${{ github.workflow }}-${{ github.ref }}",
-      "ruby-spec.yml" => nil,
-    }
-    groups.each do |file, group|
-      concurrency = YAML.load_file(File.join(File.expand_path("..", __dir__), ".github/workflows", file), aliases: true)["concurrency"]
-      group ? assert_equal(group, concurrency.fetch("group"), file) : assert_nil(concurrency, file)
-    end
-    assert_equal ["chore: release "], RunnerlessRuns::OWN_GROUP
+  # RunnerlessRuns knows each workflow that runnerless.yml follows, and
+  # tells a release commit's run as ci.yml does.
+  def test_it_knows_every_workflow_it_follows_and_a_release_commit_as_ci_does
+    folder = File.expand_path("../.github/workflows", __dir__)
+    named = Dir[File.join(folder, "*.yml")].to_h { |file| [YAML.load_file(file, aliases: true).fetch("name"), ".github/workflows/#{File.basename(file)}"] }
+    # YAML 1.1, which Psych reads, takes the key "on" for true.
+    followed = YAML.load_file(File.join(folder, "runnerless.yml"), aliases: true).fetch(true).fetch("workflow_run").fetch("workflows")
+
+    followed.each { |name| assert_match RunnerlessRuns::FOLLOWED, named.fetch(name) }
+    ci = File.read(File.join(folder, "ci.yml"))
+    assert_includes ci, "startsWith(github.event.head_commit.message, '#{RunnerlessRuns::RELEASE}')"
   end
 
   # With dry_run, it says what it would do and asks GitHub for nothing
@@ -469,9 +424,9 @@ class RunnerlessRunsTest < Minitest::Test
 
   # Serves the recorded answers of case +name+, changed only as the
   # keywords say: the run's +attempt+ and +conclusion+, other fields of
-  # the +run+, the runs +waiting+ on its branch, a job's +annotations+,
+  # the +run+, the other runs of its workflow +beside+ it, a job's +annotations+,
   # and fields of a +job+.
-  private def with_case(name, attempt: nil, conclusion: nil, run: {}, waiting: [], dry_run: false, annotations: {}, job: {})
+  private def with_case(name, attempt: nil, conclusion: nil, run: {}, beside: [], dry_run: false, annotations: {}, job: {})
     recorded = JSON.parse(File.read(File.join(FIXTURES, "#{name}.json")))
     recorded["annotations"] = recorded.fetch("annotations").merge(annotations)
     run = recorded.fetch("run").merge(run)
@@ -482,7 +437,7 @@ class RunnerlessRunsTest < Minitest::Test
     routes = {
       "/repos/setdef/Fledge/actions/runs/#{id}" => [200, {}, JSON.generate(run)],
       "/repos/setdef/Fledge/actions/runs/#{id}/rerun-failed-jobs" => [201, {}, "{}"],
-      waiting_path(run) => [200, {}, JSON.generate(total_count: waiting.size, workflow_runs: waiting)],
+      listing_path(run) => [200, {}, JSON.generate(total_count: beside.size, workflow_runs: beside)],
     }
     (jobs.empty? ? [[]] : jobs.each_slice(RunnerlessRuns::PER_PAGE)).each.with_index(1) do |page, number|
       routes[jobs_path(id, recorded.fetch("attempt"), number)] = [200, {}, JSON.generate(total_count: jobs.size, jobs: page)]
@@ -526,12 +481,10 @@ class RunnerlessRunsTest < Minitest::Test
     JSON.parse(File.read(File.join(FIXTURES, "#{name}.json"))).fetch("run")
   end
 
-  # A newer run of CI waiting in trunk's concurrency group beside release
-  # run 44513751573 (PENDING below). No run waited beside it when its
-  # first attempt ended, as GitHub's API lists trunk's runs of that day,
-  # so this is recorded run 44527956502 of trunk's group, pushed after
-  # it, with only its status and conclusion changed to a waiting run's.
-  private def pending
+  # A newer run of CI beside release run 44513751573 (NEWER below): recorded
+  # run 44527956502, pushed after it, with only its status and conclusion
+  # changed to a waiting run's.
+  private def newer
     JSON.parse(File.read(File.join(FIXTURES, "pending-beside-44513751573-1.json"))).fetch("run")
   end
 
@@ -539,8 +492,8 @@ class RunnerlessRunsTest < Minitest::Test
     server.calls.select { |call| call.start_with?("POST ") }
   end
 
-  private def waiting_path(run)
-    "/repos/setdef/Fledge/actions/workflows/#{run.fetch('workflow_id')}/runs?branch=#{run.fetch('head_branch')}&status=pending&per_page=#{RunnerlessRuns::PER_PAGE}&page=1"
+  private def listing_path(run)
+    "/repos/setdef/Fledge/actions/workflows/#{run.fetch('workflow_id')}/runs?branch=trunk&per_page=#{RunnerlessRuns::PER_PAGE}&page=1"
   end
 
   private def jobs_path(id, attempt, page)

@@ -1,10 +1,14 @@
 #!/bin/sh
 
-# Delivery of a console app's .deb on Debian and Ubuntu: the .debs of two
+# Delivery of a console app's .deb on Debian and Ubuntu: the .debs of
 # versions of test/fixtures/commands, installed with apt as root on a
 # computer that has never seen Ruby, upgraded, run, and removed.
 #
-#   deliver-console-deb.sh OLDER.deb NEWER.deb
+#   deliver-console-deb.sh OLDER.deb NEWER.deb MOVED.deb OTHER.deb
+#
+# NEWER lists the programs in another order than OLDER, MOVED has another
+# publisher and the same identifier, and OTHER, of the highest version, has
+# another publisher and no identifier.
 #
 # apt must refuse the older one while another program has one of its
 # commands' names, or another package its name, where dpkg by itself
@@ -12,8 +16,9 @@
 # network; apt show must tell what the app is, who publishes it, its
 # license, and its homepage; a shell that looks on PATH must find each of the app's commands and
 # no other new one, with the ruby, gem, and bundle that it found before;
-# the commands must run as an ordinary user; apt must upgrade to the
-# newer one; and removing the package by its name must leave no file
+# the commands must run as an ordinary user; apt must upgrade to NEWER and
+# then to MOVED, and refuse OTHER, saying whose the installed package is;
+# and removing the package by its name must leave no file
 # behind that was not there before.
 #
 # This is POSIX sh on purpose: nothing here may need Ruby.
@@ -22,6 +27,8 @@ set -eu
 
 older=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 newer=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
+moved=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
+other=$(cd "$(dirname "$4")" && pwd)/$(basename "$4")
 package=greeting-tools
 
 fail() {
@@ -78,13 +85,13 @@ run() {
   done
 }
 
-# refused WHY: apt fails to install the older package, saying WHY.
+# refused PACKAGE WHY: apt fails to install PACKAGE, saying WHY.
 refused() {
-  if DEBIAN_FRONTEND=noninteractive apt-get install -y "$older" >"$work/out" 2>&1; then
-    fail "apt installed the package though $1"
+  if DEBIAN_FRONTEND=noninteractive apt-get install -y "$1" >"$work/out" 2>&1; then
+    fail "apt installed $1 though $2"
   fi
-  grep -qF "$package: not installing: $1" "$work/out" || fail "apt did not say '$1': $(cat "$work/out")"
-  echo "ok: apt refused: $1"
+  grep -qF "$package: not installing: $2" "$work/out" || fail "apt did not say '$2': $(cat "$work/out")"
+  echo "ok: apt refused: $2"
 }
 
 # A file that no package owns, as an alternative's link is, and one in
@@ -93,7 +100,7 @@ for taken in /usr/bin/greet /bin/greet-server /usr/games/greet; do
   mkdir -p "$(dirname "$taken")"
   echo theirs >"$taken"
   case "$taken" in /bin/*) said="/usr/bin/greet-server" ;; *) said=$taken ;; esac
-  refused "$said is there already, and is not this app's."
+  refused "$older" "$said is there already, and is not this app's."
   expect "$taken" "$(cat "$taken")" theirs
   rm "$taken"
 done
@@ -103,7 +110,7 @@ mkdir -p "$work/theirs/DEBIAN"
 printf 'Package: %s\nVersion: 0.1\nArchitecture: all\nMaintainer: x\nDescription: x\n' "$package" >"$work/theirs/DEBIAN/control"
 dpkg-deb --root-owner-group --build "$work/theirs" "$work/theirs.deb" >/dev/null
 dpkg -i "$work/theirs.deb" >/dev/null
-refused "another package named $package is installed"
+refused "$older" "another package named $package is installed, published by x,"
 expect "the version of the other package" "$(dpkg-query -W -f '${Version}' "$package")" 0.1
 apt-get remove -y -qq "$package" >/dev/null
 rm -rf "$work/theirs" "$work/theirs.deb" "$work/out"
@@ -117,6 +124,10 @@ for line in "Maintainer: setdef" "Homepage: https://github.com/setdef/Fledge" "L
 done
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$newer" >/dev/null || fail "apt could not upgrade to $newer"
 run 1.1.0
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$moved" >/dev/null || fail "apt could not upgrade to $moved"
+run 1.2.0
+refused "$other" "another package named $package is installed, published by setdef, Inc.,"
+run 1.2.0
 
 DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq "$package" >/dev/null || fail "apt could not remove $package"
 files | comm -13 "$work/files" - >"$work/left"

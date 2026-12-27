@@ -4,7 +4,10 @@
 // A console app of two commands whose .deb CI installs with apt
 // (.github/scripts/deliver-console-deb.sh), and whose .rpm with dnf
 // (.github/scripts/deliver-rpm.sh): the package is named for the first,
-// and puts both in /usr/bin.
+// and puts both in /usr/bin. It opts in so that CI installs its packages on
+// ARM64 too: a default ARM64 runtime needs a newer glibc than AlmaLinux 8,
+// where CI installs the .rpms, has. The identifier keeps a package of a
+// version with another publisher the same app.
 name "Greeting Tools"
 version "1.0.0"
 publisher setdef
@@ -12,5 +15,6 @@ description "Greets from two commands"
 license "MIT-0"
 homepage "https://github.com/setdef/Fledge"
 installers deb rpm
-program "bin/greet"
+accept-additional-license-obligations { opt-in-components }
+program "bin/greet" identifier="com.setdef.fledge.Greet"
 program "bin/greet-server"

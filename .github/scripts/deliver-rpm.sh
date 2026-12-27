@@ -2,18 +2,22 @@
 
 # Delivery of the .rpms of a windowed app and of a console app on Fedora,
 # Red Hat Enterprise Linux, and the systems built from them:
-# test/fixtures/windowed_app's, and those of two versions of
+# test/fixtures/windowed_app's, and those of versions of
 # test/fixtures/commands, installed with dnf as root on a computer that has
 # never seen Ruby, run, upgraded, and removed.
 #
-#   deliver-rpm.sh WINDOWED.rpm OLDER.rpm NEWER.rpm
+#   deliver-rpm.sh WINDOWED.rpm OLDER.rpm NEWER.rpm MOVED.rpm OTHER.rpm
+#
+# NEWER lists the programs in another order than OLDER, MOVED has another
+# publisher and the same identifier, and OTHER, of the highest version, has
+# another publisher and no identifier.
 #
 # rpm must find every digest of each package right. dnf must install each
-# from the file alone, with no network, or refuse one that needs a newer
-# glibc than the computer has, and say so. The windowed app's files must be
+# from the file alone, with no network. The windowed app's files must be
 # where desktops look. A shell must find each command of the console app and
 # no other new one, and dnf must refuse the package while another program has
-# one of its commands' names, or another package its name. rpm --verify must
+# one of its commands' names, or another package its name, saying whose.
+# rpm --verify must
 # find each file as the package has it, the programs must run as an ordinary
 # user, and removing the packages must leave no file behind that was not
 # there before.
@@ -41,6 +45,8 @@ absolute() {
 windowed=$(absolute "$1")
 older=$(absolute "$2")
 newer=$(absolute "$3")
+moved=$(absolute "$4")
+other=$(absolute "$5")
 [ "$(id -u)" -eq 0 ] || fail "this installs as root, in a container"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -68,17 +74,6 @@ runs() {
   env -i PATH=/usr/bin:/bin HOME="$work" /usr/sbin/chroot --userspec=65534:65534 --groups=65534 / "$@"
 }
 
-# too_old PACKAGE: whether PACKAGE needs a newer glibc than this computer's,
-# which dnf must then refuse it for.
-too_old() {
-  needs=$(rpm -qp --requires "$1" | sed -n 's/^glibc >= //p')
-  has=$(rpm -q --qf '%{version}\n' glibc | head -n 1)
-  [ "$(printf '%s\n%s\n' "$needs" "$has" | sort -V | head -n 1)" != "$needs" ] || return 1
-  if dnf_says install "$1"; then fail "dnf installed $1, which needs glibc $needs, where glibc is $has"; fi
-  grep -qF "nothing provides glibc >= $needs needed by" "$work/out" || fail "dnf did not say what $1 needs: $(cat "$work/out")"
-  echo "ok: dnf refused $1, which needs glibc $needs, where glibc is $has"
-}
-
 # left PACKAGE: dnf removes PACKAGE, which leaves nothing.
 left() {
   dnf_says remove "$1" || fail "dnf could not remove $1: $(cat "$work/out")"
@@ -87,7 +82,7 @@ left() {
   echo "ok: removing $1 left nothing of it behind"
 }
 
-for package in "$windowed" "$older" "$newer"; do
+for package in "$windowed" "$older" "$newer" "$moved" "$other"; do
   # rpm 6 exits with 1 for a package that nobody signed.
   rpmkeys --checksig --verbose "$package" >"$work/out" 2>&1 || true
   grep -q "Header SHA256 digest: OK" "$work/out" || fail "$package has no right digest of its header: $(cat "$work/out")"
@@ -99,25 +94,23 @@ done
 files >"$work/files"
 commands >"$work/commands"
 
-if ! too_old "$windowed"; then
-  identifier=com.setdef.fledge.HelloWindow
-  package=com.setdef.fledge.hellowindow
-  dnf_says install "$windowed" || fail "dnf could not install $windowed: $(cat "$work/out")"
-  expect "what rpm says of the package" "$(rpm -q --qf '%{name} %{version} %{vendor} %{url} %{summary}' "$package")" \
-    "$package 1.2.3 setdef https://github.com/setdef/Fledge Says hello from a window"
-  rpm --verify "$package" || fail "rpm finds files of $package changed"
-  expect Exec "$(sed -n 's/^Exec=//p' "/usr/share/applications/$identifier.desktop")" "\"/usr/lib/$package/Hello Window\" %F"
-  for file in mime/packages/$identifier.xml icons/hicolor/256x256/apps/$identifier.png licenses/$package/LICENSE; do
-    [ -f "/usr/share/$file" ] || fail "there is no /usr/share/$file"
-  done
-  expect "the license's file" "$(rpm -q --licensefiles "$package")" "/usr/share/licenses/$package/LICENSE"
-  mkdir -m 777 "$work/report"
-  status=0
-  runs "/usr/lib/$package/Hello Window" "$work/report/report.json" 4 || status=$?
-  expect "the program's status" "$status" 4
-  grep -q '"program":"main.rb"' "$work/report/report.json" || fail "the program reports $(cat "$work/report/report.json")"
-  left "$package"
-fi
+identifier=com.setdef.fledge.HelloWindow
+package=com.setdef.fledge.hellowindow
+dnf_says install "$windowed" || fail "dnf could not install $windowed: $(cat "$work/out")"
+expect "what rpm says of the package" "$(rpm -q --qf '%{name} %{version} %{vendor} %{url} %{summary}' "$package")" \
+  "$package 1.2.3 setdef https://github.com/setdef/Fledge Says hello from a window"
+rpm --verify "$package" || fail "rpm finds files of $package changed"
+expect Exec "$(sed -n 's/^Exec=//p' "/usr/share/applications/$identifier.desktop")" "\"/usr/lib/$package/Hello Window\" %F"
+for file in mime/packages/$identifier.xml icons/hicolor/256x256/apps/$identifier.png licenses/$package/LICENSE; do
+  [ -f "/usr/share/$file" ] || fail "there is no /usr/share/$file"
+done
+expect "the license's file" "$(rpm -q --licensefiles "$package")" "/usr/share/licenses/$package/LICENSE"
+mkdir -m 777 "$work/report"
+status=0
+runs "/usr/lib/$package/Hello Window" "$work/report/report.json" 4 || status=$?
+expect "the program's status" "$status" 4
+grep -q '"program":"main.rb"' "$work/report/report.json" || fail "the program reports $(cat "$work/report/report.json")"
+left "$package"
 
 # installed VERSION: the console app of VERSION is installed, and each of its
 # commands runs, found by its name.
@@ -139,21 +132,19 @@ refused() {
   echo "ok: dnf refused: $2"
 }
 
-if ! too_old "$older"; then
-  echo theirs >/usr/bin/greet-server
-  refused "$older" "/usr/bin/greet-server is there already, and is not this app's."
-  expect "the other program" "$(cat /usr/bin/greet-server)" theirs
-  rm /usr/bin/greet-server
+echo theirs >/usr/bin/greet-server
+refused "$older" "/usr/bin/greet-server is there already, and is not this app's."
+expect "the other program" "$(cat /usr/bin/greet-server)" theirs
+rm /usr/bin/greet-server
 
-  dnf_says install "$older" || fail "dnf could not install $older: $(cat "$work/out")"
-  installed 1.0.0
-  # A package that is named greeting-tools and lacks this file is not the app.
-  mv /usr/lib/greeting-tools/fledge.cfg "$work/fledge.cfg"
-  refused "$newer" "another package named greeting-tools is installed"
-  mv "$work/fledge.cfg" /usr/lib/greeting-tools/fledge.cfg
-  dnf_says install "$newer" || fail "dnf could not upgrade to $newer: $(cat "$work/out")"
-  installed 1.1.0
-  left greeting-tools
-fi
+dnf_says install "$older" || fail "dnf could not install $older: $(cat "$work/out")"
+installed 1.0.0
+dnf_says install "$newer" || fail "dnf could not upgrade to $newer: $(cat "$work/out")"
+installed 1.1.0
+dnf_says install "$moved" || fail "dnf could not upgrade to $moved: $(cat "$work/out")"
+installed 1.2.0
+refused "$other" "another package named greeting-tools is installed, published by setdef, Inc.,"
+installed 1.2.0
+left greeting-tools
 
 echo "Delivered: Hello Window, and the commands greet and greet-server, as .rpms"

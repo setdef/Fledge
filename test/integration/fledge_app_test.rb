@@ -2,6 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../support/shared_builds"
+require_relative "../../tasks/computer_folders"
 require_relative "../../tasks/fledge_app"
 require_relative "../../tasks/winget_folder"
 require "digest"
@@ -78,11 +79,14 @@ class FledgeAppBuildTest < Minitest::Test
   # Cargo keeps notes of the compiler, with its folders, in what it builds,
   # and Bundler a folder of what it installed. A compiled file can have such
   # a path in it, as it has in any app that fledge build compiles a gem for.
+  # A file that the build copied from the checkout or from a gem has what it
+  # had there, such as the /tmp of an example, which the build didn't write.
   def test_no_file_that_the_build_adds_but_a_compiled_one_has_the_path_of_a_folder_of_this_computer
-    folders = [Dir.home, ROOT, Dir.tmpdir, Gem.dir].flat_map { |folder| [folder, folder.tr("/", "\\"), folder.gsub("/", "\\\\\\\\")] }.uniq.map(&:b)
+    folders = ComputerFolders.new([Dir.home, ROOT, Dir.tmpdir, Gem.dir])
     ours = files(built).select { |path| path.start_with?("app/") || path == "fledge.cfg" }.reject { |path| path.match?(/\.(?:so|bundle)\z/) }
+    copied = digests_of_what_the_build_copies
 
-    assert_empty(ours.select { |path| File.binread(File.join(built, path)).then { |content| folders.any? { |folder| content.include?(folder) } } })
+    assert_empty(ours.select { |path| File.binread(File.join(built, path)).then { |content| folders.in?(content) && !copied.include?(Digest::SHA256.digest(content)) } })
   end
 
   # Each license and notice of the gems that the app takes from folders, and
@@ -251,6 +255,16 @@ class FledgeAppBuildTest < Minitest::Test
   # The path of each file in the folder +root+.
   private def files(root)
     Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.select { |path| File.file?(File.join(root, path)) }
+  end
+
+  # The SHA-256 of each file that the app's build can copy: those of the
+  # checkout that it stages, and those of each other gem of the app's. The
+  # folder of Fledge's gem is the whole checkout, with what was built in it.
+  private def digests_of_what_the_build_copies
+    gems = Bundler.definition.specs_for([:default]).reject { |gem| gem.name == "fledge" }
+    copied = FledgeApp.files(ROOT).map { |path| File.join(ROOT, path) } +
+      gems.flat_map { |gem| GemsByPath.files(gem).map { |path| File.join(gem.full_gem_path, path) } }
+    copied.select { |path| File.file?(path) }.to_set { |path| Digest::SHA256.file(path).digest }
   end
 
   # Each file of the folder +root+, with its SHA-256.

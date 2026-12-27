@@ -70,6 +70,16 @@ class WorkflowPackageManagersTest < Minitest::Test
     assert_equal({ "package" => "setdef.Fledge", "account" => "setdef-bot" }, settings.fetch("winget"))
   end
 
+  # From v2.11.0 on, Cutter writes no first formula or manifest of an
+  # archive whose name has the version, as each runtime kit's does, and
+  # pushes the gem for computers with no build only once RubyGems.org has
+  # each platform's gem.
+  def test_cutter_is_new_enough_to_publish_fledge
+    pinned = YAML.safe_load_file(File.join(ROOT, ".config/workflow-pins.yml")).dig("setdef/Cutter", "tag")
+
+    assert_operator Gem::Version.new(pinned.delete_prefix("v")), :>=, Gem::Version.new("2.11.0")
+  end
+
   # ADR 114: a run holds at most one runner of each kind at once. Each of
   # these jobs takes a Linux runner, as the job that starts the
   # documentation site does, so each waits for the one before it.

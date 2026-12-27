@@ -1864,7 +1864,7 @@ jobs:
   version:
     needs: check
     if: github.event_name != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/version.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    uses: setdef/Cutter/.github/workflows/version.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
     permissions:
       contents: read
       actions: write
@@ -1992,7 +1992,7 @@ jobs:
   release:
     needs: [plan, check, version, release-files]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    uses: setdef/Cutter/.github/workflows/release.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    uses: setdef/Cutter/.github/workflows/release.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
     permissions:
       contents: write
       actions: write
@@ -2017,7 +2017,7 @@ jobs:
   homebrew:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/homebrew.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    uses: setdef/Cutter/.github/workflows/homebrew.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
     permissions:
       contents: read
       issues: write
@@ -2030,7 +2030,7 @@ jobs:
   scoop:
     needs: [check, release, homebrew]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/scoop.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    uses: setdef/Cutter/.github/workflows/scoop.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
     permissions:
       contents: read
       issues: write
@@ -2049,7 +2049,7 @@ jobs:
   winget:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/winget.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    uses: setdef/Cutter/.github/workflows/winget.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
     permissions:
       contents: read
       issues: write
@@ -2069,7 +2069,7 @@ jobs:
   rubygems:
     needs: [check, release, scoop]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/rubygems.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    uses: setdef/Cutter/.github/workflows/rubygems.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
     permissions:
       contents: read
       id-token: write

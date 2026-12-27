@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "../tasks/ci_runs"
+require_relative "../lib/fledge/version"
 require "yaml"
 
 # How ci.yml calls Cutter's release workflow, which releases a run's
@@ -42,6 +43,15 @@ class WorkflowReleaseTest < Minitest::Test
 
     assert_equal %w[version release], pins.map { |pin| pin && pin[:workflow] }
     assert_equal 1, pins.map { |pin| pin[:commit] }.uniq.size
+  end
+
+  # Fledge has no older version to fix before 1.0.0. Without the setting,
+  # Cutter would cut a release branch for the minor version before the
+  # newest, for each security fix, and release patches from it.
+  def test_below_1_0_0_cutter_carries_no_security_fix_to_a_release_branch
+    carried = YAML.safe_load_file(File.join(ROOT, ".config/cutter.yml")).dig("backports", "security")
+
+    assert_equal [], carried if Gem::Version.new(Fledge::VERSION) < Gem::Version.new("1.0.0")
   end
 
   def test_the_release_publishes_the_artifact_the_release_files_job_uploads_once_its_producers_end

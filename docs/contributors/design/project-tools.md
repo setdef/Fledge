@@ -608,24 +608,27 @@ Options that lost:
 
 Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 113](../adr/113.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
 
+`ci.yml` calls Cutter's version workflow, though its cut workflow would spare each release the run of a version commit: the cut workflow can publish a release under a wrong tag ([setdef/Cutter#312](https://github.com/setdef/Cutter/issues/312)).
+
 #### The gem on RubyGems.org
 
 `gem install fledge` installs the Fledge app: a gem of each desktop platform that holds the folder its archive holds, with a command that starts it, written by `fledge build` as any app's is (`packages { rubygems "fledge" }`, in `tasks/fledge_app.rb`'s project). So the gem runs the files CI tested, on any Ruby that runs `gem`. A gem of Fledge's source lost: it needs the Ruby that Fledge does, and `ferro-kdl` and `ferro-usage_lib`, which RubyGems.org doesn't have, and it would be a second Fledge to test on each platform.
 
 The gemspec's `allowed_push_host` and `rake release`'s refusal stay, since they keep a gem of the source from being pushed. Only Cutter's workflow pushes, from the files of a published release. `cutter connect rubygems`, run once after the first release with gems, creates `fledge` on RubyGems.org and has it trust that workflow.
 
-The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-computers-with-no-build)) has to reach RubyGems.org after the platforms' gems, or somebody whose platform has a build gets it. Cutter pushes a release's gems in the order in which GitHub's API lists the release's files, which is by name, and lists `-` before `.`, so `fledge-VERSION.gem` comes after each `fledge-VERSION-PLATFORM.gem`. When RubyGems.org refuses a platform's gem, Cutter still pushes the ones after it (`lib/cutter/gem_release.rb`, v2.8.0). It then files an issue, and running the job again pushes the gem that is missing.
+The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-computers-with-no-build)) has to reach RubyGems.org after the platforms' gems, or somebody whose platform has a build gets it. Cutter pushes it only once RubyGems.org has each of the release's other `fledge` gems ([The gem for the platform `ruby`](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/reference/rubygems.md#the-gem-for-the-platform-ruby)). While one is missing, Cutter files an issue, and running the job again pushes what RubyGems.org lacks. Cutter waits only for the gems that the release has, so `release_files.rb` refuses a release that lacks a platform's gem.
 
 #### 1.0.0
 
 Cutter never picks 1.0.0. A person tags a commit `v1.0.0`, and Cutter publishes it from the run of `ci.yml` that the tag's push starts. Pushing that tag takes an account that GitHub's ruleset "Release 1.0.0" lets create it. `ci.yml` runs for no other tag, so a tag of another version that a person pushes releases nothing; Cutter makes those tags itself.
 
-Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. [Cutter's guide](https://github.com/setdef/Cutter/blob/c41af2bd8b5912cf8029a16388043864e177ecee/docs/how-to/release-1.0.md) pushes the commit and the tag together instead. Then a refused push and a rebase leave the tag on a commit that isn't on `trunk`, and the first run to check the commit may be the tag's.
+Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. [Cutter's guide](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/how-to/release-1.0.md) pushes the commit and the tag together instead. Then a refused push and a rebase leave the tag on a commit that isn't on `trunk`, and the first run to check the commit may be the tag's.
 
-1. **Push one commit that states 1.0.0.** Start from the tip of `trunk`, and change three things:
+1. **Push one commit that states 1.0.0.** Start from the tip of `trunk`, and change four things:
 
    - In `CHANGELOG.md`, list what 1.0.0 promises under `## [Unreleased]`.
    - In `.config/cutter.yml`, add the line `release-without-tag: false` after `title`.
+   - In `.config/cutter.yml`, take out the `backports` setting, which is for the versions before 1.0.0. Cutter then carries security fixes to release branches, the last 0.x version's among them until 1.1.0 is out.
    - In the files that `.config/cutter.yml` lists, write 1.0.0:
 
      ```sh
@@ -680,7 +683,7 @@ The first command gives the run's ID, `RUN` in the others, and the second gives 
 | GitHub has the release, and `CHANGELOG.md` on `trunk` has no heading for 1.0.0 | Nothing. The next run of `trunk` that passes records it. |
 | The same check fails again because of the commit, or Cutter's reason is in the commit or the tag | 1.0.0 is used up. Push the fix, and release it under a later version, as below. |
 
-Once 1.0.0 is used up, a person has to tag the next release too: the rulesets keep anyone from deleting `v1.0.0`, and while it has no release, [Cutter releases nothing from `trunk`](https://github.com/setdef/Cutter/blob/c41af2bd8b5912cf8029a16388043864e177ecee/docs/reference/release.md#a-v100-tag-with-no-release). Tag the version that the changelog calls for after 1.0.0: 2.0.0 when an entry since the last published release is breaking, or else 1.1.0 when one is under Added, Changed, or Deprecated, or else 1.0.1. Follow steps 1 to 4 with that version in place of 1.0.0, and in step 1's commit also add its tag to `on.push.tags` in `ci.yml`, or the tag's push starts no run.
+Once 1.0.0 is used up, a person has to tag the next release too: the rulesets keep anyone from deleting `v1.0.0`, and while it has no release, [Cutter releases nothing from `trunk`](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/reference/release.md#a-v100-tag-with-no-release). Tag the version that the changelog calls for after 1.0.0: 2.0.0 when an entry since the last published release is breaking, or else 1.1.0 when one is under Added, Changed, or Deprecated, or else 1.0.1. Follow steps 1 to 4 with that version in place of 1.0.0, and in step 1's commit also add its tag to `on.push.tags` in `ci.yml`, or the tag's push starts no run.
 
 ## Traps
 

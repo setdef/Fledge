@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/c41af2bd8b5912cf8029a16388043864e177ecee/schema/cutter.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/245f05b4c758a70689a83c9ce91db830f723fba7/schema/cutter.schema.json
 #
 # Cutter's settings, which ci.yml's version and release jobs read.
 #
@@ -18,6 +18,11 @@ title: Fledge
 winget:
   package: setdef.Fledge
   account: setdef-bot
+# Before 1.0.0, Fledge fixes its newest version alone. Without this, Cutter
+# would carry each security fix onto a release branch for the minor version
+# before the newest, and release a patch from there.
+backports:
+  security: []
 version-files:
   - path: lib/fledge/version.rb
     kind: version.rb

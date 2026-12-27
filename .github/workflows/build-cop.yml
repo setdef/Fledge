@@ -32,7 +32,7 @@ jobs:
   build-cop:
     name: Build cop
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/build-cop.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    uses: setdef/Cutter/.github/workflows/build-cop.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
     # Reading runs, jobs, commits, and a clone: all that a build cop whose
     # revert is off asks of GitHub.
     permissions:

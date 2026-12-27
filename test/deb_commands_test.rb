@@ -15,7 +15,7 @@ class DebCommandsTest < Minitest::Test
 
   # What apt show tells of a package, which a .deb of a console app needs.
   ABOUT = {
-    "description" => "Says hello", "publisher" => "Example, Inc.", "license" => "MIT", "homepage" => "https://example.com/greet",
+    "description" => "Says hello", "publisher" => "Example, Inc.", "license" => "MIT", "homepage" => "https://example.com/greet"
   }.freeze
 
   # The nodes of ABOUT that +kdl+ and its project's gemspec, if it has one,

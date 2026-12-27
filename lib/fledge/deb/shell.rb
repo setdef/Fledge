@@ -57,7 +57,7 @@ module Fledge
       private_class_method def self.sentence(words) # :nodoc:
         return words.join(" and ") if words.size < 3
 
-        "#{words[0...-1].join(', ')}, and #{words.last}"
+        "#{words.take(words.size - 1).join(', ')}, and #{words.last}"
       end
 
       private_class_method def self.command(app, program) # :nodoc:

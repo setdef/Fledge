@@ -3,7 +3,7 @@ module Fledge
     class Desktop < Data
       attr_reader identity: Identity
 
-      def self.new: (Identity identity) -> instance
+      def self.new: (identity: Identity) -> instance
 
       def package: () -> String
 

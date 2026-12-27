@@ -37,7 +37,7 @@ module FledgeApp
   # documentation is.
   CONFIG = <<~KDL
     name "fledge"
-    homepage "https://setdef.github.io/Fledge/"
+    homepage "https://fledge.setdef.com/docs/"
     packages {
         rubygems "fledge"
     }

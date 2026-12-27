@@ -49,7 +49,7 @@ class FledgeAppTest < Minitest::Test
     Dir.mktmpdir do |dir|
       identity = Fledge::App.at(FledgeApp.stage(root: ROOT, to: dir)).identity
 
-      assert_equal ["Ship a Ruby app to people who don't use Ruby.", "MIT", "https://setdef.github.io/Fledge/"],
+      assert_equal ["Ship a Ruby app to people who don't use Ruby.", "MIT", "https://fledge.setdef.com/docs/"],
         [identity.description, identity.license, identity.homepage]
       assert_equal ["https://github.com/setdef/Fledge", "https://github.com/setdef/Fledge/blob/trunk/CHANGELOG.md"],
         [identity.links.source, identity.links.changelog]

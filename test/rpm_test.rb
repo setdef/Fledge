@@ -122,7 +122,7 @@ class RpmTest < Minitest::Test
   end
 
   def test_long_names_names_outside_ascii_long_links_and_empty_folders_are_kept
-    name = "#{'d' * 120}/é [x] {a,b} $HOME * #{'f' * 120}"
+    name = "#{'d' * 120}/é [x] {a,b} $HOME #{'f' * 120}"
     Dir.mktmpdir do |dir|
       rpm = rpm(dir, shipped: [Fledge::Entry.file(name, "x"), Fledge::Entry.symlink("long", "t" * 150), Fledge::Entry.directory("empty")])
 

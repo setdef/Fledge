@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "yaml"
+
+# How ci.yml calls Cutter's workflows that put a release in setdef's
+# Homebrew tap and Scoop bucket (Cutter's docs/reference/homebrew.md and
+# scoop.md). `cutter connect` reads these jobs too: it makes the tap or
+# bucket, and keeps the deploy key as the secret each job passes, in the
+# environment each job names.
+class WorkflowPackageManagersTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+
+  CHANNELS = {
+    "homebrew" => { "tap-key" => "${{ secrets.HOMEBREW_TAP_KEY }}" },
+    "scoop" => { "bucket-key" => "${{ secrets.SCOOP_BUCKET_KEY }}" },
+  }.freeze
+
+  def jobs
+    @jobs ||= YAML.safe_load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true).fetch("jobs")
+  end
+
+  def test_each_job_calls_cutter_at_the_commit_that_releases
+    release = jobs.fetch("release").fetch("uses")
+
+    CHANNELS.each_key do |channel|
+      assert_equal release.sub("release.yml", "#{channel}.yml"), jobs.fetch(channel).fetch("uses")
+    end
+  end
+
+  def test_each_job_publishes_what_the_run_released_and_runs_in_no_other_run
+    CHANNELS.each_key do |channel|
+      job = jobs.fetch(channel)
+
+      assert_includes job.fetch("needs"), "release"
+      assert_equal "${{ !cancelled() && needs.release.outputs.published == 'true' }}", job.fetch("if")
+      assert_equal "${{ needs.release.outputs.releases }}", job.dig("with", "releases")
+    end
+  end
+
+  # The environment release is for trunk, release branches, and version
+  # tags alone. GitHub makes any other environment that a job asks for and
+  # that isn't there with no such rule.
+  def test_each_job_keeps_its_key_in_the_environment_of_the_release
+    CHANNELS.each do |channel, secrets|
+      assert_equal "release", jobs.fetch(channel).dig("with", "environment")
+      assert_equal secrets, jobs.fetch(channel).fetch("secrets")
+    end
+  end
+
+  # What Cutter's workflows ask for: GitHub doesn't start a run whose
+  # caller grants less.
+  def test_each_job_may_read_the_release_and_file_an_issue_and_nothing_more
+    CHANNELS.each_key do |channel|
+      assert_equal({ "contents" => "read", "issues" => "write" }, jobs.fetch(channel).fetch("permissions"))
+    end
+  end
+
+  # ADR 114: a run holds at most one runner of each kind at once. Each of
+  # these jobs takes a Linux runner, as the job that starts the
+  # documentation site does, so each waits for the one before it.
+  def test_the_jobs_after_the_release_run_one_at_a_time
+    assert_includes jobs.fetch("scoop").fetch("needs"), "homebrew"
+    assert_includes jobs.fetch("docs").fetch("needs"), "scoop"
+  end
+end

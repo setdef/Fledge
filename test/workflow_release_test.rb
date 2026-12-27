@@ -20,7 +20,7 @@ class WorkflowReleaseTest < Minitest::Test
   def test_the_release_job_needs_every_other_job
     later = jobs.select { |_, job| Array(job["needs"]).include?("release") }.keys
 
-    assert_equal ["docs"], later
+    assert_equal ["docs", "homebrew", "scoop"], later.sort
     assert_equal (jobs.keys - ["release", *later]).sort, Array(jobs.fetch("release").fetch("needs")).sort
   end
 

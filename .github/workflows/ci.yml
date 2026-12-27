@@ -72,9 +72,11 @@
 # on its own kind of runner, since the app holds the version the commit
 # writes.
 #
-# The release job, last, releases a run's commit with Cutter's release
+# The release job releases a run's commit with Cutter's release
 # workflow when every other job passed and CHANGELOG.md lists something
-# new, publishing the runtimes and Fledge apps this run made.
+# new, publishing the runtimes and Fledge apps this run made. After a
+# release, Cutter's workflows put it in setdef's Homebrew tap and Scoop
+# bucket.
 # Cutter never picks 1.0.0: a person pushes the tag v1.0.0 on a commit
 # whose run on trunk passed, and the tag's run releases it
 # (docs/contributors/design/project-tools.md, "1.0.0"). Nothing here
@@ -1997,6 +1999,41 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
+  # Puts what the run released in setdef/homebrew-tap, and then in
+  # setdef/scoop-bucket, with Cutter's workflows (its
+  # docs/reference/homebrew.md and scoop.md). Until `cutter connect` has
+  # set a channel up, its job warns, files an issue for the release, and
+  # succeeds. Each job takes its deploy key from the environment release,
+  # which is there already with its rules for branches and tags: GitHub
+  # would make an environment of another name with no rule, and a run of
+  # any branch could read the key. The jobs after the release run one at a
+  # time, since a run holds at most one runner of each kind (ADR 114).
+  homebrew:
+    needs: [check, release]
+    if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
+    uses: setdef/Cutter/.github/workflows/homebrew.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    permissions:
+      contents: read
+      issues: write
+    with:
+      releases: ${{ needs.release.outputs.releases }}
+      environment: release
+    secrets:
+      tap-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+
+  scoop:
+    needs: [check, release, homebrew]
+    if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
+    uses: setdef/Cutter/.github/workflows/scoop.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    permissions:
+      contents: read
+      issues: write
+    with:
+      releases: ${{ needs.release.outputs.releases }}
+      environment: release
+    secrets:
+      bucket-key: ${{ secrets.SCOOP_BUCKET_KEY }}
+
   # Starts the workflow that publishes the documentation site (docs.yml),
   # once a release is published, the tag v1.0.0's among them: GitHub doesn't
   # start a workflow for a tag or a release that a run makes with its token,
@@ -2006,7 +2043,7 @@ jobs:
   # and tasks/ci_runs.rb leaves it out of what a green run is.
   docs:
     name: Documentation site
-    needs: [check, release]
+    needs: [check, release, homebrew, scoop]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

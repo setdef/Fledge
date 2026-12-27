@@ -1,0 +1,20 @@
+module Fledge
+  module Rpm
+    class Payload < Data
+      KINDS: Hash[Symbol, Integer]
+
+      attr_reader digests: Hash[String, String]
+      attr_reader size: Integer
+
+      def self.new: (digests: Hash[String, String], size: Integer) -> instance
+
+      def self.write: (String path, Array[Archive::Members::Member] members, time: Integer) -> Payload
+
+      def self.mode: (Archive::Members::Member member) -> Integer
+
+      private def self.add: (Cpio archive, Archive::Members::Member member, Integer number, Hash[String, String] digests) -> void
+
+      private def self.copy: (Archive::Members::Member member, Zlib::GzipWriter io) -> String
+    end
+  end
+end

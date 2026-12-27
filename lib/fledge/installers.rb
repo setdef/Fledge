@@ -8,6 +8,7 @@ require_relative "linux_package"
 require_relative "msix"
 require_relative "nsis"
 require_relative "repeatable_tar_gz"
+require_relative "rpm"
 require_relative "signing"
 
 module Fledge
@@ -18,23 +19,24 @@ module Fledge
   # a windowed app gets, beside each archive, a disk image for
   # macOS, an NSIS setup program for Windows, and an AppImage for Linux,
   # and a <tt>.deb</tt> for Debian and Ubuntu when <tt>fledge.kdl</tt> asks
-  # for one, and
+  # for one, an <tt>.rpm</tt> for Fedora and Red Hat Enterprise Linux
+  # likewise, and
   # an MSIX package for Windows, which the Microsoft Store takes, when it
   # asks for that, since it needs a publisher only the developer can name,
   # unless <tt>fledge.kdl</tt>
   # lists the ones it wants under +installers+, or none
-  # (<tt>installers: []</tt>). A console app gets only the <tt>.deb</tt>,
-  # when it asks: a terminal tool is installed by putting its program on a
+  # (<tt>installers: []</tt>). A console app gets only the <tt>.deb</tt>
+  # and the <tt>.rpm</tt>, when it asks: a terminal tool is installed by putting its program on a
   # +PATH+, which a disk image's drag, a Start menu shortcut, and an
   # AppImage all leave undone, and which a package's link in
   # <tt>/usr/bin</tt> does.
   #
   # This module chooses each target's installers and writes each one
   # from the built app's folder (Fledge::Dmg, Fledge::Nsis,
-  # Fledge::AppImage, Fledge::Deb, Fledge::Msix), named after the archive: <tt>NAME-PLATFORM.dmg</tt>,
+  # Fledge::AppImage, Fledge::Deb, Fledge::Rpm, Fledge::Msix), named after the archive: <tt>NAME-PLATFORM.dmg</tt>,
   # <tt>NAME-PLATFORM-setup.exe</tt> (as Tauri ends an NSIS installer's
   # name), <tt>NAME-PLATFORM.AppImage</tt>, <tt>NAME-PLATFORM.deb</tt>,
-  # and <tt>NAME-PLATFORM.msix</tt>.
+  # <tt>NAME-PLATFORM.rpm</tt>, and <tt>NAME-PLATFORM.msix</tt>.
   #
   # Use it through Fledge::Assembly and <tt>fledge build</tt>.
   #
@@ -53,10 +55,14 @@ module Fledge
   #++
   module Installers
     # The operating system each installer is for.
-    OS = { "dmg" => "darwin", "nsis" => "windows", "appimage" => "linux", "deb" => "linux", "msix" => "windows" }.freeze
+    OS = { "dmg" => "darwin", "nsis" => "windows", "appimage" => "linux", "deb" => "linux", "rpm" => "linux", "msix" => "windows" }.freeze
 
     # What follows an archive's base name in each installer's name.
-    SUFFIX = { "dmg" => ".dmg", "nsis" => "-setup.exe", "appimage" => ".AppImage", "deb" => ".deb", "msix" => ".msix" }.freeze
+    SUFFIX = { "dmg" => ".dmg", "nsis" => "-setup.exe", "appimage" => ".AppImage", "deb" => ".deb", "rpm" => ".rpm", "msix" => ".msix" }.freeze
+
+    # The packages of distributions with glibc, each with what it calls the
+    # processors that Fledge has a runtime for.
+    PACKAGES = { "deb" => Deb::ARCHITECTURES, "rpm" => Rpm::ARCHITECTURES }.freeze
 
     # The installers +app+ gets for +platform+: those its
     # <tt>fledge.kdl</tt> lists, or Config::DEFAULT_INSTALLERS, with
@@ -64,8 +70,8 @@ module Fledge
     # for a windowed app, and for a console app those of
     # Config::CONSOLE_INSTALLERS it lists, that are for the platform's
     # operating system. A
-    # +deb+ is for Debian and Ubuntu, which have glibc, so a musl platform
-    # gets none, as a Mac gets no setup program from the same list.
+    # +deb+ or +rpm+ is for distributions with glibc, so a musl platform
+    # gets neither, as a Mac gets no setup program from the same list.
     #
     # === Example
     #
@@ -80,15 +86,16 @@ module Fledge
     #++
     def self.formats(app, platform)
       asked(app, platform).select do |format|
-        OS.fetch(format) == platform.os && (format != "deb" || Deb::ARCHITECTURES.key?(platform.name))
+        architectures = PACKAGES[format]
+        OS.fetch(format) == platform.os && (architectures.nil? || architectures.key?(platform.name))
       end
     end
 
     # Raises Fledge::Error unless +app+'s build for +platform+ can write
     # every installer its <tt>fledge.kdl</tt> lists for the platform:
     # one of Config::OPT_IN_INSTALLERS needs the opt-in runtime, so the
-    # error says which line opts in, and a console app's <tt>.deb</tt>
-    # needs commands a package can have (LinuxPackage.layout). It is for a build to
+    # error says which line opts in, and a console app's package
+    # needs commands it can have (LinuxPackage.layout). It is for a build to
     # ask before it writes anything.
     #
     # === Example
@@ -105,7 +112,7 @@ module Fledge
     #++
     def self.check(app, platform)
       formats = formats(app, platform)
-      LinuxPackage.layout(app) if formats.include?("deb")
+      LinuxPackage.layout(app) if formats.intersect?(PACKAGES.keys)
       check_opt_in(app, formats)
     end
 
@@ -197,6 +204,7 @@ module Fledge
       when "dmg" then Dmg.write(File.join(folder, "#{identity.name}.app"), name: identity.name, to:, signing: (signing if signing.is_a?(MacSigning)))
       when "appimage" then AppImage.write(identity:, folder:, tools:, to:, timestamped:)
       when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s, known:, log:, cross:, time:)
+      when "rpm" then rpm(app, folder:, platform:, to:, glibc: glibc.to_s, known:, log:, time:)
       when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing), time:).write
       else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools, makensis:)
       end
@@ -221,6 +229,13 @@ module Fledge
       Deb.write(identity: app.identity, layout: LinuxPackage.layout(app), folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.os),
         system_typelibs: app.config.system_typelibs(platform.os), deb_depends: app.config.deb_depends(platform.os), license: license(app), changelog: changelog && project_file(app, changelog, "linux: deb-changelog"),
         known:, log:, cross:, time:)
+    end
+
+    # Writes +app+'s <tt>.rpm</tt>, with its license text.
+    private_class_method def self.rpm(app, folder:, platform:, to:, glibc:, known:, log:, time:)
+      config = app.config
+      Rpm.write(identity: app.identity, layout: LinuxPackage.layout(app), folder:, platform:, to:, glibc:, system_libraries: config.system_libraries(platform.os),
+        system_typelibs: config.system_typelibs(platform.os), rpm_depends: config.rpm_depends(platform.os), license: license(app), known:, log:, time:)
     end
 
     # The text of +app+'s <tt>license-file</tt>, or +nil+ when it names

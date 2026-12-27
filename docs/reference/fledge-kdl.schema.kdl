@@ -5,7 +5,7 @@
 // holds, how many of each, their values and properties, and the text each
 // value takes. fledge-kdl.md describes the same file for people, with the
 // rules between nodes that a schema can't state, such as that only a deb
-// is for a console app.
+// and an rpm are for a console app.
 //
 // How to read it:
 // - A node, value, or property the schema doesn't list is refused: a node
@@ -269,7 +269,7 @@ document {
         value {
             type string
             tag { pattern "(?!)"; }
-            enum dmg nsis appimage deb msix
+            enum dmg nsis appimage deb rpm msix
         }
     }
     node program description="One of several programs the app folder ships" {
@@ -378,6 +378,14 @@ document {
                     type string
                     tag { pattern "(?!)"; }
                     pattern #"^(?![a-z0-9+.-]*\.so(\.[0-9]+)*(?![a-z0-9+.-]))[a-z0-9][a-z0-9+.-]+(:[a-z][a-z0-9-]*)?( ?\((<<|<=|=|>=|>>) ?[0-9][A-Za-z0-9.+:~-]*\))?( ?\| ?(?![a-z0-9+.-]*\.so(\.[0-9]+)*(?![a-z0-9+.-]))[a-z0-9][a-z0-9+.-]+(:[a-z][a-z0-9-]*)?( ?\((<<|<=|=|>=|>>) ?[0-9][A-Za-z0-9.+:~-]*\))?)*$"#
+                }
+            }
+            node rpm-depends description="The packages an .rpm requires, each as rpm writes one" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^((?![A-Za-z0-9_+.-]*\.so(\.[0-9]+)*(?![A-Za-z0-9_+.(-]))[A-Za-z0-9_][A-Za-z0-9_+.-]*(\([A-Za-z0-9_+.:/=-]*\))*( (<|<=|=|>=|>) [A-Za-z0-9][A-Za-z0-9._+~^:-]*)?|\((?![A-Za-z0-9_+.-]*\.so(\.[0-9]+)*(?![A-Za-z0-9_+.(-]))[A-Za-z0-9_][A-Za-z0-9_+.-]*(\([A-Za-z0-9_+.:/=-]*\))*( (<|<=|=|>=|>) [A-Za-z0-9][A-Za-z0-9._+~^:-]*)?( or (?![A-Za-z0-9_+.-]*\.so(\.[0-9]+)*(?![A-Za-z0-9_+.(-]))[A-Za-z0-9_][A-Za-z0-9_+.-]*(\([A-Za-z0-9_+.:/=-]*\))*( (<|<=|=|>=|>) [A-Za-z0-9][A-Za-z0-9._+~^:-]*)?)+\))$"#
                 }
             }
             node deb-changelog description="The app's changelog, a file in the project" {

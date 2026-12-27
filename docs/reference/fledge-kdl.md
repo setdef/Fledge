@@ -25,13 +25,13 @@ The examples on this page describe one app, Cool App, a notes app made by Exampl
 | `kind` | `console` or `windowed` | `console` | whether the program runs in a terminal or opens windows |
 | `identifier` | reverse-DNS, such as `"com.example.CoolApp"` | none | the name each system identifies the app by; a windowed app and a phone's app need one |
 | `icon` | the icon files' path without an extension, from the project's root, such as `"icons/app"` | none, so each system shows its default icon | see [Icon files](#icon-files) |
-| `publisher` | text | the gemspec's authors, joined with commas | Windows' company name, the setup program's publisher, a `.deb`'s maintainer, an MSIX package's publisher name; a [console app's `.deb`](#a-deb-of-a-console-app) needs it |
+| `publisher` | text | the gemspec's authors, joined with commas | Windows' company name, the setup program's publisher, a `.deb`'s maintainer, an `.rpm`'s vendor, an MSIX package's publisher name; a [console app's `.deb` or `.rpm`](#a-deb-of-a-console-app) needs it |
 | `copyright` | text, such as `"© 2026 Example, Inc."` | none | macOS's copyright line, Windows' copyright, the setup program's branding |
-| `description` | one line, such as `"Keeps your notes"` | the gemspec's `summary`, on one line | a Linux desktop entry's comment, a `.deb`'s synopsis, Windows' comments, an MSIX package's description, a gem's summary |
-| `long-description` | text in paragraphs | none | a `.deb`'s extended description, a gem's description |
-| `homepage` | an `http` or `https` URL | the gemspec's `homepage`, when it is such a URL | a `.deb`'s homepage, the links of the setup program's entry in Windows' installed apps, and a gem's homepage |
-| `license` | an [SPDX license expression](https://spdx.org/licenses/), such as `"MIT"` or `"MIT OR Apache-2.0"` | the gemspec's `licenses`, joined with `OR` | a gem's licenses, and the `License` of a [console app's `.deb`](#a-deb-of-a-console-app) |
-| `license-file` | a UTF-8 file in the project, such as `"LICENSE.txt"` | none | a page the setup program shows before it installs, and a `.deb`'s `/usr/share/doc/PACKAGE/copyright` |
+| `description` | one line, such as `"Keeps your notes"` | the gemspec's `summary`, on one line | a Linux desktop entry's comment, a `.deb`'s synopsis, an `.rpm`'s summary, Windows' comments, an MSIX package's description, a gem's summary |
+| `long-description` | text in paragraphs | none | a `.deb`'s extended description, an `.rpm`'s and a gem's description |
+| `homepage` | an `http` or `https` URL | the gemspec's `homepage`, when it is such a URL | a `.deb`'s homepage, an `.rpm`'s URL, the links of the setup program's entry in Windows' installed apps, and a gem's homepage |
+| `license` | an [SPDX license expression](https://spdx.org/licenses/), such as `"MIT"` or `"MIT OR Apache-2.0"` | the gemspec's `licenses`, joined with `OR` | a gem's licenses, an `.rpm`'s, and the `License` of a [console app's `.deb`](#a-deb-of-a-console-app) |
+| `license-file` | a UTF-8 file in the project, such as `"LICENSE.txt"` | none | a page the setup program shows before it installs, a `.deb`'s `/usr/share/doc/PACKAGE/copyright`, and an `.rpm`'s `/usr/share/licenses/PACKAGE/LICENSE` |
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -82,7 +82,7 @@ Each system takes the numbers it can hold from `version`, so one `version` serve
 | macOS | `2.10.3` (`CFBundleShortVersionString`, and `CFBundleVersion` unless [`build`](#how-each-system-reads-the-build) is given) |
 | Windows | `2.10.3.0` (each part at most 65535) |
 | MSIX | `2.10.3.0` |
-| `.deb` | `2.10.3~beta.1`, so a prerelease sorts before its release |
+| `.deb` and `.rpm` | `2.10.3~beta.1`, so a prerelease sorts before its release |
 | Android | `versionName` `2.10.3-beta.1`, and `versionCode` `2010003`, unless [`build`](#how-each-system-reads-the-build) is given: the major version times 1,000,000, plus the minor times 1,000, plus the patch |
 | iOS | `2.10.3` (`MARKETING_VERSION`, and `CURRENT_PROJECT_VERSION` unless [`build`](#how-each-system-reads-the-build) is given) |
 
@@ -266,7 +266,7 @@ fledge refuses, before it compiles anything, what PyPI can't take, and says what
 
 ## installers
 
-The installers an app gets, besides its archive. A windowed app can have any of them; a console app, only [`deb`](#a-deb-of-a-console-app).
+The installers an app gets, besides its archive. A windowed app can have any of them; a console app, only [`deb`](#a-deb-of-a-console-app) and [`rpm`](#the-rpm).
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -274,7 +274,7 @@ The installers an app gets, besides its archive. A windowed app can have any of 
   SPDX-License-Identifier: MIT-0
 -->
 ```kdl
-installers dmg nsis appimage deb
+installers dmg nsis appimage deb rpm
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -284,6 +284,7 @@ installers dmg nsis appimage deb
 | `nsis` | Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
 | `appimage` | Linux, in a project that [opts in](#opt-in-components) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
 | `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the package's name. A windowed app's package is named for the identifier in lower case, such as `com.example.coolapp`, and installs a desktop entry and icons; a [console app's](#a-deb-of-a-console-app) is named for its command, and installs its commands. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
+| `rpm` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.rpm` | a package for Fedora, Red Hat Enterprise Linux, and the systems built from them, from which `dnf` installs what the `.deb` installs, under the same name (see [The .rpm](#the-rpm)). fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 | `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer. fledge writes it itself, so the same app makes the same bytes on every computer, and each entry is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 
 - **Default for a windowed app:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
@@ -291,9 +292,10 @@ installers dmg nsis appimage deb
 - **None:** write `installers` with no values.
 - The setup program installs silently with `/S`. With a [`license-file`](#identity), it shows the license first, for the person to accept. Its Start menu shortcut carries the `identifier` as its AppUserModelID, which Windows needs before it shows the app's notifications. File times are left out of it, so building the same app again makes the same unsigned setup program, byte for byte, and each installed file is dated when it is installed.
 - `apt install ./FILE` installs a `.deb`, and `apt remove` removes it. The package depends on `libc6` at the newest glibc that a file of the app's needs.
+- `dnf install ./FILE` installs an `.rpm`, and `dnf remove` removes it.
 - An MSIX package holds the app as a full-trust desktop app for Windows 11 and later.
 - Each build makes only the installers for the app's system, so one `installers` line serves every platform. [What each installer and signature takes](platforms.md#what-each-installer-and-signature-takes) says which computers can write each. A build that can't write an installer that `installers` lists stops before it starts, and one that can't write a default installer leaves it out and says so.
-- A console app can have `deb` alone; fledge refuses `installers` with any other value for one, and names it. A project with a windowed program lists its installers for that program, and `fledge build` of one of its console programs alone writes only the `.deb`, when `installers` lists it.
+- A console app can have `deb` and `rpm` alone; fledge refuses `installers` with any other value for one, and names it. A project with a windowed program lists its installers for that program, and `fledge build` of one of its console programs alone writes only the `.deb` and the `.rpm`, when `installers` lists them.
 - A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A build of a Mac or Windows app ignores `appimage`.
 - `msix` needs `windows` to give the package's publisher (see [windows](#windows)).
 
@@ -307,7 +309,7 @@ After `sudo apt install ./alibi-x86_64-linux.deb`, a person runs `alibi` from th
 
 **The package's name** is the command in lower case, with `-` for each `_`: the command `my_tool` is in the package `my-tool`. An app of several programs takes it from the first one `fledge.kdl` lists. An `identifier` doesn't change it. A newer `version` of a package with the same name upgrades the installed one.
 
-fledge refuses, before it compiles anything, what a `.deb` can't take, and says what to write:
+fledge refuses, before it compiles anything, what a package can't take, and says what to write:
 
 - a command that isn't one word, such as `Kitchen Timer`
 - a command that can't name a package: one character, a letter outside ASCII, or a first character that isn't a letter or digit
@@ -324,6 +326,36 @@ The person removes what has the name, or you rename the app. A command in `/usr/
 
 > [!WARNING]
 > Don't give a command the name of a package that Debian or Ubuntu has, such as `hello`, installed or not. To `apt`, your package and theirs are one: on a computer that takes theirs from its sources, `apt upgrade` replaces your app with theirs when theirs has the greater version, and `apt install hello` answers that your app is installed already.
+
+### The .rpm
+
+An `.rpm` installs with `dnf` on Fedora 44 and later, on Red Hat Enterprise Linux 8, 9, and 10, and on the systems built from them, such as AlmaLinux, where [glibc is new enough for the app](platforms.md#the-oldest-linux-an-app-runs-on). It installs the same files as the app's `.deb`, under the same package name, and a console app has it with the same rules: its [commands, their names, and what fledge refuses](#a-deb-of-a-console-app).
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo dnf install ./alibi-x86_64-linux.rpm
+$ sudo dnf remove alibi
+```
+<!-- SPDX-SnippetEnd -->
+
+**What `dnf info` and `rpm -qi` tell.** `description`, `long-description`, `license`, and `homepage` are the package's `Summary`, `Description`, `License`, and `URL`, and `publisher` is its `Vendor`, which `rpm -qi` prints. A [`license-file`](#identity) is installed as `/usr/share/licenses/PACKAGE/LICENSE`. The package has no changelog in it: [`deb-changelog`](#linux) is for the `.deb` alone.
+
+**What it asks of the system.** `dnf` refuses the package where it can't have one of these, and names it, such as `nothing provides glibc >= 2.39`. It installs what it can:
+
+- the newest glibc and libstdc++ that a file of the app's needs
+- each library in [`system-libraries`](#linux), by its soname, which `dnf` looks up, whichever computer wrote the package
+- the package that has each typelib in [`system-typelibs`](#linux), when fledge knows it. When fledge doesn't, it says so on standard error, and you name the package in `rpm-depends`
+- each package in [`rpm-depends`](#linux)
+
+**Names that are taken.** As with the [`.deb` of a console app](#a-deb-of-a-console-app), `dnf` fails to install the package of a console app, and says why, on a computer where another program has a command of its name, or another package its name. The same warning holds: don't take the name of a package that Fedora has, since `dnf upgrade` replaces your app with theirs when theirs has the greater version.
+
+**Signatures.** fledge doesn't sign the package. [Install an unsigned .rpm](../how-to/install-a-console-app.md#an-rpm-that-nobody-signed) says what a person then sees.
+
+fledge refuses to write an `.rpm` of an app whose files are 4 GiB or more together, which the format can't hold.
 
 ### AppImage and FUSE
 
@@ -343,13 +375,14 @@ Cannot mount AppImage, please check your FUSE setup.
 ```
 <!-- SPDX-SnippetEnd -->
 
-A person without FUSE has three ways to run the app:
+A person without FUSE has four ways to run the app:
 
 | Way | What happens | Cost |
 | - | - | - |
 | pass `--appimage-extract-and-run` to the AppImage, or set `APPIMAGE_EXTRACT_AND_RUN` to any value | the runtime unpacks the app into a folder under `TMPDIR` (or `/tmp`), runs it, and deletes the folder when the program exits | every start unpacks the whole app folder, a whole Ruby with it, so each start takes longer and needs that much free space under `TMPDIR` |
 | unpack the platform's `.tar.gz` and run the program in its folder | the program runs from the folder as it is, with no mount | the person unpacks it once, and keeps the folder |
 | install the `.deb`, on Debian, Ubuntu, or a relative | `dpkg` installs the app as files under `/usr/lib/` and the identifier in lower case | there is a `.deb` only when `installers` lists `deb` and the platform is glibc on x86-64 or ARM64 |
+| install the `.rpm`, on Fedora, Red Hat Enterprise Linux, or a relative | `dnf` installs the app as files under `/usr/lib/` and the identifier in lower case | there is an `.rpm` only when `installers` lists `rpm` and the platform is glibc on x86-64 or ARM64 |
 
 [Run the AppImage without FUSE](../how-to/windowed-app.md#run-the-appimage-without-fuse) shows the commands for `--appimage-extract-and-run` and `APPIMAGE_EXTRACT_AND_RUN`.
 
@@ -449,6 +482,7 @@ linux {
     system-typelibs "Gtk-4.0"
     deb-depends "libgtk-4-1" "libadwaita-1-0 (>= 1.4)"
     deb-changelog "CHANGELOG.md"
+    rpm-depends "gtk4" "libadwaita >= 1.4"
 }
 ```
 <!-- SPDX-SnippetEnd -->
@@ -459,10 +493,12 @@ linux {
 | `system-typelibs` | the GObject introspection data the gems load from the distribution while the app runs, each a namespace and its version as its typelib file is named, less `.typelib`, such as `Gtk-4.0` |
 | `deb-depends` | the packages a `.deb` depends on for what the app's Ruby code opens, such as a library it opens with Fiddle or FFI, which appears in no compiled file, each a Debian Policy relationship, such as `"libadwaita-1-0 (>= 1.4)"` or `"libfoo1t64 \| libfoo1"` |
 | `deb-changelog` | the app's changelog, a file in the project, which fledge puts in a `.deb` compressed, for `dpkg` to install as `/usr/share/doc/PACKAGE/changelog.gz` |
+| `rpm-depends` | the same for an `.rpm`, by the names of Fedora's packages, each as rpm writes one, with a space around the comparison, such as `"libadwaita >= 1.4"` or `"(libsoup3 or libsoup)"` |
 
-- **`system-libraries`:** fledge accepts a gem whose compiled file needs a listed library, and refuses a listed library that no gem's compiled file needs from the system. A `.deb` depends on the packages that provide them, as `dpkg-shlibdeps` finds them on the building computer. On a computer with no `dpkg-shlibdeps`, fledge writes the `.deb` without them and names the libraries on standard error: list each one's package in `deb-depends`. The app checks for each one when it starts, before Ruby does, and names the one a computer lacks.
-- **`system-typelibs`:** the app checks for each one when it starts, and names the one a computer lacks. A `.deb` depends on its package, `gir1.2-gtk-4.0` for `Gtk-4.0`.
+- **`system-libraries`:** fledge accepts a gem whose compiled file needs a listed library, and refuses a listed library that no gem's compiled file needs from the system. A `.deb` depends on the packages that provide them, as `dpkg-shlibdeps` finds them on the building computer. On a computer with no `dpkg-shlibdeps`, fledge writes the `.deb` without them and names the libraries on standard error: list each one's package in `deb-depends`. An `.rpm` asks `dnf` for each library itself, so any computer writes it with all of them. The app checks for each one when it starts, before Ruby does, and names the one a computer lacks.
+- **`system-typelibs`:** the app checks for each one when it starts, and names the one a computer lacks. A `.deb` depends on its package, `gir1.2-gtk-4.0` for `Gtk-4.0`. An `.rpm` requires the package of Fedora's that has it, `gtk4` for `Gtk-4.0`, for the typelibs that the [ruby-gnome](https://github.com/ruby-gnome/ruby-gnome) gems load. For any other, fledge names the typelib on standard error: list its package in `rpm-depends`, which `dnf provides '*/Gtk-4.0.typelib'` finds on Fedora.
 - **`deb-depends`:** the `.deb`'s `Depends` lists these after what the build found. fledge uses them for the `.deb` alone, not for the AppImage or the archive. Name a package, not a library's soname: fledge refuses `libgtk-4.so.1` there and suggests the package.
+- **`rpm-depends`:** the `.rpm` requires these beside what the build found, and nothing else of the app's uses them. Give a version when the app needs a newer library than the oldest system has, since a library's soname doesn't tell its version. fledge refuses a soname here too.
 
 A library every Linux distribution with glibc has, such as `libc.so.6`, `libm.so.6`, `libstdc++.so.6`, `libz.so.1`, `libX11.so.6`, `libGL.so.1`, or `libglib-2.0.so.0`, needs no listing. On Linux with musl, every library but musl's C library and `libz.so.1` needs a listing ([Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl)).
 
@@ -1057,7 +1093,7 @@ publisher "Example, Inc."
 description "Keeps your notes"
 homepage "https://example.com/cool-app"
 license-file "LICENSE.txt"
-installers dmg nsis appimage deb
+installers dmg nsis appimage deb rpm
 
 file-association "Cool note" role=editor {
     extensions cnote

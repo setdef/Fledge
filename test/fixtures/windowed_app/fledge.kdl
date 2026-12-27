@@ -12,7 +12,7 @@
 // icons/icon-512.png for Linux, and icons/icon-44.png, -50, and -150 for
 // its MSIX package; what it says about itself, a line, a paragraph, and
 // a web page, which menus, packages, and Windows' Settings show; its
-// license, which its setup program shows and its .deb installs, and its
+// license, which its setup program shows and its .deb and .rpm install, and its
 // changelog, which the .deb installs too; its build number, which macOS gives its bundle; and its
 // MSIX package's publisher, which here is the subject of the test
 // certificate CI signs with (.github/scripts/make-test-identity.ps1),
@@ -36,7 +36,7 @@ long-description """
 homepage "https://github.com/setdef/Fledge"
 license-file "LICENSE.txt"
 icon "icons/icon"
-installers dmg nsis appimage deb msix
+installers dmg nsis appimage deb rpm msix
 // The AppImage needs the opt-in runtime, so this app opts in, and CI builds
 // it on each platform's opt-in runtime.
 accept-additional-license-obligations { opt-in-components }

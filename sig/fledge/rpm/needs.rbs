@@ -1,0 +1,23 @@
+module Fledge
+  module Rpm
+    class Needs < Data
+      LIBSTDCXX: String
+      FAMILIES: Array[String]
+
+      attr_reader glibc: String
+      attr_reader libraries: Array[String]
+      attr_reader typelibs: Array[String]
+      attr_reader packages: Array[String]
+      attr_reader folder: String
+      attr_reader cpu: String
+
+      def self.new: (glibc: String, libraries: Array[String], typelibs: Array[String], packages: Array[String], folder: String, cpu: String) -> instance
+
+      def to_a: () -> Array[Relation]
+
+      def warn: (CLI::_Output? log) -> void
+
+      private def libstdcxx: () -> Array[Relation]
+    end
+  end
+end

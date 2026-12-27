@@ -250,18 +250,19 @@ module Fledge
     # node of its own (Config::Phone).
     PHONES = %w[ios android].freeze
 
-    # The installers a console app may have: a <tt>.deb</tt>, which puts
-    # its commands on PATH, as none of the others does.
-    CONSOLE_INSTALLERS = %w[deb].freeze
+    # The installers a console app may have: a <tt>.deb</tt> and an
+    # <tt>.rpm</tt>, which put its commands on PATH, as none of the others
+    # does.
+    CONSOLE_INSTALLERS = %w[deb rpm].freeze
 
     # The installers a windowed app may have: a disk image for macOS, an
     # NSIS setup program for Windows, an AppImage for Linux, a
-    # <tt>.deb</tt> for Debian and Ubuntu, and an MSIX package for
-    # Windows, which the Microsoft Store takes.
-    INSTALLERS = %w[dmg nsis appimage deb msix].freeze
+    # <tt>.deb</tt> for Debian and Ubuntu, an <tt>.rpm</tt> for Fedora and
+    # Red Hat Enterprise Linux, and an MSIX package for Windows, which the Microsoft Store takes.
+    INSTALLERS = %w[dmg nsis appimage deb rpm msix].freeze
 
     # The installers a windowed app gets when <tt>fledge.kdl</tt> lists
-    # none of its own: every one but +deb+, which a developer asks for,
+    # none of its own: every one but +deb+ and +rpm+, which a developer asks for,
     # +msix+, which needs a publisher only the developer can name
     # (Config::Windows), and +appimage+, which only a project that opts in
     # gets (OPT_IN_INSTALLERS).
@@ -467,6 +468,29 @@ module Fledge
       linux&.deb_depends || []
     end
 
+    # The packages an <tt>.rpm</tt> for +os+ (Fledge::Platform#os) requires
+    # for what the app's own Ruby opens, as #deb_depends answers for a
+    # <tt>.deb</tt>.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   # fledge.kdl: linux { rpm-depends "gtk4" "libadwaita" }
+    #   config.rpm_depends("linux")  # => ["gtk4", "libadwaita"]
+    #   config.rpm_depends("darwin") # => []
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def rpm_depends(os)
+      return [] unless os == "linux"
+
+      linux&.rpm_depends || []
+    end
+
     # The libraries from this computer that the project ships in its app on
     # +os+ (Fledge::Platform#os): on +darwin+, those its
     # <tt>accept-additional-license-obligations</tt> node lists
@@ -646,7 +670,7 @@ module Fledge
       return if windowed_only.empty?
 
       node.refuse("has #{windowed_only}, which only a windowed app gets; a console app can ask for " \
-        "#{CONSOLE_INSTALLERS.join(', ')} alone, so take out #{windowed_only}")
+        "#{CONSOLE_INSTALLERS.join(' and ')} alone, so take out #{windowed_only}")
     end
 
     # The files and folders the app opens (Config::FileAssociation), only

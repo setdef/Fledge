@@ -7,6 +7,7 @@ require_relative "support/fledge_folder"
 require_relative "support/gem_app_build"
 require_relative "support/git_repos"
 require_relative "support/hidden_program"
+require_relative "support/rpm_reading"
 require_relative "support/stand_in_makensis"
 require_relative "support/stand_in_seal"
 require_relative "support/stand_in_signer"
@@ -16,6 +17,7 @@ require "zip"
 # than the computer's, from real gems served over HTTP into fake runtimes.
 class CrossBuildTest < Minitest::Test
   include DebReading
+  include RpmReading
   include GemAppBuild
 
   WINDOWS = "x64-mingw-ucrt"
@@ -659,11 +661,11 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     assert_equal [1_700_000_000], entries(File.join(@dir, "dist/MyApp-x86_64-linux.deb")).map(&:time).uniq
   end
 
-  # A console app's .deb, with its command in /usr/bin, is the same bytes
-  # from a Linux computer, a Mac, and Windows, whose disk keeps no link.
-  def test_a_console_apps_deb_has_the_same_bytes_on_every_computer
+  # A console app's .deb and .rpm, with its command in /usr/bin, are the same
+  # bytes from a Linux computer, a Mac, and Windows, whose disk keeps no link.
+  def test_a_console_apps_packages_have_the_same_bytes_on_every_computer
     root = pure_project
-    File.write(File.join(root, "fledge.kdl"), "name \"my-app\"\ninstallers \"deb\"\ndescription \"x\"\n" \
+    File.write(File.join(root, "fledge.kdl"), "name \"my-app\"\ninstallers \"deb\" \"rpm\"\ndescription \"x\"\n" \
       "publisher \"x\"\nlicense \"MIT\"\nhomepage \"https://example.com\"\n")
     # No file of the project's is executable, so that a Linux computer and a
     # Mac played on Windows, whose disk keeps no such bit, read what they
@@ -675,20 +677,22 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
 
       assert_equal 0, status, "#{computer}: #{err}"
       deb = File.join(@dir, "dist/my-app-x86_64-linux.deb")
-      assert_equal absolute("dist/my-app-x86_64-linux.deb"), out.lines.last.chomp
+      rpm = File.join(@dir, "dist/my-app-x86_64-linux.rpm")
+      assert_equal %w[deb rpm].map { |format| "#{absolute("dist/my-app-x86_64-linux.#{format}")}\n" }, out.lines.last(2)
       assert_equal ["2", "../lib/my-app/my-app"], [installed(deb, "./usr/bin/my-app").type, installed(deb, "./usr/bin/my-app").link]
       assert_equal 0o755, installed(deb, "./usr/lib/my-app/my-app").mode
-      File.binread(deb)
+      assert_equal "../lib/my-app/my-app", installed_file(rpm, "/usr/bin/my-app").link
+      [deb, rpm].map { |path| File.binread(path) }
     end
 
     assert_equal 1, built.uniq.size
   end
 
-  # A Windows disk keeps no executable bit and no link, so the package takes
+  # A Windows disk keeps no executable bit and no link, so a package takes
   # the runtime's from the runtime, and the project's from git.
-  def test_a_deb_made_on_windows_keeps_executable_files_and_links
+  def test_packages_made_on_windows_keep_executable_files_and_links
     root = pure_project
-    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"deb\"\n")
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"deb\" \"rpm\"\n")
     File.write(File.join(root, "start.sh"), "#!/bin/sh\n")
     File.write(File.join(root, "latest"), "start.sh")
     FakeRepo.git(root, "init", "--quiet")
@@ -705,6 +709,10 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     assert_equal 0o755, installed(deb, "#{app}/app/start.sh").mode
     assert_equal 0o755, installed(deb, "#{app}/MyApp").mode
     assert_equal ["2", "start.sh"], [installed(deb, "#{app}/app/latest").type, installed(deb, "#{app}/app/latest").link]
+    rpm = File.join(@dir, "dist/MyApp-x86_64-linux.rpm")
+    app = app.delete_prefix(".")
+    assert_equal [0o100755] * 2, [installed_file(rpm, "#{app}/app/start.sh").mode, installed_file(rpm, "#{app}/MyApp").mode]
+    assert_equal [0o120777, "start.sh"], [installed_file(rpm, "#{app}/app/latest").mode, installed_file(rpm, "#{app}/app/latest").link]
   end
 
   APPIMAGE = "kind \"windowed\"\nidentifier \"com.example.MyApp\"\n" \

@@ -8,19 +8,25 @@ module Fledge
       DEB_PACKAGE: String
       DEB_RELATIONSHIP: String
       DEB_DEPENDENCY: Regexp
+      RPM_PACKAGE: String
+      RPM_RELATIONSHIP: String
+      RPM_DEPENDENCY: Regexp
 
       attr_reader system_libraries: Array[String]
       attr_reader system_typelibs: Array[String]
       attr_reader deb_depends: Array[String]
       attr_reader deb_changelog: String?
+      attr_reader rpm_depends: Array[String]
 
-      def self.new: (system_libraries: Array[String], system_typelibs: Array[String], deb_depends: Array[String], deb_changelog: String?) -> instance
+      def self.new: (system_libraries: Array[String], system_typelibs: Array[String], deb_depends: Array[String], deb_changelog: String?, rpm_depends: Array[String]) -> instance
 
       def self.from: (Config::Node? node) -> Linux?
 
-      private def self.dependencies: (Config::Nodes nodes) -> Array[String]
+      private def self.dependencies: (Config::Nodes nodes, String name, Regexp pattern, String package) { (String wrong) -> String } -> Array[String]
 
       private def self.wrong_dependency: (String wrong) -> String
+
+      private def self.wrong_rpm_dependency: (String wrong) -> String
     end
   end
 end

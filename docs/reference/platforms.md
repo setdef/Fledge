@@ -7,8 +7,8 @@ Fledge 0.35.1 builds apps for these platforms. `fledge build` builds for the com
 | Platform | System | The app runs on | Archive | Installers |
 | - | - | - | - | - |
 | `arm64-darwin` | macOS on Apple silicon | macOS 26.0 and later, or newer when the project's [`minimum-version`](fledge-kdl.md#macos) says so | `.tar.gz` | `dmg` |
-| `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
-| `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.39 and later, or on the opt-in runtime 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
+| `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, `rpm`, and `appimage` in a project that opts in |
+| `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.39 and later, or on the opt-in runtime 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, `rpm`, and `appimage` in a project that opts in |
 | `x86_64-linux-musl` | Linux on x86-64, with musl, such as Alpine | Linux with musl 1.2.5 and later, as Alpine 3.20 has, or newer when a gem's compiled files need it | `.tar.gz` | `appimage` in a project that opts in |
 | `aarch64-linux-musl` | Linux on ARM64, with musl, such as Alpine | Linux with musl 1.2.5 and later, as Alpine 3.20 has, or newer when a gem's compiled files need it | `.tar.gz` | `appimage` in a project that opts in |
 | `x64-mingw-ucrt` | Windows on x64 | Windows 11 and later | `.zip` | `nsis`, `msix` |
@@ -55,7 +55,7 @@ The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must l
 
 ### Installers for another platform
 
-The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and its MSIX package, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. On macOS and Linux it writes a Linux app's [AppImage](fledge-kdl.md#appimage-and-fuse) too, for a project that opts in, with your `mksquashfs` ([An AppImage built on macOS or another Linux](#an-appimage-built-on-macos-or-another-linux)). It can't write a disk image here, or an AppImage on Windows. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
+The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and its MSIX package, and a `.deb` and an `.rpm` for a Linux app, when `fledge.kdl` asks for them. On macOS and Linux it writes a Linux app's [AppImage](fledge-kdl.md#appimage-and-fuse) too, for a project that opts in, with your `mksquashfs` ([An AppImage built on macOS or another Linux](#an-appimage-built-on-macos-or-another-linux)). It can't write a disk image here, or an AppImage on Windows. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
 
 ### An AppImage built on macOS or another Linux
 
@@ -110,6 +110,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 | Installer or signature | The computer that builds | What it takes there |
 | - | - | - |
 | `.deb` | any | nothing to install; `dpkg-shlibdeps`, from dpkg-dev, for the packages of `system-libraries` |
+| `.rpm` | any | nothing to install |
 | setup program (`nsis`) | any | nothing to install |
 | `.msix` | any | nothing to install |
 | AppImage | macOS or Linux | `mksquashfs`, from squashfs-tools |
@@ -120,7 +121,7 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 | `--sign` for a Windows app | Windows | the Windows SDK's `signtool`, and your certificate |
 | `--sign-command` for a Windows app | any | your command, and what it runs |
 
-A Linux app takes no signature. Only Apple's software is known to write a `.dmg` that every Mac opens, so a Mac app built elsewhere comes as its archive.
+fledge doesn't sign a Linux app. You can [sign an `.rpm`](../how-to/install-a-console-app.md#an-rpm-that-nobody-signed) once it is written. Only Apple's software is known to write a `.dmg` that every Mac opens, so a Mac app built elsewhere comes as its archive.
 
 ## Phones
 
@@ -156,7 +157,7 @@ Xcode's command line tools (`xcode-select --install`): `codesign` signs, `hdiuti
 
 - To compile a gem for another platform, glibc 2.34 or later, `make`, `xz`, and the libraries `libz.so.1`, `libzstd.so.1`, and `libstdc++.so.6`: see [Compile for another platform](../how-to/native-gems.md#compile-for-another-platform).
 - `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage, which only a project that [opts in](fledge-kdl.md#opt-in-components) gets.
-- `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries a `.deb` depends on: see [`linux`](fledge-kdl.md#linux). fledge writes the `.deb` itself. An app for Linux with musl gets no `.deb`.
+- `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries a `.deb` depends on: see [`linux`](fledge-kdl.md#linux). fledge writes the `.deb` itself. An app for Linux with musl gets neither a `.deb` nor an `.rpm`.
 - On Linux with glibc, the glibc of the runtime you build on, or a newer one, to compile a gem or write its commands, since the runtime's Ruby does both: for the default runtime on ARM64, 2.39, and for every other, 2.28.
 - To build an app that runs on every Linux with glibc its runtime does, a Linux with that same glibc: AlmaLinux 10 for the default runtime on ARM64, and AlmaLinux 8 for every other.
 - Alpine comes without what compiling a gem needs: a compiler, the C library's headers, and `make` (`gcc`, `musl-dev`, and `make`, or `build-base`, which brings them and `g++`).

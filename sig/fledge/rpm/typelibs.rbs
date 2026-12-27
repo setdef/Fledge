@@ -1,0 +1,9 @@
+module Fledge
+  module Rpm
+    module Typelibs
+      PACKAGES: Hash[String, Array[String]]
+
+      def self.package: (String typelib) -> String?
+    end
+  end
+end

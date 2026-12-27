@@ -187,7 +187,7 @@ To keep an app running on older distributions:
 - Or build on a Linux with an older glibc, such as AlmaLinux 8, whose glibc is 2.28. For the default runtime on ARM64, the oldest is AlmaLinux 10, whose glibc is 2.39, since the runtime's Ruby compiles the gem and doesn't start on an older one.
 - For a precompiled gem, lock a build for an older glibc if the gem has one, or compile it from source on an old-glibc Linux, with `force_ruby_platform: true` on its line in the `Gemfile`.
 
-A `.deb` depends on the glibc the build recorded.
+A `.deb` and an `.rpm` depend on the glibc the build recorded.
 
 ## Linux: the libstdc++ an app needs
 
@@ -224,7 +224,7 @@ $ fledge build
 
 With `gcc-toolset-14`, the same extension needs no `GLIBCXX` version at all, fledge prints no warning, and the app runs on AlmaLinux 8, Debian 10, and openEuler 20.03. For a precompiled gem, have Bundler compile it from its source there, with `force_ruby_platform: true` on its line in the `Gemfile`.
 
-fledge records the newest glibc a build needs, and a `.deb` depends on it. It records no libstdc++ version, so a `.deb` depends on none.
+fledge records the newest glibc a build needs, and a `.deb` depends on it. It records no libstdc++ version, so a `.deb` depends on none. An `.rpm` depends on the newest version that a compiled file of the app's needs, so `dnf` refuses it on a system that lacks it, and names it.
 
 ## Linux: libraries from the distribution
 
@@ -242,9 +242,9 @@ linux {
 ```
 <!-- SPDX-SnippetEnd -->
 
-Write each library's name as it appears in the gem's compiled file, which the refusal shows. The app then checks for each listed library when it starts, before Ruby does, and when a computer lacks one, says which one to install from the distribution's packages, and exits with status 72. A `.deb` depends on the package that provides each.
+Write each library's name as it appears in the gem's compiled file, which the refusal shows. The app then checks for each listed library when it starts, before Ruby does, and when a computer lacks one, says which one to install from the distribution's packages, and exits with status 72. A `.deb` and an `.rpm` depend on the package that provides each.
 
-Libraries a program opens itself, with Fiddle or FFI, appear in no compiled file, so fledge cannot find them. Name the packages that provide them in `deb-depends`, so that a `.deb` installs them:
+Libraries a program opens itself, with Fiddle or FFI, appear in no compiled file, so fledge cannot find them. Name the packages that provide them in `deb-depends`, so that a `.deb` installs them, and in `rpm-depends`, by the names of Fedora's packages, for an `.rpm`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -254,6 +254,7 @@ Libraries a program opens itself, with Fiddle or FFI, appear in no compiled file
 ```kdl
 linux {
     deb-depends "libadwaita-1-0 (>= 1.4)"
+    rpm-depends "libadwaita >= 1.4"
 }
 ```
 <!-- SPDX-SnippetEnd -->

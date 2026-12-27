@@ -77,14 +77,15 @@ class InstallersTest < Minitest::Test
     end
   end
 
-  # A .deb is asked for; and it is for glibc Linux, so a list that asks for it
-  # builds none on musl, as it builds no setup program on a Mac.
-  def test_a_deb_is_asked_for_and_is_for_glibc_linux
+  # A .deb and an .rpm are asked for, and are for glibc Linux, so a list that
+  # asks for them builds neither on musl, as it builds no setup program on a Mac.
+  def test_a_deb_and_an_rpm_are_asked_for_and_are_for_glibc_linux
     Dir.mktmpdir do |dir|
-      chosen = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers dmg nsis appimage deb\n")
+      chosen = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers dmg nsis appimage deb rpm\n")
       musl = Fledge::Platform.new(name: "x86_64-linux-musl")
 
-      assert_equal [["dmg"], ["appimage", "deb"], ["nsis"], ["appimage"]], [MACOS, LINUX, WINDOWS, musl].map { |platform| Fledge::Installers.formats(chosen, platform) }
+      assert_equal [["dmg"], %w[appimage deb rpm], ["nsis"], ["appimage"]], [MACOS, LINUX, WINDOWS, musl].map { |platform| Fledge::Installers.formats(chosen, platform) }
+      assert_empty Fledge::Config::DEFAULT_INSTALLERS & %w[deb rpm]
     end
   end
 
@@ -171,14 +172,14 @@ class InstallersTest < Minitest::Test
     end
   end
 
-  # A console app has a .deb when it asks for one, for glibc Linux, and no
-  # other installer anywhere.
-  def test_a_console_app_that_asks_gets_a_deb_alone
+  # A console app has a .deb and an .rpm when it asks for them, for glibc
+  # Linux, and no other installer anywhere.
+  def test_a_console_app_that_asks_gets_its_packages_alone
     Dir.mktmpdir do |dir|
-      asked = app(dir, "installers deb\n#{ABOUT}")
+      asked = app(dir, "installers deb rpm\n#{ABOUT}")
       musl = Fledge::Platform.new(name: "x86_64-linux-musl")
 
-      assert_equal [[], ["deb"], [], []], [MACOS, LINUX, WINDOWS, musl].map { |platform| Fledge::Installers.formats(asked, platform) }
+      assert_equal [[], %w[deb rpm], [], []], [MACOS, LINUX, WINDOWS, musl].map { |platform| Fledge::Installers.formats(asked, platform) }
     end
     Dir.mktmpdir { |dir| assert_empty Fledge::Installers.formats(app(dir, ""), LINUX) }
   end
@@ -199,7 +200,7 @@ class InstallersTest < Minitest::Test
   end
 
   def test_each_is_named_after_the_archive
-    assert_equal ["A-arm64-darwin.dmg", "A-x64-mingw-ucrt-setup.exe", "A-aarch64-linux.AppImage", "A-aarch64-linux.deb", "A-x64-mingw-ucrt.msix"],
-      [["dmg", MACOS], ["nsis", WINDOWS], ["appimage", LINUX], ["deb", LINUX], ["msix", WINDOWS]].map { |format, platform| Fledge::Installers.file_name(format, "A-#{platform}") }
+    assert_equal ["A-arm64-darwin.dmg", "A-x64-mingw-ucrt-setup.exe", "A-aarch64-linux.AppImage", "A-aarch64-linux.deb", "A-aarch64-linux.rpm", "A-x64-mingw-ucrt.msix"],
+      [["dmg", MACOS], ["nsis", WINDOWS], ["appimage", LINUX], ["deb", LINUX], ["rpm", LINUX], ["msix", WINDOWS]].map { |format, platform| Fledge::Installers.file_name(format, "A-#{platform}") }
   end
 end

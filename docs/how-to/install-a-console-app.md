@@ -2,7 +2,7 @@
 
 A console app installs in two steps: unpack its archive where it is to live, and put its program on `PATH`. On macOS and Linux you link the program into a folder on `PATH`; on Windows you put the app's folder itself on `PATH`. This guide shows both, for the people who install an app and for the developer who tells them how.
 
-The examples install `greet`, the app the [tutorial](../tutorial.md) builds, from the archive `greet-x86_64-linux.tar.gz`. On a Mac the archive is `greet-arm64-darwin.tar.gz`, and the app's folder `greet-arm64-darwin`; on Windows, `greet-x64-mingw-ucrt.zip` and `greet-x64-mingw-ucrt`. A windowed app comes with installers instead: see [Make a windowed app](windowed-app.md). On Debian and Ubuntu, a console app can come as a [package that `apt` installs](#install-a-deb-on-debian-or-ubuntu), which does both steps. To have a package manager do these steps for your users, see [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md).
+The examples install `greet`, the app the [tutorial](../tutorial.md) builds, from the archive `greet-x86_64-linux.tar.gz`. On a Mac the archive is `greet-arm64-darwin.tar.gz`, and the app's folder `greet-arm64-darwin`; on Windows, `greet-x64-mingw-ucrt.zip` and `greet-x64-mingw-ucrt`. A windowed app comes with installers instead: see [Make a windowed app](windowed-app.md). A console app can also come as a package that does both steps, for [`apt` on Debian and Ubuntu](#install-a-deb-on-debian-or-ubuntu) or for [`dnf` on Fedora and Red Hat Enterprise Linux](#install-an-rpm-on-fedora-or-red-hat-enterprise-linux). To have a package manager do these steps for your users, see [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md).
 
 ## Install a .deb on Debian or Ubuntu
 
@@ -49,6 +49,66 @@ To upgrade, install the newer version's `.deb` the same way. To remove the app, 
 $ sudo apt remove greet
 ```
 <!-- SPDX-SnippetEnd -->
+
+## Install an .rpm on Fedora or Red Hat Enterprise Linux
+
+An `.rpm` does the same for people on Fedora 44 and later, on Red Hat Enterprise Linux 8, 9, and 10, and on the systems built from them, such as AlmaLinux. The developer asks for both in the same `fledge.kdl`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+installers deb rpm
+```
+<!-- SPDX-SnippetEnd -->
+
+`fledge build` then writes `dist/greet-x86_64-linux.rpm` too. The person who has the file installs it, and runs `greet`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo dnf install ./greet-x86_64-linux.rpm
+$ greet Ada
+Hello, Ada!
+```
+<!-- SPDX-SnippetEnd -->
+
+Keep the `./` here too. On a system whose glibc is older than the app needs, `dnf` refuses the package, with a line such as `nothing provides glibc >= 2.39`. On ARM64, that is Red Hat Enterprise Linux 8 and 9, unless the app is built on [the opt-in runtime](../reference/platforms.md#the-oldest-linux-an-app-runs-on). `dnf` also fails to install a package whose command or package name [another program has](../reference/fledge-kdl.md#the-rpm).
+
+To upgrade, install the newer version's `.rpm` the same way. To remove the app, give `dnf` the package's name:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo dnf remove greet
+```
+<!-- SPDX-SnippetEnd -->
+
+### An .rpm that nobody signed
+
+`fledge build` doesn't sign the package. `dnf install` installs an unsigned file, and on Fedora 45 says that it skipped the check of a signature:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```
+Warning: skipped OpenPGP checks for 1 package from repository: @commandline
+```
+<!-- SPDX-SnippetEnd -->
+
+`rpm -i` on Fedora 45 refuses the file, and says `does not verify: no signature`. Tell people to use `dnf`.
+
+A signature lets a person check that the file came from you, once they have your public key. RPM's `rpmsign` program adds one to a finished `.rpm`, with your OpenPGP key: see RPM's [manual page for rpmsign](https://github.com/rpm-software-management/rpm/blob/master/docs/man/rpmsign.1.scd) and its [list of what a package's signatures cover](https://github.com/rpm-software-management/rpm/blob/master/docs/manual/signatures_digests.md). Signing changes the file, so publish the SHA-256 of the signed file, and not the one in the `.sha256` file that `fledge build` wrote.
 
 ## Unpack the app and link its program
 

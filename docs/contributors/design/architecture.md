@@ -20,7 +20,7 @@ When two parts of the design pull apart, these settle it:
 | - | - | - | - |
 | Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `license_expression.rb`, `app*`, `project_files*`, `ignored_files.rb`, `identity.rb`, `platform.rb`, `cross_build*`, `disk*`, `linux_floor.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
 | Gems | turns `Gemfile.lock` into the files an app's gems are, compiled for the runtime, and judges whether each compiled file can load | `bundle*`, `app_gems.rb`, `carried_versions.rb`, `gem_*`, `git_*`, `path_*`, `locked_gem.rb`, `compiled_gem.rb`, `hidden_folders.rb`, `kept_folder.rb`, `linux_system_files*`, `llvm_mingw*`, `native_build*`, `vendored_gems*`, `linkage*`, `binary*`, `shipped_libraries*`, `visual_c_runtime.rb` | [gems.md](gems.md) |
-| Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, packages, and archive | `assembly*`, `packages*`, `mac_bundle.rb`, `mac_bundle/project_keys.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources*`, `installers.rb`, `dmg.rb`, `nsis*`, `makensis.rb`, `app_image.rb`, `deb*`, `linux_package*`, `msix.rb`, `built_app*`, `archive*`, `repeatable_tar_gz.rb`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
+| Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, packages, and archive | `assembly*`, `packages*`, `mac_bundle.rb`, `mac_bundle/project_keys.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources*`, `installers.rb`, `dmg.rb`, `nsis*`, `makensis.rb`, `app_image.rb`, `deb*`, `linux_package*`, `rpm*`, `msix.rb`, `built_app*`, `archive*`, `repeatable_tar_gz.rb`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
 | Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing*`, `entitlements*`, `provisioning_profile.rb`, `property_list.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb`, `mac_bundle/codesign.rb`, `rcodesign*`, `code_resources.rb` | [signing.md](signing.md) |
 | Runtimes | finds, downloads, and checks a runtime's two parts and joins them; builds runtimes from pinned inputs | `runtimes*`, `ruby_choice.rb`, `chosen_ruby.rb`, `oldest_system.rb`, `runtime_join*`, `file_lock.rb`, `runtime_contents.rb`, `download*`, `tasks/runtime_builder*`, `runtime/sources.yml`, `runtime/rubygems` | [runtimes.md](runtimes.md) |
 | Launcher | the C program a person runs, which starts Ruby on the app's program | `runtime/launcher` | [launcher.md](launcher.md) |
@@ -103,7 +103,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 - Make the app a single file that unpacks itself or mounts a file system to start (ADR 001). The app is a folder that runs as it is. An AppImage wraps that folder for people who want one file, and AppImage's runtime, not Fledge's launcher, mounts it.
 - Judge an app's gems by their licenses.
 - Sign Linux apps, sign phone apps, or publish to any store.
-- Give a console app an installer but a `.deb`: a disk image's drag, a Start menu shortcut, and an AppImage put nothing on `PATH`.
+- Give a console app an installer but a `.deb` and an `.rpm`: a disk image's drag, a Start menu shortcut, and an AppImage put nothing on `PATH`.
 
 ## Architecture decision records
 

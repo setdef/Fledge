@@ -130,7 +130,7 @@ $ APPIMAGE_EXTRACT_AND_RUN=1 "./Cool App-x86_64-linux.AppImage"
 ```
 <!-- SPDX-SnippetEnd -->
 
-Each start unpacks the whole app again. For people whose computers lack FUSE 3, the archive `fledge build` writes runs from its folder once unpacked, and a `.deb` installs the app as files (see [Choose the installers](#choose-the-installers)).
+Each start unpacks the whole app again. For people whose computers lack FUSE 3, the archive `fledge build` writes runs from its folder once unpacked, and a `.deb` or an `.rpm` installs the app as files (see [Choose the installers](#choose-the-installers)).
 
 ## Choose the installers
 
@@ -142,16 +142,17 @@ A windowed app gets `dmg` and `nsis` unless `fledge.kdl` says otherwise, and `ap
   SPDX-License-Identifier: MIT-0
 -->
 ```kdl
-installers dmg nsis appimage deb
+installers dmg nsis appimage deb rpm
 ```
 <!-- SPDX-SnippetEnd -->
 
 - `appimage` is for a project that opts in: AppImage's runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A Linux build that lists `appimage` without the opt-in refuses it, before it builds anything, and says which line to write. A build for another system ignores it.
 - `deb` adds a Debian package for Debian, Ubuntu, and their relatives, on x86-64 or ARM64 with glibc. It installs the app under `/usr/lib/com.example.coolapp`, with its desktop entry where desktops find it, and depends on the glibc the app needs.
+- `rpm` adds a package for Fedora, Red Hat Enterprise Linux, and the systems built from them, which `dnf` installs in the same places. See [The .rpm](../reference/fledge-kdl.md#the-rpm), and what `dnf` says of [an .rpm that nobody signed](install-a-console-app.md#an-rpm-that-nobody-signed).
 - `msix` adds an MSIX package, for the Microsoft Store or App Installer. It needs a `windows` node with the package's publisher; see [msix](../reference/fledge-kdl.md#msix).
 - `installers` with no values gives none: only the archive.
 
-A `license-file` adds a page to the Windows setup program that shows the license before it installs, and goes in a `.deb` as its copyright file. A `homepage` adds links to the setup program's entry in Windows' installed apps, and a `Homepage` to a `.deb`.
+A `license-file` adds a page to the Windows setup program that shows the license before it installs, and goes in a `.deb` as its copyright file and in an `.rpm` as its license. A `homepage` adds links to the setup program's entry in Windows' installed apps, a `Homepage` to a `.deb`, and a `URL` to an `.rpm`.
 
 ## Open files
 

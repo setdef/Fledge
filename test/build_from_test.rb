@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/deb_reading"
+require_relative "support/rpm_reading"
 require_relative "support/build_from"
 require_relative "support/fledge_folder"
 require_relative "support/binaries"
@@ -15,6 +16,7 @@ require "open3"
 # Mac or Windows add.
 class BuildFromTest < Minitest::Test
   include DebReading
+  include RpmReading
 
   OPTING_IN = Fledge::Config::AdditionalLicenseObligations.new(opt_in_components: true, libraries: nil, visual_c_runtime: nil)
 
@@ -158,9 +160,9 @@ class BuildFromTest < Minitest::Test
   # newer than the runtime's floor, and the build that compiled it reads
   # the app's files once and records the newest glibc any of them needs.
   # --from runs where there may be no binutils, so it reads that record,
-  # not the files: the new app's .deb depends on the same glibc, built
+  # not the files: the new app's .deb and .rpm depend on the same glibc, built
   # with a PATH that has no objdump.
-  def test_the_glibc_the_gems_need_comes_along_into_the_deb_with_no_objdump_at_hand
+  def test_the_glibc_the_gems_need_comes_along_into_the_packages_with_no_objdump_at_hand
     player
     File.binwrite(File.join(@dir, "player", "vendor", "greeter", "lib", "greeter.so"),
       Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]))
@@ -168,7 +170,7 @@ class BuildFromTest < Minitest::Test
     assert_equal 0, status
     assert_includes err, "greeter 1.0's lib/greeter.so needs glibc 2.34, so the app for x86_64-linux runs only on Linux with glibc 2.34 or newer"
     from = File.join(@dir, "players", "Player-x86_64-linux")
-    game("kind windowed\ninstallers deb\nidentifier \"com.example.Game\"\n")
+    game("kind windowed\ninstallers deb rpm\nidentifier \"com.example.Game\"\nlinux {\n    rpm-depends \"gtk4\"\n}\n")
     bin = File.join(@dir, "bin")
     FileUtils.mkdir_p(bin)
     # GNU tar runs gzip to unpack a runtime.
@@ -185,6 +187,7 @@ class BuildFromTest < Minitest::Test
 
     assert_equal [0, ""], [status, err]
     assert_equal "libc6 (>= 2.34)", field(File.join(@dir, "dist", "Game-x86_64-linux.deb"), "Depends")
+    assert_equal ["glibc >= 2.34", "gtk4"], requires(File.join(@dir, "dist", "Game-x86_64-linux.rpm")).grep_v(/rpmlib/)
   end
 
   # The path of +name+ on PATH, which the test skips without.

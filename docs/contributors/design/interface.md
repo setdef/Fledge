@@ -126,7 +126,7 @@ A project whose root holds a `fledge.yml`, the YAML file Fledge read before, is 
 
 A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Three kinds of accessor shape how other parts read it:
 
-- **Per-system lists** (`system_libraries(os)`, `system_typelibs(os)`, `deb_depends(os)`) answer the platform's list, and an empty one on every other, so callers never test the platform themselves.
+- **Per-system lists** (`system_libraries(os)`, `system_typelibs(os)`, `deb_depends(os)`, `rpm_depends(os)`) answer the platform's list, and an empty one on every other, so callers never test the platform themselves.
 - **`opt_in_components?`, `shipped_libraries(os)`, and `visual_c_runtime`** answer what the project accepted in `accept-additional-license-obligations`: whether a build is on its platform's opt-in runtime, which macOS libraries it ships, and how a Windows app comes by Microsoft's DLLs (`"local"`, `"central"`, or none). The build, the `fledge.cfg` it writes, and `--from` ask these, and no part looks for the node or for a choice inside it.
 - **`for_program`** narrows a project's `Config` to one listed program, with that program's identity in the top-level places, for a build of that program alone.
 
@@ -178,6 +178,7 @@ These options stay in a system's node, each judged by that rule:
 | - | - |
 | `linux`: `system-libraries`, `system-typelibs` | Only a Linux app may rely on libraries that a distribution provides. The other systems have a fixed set, which Fledge knows. |
 | `linux`: `deb-depends`, `deb-changelog` | They describe a `.deb`. |
+| `linux`: `rpm-depends` | It describes an `.rpm`. The two lists stay apart since Debian and Fedora give one library's packages different names. |
 | `macos`: `minimum-version`, `entitlements` | Only Fledge's Mac apps would read them. |
 | `windows`: `visual-c-runtime central` | Only Windows has Microsoft's Visual C++ runtime. |
 | `windows`: `msix` | It describes an MSIX package. |
@@ -192,7 +193,7 @@ These options stay in a system's node, each judged by that rule:
 - **The gemspec,** when the root has exactly one, is loaded as Bundler loads it, after evaluating the Gemfile, for the defaults it gives: the name, version, authors, and executables. A gemspec with no Gemfile is refused, since Fledge ships only what Bundler locks.
 - **The programs** are the file given, or for a folder its `main.rb` or the gemspec's one executable, or every `program` node when `fledge.kdl` has them. A file a `program` node lists builds that program alone.
 - **Names** come from `fledge.kdl`, the gemspec, or the folder, camelized as Bundler names a gem's module, and are refused when some system's file names can't hold them.
-- **The main program** is the windowed one, or else the first. It gives the app its installers, and a console app's `.deb` its name, and, on macOS, its bundle.
+- **The main program** is the windowed one, or else the first. It gives the app its installers, and a console app's `.deb` and `.rpm` their name, and, on macOS, its bundle.
 
 ## What ships of a project
 

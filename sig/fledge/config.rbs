@@ -60,6 +60,8 @@ module Fledge
 
     def deb_depends: (String os) -> Array[String]
 
+    def rpm_depends: (String os) -> Array[String]
+
     def shipped_libraries: (String os) -> Array[String]
 
     def visual_c_runtime: () -> String?

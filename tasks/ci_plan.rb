@@ -32,7 +32,7 @@ require_relative "unreleased_entries"
 # - the iOS and Android integration tests, and the Android project on a
 #   macOS and a Windows host, when their files change, and once when a
 #   breaking entry is added;
-# - the install of test/fixtures/windowed_app's .deb with apt on each
+# - the install of the .debs with apt and of the .rpms with dnf on each
 #   Linux leg, and of its MSIX packages with Windows' installer on each
 #   Windows leg, when the code that writes that package changes;
 # - ruby/spec when its pin (tasks/ruby_spec.rb) moves, or the Ruby Fledge

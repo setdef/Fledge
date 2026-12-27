@@ -26,6 +26,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Msix`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its file ([Writing an MSIX package](#writing-an-msix-package)) |
 | `LinuxPackage`, `LinuxPackage::Desktop`, `LinuxPackage::Shell`, `LinuxPackage::Guard`, `LinuxPackage::Tree` | what an app is as a Linux package of any format: its name and version, where its files go, how a person reaches it, and the script that keeps it from taking another's place |
 | `Deb`, `Deb::SystemLibraries`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
+| `Rpm`, `Rpm::Metadata`, `Rpm::Needs`, `Rpm::Typelibs`, `Rpm::Relation`, `Rpm::Header`, `Rpm::Payload`, `Rpm::Cpio` | the `.rpm`, which Fledge writes itself ([Writing an `.rpm`](#writing-an-rpm)) |
 | `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
 | `Assembly::Record` | the mode and link the build knows of each file it puts in the app |
@@ -53,8 +54,8 @@ One `Identity` feeds every system's idea of an app:
 | Value | macOS | Windows | Linux |
 | - | - | - | - |
 | name | bundle name and executable, `CFBundleName`, `CFBundleDisplayName` | `NAME.exe`, `ProductName`, `FileDescription`, Start menu shortcut, install folder | the program's file, the desktop entry's `Name`, the AppImage's `AppRun` |
-| identifier | `CFBundleIdentifier`, the bundle's signing identifier | the AppUserModelID of the process and its shortcuts, the uninstall key, the ProgIDs, the MSIX name by default | the desktop entry's and icons' file names, the `.deb`'s package name, lowercased |
-| version | `CFBundleShortVersionString` and `CFBundleVersion` | file and product versions, four numbers | the `.deb`'s version, prereleases after `~` |
+| identifier | `CFBundleIdentifier`, the bundle's signing identifier | the AppUserModelID of the process and its shortcuts, the uninstall key, the ProgIDs, the MSIX name by default | the desktop entry's and icons' file names, the `.deb`'s and the `.rpm`'s package name, lowercased |
+| version | `CFBundleShortVersionString` and `CFBundleVersion` | file and product versions, four numbers | the `.deb`'s and the `.rpm`'s version, prereleases after `~` |
 | icon | `NAME.icns` in the bundle | the `.exe`'s icon, the installer's icon | `share/icons/hicolor/SIZE/apps/IDENTIFIER.png`, the AppImage's `.DirIcon` |
 | file associations | `CFBundleDocumentTypes`, ranked Alternate | Open with entries and a folder verb, written by the setup program; file type associations in the MSIX manifest | the desktop entry's `MimeType`, and shared-mime-info definitions |
 
@@ -78,12 +79,13 @@ Options that lost:
 
 ## Installers
 
-`Installers.formats` picks, from `fledge.kdl`'s list or the default, those whose system is the platform's (a `.deb` also needs a glibc platform with a Debian architecture), and for a console app only the `.deb`, when the list has it. Each installer takes the finished app folder and writes one file beside it, named `BASE` plus its suffix:
+`Installers.formats` picks, from `fledge.kdl`'s list or the default, those whose system is the platform's (a `.deb` and an `.rpm` also need a glibc platform that Debian and Red Hat have a name for), and for a console app only those two, when the list has them. Each installer takes the finished app folder and writes one file beside it, named `BASE` plus its suffix:
 
 - **`Dmg`** stages the bundle and a link to `/Applications`, and runs `hdiutil create`, retrying while the volume is busy.
 - **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, or on macOS and Linux with [Fledge's build of it](#a-setup-program-written-on-macos-or-linux), with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
 - **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. It leaves out extended attributes, which are the building computer's. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
 - **`Deb`** lays the app out under `/usr/lib/` and the package's name, as `LinuxPackage.layout` says ([A console app's `.deb`](#a-console-apps-deb)), adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
+- **`Rpm`** lays the app out as the `.deb` does, by the same `LinuxPackage.layout`, and writes the package. It requires the glibc the build recorded, the libstdc++ that the compiled files need, the listed system libraries, the typelibs' packages, and `rpm-depends`.
 - **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to `Msix::Package`, which dates every entry by `SOURCE_DATE_EPOCH`, or else `RepeatableTarGz::TIME`. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
 
 ### An AppImage away from its system
@@ -147,6 +149,32 @@ Options that lost:
 - **The app's folder on `PATH`,** from a file in `/etc/profile.d`: it applies to new login shells alone, and puts what the folder holds beside the commands.
 - **A shell script in `/usr/bin`** that runs the program: one more process, and the person's `PATH` decides its shell.
 - **Links in `/usr/local/bin`:** Debian Policy 9.1.2 keeps it for the administrator.
+
+### Writing an `.rpm`
+
+Every computer writes an `.rpm`, in version 4 of [rpm's format](https://github.com/rpm-software-management/rpm/blob/master/docs/manual/format_v4.md), which rpm 4.14 on Enterprise Linux 8 and rpm 6 on Fedora both install. `Rpm::Payload` writes the files, `Rpm::Metadata` says what the package is and what is in it, and `Rpm::Header` lays that out by rpm's tags. What the package installs, its name, and its script are the `.deb`'s, from `LinuxPackage`, so an app is the same thing to a person on either family of systems. The modes, links, and one time come from what the build knows, as the `.deb`'s do.
+
+The two formats differ in what a package can ask for. Debian's packages don't say which libraries they have, so a `.deb` needs `dpkg-shlibdeps`, on a computer that has the libraries. Red Hat's and Fedora's packages provide each library by its soname, such as `libgtk-3.so.0()(64bit)`, and each symbol version of it, so `Rpm::Needs` asks for the names in `fledge.kdl` and reads nothing of the computer that builds. That is also why an `.rpm` can require a libstdc++, and a `.deb` doesn't.
+
+Traps:
+
+- **A package can't ask for a typelib by its path.** `dnf` on Fedora 45 and on Enterprise Linux 10 doesn't read the lists of the files in packages unless a person asks it to, and refuses the package. No package of theirs provides a name for its typelibs. So `Rpm::Typelibs` has the packages of the typelibs that ruby-gnome loads, and the build names any other.
+- **A folder that no package has stays behind.** rpm removes only the folders that a package lists, so the package lists each one but those of Red Hat's `filesystem` package, the icon theme's among them. rpm lets packages share a folder when its owner and mode are the same.
+- **`rpm -i` on Fedora 45 refuses a package that nobody signed,** and `dnf` there installs it, with a warning. A test that uses `rpm` alone doesn't show what a person sees.
+- **rpm replaces a file that no package has,** without a word, as `dpkg` does. `LinuxPackage::Guard` is the package's `%pre` script for that reason. rpm gives it the number of packages of its name that there will be, where `dpkg` gives a word.
+- **A 32-bit count holds the archive's size.** rpm has larger tags and another archive format for packages of 4 GiB and more. Fledge refuses such an app.
+- **The bytes rest on zlib,** as a `.deb`'s do.
+
+Options that lost:
+
+- **[nfpm](https://github.com/goreleaser/nfpm)** (MIT), a Go program that writes the package with no tool of rpm's, and the same bytes on each system. It expands `$NAME` from the environment in a project's text: a description of "Costs $5" loses its number. Fledge would also pin a build of it for each kind of computer, and download it before the first `.rpm`. Its RPM library, `go.digitalxero.dev/rpm`, was first released in June 2026.
+- **[rpm-rs](https://github.com/rpm-rs/rpm-rs)** (Apache-2.0 or MIT), a Rust library that writes and signs packages: no gem binds it. Revisit if one does.
+- **`rpmbuild`,** which a developer would install, and which writes its version and the computer's name into the package.
+- **[fpm](https://github.com/jordansissel/fpm),** which writes an `.rpm` by running `rpmbuild`.
+- **The gems for RPM:** [arr-pm](https://github.com/jordansissel/ruby-arr-pm) reads packages and can't write one, and `rpm`, `rpm2`, and `ruby-rpm` bind rpm's C library.
+- **[rpmpack](https://github.com/google/rpmpack)** (Apache-2.0), a Go library: Fledge would build and publish a program around it.
+- **Signing the package.** It takes OpenPGP, which Ruby's standard library doesn't have, and `rpmsign` signs a finished package.
+- **Asking for every library that a compiled file needs,** as `rpmbuild` does. A gem's file that the app never loads would then stop an install.
 
 ### A setup program written on macOS or Linux
 
@@ -278,6 +306,6 @@ Options that lost:
 
 ## What this part doesn't do
 
-- Give a console app an installer but a `.deb`, or a Linux app a signature.
+- Give a console app an installer but a `.deb` and an `.rpm`, or a Linux app a signature.
 - Change the runtime's files. An app is the runtime's files as released, plus what the build adds beside them.
 - Make an app update itself.

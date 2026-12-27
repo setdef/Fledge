@@ -1,0 +1,45 @@
+module Fledge
+  module Rpm
+    class Header
+      MAGIC: String
+
+      class Type < Data
+        attr_reader number: Integer
+        attr_reader template: String?
+        attr_reader width: Integer
+
+        def self.new: (number: Integer, template: String?, width: Integer) -> instance
+      end
+
+      SHORT: Type
+      INTEGER: Type
+      STRING: Type
+      BINARY: Type
+      STRINGS: Type
+      TRANSLATED: Type
+
+      @region: Integer
+      @entries: Hash[Integer, [Type, Integer, String]]
+
+      def initialize: (Integer region) -> void
+
+      def integers: (Integer tag, Array[Integer] values) -> void
+
+      def shorts: (Integer tag, Array[Integer] values) -> void
+
+      def string: (Integer tag, String value) -> void
+
+      def strings: (Integer tag, Array[String] values) -> void
+
+      def translated: (Integer tag, String value) -> void
+
+      def binary: (Integer tag, String bytes) -> void
+
+      def to_s: () -> String
+
+      private def entry: (Integer tag, Type type, Integer offset, Integer count) -> String
+
+      private def ended: (String value) -> String
+    end
+  end
+end

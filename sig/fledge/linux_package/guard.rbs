@@ -2,6 +2,7 @@ module Fledge
   module LinuxPackage
     class Guard < Data
       FOLDERS: Array[String]
+      SHELL: String
 
       attr_reader package: String
       attr_reader commands: Array[String]

@@ -1,0 +1,20 @@
+module Fledge
+  module Rpm
+    class Cpio
+      LIMIT: Integer
+      TRAILER: String
+
+      attr_reader size: Integer
+
+      @io: Zlib::GzipWriter
+
+      def initialize: (Zlib::GzipWriter io) -> void
+
+      def add: (String name, ?mode: Integer, ?number: Integer, ?size: Integer, ?time: Integer) ?{ (Zlib::GzipWriter io) -> void } -> void
+
+      def close: () -> void
+
+      private def align: (Integer written) -> void
+    end
+  end
+end

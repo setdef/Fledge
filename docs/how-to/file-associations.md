@@ -73,7 +73,7 @@ file-association "Rocket Run save" defines-type=#true {
 ```
 <!-- SPDX-SnippetEnd -->
 
-Give it its extensions and exactly one MIME type. On Linux, the app then carries the type's definition, which a `.deb` installs where shared-mime-info finds it, so a desktop knows a `.rrsave` file by its name even though no other program defines it.
+Give it its extensions and exactly one MIME type. On Linux, the app then carries the type's definition, which a `.deb` or an `.rpm` installs where shared-mime-info finds it, so a desktop knows a `.rrsave` file by its name even though no other program defines it.
 
 ## Types macOS defines
 

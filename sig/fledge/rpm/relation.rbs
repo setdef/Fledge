@@ -1,0 +1,25 @@
+module Fledge
+  module Rpm
+    class Relation < Data
+      COMPARISONS: Hash[String, Integer]
+      FEATURE: Integer
+      SCRIPT: Integer
+
+      attr_reader name: String
+      attr_reader flags: Integer
+      attr_reader version: String
+
+      def self.new: (name: String, ?flags: Integer, ?version: String) -> instance
+
+      def self.parse: (String text) -> Relation
+
+      def self.feature: (String name, String version) -> Relation
+
+      def self.library: (String soname, ?symbols: String) -> Relation
+
+      def initialize: (name: String, ?flags: Integer, ?version: String) -> void
+
+      def choice?: () -> bool
+    end
+  end
+end

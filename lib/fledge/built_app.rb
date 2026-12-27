@@ -333,14 +333,15 @@ module Fledge
 
     # The +linux+ node of the new app, whose project's is +config+'s: the
     # libraries and typelibs this app's gems load, with the project's own
-    # typelibs and <tt>.deb</tt> settings, or +nil+ for none of them.
+    # typelibs and its settings of the <tt>.deb</tt> and the <tt>.rpm</tt>, or +nil+ for none of them.
     private def linux(config)
       changelog = config.linux&.deb_changelog
       typelibs = (@system_typelibs + config.system_typelibs("linux")).uniq
-      depends = config.deb_depends("linux")
-      return nil if @system_libraries.empty? && typelibs.empty? && depends.empty? && changelog.nil?
+      deb_depends = config.deb_depends("linux")
+      rpm_depends = config.rpm_depends("linux")
+      return nil if [@system_libraries, typelibs, deb_depends, rpm_depends].all?(&:empty?) && changelog.nil?
 
-      Config::Linux.new(system_libraries: @system_libraries, system_typelibs: typelibs, deb_depends: depends, deb_changelog: changelog)
+      Config::Linux.new(system_libraries: @system_libraries, system_typelibs: typelibs, deb_depends:, deb_changelog: changelog, rpm_depends:)
     end
 
     # The entries of the built app's +app+ folder that set up its gems,

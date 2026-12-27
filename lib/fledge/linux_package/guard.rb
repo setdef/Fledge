@@ -20,13 +20,16 @@ module Fledge
       # comes before the app's /usr/bin.
       FOLDERS = %w[/usr/bin /usr/sbin /usr/games /bin /sbin].freeze
 
+      # What runs the script.
+      SHELL = "/bin/sh"
+
       def initialize(root: "", **)
         super
       end
 
       def to_s
         <<~SH
-          #!/bin/sh
+          #!#{SHELL}
           # Keeps this package from taking the place of what is here already.
           set -e
 

@@ -1,0 +1,47 @@
+module Fledge
+  module Rpm
+    class Metadata < Data
+      RELEASE: String
+      SHA256: Integer
+      LICENSE: Integer
+      ROOT: String
+      LICENSES: String
+
+      attr_reader identity: Identity
+      attr_reader layout: LinuxPackage::layout
+      attr_reader architecture: String
+      attr_reader time: Integer
+      attr_reader needs: Array[Relation]
+
+      def self.new: (identity: Identity, layout: LinuxPackage::layout, architecture: String, time: Integer, needs: Array[Relation]) -> instance
+
+      def label: () -> String
+
+      def header: (Array[Archive::Members::Member] files, Payload payload, digest: String) -> String
+
+      private def version: () -> String
+
+      private def about: (Header header) -> void
+
+      private def provided: () -> Array[Relation]
+
+      private def features: () -> Array[Relation]
+
+      private def shell: () -> Array[Relation]
+
+      private def related: (Header header, Array[Relation] relations, name: Integer, flags: Integer, version: Integer) -> void
+
+      private def guard: (Header header) -> void
+
+      private def contents: (Header header, Array[Archive::Members::Member] files, Payload payload) -> void
+
+      private def places: (Header header, Array[Archive::Members::Member] files) -> void
+
+      private def paths: (Header header, Array[[String, String]] paths) -> void
+
+      private def license?: (Archive::Members::Member file) -> bool
+
+      private def line: (String text) -> String
+    end
+  end
+end

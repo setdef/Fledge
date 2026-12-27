@@ -2,6 +2,7 @@ module Fledge
   module Installers
     OS: Hash[String, String]
     SUFFIX: Hash[String, String]
+    PACKAGES: Hash[String, Hash[String, String]]
 
     def self.formats: (App app, Platform platform) -> Array[String]
 
@@ -24,6 +25,8 @@ module Fledge
     private def self.windows_signer: (Signing::signer? signing) -> (WindowsSigning | SignCommand)?
 
     private def self.deb: (App app, folder: String, platform: Platform, to: String, glibc: String, known: Hash[String, Entry]?, log: CLI::_Output?, cross: bool, time: Integer) -> String
+
+    private def self.rpm: (App app, folder: String, platform: Platform, to: String, glibc: String, known: Hash[String, Entry]?, log: CLI::_Output?, time: Integer) -> String
 
     def self.license: (App app) -> String?
 

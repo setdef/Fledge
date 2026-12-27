@@ -195,9 +195,10 @@ class ConfigTest < Minitest::Test
     assert_nil load("kind windowed\n").installers
   end
 
-  # A console app can have a .deb, which puts its commands on PATH, and
-  # no other installer.
-  def test_reads_the_deb_a_console_app_wants
+  # A console app can have a .deb and an .rpm, which put its commands on
+  # PATH, and no other installer.
+  def test_reads_the_packages_a_console_app_wants
+    assert_equal %w[deb rpm], load("installers deb rpm\n").installers
     assert_equal %w[deb], load("installers deb deb\n").installers
     assert_equal %w[deb], load("kind console\ninstallers deb\n").installers
     assert_equal %w[deb], load("installers deb\nprogram a\nprogram b\n").installers
@@ -289,7 +290,7 @@ class ConfigTest < Minitest::Test
       "long-description 1\n" => /: long-description takes a string/,
       "license-file \"../LICENSE\"\n" => %r{\Afledge\.kdl: license-file must name a file in the project, with / between folders, such as license-file "LICENSE\.txt", not "\.\./LICENSE"\z},
       "linux {\n    deb-changelog \"/CHANGELOG\"\n}\n" => %r{\Afledge\.kdl: linux: deb-changelog must name a file in the project, with / between folders, such as deb-changelog "CHANGELOG\.md", not "/CHANGELOG"\z},
-      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
+      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, deb-changelog, and rpm-depends\z/,
       "build 42\n" => /\Afledge\.kdl: build takes a string; quote it, as in build "42"\z/,
       "build \"1.2.3.4\"\n" => /\Afledge\.kdl: build must be one to three whole numbers between periods, such as "417" or "1\.2\.417", not "1\.2\.3\.4"\z/,
       "build \"1.0b2\"\n" => /: build must be one to three whole numbers between periods/,
@@ -301,9 +302,9 @@ class ConfigTest < Minitest::Test
       "homepage example.com\n" => %r{\Afledge\.kdl: homepage must be an http or https URL with no spaces, such as "https://example\.com/cool-app", not "example\.com"\z},
       "homepage \"https://example.com/a b\"\n" => /: homepage must be an http or https URL/,
       "kind windowed\ninstallers 3\n" => /\Afledge\.kdl: installers takes strings, such as installers dmg nsis appimage deb, not 3\z/,
-      "kind windowed\ninstallers msi\n" => /\Afledge\.kdl: installers has msi, which Fledge does not build\. It builds dmg, nsis, appimage, deb, msix\.\z/,
-      "installers dmg\n" => /\Afledge\.kdl: installers has dmg, which only a windowed app gets; a console app can ask for deb alone, so take out dmg\z/,
-      "installers dmg deb nsis appimage msix\n" => /\Afledge\.kdl: installers has dmg, nsis, appimage, msix, which only a windowed app gets; a console app can ask for deb alone, so take out dmg, nsis, appimage, msix\z/,
+      "kind windowed\ninstallers msi\n" => /\Afledge\.kdl: installers has msi, which Fledge does not build\. It builds dmg, nsis, appimage, deb, rpm, msix\.\z/,
+      "installers dmg\n" => /\Afledge\.kdl: installers has dmg, which only a windowed app gets; a console app can ask for deb and rpm alone, so take out dmg\z/,
+      "installers dmg deb nsis appimage msix\n" => /\Afledge\.kdl: installers has dmg, nsis, appimage, msix, which only a windowed app gets; a console app can ask for deb and rpm alone, so take out dmg, nsis, appimage, msix\z/,
       "kind windowed\ninstallers msix\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "kind windowed\ninstallers msix\nwindows {\n}\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "windows \"CN=Example\"\n" => /\Afledge\.kdl: windows takes no value; write its nodes in braces, such as windows \{ visual-c-runtime central \}\z/,
@@ -459,7 +460,7 @@ class ConfigTest < Minitest::Test
       "program a\nkind windowed\n" => /\Afledge\.kdl: kind belongs to each program, since the project has program nodes; write it as kind= on the program it describes\z/,
       "identifier \"com.example.A\"\nprogram a\n" => /\Afledge\.kdl: identifier belongs to each program, since the project has program nodes; write it as identifier= on the program it describes\z/,
       "icon art\nprogram a\n" => /\Afledge\.kdl: icon belongs to each program, since the project has program nodes; write it as icon= on the program it describes\z/,
-      "installers dmg\nprogram a\n" => /\Afledge\.kdl: installers has dmg, which only a windowed app gets; a console app can ask for deb alone, so take out dmg\z/,
+      "installers dmg\nprogram a\n" => /\Afledge\.kdl: installers has dmg, which only a windowed app gets; a console app can ask for deb and rpm alone, so take out dmg\z/,
     )
   end
 
@@ -546,7 +547,7 @@ class ConfigTest < Minitest::Test
   def test_reads_the_system_libraries_a_projects_gems_load_on_linux
     config = load(%(linux {\n    system-libraries "libwebkit2gtk-4.1.so.0" "libgtk-3.so.0" "libwebkit2gtk-4.1.so.0"\n}\n))
 
-    assert_equal Fledge::Config::Linux.new(system_libraries: %w[libwebkit2gtk-4.1.so.0 libgtk-3.so.0], system_typelibs: [], deb_depends: [], deb_changelog: nil), config.linux
+    assert_equal Fledge::Config::Linux.new(system_libraries: %w[libwebkit2gtk-4.1.so.0 libgtk-3.so.0], system_typelibs: [], deb_depends: [], deb_changelog: nil, rpm_depends: []), config.linux
     assert_equal [], load("linux {\n    system-libraries\n}\n").linux&.system_libraries
     assert_equal [], load("linux {\n}\n").linux&.system_libraries
     assert_nil load("name a\n").linux
@@ -602,13 +603,32 @@ class ConfigTest < Minitest::Test
     assert_equal [], Fledge::Config.none.deb_depends("linux")
   end
 
+  # What an .rpm requires for the same, by the names of Fedora's packages, as
+  # rpm writes a package and its version.
+  def test_reads_the_rpm_dependencies_a_projects_ruby_needs_on_linux
+    config = load(%(linux {\n    rpm-depends "gtk4" "libadwaita >= 1.4" "(libsoup3 or libsoup)" "gtk4" "libgtk-4.so.1()(64bit)" "webkit2gtk4.1"\n}\n))
+
+    assert_equal ["gtk4", "libadwaita >= 1.4", "(libsoup3 or libsoup)", "libgtk-4.so.1()(64bit)", "webkit2gtk4.1"], config.linux&.rpm_depends
+    assert_equal [], load("linux {\n    deb-depends \"libgtk-4-1\"\n}\n").linux&.rpm_depends
+    assert_equal [config.linux.rpm_depends, [], []], %w[linux darwin windows].map { |os| config.rpm_depends(os) }
+    assert_equal [], Fledge::Config.none.rpm_depends("linux")
+  end
+
+  def test_refuses_an_rpm_dependency_that_is_not_a_package
+    soname = /\Afledge\.kdl: linux: rpm-depends has "libgtk-4\.so\.1", which is a library's soname and not a package: name the package that provides it, such as "gtk4" for libgtk-4\.so\.1\z/
+    form = /, which is not a package and, if it has one, its version: name it as Fedora's packages do, such as "gtk4 >= 4\.6" or "\(libsoup3 or libsoup\)"\z/
+    refused = ["gtk4 (>= 4.6)", "gtk4>=4.6", "gtk4, pango", "gtk4 | gtk3", "gtk4 or gtk3", "(gtk4)", "gtk4 >=", " gtk4", "", "-gtk4", "/usr/bin/env", "(gtk4 or libgtk-3.so.0)"]
+    assert_refusals(refused.to_h { |value| ["linux {\n    rpm-depends \"#{value}\"\n}\n", form] }
+      .merge("linux {\n    rpm-depends \"libgtk-4.so.1\"\n}\n" => soname, "linux {\n    rpm-depends 3\n}\n" => /: rpm-depends takes strings, such as rpm-depends "gtk4", not 3\z/))
+  end
+
   # The GObject introspection data a project's gems load from the Linux
   # distribution by name while the app runs, each as libgirepository
   # names a typelib, its namespace and version, once each.
   def test_reads_the_system_typelibs_a_projects_gems_load_on_linux
     config = load(%(linux {\n    system-typelibs "Gtk-4.0" "GdkPixbuf-2.0" "cairo-1.0" "HarfBuzz-0.0" "Gtk-4.0"\n}\n))
 
-    assert_equal Fledge::Config::Linux.new(system_libraries: [], system_typelibs: %w[Gtk-4.0 GdkPixbuf-2.0 cairo-1.0 HarfBuzz-0.0], deb_depends: [], deb_changelog: nil),
+    assert_equal Fledge::Config::Linux.new(system_libraries: [], system_typelibs: %w[Gtk-4.0 GdkPixbuf-2.0 cairo-1.0 HarfBuzz-0.0], deb_depends: [], deb_changelog: nil, rpm_depends: []),
       config.linux
     assert_equal [], load("linux {\n    system-typelibs\n}\n").linux&.system_typelibs
     assert_equal [%w[Gtk-4.0 GdkPixbuf-2.0 cairo-1.0 HarfBuzz-0.0], [], []], %w[linux darwin windows].map { |os| config.system_typelibs(os) }
@@ -649,7 +669,7 @@ class ConfigTest < Minitest::Test
   def test_refuses_a_system_library_that_is_not_a_librarys_name
     assert_refusals(
       "linux \"libpng16.so.16\"\n" => /\Afledge\.kdl: linux takes no value; write its nodes in braces, such as linux \{ system-libraries "libgtk-3\.so\.0" \}\z/,
-      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl: linux: libraries is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
+      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl: linux: libraries is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, deb-changelog, and rpm-depends\z/,
       "linux {\n    system-libraries 3\n}\n" => /\Afledge\.kdl: linux: system-libraries takes strings/,
       "linux {\n    system-libraries \"/usr/lib/libpng16.so.16\"\n}\n" =>
         %r{\Afledge\.kdl: linux: system-libraries has "/usr/lib/libpng16\.so\.16", which is not a library's name as compiled files give it, with no folder; write them as system-libraries "libgtk-3\.so\.0"\z},

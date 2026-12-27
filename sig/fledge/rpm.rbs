@@ -1,0 +1,72 @@
+module Fledge
+  # A Linux app as a package that Fedora, Red Hat Enterprise Linux, and the
+  # systems built from them install and remove with +dnf+: an <tt>.rpm</tt>.
+  #
+  # Fledge writes the package itself, in version 4 of rpm's format, with no
+  # tool of rpm's, so that a computer of any system writes it, and the same
+  # app makes the same bytes on each. It installs what a <tt>.deb</tt> of the
+  # app installs (Fledge::Deb), under the same name, and has no signature.
+  #
+  # Use it through Fledge::Installers.
+  #
+  # === Example
+  #
+  #--
+  # SPDX-SnippetBegin
+  # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+  # SPDX-License-Identifier: MIT-0
+  #++
+  #   Fledge::Rpm.write(identity:, folder: "dist/My App-x86_64-linux", platform:, to: "dist/My App-x86_64-linux.rpm", glibc: "2.28")
+  #   # => "dist/My App-x86_64-linux.rpm"
+  #--
+  # SPDX-SnippetEnd
+  #++
+  module Rpm
+    # rpm's name for each platform's processor.
+    ARCHITECTURES: Hash[String, String]
+
+    SHARED: Array[String]
+
+    # Writes the <tt>.rpm</tt> of the app whose Fledge::Identity is
+    # +identity+ and whose built folder is +folder+ to +to+, and returns
+    # +to+. Raises Fledge::Error for an app of 4 GiB or more, which the
+    # format can't hold.
+    #
+    # [platform] The Fledge::Platform the app is for.
+    # [glibc] The glibc the app needs, which the package requires, so that
+    #         +dnf+ refuses an older system.
+    # [system_libraries] The libraries the app's gems load from the
+    #                    distribution, by their sonames, which the package
+    #                    requires.
+    # [system_typelibs] The typelibs they load, whose packages it requires.
+    #                   +log+ is told of one whose package Fledge doesn't
+    #                   know.
+    # [rpm_depends] More packages that it requires, as rpm writes them.
+    # [license] The app's license text, or +nil+ for none.
+    # [known] What the build knows of each file's mode and each link, or
+    #         +nil+ to ask the disk.
+    # [log] Where warnings go, or +nil+ for nowhere.
+    # [time] The one time, in seconds since 1970, that the package records.
+    # [layout] Where the app's files go, and its commands.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Rpm.write(identity:, folder: "dist/My App-x86_64-linux", platform:, to: "dist/My App-x86_64-linux.rpm", glibc: "2.28",
+    #     system_libraries: ["libgtk-3.so.0"], rpm_depends: ["libadwaita >= 1.4"])
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.write: (identity: Identity, folder: String, platform: Platform, to: String, glibc: String, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?rpm_depends: Array[String], ?license: String?, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?time: Integer, ?layout: LinuxPackage::layout) -> String
+
+    private def self.installed: (LinuxPackage::Tree tree) -> Array[Archive::Members::Member]
+
+    private def self.join: (String to, String header, String path, name: String, archive: Integer) -> void
+
+    private def self.signature: (String header, String path, Integer archive) -> String
+  end
+end

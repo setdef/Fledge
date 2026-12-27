@@ -12,7 +12,7 @@ module WindowedApps
 
   # The installers a default Linux app can get: the AppImage needs the
   # opt-in runtime's AppImage runtime.
-  DEFAULT_INSTALLERS = "installers dmg nsis deb msix"
+  DEFAULT_INSTALLERS = "installers dmg nsis deb rpm msix"
 
   # The project that the fixture is, whose runtime is the opt-in one.
   def self.opt_in = SOURCE

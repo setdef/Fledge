@@ -17,7 +17,7 @@ class WindowedAppsTest < Minitest::Test
       config = Fledge::Config.load(copy)
 
       refute_predicate config, :opt_in_components?
-      assert_equal %w[dmg nsis deb msix], config.installers
+      assert_equal %w[dmg nsis deb rpm msix], config.installers
       assert_equal Fledge::Config.load(WindowedApps.opt_in).with(accept_additional_license_obligations: nil, installers: config.installers), config
       assert_path_exists File.join(copy, "icons", "icon.icns")
       assert_path_exists File.join(copy, "main.rb")

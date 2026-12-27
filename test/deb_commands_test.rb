@@ -149,8 +149,8 @@ class DebCommandsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       refused = app(dir, "name \"greet\"\n", complete: false)
 
-      assert_equal "#{File.join(refused.root, 'fledge.kdl')}: installers: a .deb tells apt show what the app is and who publishes it, " \
-        "and the project doesn't say. Write description \"Keeps your notes\" and publisher \"Example, Inc.\".",
+      assert_equal "#{File.join(refused.root, 'fledge.kdl')}: installers: a package says what the app is and who publishes it, " \
+        "and the project doesn't. Write description \"Keeps your notes\" and publisher \"Example, Inc.\".",
         assert_raises(Fledge::Error) { Fledge::Installers.check(refused, LINUX) }.message
       assert_nil Fledge::Installers.check(refused, Fledge::Platform.find("arm64-darwin")), "no .deb, so nothing to need"
     end
@@ -178,14 +178,14 @@ class DebCommandsTest < Minitest::Test
   def test_a_command_that_cant_be_typed_or_name_a_package_is_refused_before_anything_is_built
     {
       "name \"Kitchen Timer\"\n" => /: installers: "Kitchen Timer" can't be a command, since a person can't type it as one word on every system\. Give the app a name without spaces, such as name "kitchen-timer"\.\z/,
-      "name \"x\"\n" => /: installers: "x" can't name a Debian package, which takes two or more ASCII letters, digits, underscores, plus signs, hyphens, and periods, a letter or digit first\. Give the app such a name, such as name "greet"\.\z/,
-      "name \"café\"\n" => /: installers: "café" can't name a Debian package/,
-      "name \"_greet\"\n" => /: installers: "_greet" can't name a Debian package/,
-      "name \"ruby\"\n" => /: installers: a \.deb can't install a command named ruby, which would stand in for the ruby that a person's shell finds\. Give the app another name\.\z/,
-      "name \"gem\"\n" => /: installers: a \.deb can't install a command named gem,/,
-      "name \"Bundle\"\n" => /: installers: a \.deb can't install a command named Bundle,/,
+      "name \"x\"\n" => /: installers: "x" can't name a package, which takes two or more ASCII letters, digits, underscores, plus signs, hyphens, and periods, a letter or digit first\. Give the app such a name, such as name "greet"\.\z/,
+      "name \"café\"\n" => /: installers: "café" can't name a package/,
+      "name \"_greet\"\n" => /: installers: "_greet" can't name a package/,
+      "name \"ruby\"\n" => /: installers: a package can't install a command named ruby, which would stand in for the ruby that a person's shell finds\. Give the app another name\.\z/,
+      "name \"gem\"\n" => /: installers: a package can't install a command named gem,/,
+      "name \"Bundle\"\n" => /: installers: a package can't install a command named Bundle,/,
       "packages {\n rubygems \"greet-cli\"\n pypi \"greeter\"\n }\n" =>
-        /: installers: the app's packages give it different names, greet-cli and greeter, so a \.deb can't take one\. Give the app a name, such as name "greet-cli"\.\z/,
+        /: installers: the app's packages give it different names, greet-cli and greeter, so a package can't take one\. Give the app a name, such as name "greet-cli"\.\z/,
     }.each do |kdl, message|
       Dir.mktmpdir do |dir|
         refused = app(dir, kdl)

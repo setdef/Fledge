@@ -6,12 +6,13 @@ module Fledge
     INSTALL: String
 
     @root: String
+    @leave_out: ^(String) -> boolish
     @lists: Hash[String, Set[String]]
     @holders: Hash[String, String?]
 
     def self.spelled: (String path) -> String
 
-    def initialize: (String root) -> void
+    def initialize: (String root, ?leave_out: ^(String) -> boolish) -> void
 
     def ask: () -> self
 
@@ -28,6 +29,8 @@ module Fledge
     private def in_repository?: (String folder) -> bool
 
     private def gitignore?: (String folder) -> bool
+
+    private def left_out?: (Pathname path) -> bool
 
     private def answer: (String folder) -> String
 

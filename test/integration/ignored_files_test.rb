@@ -137,6 +137,34 @@ class IgnoredFilesTest < Minitest::Test
     assert_equal({ ".env" => nil }, with_env("PATH" => @dir) { holders(".env") })
   end
 
+  # A gem may ship a .gitignore, as mini_portile2 does, and the folder an
+  # earlier build left in the project holds the gems' files, as Bundler's
+  # folder does.
+  def test_a_gitignore_in_a_folder_that_never_ships_needs_no_git
+    write("main.rb")
+    Fledge::CacheTag.make_folder(File.join(@root, "dist"))
+    write("dist/app/gems/mini_portile2-2.8.9/.gitignore", "tmp\n")
+    write("out/app/.gitignore")
+    write("vendor/bundle/ruby/gems/.gitignore")
+
+    assert_equal %w[main.rb vendor], shipped_without_git(skip: [File.join(@root, "out")])
+  end
+
+  def test_a_gitignore_in_a_folder_that_could_ship_needs_git
+    write("main.rb")
+    write("lib/tools/.gitignore", "*.o\n")
+
+    error = assert_raises(Fledge::Error) { shipped_without_git }
+
+    assert_match(/\Afledge could not run git /, error.message)
+  end
+
+  # What an app gets of the project on a computer with no git.
+  def shipped_without_git(skip: [])
+    app = Fledge::App.at(@root, home: File.join(@dir, "home"))
+    with_env("PATH" => @dir) { Fledge::ProjectFiles.new(app, skip:).ask.entries.map(&:path) }
+  end
+
   def test_git_is_asked_for_by_name_when_the_computer_has_none
     write(".gitignore", ".env\n")
 

@@ -52,7 +52,7 @@ module Fledge
     # [ignored] What git ignores there, a Fledge::IgnoredFiles.
     # [skip] Absolute paths to leave out, such as the folder this build
     #        goes to.
-    def initialize(app, ignored: IgnoredFiles.new(app.root), skip: [], disk: Disk.new)
+    def initialize(app, ignored: IgnoredFiles.new(app.root, leave_out: -> (path) { never_ships?(path) }), skip: [], disk: Disk.new)
       @app = app
       @ignored = ignored
       @skip = skip

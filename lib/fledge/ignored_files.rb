@@ -22,8 +22,9 @@ module Fledge
   # without <tt>.git</tt>, or the one that does ignores the whole folder,
   # git reads the folder's <tt>.gitignore</tt> files against an empty
   # repository. Git isn't run for a folder with neither a repository nor a
-  # <tt>.gitignore</tt>, which holds nothing git could ignore. When git is
-  # needed and can't answer, it raises Fledge::Error, since an app that
+  # <tt>.gitignore</tt>, since git could ignore nothing in it; one in a
+  # folder that its owner leaves out doesn't count. When git is needed and
+  # can't answer, it raises Fledge::Error, since an app that
   # shipped the files anyway would tell nobody.
   #
   # Use it to choose what of such a folder ships (Fledge::ProjectFiles).
@@ -73,9 +74,12 @@ module Fledge
     end
 
     # Creates the answer for the folder +root+. Git is first run when a
-    # path is asked for, or by #ask.
-    def initialize(root)
+    # path is asked for, or by #ask. A <tt>.gitignore</tt> at or below a
+    # path (relative to +root+) for which +leave_out+ is true is no reason
+    # to run git.
+    def initialize(root, leave_out: -> (_path) { false })
       @root = root
+      @leave_out = leave_out
       @lists = {} # : Hash[String, Set[String]]
       @holders = {} # : Hash[String, String?]
     end
@@ -133,7 +137,12 @@ module Fledge
     end
 
     private def gitignore?(folder)
-      !Dir.glob("**/.gitignore", File::FNM_DOTMATCH, base: folder).empty?
+      found = Dir.glob("**/.gitignore", File::FNM_DOTMATCH, base: folder)
+      found.any? { |name| !left_out?(Pathname(folder).join(name).relative_path_from(Pathname(@root))) }
+    end
+
+    private def left_out?(path)
+      path.descend.any? { |above| @leave_out.call(above.to_s) }
     end
 
     # What git lists for +folder+. It is asked first whether it ignores the

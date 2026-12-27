@@ -105,7 +105,7 @@ Where the rules come from depends on the project's folder:
 | in a git repository | what that repository's rules ignore |
 | in a repository, with another inside it, such as a submodule | in each, what its rules ignore |
 | in no repository, as a copy in a container may be, or in a folder its repository ignores | what the project's `.gitignore` files list |
-| in no repository, with no `.gitignore` | nothing on git's account, and the build needs no git |
+| in no repository, with no `.gitignore` outside `.git`, Bundler's folders, `vendor/fledge`, the folder the build writes to, and folders with a `CACHEDIR.TAG` | nothing on git's account, and the build needs no git |
 
 When git is needed and isn't on `PATH`, or refuses to answer, the build fails and says why: an app with your `.env` in it would be worse than none. Git refuses, for example, a repository that another user owns, which a container that mounts a checkout often has, and says which `git config` command allows it. On a computer with no git, build a copy of the project's folder that holds no `.git` and no `.gitignore`, which ships whole.
 

@@ -2,6 +2,7 @@
 
 require "digest"
 require "fileutils"
+require_relative "../lib/fledge/archive"
 require_relative "../lib/fledge/default_contents"
 require_relative "../lib/fledge/mobile_platform"
 require_relative "../lib/fledge/platform"
@@ -10,6 +11,7 @@ require_relative "../lib/fledge/sbom"
 require_relative "../lib/fledge/version"
 require_relative "fledge_app"
 require_relative "runtime_builder"
+require_relative "winget_folder"
 
 # The files a release of Fledge publishes, gathered from the CI run of the
 # commit it releases into one folder: every runtime asset that run built,
@@ -32,7 +34,11 @@ require_relative "runtime_builder"
 # publishes (RuntimeBuilder.release_assets), each kit among them, and the
 # runtime of each kit (RuntimeBuilder.runtimes), which this checks and
 # doesn't publish, so that a platform whose job uploaded nothing, or a
-# stray file, stops the release before anything is published.
+# stray file, stops the release before anything is published. Nor is it
+# when a path in a Windows app would be too long for WinGet
+# (WingetFolder). Every run for trunk gathers the runtimes, and an app only a
+# run Cutter releases from, so the run of a commit that moves the Ruby
+# answers for the paths a runtime brings to the app.
 module ReleaseFiles
   # The files found are not exactly the ones a release publishes.
   class Mismatch < StandardError; end
@@ -47,15 +53,18 @@ module ReleaseFiles
   # as its archive (FledgeApp.archive) and its gem (FledgeApp.gem_file),
   # and one copy of the gem that every platform's build writes
   # (FledgeApp.no_build_gem_file). Raises Mismatch, and moves nothing,
-  # unless each runtime and app is exactly what the release publishes, and
+  # unless each runtime and app is exactly what the release publishes,
   # OptInOnly when a default runtime holds what an app may only with the
-  # opt-in.
+  # opt-in, and WingetFolder::TooLong when WinGet couldn't remove a Windows
+  # app.
   def self.gather(runtimes:, page:, to:, apps: nil, version: Fledge::VERSION)
     assets = RuntimeBuilder.release_assets(version:)
     exactly("runtimes", Dir.children(runtimes), assets + RuntimeBuilder.runtimes(version:))
     check_default(runtimes, version)
+    Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }.select(&:windows?).each { |platform| check_runtime_paths(runtimes, platform, version) }
 
     app_files = apps ? built_apps(apps, version) : [] # : Array[String]
+    app_files.grep(/\.zip\z/).each { |path| WingetFolder.check(File.basename(path), zipped(path)) }
     FileUtils.mkdir_p(to)
     assets.each { |name| FileUtils.mv(File.join(runtimes, name), File.join(to, name)) }
     app_files.each { |path| FileUtils.mv(path, to) }
@@ -96,6 +105,21 @@ module ReleaseFiles
     end
   end
 
+  # Raises WingetFolder::TooLong when a file of +platform+'s runtime in the folder
+  # +runtimes+ would have too long a path in Fledge's app, whose folder has
+  # the runtime's files but its tools.
+  def self.check_runtime_paths(runtimes, platform, version)
+    name = Fledge::Runtimes.file_name(platform, version:)
+    files = Fledge::Archive.names(File.join(runtimes, name)).map { |path| path.partition("/").last }
+    WingetFolder.check(name, files.reject { |path| path.start_with?("tools/") }.map { |path| "fledge-#{platform}/#{path}" })
+  end
+
+  # The names in the .zip file +archive+.
+  def self.zipped(archive)
+    require "zip"
+    Zip::File.open(archive) { |zip| zip.map(&:name) }
+  end
+
   # Raises Mismatch unless the names +found+ are the names +expected+,
   # saying which +what+ are missing and which unexpected.
   def self.exactly(what, found, expected)
@@ -112,7 +136,7 @@ if $PROGRAM_NAME == __FILE__
   abort "usage: ruby tasks/release_files.rb RUNTIMES PAGE OUT [APPS]" unless out
   begin
     puts ReleaseFiles.gather(runtimes:, page:, to: out, apps:)
-  rescue ReleaseFiles::Mismatch, ReleaseFiles::OptInOnly => e
+  rescue ReleaseFiles::Mismatch, ReleaseFiles::OptInOnly, WingetFolder::TooLong => e
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end
 end

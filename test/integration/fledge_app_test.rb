@@ -3,6 +3,7 @@
 require_relative "../test_helper"
 require_relative "../support/shared_builds"
 require_relative "../../tasks/fledge_app"
+require_relative "../../tasks/winget_folder"
 require "digest"
 require "open3"
 require "stringio"
@@ -61,6 +62,39 @@ class FledgeAppBuildTest < Minitest::Test
       hello, ran = Open3.capture2e(bare, File.join(dir, "dist", "Hello-#{@platform}", @platform.executable("Hello")), unsetenv_others: true)
       assert_equal 0, ran.exitstatus, hello
       assert_match(/\AHello from Ruby 4\.1\.\d+ on /, hello)
+    end
+  end
+
+  # WinGet can't upgrade or uninstall an app with a path too long for its
+  # folder (issue 684). The app's gems have the same paths on every platform,
+  # below a folder that Windows' runtime has and the others don't, and ARM64's
+  # archive has the longest name.
+  def test_the_apps_paths_leave_room_for_wingets_folder
+    paths = files(built).map { |path| "fledge-aarch64-mingw-ucrt/#{@platform.windows? ? path : path.sub(%r{\Alib/ruby/}, 'ruby/lib/ruby/')}" }
+
+    assert_empty WingetFolder.too_long(paths)
+  end
+
+  # Cargo keeps notes of the compiler, with its folders, in what it builds,
+  # and Bundler a folder of what it installed. A compiled file can have such
+  # a path in it, as it has in any app that fledge build compiles a gem for.
+  def test_no_file_that_the_build_adds_but_a_compiled_one_has_the_path_of_a_folder_of_this_computer
+    folders = [Dir.home, ROOT, Dir.tmpdir, Gem.dir].flat_map { |folder| [folder, folder.tr("/", "\\"), folder.gsub("/", "\\\\\\\\")] }.uniq.map(&:b)
+    ours = files(built).select { |path| path.start_with?("app/") || path == "fledge.cfg" }.reject { |path| path.match?(/\.(?:so|bundle)\z/) }
+
+    assert_empty(ours.select { |path| File.binread(File.join(built, path)).then { |content| folders.any? { |folder| content.include?(folder) } } })
+  end
+
+  # Each license and notice of the gems that the app takes from folders, and
+  # of the crates' source in them, beside NOTICES.txt, which lists what their
+  # extensions contain.
+  def test_the_app_has_the_licenses_that_its_gems_from_folders_come_with
+    gems = Bundler.definition.specs_for([:default]).select { |gem| GemsByPath::FOLDERS.key?(gem.name) }
+    gems.each do |gem|
+      texts = GemsByPath.files(gem).select { |path| path.split("/").any? { |part| part.match?(ExtensionNotices::TEXTS) } }
+
+      refute_empty texts, gem.name
+      texts.each { |path| assert_equal File.binread(File.join(gem.full_gem_path, path)), File.binread(File.join(built, "app", "vendor", "cache", GemsByPath::FOLDERS.fetch(gem.name), path)) }
     end
   end
 
@@ -194,12 +228,14 @@ class FledgeAppBuildTest < Minitest::Test
     project
   end
 
+  # The path of each file in the folder +root+.
+  private def files(root)
+    Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.select { |path| File.file?(File.join(root, path)) }
+  end
+
   # Each file of the folder +root+, with its SHA-256.
   private def contents(root)
-    Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.filter_map do |path|
-      file = File.join(root, path)
-      [path, Digest::SHA256.file(file).hexdigest] if File.file?(file)
-    end
+    files(root).map { |path| [path, Digest::SHA256.file(File.join(root, path)).hexdigest] }
   end
 
   # An app built with build-tools builds new apps from itself, with the
@@ -219,6 +255,12 @@ class FledgeAppBuildTest < Minitest::Test
       env = bare.merge("FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1", "XDG_CACHE_HOME" => File.join(dir, "cache"))
       _, err, status = Open3.capture3(env, fledge, "build", "--out", File.join(dir, "engines"), engine, unsetenv_others: true)
       assert_equal 0, status.exitstatus, err
+
+      tool = File.join(dir, "engines", "Engine-#{@platform}", "tools", "fledge", "app")
+      assert_equal notices, File.read(Dir.glob("gems/fledge-*/NOTICES.txt", base: tool).map { |path| File.join(tool, path) }.first)
+      %w[ferro-kdl-*/NOTICE ferro-kdl-*/LICENSES/* ferro-usage_lib-*/LICENSES/* rake-compiler-dock-*/LICENSE.txt].each do |texts|
+        refute_empty Dir.glob("gems/#{texts}", base: tool), texts
+      end
 
       hostile = bare.merge("RUBYOPT" => "-rno_such_file", "XDG_CACHE_HOME" => File.join(dir, "empty"))
       program = File.join(dir, "engines", "Engine-#{@platform}", @platform.executable("Engine"))
@@ -341,7 +383,7 @@ class FledgeAppBuildTest < Minitest::Test
   private def rust_extensions
     # Matched from the app's folder, whose path may hold Windows'
     # backslashes, which a glob reads as escapes.
-    found = Dir.glob("**/gems/**/*.{so,bundle}", base: built).reject { |file| file.include?(".dSYM/") }
+    found = Dir.glob("**/{gems,vendor}/**/*.{so,bundle}", base: built).reject { |file| file.include?(".dSYM/") }
     files = found.map { |file| File.join(built, file) }
     files.select { |file| File.binread(file).match?(%r{library[/\\]std[/\\]src}n) }
   end

@@ -276,10 +276,25 @@ Options that lost for the notices:
 - **Ferro's task,** which writes such a file for its precompiled gems. It is part of Ferro's repository and not of the gem, its license is the AGPL-3.0-or-later, and it covers crates alone.
 - **A notices file kept in this repository, which a test holds to the crates.** Someone would write it again at each move of a Rust gem or of Rust, and it can't be right for two versions of Rust.
 
+The app takes three gems, Ferro's two and `rake-compiler-dock`, from folders that its build puts beside the staged project (`tasks/gems_by_path.rb`), though the checkout's `Gemfile` takes them from git and from RubyGems.org. WinGet can't upgrade or remove a package that has a path too long for its folder, and says nothing when it leaves such a file out ([issue 684](https://github.com/setdef/Fledge/issues/684)); `tasks/winget_folder.rb` says how much room an archive has, and why. Where `fledge build` puts a gem from git or a gem server, these had longer paths, and `fledge` loads some of those files. It puts a gem from a folder outside the project in `app/vendor/cache`, in a folder with the name it has beside the project, which is short enough. The folders are outside the staged project because `fledge build` ships what a build leaves in a gem inside one, and Cargo leaves notes there with the paths of the build computer's folders. The build has Bundler write the staged lockfile again, and stops if that locks another gem or version than the checkout's.
+
+A move of a gem or of the Ruby can bring a longer path, and the longest one in ARM64's archive, in the rdoc that Outfit's ruby carries, is one character short of the limit. So two checks in every run for `trunk` fail for the commit that brings one, whether or not the run builds the app. A unit test works out the paths of Fledge's files, of its gems', and of those of [the Ruby that runs the tests](#the-ruby-the-tools-run-on), which is from the release of Outfit's that the runtimes have. The pin watch runs that test on a move before it pushes one, so it holds back a move that brings such a path, as it does any that fails the gate. The gathering of the release's files reads the paths in the Windows runtimes, and, before a release, in the finished apps. When a gem's path is too long, add the gem to `GemsByPath::FOLDERS`. A path in the runtime takes a change in Outfit's ruby, or a shorter name for the archive's folder.
+
 Options that lost for the image:
 
 - **Mounting the runner's installed tools into the container.** The container would depend on where the computer that starts it keeps mise's and rustup's folders.
 - **AlmaLinux's packages of Rust and clang.** `dnf` installs what AlmaLinux's repositories serve that day, and Fledge pins every external input.
+
+Options that lost for the long paths:
+
+- **Leaving the gems' tests and examples out.** Files that `fledge` loads, and Ferro's compiled extension, are too long themselves.
+- **Ferro's gems laid out as a gem server's are.** That is 19 characters shorter for each, where ARM64 needs 36, and it leaves `rake-compiler-dock` as it is.
+- **A shorter name for the archive's folder.** It isn't enough alone. With the option above it is one character too long, and it changes the folder that people and package managers find in the archive.
+- **Shorter folders for every app that `fledge build` writes.** An app's gems are where Bundler puts them, and every developer's app would change.
+- **`rake-compiler-dock` packed again without the files that are too long.** A changed gem under its published name and version misleads whoever checks it.
+- **Files taken out of the built app.** The app that CI tested would be another.
+- **An archive or a setup program for WinGet alone,** a second thing to build, test, and keep, beside the app that everyone else installs.
+- **Shorter names in Ferro.** It would rename a gem's files for one app's sake, and `rake-compiler-dock` isn't Ferro's.
 
 Options that lost for the version:
 
@@ -589,7 +604,7 @@ Options that lost:
 | File | Role |
 | - | - |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
-| `release_files.rb` | gathers what a release publishes from a run's kits, the SBOMs, NOTICES, and source bundles beside them, and its licensing page, and refuses a set that isn't exactly the release's, or that lacks a kit's runtime; and, in a run Cutter releases from, each desktop platform's Fledge app, under the names `fledge build` gives its archive, `fledge-PLATFORM.tar.gz` or `.zip`, and its gem, `fledge-VERSION-PLATFORM.gem`, with one copy of the gem for computers with no build, `fledge-VERSION.gem`, which every leg writes and which has to be the same file from each. [Cutter's job pushes the gems to RubyGems.org](#the-gem-on-rubygemsorg). |
+| `release_files.rb` | gathers what a release publishes from a run's kits, the SBOMs, NOTICES, and source bundles beside them, and its licensing page, and refuses a set that isn't exactly the release's, that lacks a kit's runtime, or that has a path too long for WinGet in Fledge's app ([Fledge as an app](#fledge-as-an-app)); and, in a run Cutter releases from, each desktop platform's Fledge app, under the names `fledge build` gives its archive, `fledge-PLATFORM.tar.gz` or `.zip`, and its gem, `fledge-VERSION-PLATFORM.gem`, with one copy of the gem for computers with no build, `fledge-VERSION.gem`, which every leg writes and which has to be the same file from each. [Cutter's job pushes the gems to RubyGems.org](#the-gem-on-rubygemsorg). |
 
 Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 113](../adr/113.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
 

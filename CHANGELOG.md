@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Every path in Fledge's archives for Windows has at most 137 characters, where the longest had 173. So you can unpack, move, and delete Fledge with long paths turned off, as a new Windows has them, in a folder whose path has up to 121 characters.
 - A gem with an extension compiles when its `extconf.rb` requires another gem that your `Gemfile` takes from git or from a folder, inside your project or outside it, for desktops and for phones. `fledge build` stopped with `cannot load such file`, because it left that other gem out of what it compiles with.
 - On Linux with glibc, a RubyGems older than 3.3.21 installs your app's glibc gem. It could install the musl gem, whose app can't run there, as the RubyGems of Ubuntu 22.04, Debian 12, and AlmaLinux 9 did with `gem install`. The gems that `fledge build` writes for musl require RubyGems 3.3.21 or later. A gem that you pushed keeps what it was pushed with, so publish the next version ([The gem](docs/reference/fledge-kdl.md#the-gem)).
 - When the command of a gem, an npm package, or a wheel can't start your app, it exits with 127 if the app or its platform's package isn't there, and else with 126, and says what to do. The npm command exited with 1, which your app can use for a result of its own, and the gem's command and, on Windows, the wheel's printed a backtrace ([When a command can't start the app](docs/reference/fledge-kdl.md#when-a-command-cant-start-the-app)).

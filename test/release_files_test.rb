@@ -5,6 +5,7 @@ require_relative "../tasks/release_files"
 require "open3"
 require "tmpdir"
 require "yaml"
+require "zip"
 
 # The files a release publishes, gathered from one CI run into the
 # artifact Cutter's release job publishes (ci.yml's release-files job):
@@ -84,7 +85,8 @@ class ReleaseFilesTest < Minitest::Test
         fledge-1.2.3-x86_64-linux-musl.gem
 ]
       assert_equal (RuntimeBuilder.release_assets(version: VERSION) + expected + ["fledge-#{VERSION}-licensing.md"]).sort, gathered
-      assert_equal "fledge-x64-mingw-ucrt.zip", File.read(File.join(out, "fledge-x64-mingw-ucrt.zip"))
+      assert_equal ["fledge/fledge.exe"], ReleaseFiles.zipped(File.join(out, "fledge-x64-mingw-ucrt.zip"))
+      assert_equal "fledge-arm64-darwin.tar.gz", File.read(File.join(out, "fledge-arm64-darwin.tar.gz"))
       assert_equal ["fledge-1.2.3.gem"], Dir.glob("*/*", base: apps).map { |path| File.basename(path) }.uniq, "only copies of what is gathered are left"
     end
   end
@@ -120,6 +122,41 @@ class ReleaseFilesTest < Minitest::Test
 
       error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, apps:, version: VERSION) }
       assert_equal "fledge-#{VERSION}.gem differs between the builds of fledge-app-aarch64-linux-musl and fledge-app-x64-mingw-ucrt", error.message
+      refute_path_exists out
+    end
+  end
+
+  # A runtime's files are in Fledge's app, below a folder of the app's name,
+  # and every run gathers the runtimes, so the run of the commit that moves
+  # the Ruby fails when that brings a path too long for WinGet.
+  def test_a_windows_runtime_with_a_path_too_long_for_winget_is_refused_and_nothing_is_gathered
+    %w[aarch64-mingw-ucrt x64-mingw-ucrt].each do |platform|
+      room = WingetFolder::ROOM - "fledge-#{platform}/ruby/".size
+      { room => true, room + 1 => false }.each do |size, fits|
+        in_folders do |runtimes, page, out|
+          name = Fledge::Runtimes.file_name(platform, version: VERSION)
+          pack(runtimes, name, FakeRuntime.sbom("Fledge" => "MIT"), "ruby/#{'a' * size}", "tools/#{'b' * 110}")
+
+          next assert_includes(ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION), "fledge-kit-#{VERSION}-#{platform}.tar.gz") if fits
+
+          error = assert_raises(WingetFolder::TooLong) { ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION) }
+          assert_includes error.message, "#{name} has paths over 137 characters"
+          assert_equal 1, error.message.scan(/^  138 fledge-/).size
+          refute_path_exists out
+        end
+      end
+    end
+  end
+
+  def test_a_windows_app_with_a_path_too_long_for_winget_is_refused_and_nothing_is_gathered
+    in_folders do |runtimes, page, out|
+      long = "fledge-aarch64-mingw-ucrt/app/".ljust(138, "a")
+      apps = apps_beside(out, paths: { "fledge-aarch64-mingw-ucrt.zip" => long })
+
+      error = assert_raises(WingetFolder::TooLong) { ReleaseFiles.gather(runtimes:, page:, to: out, apps:, version: VERSION) }
+
+      assert_includes error.message, "fledge-aarch64-mingw-ucrt.zip has paths over 137 characters"
+      assert_includes error.message, "  138 #{long}"
       refute_path_exists out
     end
   end
@@ -191,21 +228,28 @@ class ReleaseFilesTest < Minitest::Test
     ENV.keys.grep(/\A(RUBY|BUNDLE|GEM_)/).to_h { |name| [name, nil] }
   end
 
-  # Puts in +runtimes+ the archive +name+, of a runtime that holds +sbom+.
-  private def pack(runtimes, name, sbom)
-    FakeRuntime.pack(File.join(runtimes, name), "top", [sbom])
+  # Puts in +runtimes+ the archive +name+, of a runtime that holds +sbom+,
+  # and an empty file at each of +paths+.
+  private def pack(runtimes, name, sbom, *paths)
+    FakeRuntime.pack(File.join(runtimes, name), "top", [sbom, *paths.map { |path| Fledge::Entry.file(path, "") }])
   end
 
   # A folder beside +out+ with a folder for each desktop platform's Fledge
   # app, as ci.yml downloads the artifacts of its legs, each file named as
-  # fledge build names it at +version+ and holding its own name.
-  private def apps_beside(out, version: VERSION)
+  # fledge build names it at +version+ and holding its own name, but for a
+  # .zip for Windows, which has one file, whose path +paths+ can give by the
+  # archive's name.
+  private def apps_beside(out, paths: {}, version: VERSION)
     apps = File.join(File.dirname(out), "apps")
     Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }.each do |platform|
       folder = File.join(apps, "fledge-app-#{platform}")
       FileUtils.mkdir_p(folder)
-      [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:), FledgeApp.no_build_gem_file(version:)]
-        .each { |file| File.write(File.join(folder, file), file) }
+      [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:), FledgeApp.no_build_gem_file(version:)].each do |name|
+        file = File.join(folder, name)
+        next File.write(file, name) unless name.end_with?(".zip")
+
+        Zip::OutputStream.open(file) { |zip| zip.put_next_entry(paths.fetch(name, "fledge/fledge.exe")) }
+      end
     end
     apps
   end

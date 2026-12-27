@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
+require "bundled_gems"
 require_relative "test_helper"
+require "yaml"
 require_relative "../tasks/fledge_app"
+require_relative "../tasks/winget_folder"
 
 # The project Fledge is built from as a Fledge app (tasks/fledge_app.rb):
 # the gem's files, the gemspec, Gemfile, and Gemfile.lock, and a
@@ -64,5 +67,110 @@ class FledgeAppTest < Minitest::Test
     expected = %w[x86_64-linux-gnu aarch64-linux-musl arm64-darwin x64-mingw-ucrt].map { |platform| "fledge-1.2.3-#{platform}.gem" }
 
     assert_equal expected, names
+  end
+
+  # The staged lockfile is Bundler's, written again because three gems come
+  # from folders, so nothing but this says that the app has the gems that
+  # the checkout's was tested with.
+  def test_the_app_locks_the_gems_and_versions_that_the_checkout_does
+    with_gems_by_path do |project|
+      ours, theirs = [ROOT, project].map { |root| Bundler::LockfileParser.new(File.read(File.join(root, "Gemfile.lock"))) }
+
+      assert_equal ours.specs.map(&:full_name).sort, theirs.specs.map(&:full_name).sort
+      assert_equal ours.platforms.map(&:to_s).sort, theirs.platforms.map(&:to_s).sort
+      by_path = theirs.specs.select { |spec| spec.source.instance_of?(Bundler::Source::Path) && spec.name != "fledge" }
+      assert_equal GemsByPath::FOLDERS.keys, by_path.map(&:name).sort
+    end
+  end
+
+  # The gems Ferro's need a newer rb_sys than the lockfile locks here, so
+  # Bundler locks another.
+  def test_a_lockfile_that_would_lock_another_version_is_refused
+    Dir.mktmpdir do |dir|
+      project = FledgeApp.stage(root: ROOT, to: File.join(dir, "fledge"))
+      lock = File.join(project, "Gemfile.lock")
+      File.write(lock, File.read(lock).gsub(/^    rb_sys \([\d.]+\)$/, "    rb_sys (0.9.100)"))
+
+      error = assert_raises(GemsByPath::Moved) { GemsByPath.new(gems).take(project, into: File.join(dir, "gems")) }
+
+      assert_includes error.message, "gone: rb_sys-0.9.100; new: rb_sys-"
+    end
+  end
+
+  # Fledge compiles the gems from the copies, and ships them, so a copy has
+  # each file that the gem's package has, its licenses among them, and
+  # nothing that Bundler compiled for this computer's Ruby.
+  def test_the_folder_of_a_gem_has_what_its_package_has
+    with_gems_by_path do |project, folders|
+      gems.select { |gem| GemsByPath::FOLDERS.key?(gem.name) }.each do |gem|
+        copy = File.join(folders, GemsByPath::FOLDERS.fetch(gem.name))
+        copied = files(copy)
+
+        assert_equal (GemsByPath.files(gem) | ["#{gem.name}.gemspec"]).sort, copied.sort
+        refute_empty copied.grep(/\ALICENSE/)
+        assert_empty copied.grep(/\.(?:so|bundle)\z/)
+        assert_equal gem.extensions, Gem::Specification.load(File.join(copy, "#{gem.name}.gemspec")).extensions
+      end
+      assert_path_exists File.join(project, "Gemfile.lock")
+    end
+  end
+
+  # The paths that a move of a gem, or a new file of Fledge's, would give
+  # the app for ARM64 Windows, whose name is the longest. A run for trunk
+  # builds that app only before a release, and this says so on every push.
+  def test_no_file_of_fledges_or_of_its_gems_has_a_path_too_long_for_winget
+    api = File.basename(Gem.default_dir)
+    installed, by_path = gems.reject { |gem| %w[bundler fledge].include?(gem.name) }.partition { |gem| !GemsByPath::FOLDERS.key?(gem.name) }
+    paths = FledgeApp.files(ROOT).map { |path| "app/#{path}" }
+    paths.concat(installed.flat_map { |gem| under("ruby/lib/ruby/gems/#{api}/gems/#{gem.full_name}", GemsByPath.files(gem)) })
+    paths.concat(installed.flat_map { |gem| under("ruby/lib/ruby/gems/#{api}/extensions/aarch64-mingw-ucrt/#{api}/#{gem.full_name}", compiled(gem)) })
+    paths.concat(by_path.flat_map { |gem| under("app/vendor/cache/#{GemsByPath::FOLDERS.fetch(gem.name)}", GemsByPath.files(gem) + under("lib", compiled(gem))) })
+
+    assert_operator paths.size, :>, 1000
+    assert_empty WingetFolder.too_long(under("fledge-aarch64-mingw-ucrt", paths))
+  end
+
+  # The Ruby that mise.toml pins is from the release of Outfit's that the
+  # runtimes have, and moves with them, so the pin watch, which runs the unit
+  # tests on a move before it pushes one, learns here that the move would
+  # bring a path too long. ReleaseFiles reads the Windows runtimes' paths.
+  def test_no_file_of_the_ruby_has_a_path_too_long_for_winget
+    api = File.basename(Gem.default_dir)
+    bundled = Dir.children(File.join(Gem.default_dir, "gems")).select { |name| Gem::BUNDLED_GEMS::SINCE.key?(name[/\A(.+)-[^-]+\z/, 1]) }
+    gems = bundled.flat_map { |name| under("ruby/lib/ruby/gems/#{api}/gems/#{name}", files(File.join(Gem.default_dir, "gems", name))) }
+    library = under("ruby/lib/ruby/#{api}", files(RbConfig::CONFIG.fetch("rubylibdir")))
+
+    refute_empty gems.grep(%r{/rdoc-})
+    assert_operator library.size, :>, 500
+    assert_empty WingetFolder.too_long(under("fledge-aarch64-mingw-ucrt", gems + library))
+  end
+
+  def test_wingets_folder_is_the_one_of_the_package_that_cutter_proposes
+    assert_equal WingetFolder::PACKAGE, YAML.safe_load_file(File.join(ROOT, ".config", "cutter.yml")).dig("winget", "package")
+    assert_equal 137, WingetFolder::ROOM
+    assert_equal ["a" * 138], WingetFolder.too_long(["a" * 137, "a" * 138])
+  end
+
+  # The specifications of the app's gems, as Bundler installed them.
+  private def gems = Bundler.definition.specs_for([:default])
+
+  # The paths of the files in +folder+.
+  private def files(folder) = Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).select { |path| File.file?(File.join(folder, path)) }
+
+  private def under(folder, paths) = paths.map { |path| "#{folder}/#{path}" }
+
+  # The files Bundler has in the gem's extensions folder.
+  private def compiled(gem)
+    files(gem.extension_dir).reject { |path| path.include?(".dSYM/") }
+  end
+
+  # Yields the project staged as the app's build stages it, and the folder
+  # of its gems beside it.
+  private def with_gems_by_path
+    Dir.mktmpdir do |dir|
+      project = FledgeApp.stage(root: ROOT, to: File.join(dir, "fledge"))
+      GemsByPath.new(gems).take(project, into: File.join(dir, "gems"))
+      yield project, File.join(dir, "gems")
+    end
   end
 end

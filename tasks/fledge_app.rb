@@ -5,6 +5,7 @@ require_relative "../lib/fledge"
 require_relative "app_downloads"
 require_relative "extension_notices"
 require_relative "gem_notices"
+require_relative "gems_by_path"
 
 # Fledge built as a Fledge app by this checkout's fledge (issue 513).
 #
@@ -15,7 +16,8 @@ require_relative "gem_notices"
 # project is staged in a folder of its own because fledge build ships a
 # project's whole folder, and the checkout's contains the tests, the
 # examples, and the documents, which the gem leaves out. The app gets the
-# gems of the default group alone, as fledge build gives any app. The
+# gems of the default group alone, as fledge build gives any app, three of
+# them from folders beside the project (tasks/gems_by_path.rb). The
 # project also contains the notices of what is compiled into the
 # extensions of the app's Rust gems (tasks/extension_notices.rb), which
 # the gems' source has none of, and the licenses of the gems whose
@@ -88,25 +90,26 @@ module FledgeApp
   end
 
   # Writes the notices of what is compiled into the extensions of the
-  # app's Rust gems into the staged +project+, from the source of the gems
-  # in this process's bundle, which Gemfile.lock locks for the app too,
+  # app's Rust gems into the staged +project+, from the source of +gems+,
+  # those of this process's bundle, which Gemfile.lock locks for the app too,
   # and the licenses of those gems whose packages hold none
   # (tasks/gem_notices.rb).
-  def self.write_notices(project)
-    gems = Bundler.definition.specs_for([:default])
+  def self.write_notices(project, gems:)
     ExtensionNotices.new(gems:, platform: Fledge::Platform.local).write(project)
     GemNotices.write(project, gems:)
   end
 
   # Stages the project of the checkout at +root+ in the folder +work+,
-  # with the notices, builds it into the folder +out+ with this checkout's fledge, given
+  # with the gems beside it and the notices, builds it into the folder +out+ with this checkout's fledge, given
   # +env+, and returns fledge build's status, writing its paths to +out_io+
   # and the rest to +err+. git and cargo ask no server meanwhile
   # (AppDownloads#offline).
   def self.build(root:, work:, out:, env: ENV, out_io: $stdout, err: $stderr)
     AppDownloads.of_the_bundle.offline(File.join(work, "repositories")) do
+      gems = Bundler.definition.specs_for([:default])
       project = stage(root:, to: File.join(work, "fledge"))
-      write_notices(project)
+      GemsByPath.new(gems).take(project, into: File.join(work, "gems"))
+      write_notices(project, gems:)
       Fledge::CLI::Build.new(out: out_io, err:, env:).call(["--out", out, project])
     end
   end

@@ -178,9 +178,9 @@ A command that any of the three packages installs exits with its program's statu
 | Status | Meaning |
 | - | - |
 | 127 | The app isn't there: its program's file is missing, or, for npm, the platform's package isn't installed or there is none for the platform. |
-| 126 | The app is there and can't be started, such as a program that may not run, or, on Linux, one built for the other C library. |
+| 126 | The app is there and can't be started, such as a program that may not run, or, on Linux, one built for the other C library. An npm package's command on some versions of Node aborts instead for that last one, as the paragraph after this table says. |
 
-So that a script can tell these from your program's statuses, don't have your program exit with 126 or 127. A damaged program file is an exception: on some systems, the command ends with the shell's or Node's message and status. So does an npm package's command on a Node before 26.1, when the system refuses a program whose file has its bytes and may run.
+So that a script can tell these from your program's statuses, don't have your program exit with 126 or 127. A damaged program file is an exception: on some systems, the command ends with the shell's or Node's message and status. An npm package's command is another: on Node 22 from 22.15, and on Node 23.11 to 26.0, when the system refuses a program whose file has its bytes and may run, such as one built for the other C library, Node prints a stack trace, and the status is 134.
 
 ### The gem
 

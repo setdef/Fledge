@@ -285,7 +285,7 @@ install-scripts {
 
 - **`platforms`** lists every platform you publish, by the names [`fledge build`](platforms.md) uses. On a computer of any other, the scripts say that the app has no build for it, and install nothing.
 - **The releases** are those of the GitHub repository in [`links { source }`](#links), or in the gemspec's `source_code_uri`. An address of something in the repository, such as `https://github.com/example/cool-app/tree/main`, will do.
-- **The files** are `install.sh` and `install.ps1`, beside the archive, each with a `.sha256`. They are the same bytes whichever platform's build writes them, when the builds share a fledge version, `fledge.kdl`, and gemspec.
+- **The files** are `install.sh` and `install.ps1`, beside the archive, each with a `.sha256`. They are the same bytes whichever platform's build writes them, when the builds share a fledge version, `fledge.kdl`, and gemspec. A build of one program of several, such as `fledge build bin/server`, doesn't write them: they install the whole project.
 - **The commands** are the ones [a `.deb` or an `.rpm` installs](#a-deb-of-a-console-app): each program's name, or, for an app of one program with no `name`, the gemspec's executable, the name that `packages` gives it, or its program's file name.
 - **The oldest system** that the scripts install on is the one that [the app runs on](platforms.md#desktops). A compiled file of a gem's can raise the glibc that one platform's app needs. `install.sh` reads that from the app that it downloads, and stops before it installs one that needs a newer glibc than the computer has.
 

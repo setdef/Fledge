@@ -405,8 +405,10 @@ module Fledge
     def for_program(program)
       # The installers of a project with a windowed program are for that one.
       theirs = program.windowed? || programs.to_a.none?(&:windowed?)
+      # The install scripts are the whole project's.
+      whole = programs.to_a.size < 2
       with(name: program.name, kind: program.kind, identifier: program.identifier, icon: program.icon,
-        installers: theirs ? installers : [], programs: nil)
+        installers: theirs ? installers : [], install_scripts: (install_scripts if whole), programs: nil)
     end
 
     # The libraries the project's gems load from the system on +os+

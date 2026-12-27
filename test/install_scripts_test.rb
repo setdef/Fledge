@@ -110,6 +110,27 @@ class InstallScriptsTest < Minitest::Test
     assert_equal %w[alibi alibi=alibi\ alibi-server=alibi-server], values(text(several, files: { "bin/alibi" => "", "bin/server" => "" })).values_at("name", "programs")
   end
 
+  # The scripts are the project's, and would take the place of the ones that
+  # its own build wrote.
+  def test_a_build_of_one_program_of_several_writes_no_scripts
+    several = "#{KDL}program \"main.rb\"\nprogram \"bin/server\" name=\"alibi-server\"\n"
+    Dir.mktmpdir do |dir|
+      root = app(dir, several, files: { "bin/server" => "" }).root
+      one = scripts(Fledge::App.at(File.join(root, "bin/server")))
+
+      assert_nil one.check
+      assert_equal [[], []], [one.file_names, one.write(dir)]
+    end
+  end
+
+  def test_a_build_of_the_one_program_that_a_project_lists_writes_them
+    Dir.mktmpdir do |dir|
+      root = app(dir, "#{KDL}program \"main.rb\"\n").root
+
+      assert_equal %w[install.sh install.ps1], scripts(Fledge::App.at(File.join(root, "main.rb"))).file_names
+    end
+  end
+
   # The command is the gemspec's executable when that is the program, as the
   # app's packages have it, though its file has the app's name.
   def test_a_gemspecs_executable_is_the_command_and_its_source_has_the_releases

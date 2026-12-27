@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "../tasks/ci_runs"
 require "yaml"
 
 # How ci.yml calls Cutter's release workflow, which releases a run's
@@ -22,6 +23,17 @@ class WorkflowReleaseTest < Minitest::Test
 
     assert_equal ["docs", "homebrew", "rubygems", "scoop", "winget"], later.sort
     assert_equal (jobs.keys - ["release", *later]).sort, Array(jobs.fetch("release").fetch("needs")).sort
+  end
+
+  # A job after the release is skipped in a run that released nothing.
+  # Unless tasks/ci_runs.rb knows that, such a run proves no version commit
+  # after it, and that commit's run does every check again.
+  def test_tasks_ci_runs_knows_every_job_after_the_release
+    after = ["release"]
+    after |= jobs.select { |_, job| Array(job["needs"]).intersect?(after) }.keys while jobs.any? { |id, job| !after.include?(id) && Array(job["needs"]).intersect?(after) }
+    names = (after - ["release"]).map { |id| jobs.fetch(id).fetch("name", id) }
+
+    assert_equal (CIRuns::PUBLISHING + CIRuns::UNCOUNTED).sort, names.sort
   end
 
   # Cutter releases nothing when the two pin different commits of it.

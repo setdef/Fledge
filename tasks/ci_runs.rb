@@ -18,7 +18,7 @@ require "uri"
 # it. A run counts when it has finished and the latest attempt of every
 # one of its jobs passed, or, where allowed, was skipped or neutral, so a
 # run whose failed jobs were run again counts once they pass. The jobs of
-# UNCOUNTED are left out of that.
+# UNCOUNTED are left out of that, and a skipped one of PUBLISHING is too.
 #
 #   ruby tasks/ci_runs.rb green COMMIT
 #
@@ -62,13 +62,17 @@ class CIRuns
   # that wants a person's action, keeps a run from counting.
   PASSED = %w[success skipped neutral].freeze
 
-  # The jobs that publish and prove nothing. ci.yml's job that starts the
-  # documentation site is skipped in a run that released nothing, and its
-  # failure leaves the run green. The job that pushes to RubyGems.org is
-  # skipped in such a run too, where GitHub lists it as rubygems, the
-  # caller's name alone; one that ran has Cutter's job's name after it, and
-  # counts.
-  UNCOUNTED = ["Documentation site", "rubygems"].freeze
+  # The jobs that publish and prove nothing, whatever becomes of them:
+  # ci.yml's job that starts the documentation site is skipped in a run
+  # that released nothing, and its failure leaves the run green.
+  UNCOUNTED = ["Documentation site"].freeze
+
+  # The other jobs of ci.yml after the release, which publish what it
+  # released. One skipped, as in a run that released nothing, keeps no run
+  # from counting, and one that ran counts as any job does. GitHub lists a
+  # skipped job that calls a workflow by its own name alone, and one that
+  # ran with the called job's name after it, as homebrew / homebrew.
+  PUBLISHING = %w[homebrew scoop winget rubygems].freeze
 
   # How many times a request is made when GitHub fails on its side (5xx).
   ATTEMPTS = 4
@@ -111,7 +115,7 @@ class CIRuns
   private def problems(run, skipped:)
     @problems[[run.fetch("id"), skipped]] ||= if run.fetch("status") == "completed"
       jobs = all("actions/runs/#{run.fetch('id')}/jobs", "jobs", filter: "latest")
-      failed = jobs.reject { |job| UNCOUNTED.include?(job.fetch("name")) || (job.fetch("status") == "completed" && passed?(job, skipped:)) }
+      failed = jobs.reject { |job| uncounted?(job) || (job.fetch("status") == "completed" && passed?(job, skipped:)) }
       list = failed.map { |job| "#{job.fetch('name')}: #{job['conclusion'] || job.fetch('status')}" }
       list << "the run's conclusion is #{run['conclusion']}" if list.empty? && run["conclusion"] != "success"
       list << "the run has no jobs" if jobs.empty?
@@ -119,6 +123,13 @@ class CIRuns
     else
       ["the run is #{run.fetch('status')}; wait for it to finish, then try again"]
     end
+  end
+
+  # Whether +job+ says nothing of the commit: one of UNCOUNTED, or one of
+  # PUBLISHING that was skipped.
+  private def uncounted?(job)
+    name = job.fetch("name")
+    UNCOUNTED.include?(name) || (PUBLISHING.include?(name) && job["conclusion"] == "skipped")
   end
 
   # Whether +job+ passed: with +skipped+, as PASSED says; without, only

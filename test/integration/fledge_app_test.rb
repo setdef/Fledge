@@ -162,8 +162,8 @@ class FledgeAppBuildTest < Minitest::Test
     end
   end
 
-  # A framework depends on Fledge's gem, to build the apps made with it, so
-  # an app made with one gets the gem, whose fledge runs on the app's Ruby.
+  # An app gets what gem install gives, so one whose gem depends on Fledge's
+  # gem gets that gem, whose fledge runs on the app's Ruby.
   def test_an_app_whose_gem_depends_on_fledge_builds_and_holds_its_fledge
     Dir.mktmpdir do |dir|
       home = install_the_gem(dir)

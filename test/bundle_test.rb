@@ -390,8 +390,8 @@ class BundleTest < Minitest::Test
     ENV.delete("BUNDLE_WITH")
   end
 
-  # A framework ships Fledge inside, to build the apps made with it, so an
-  # app ships Fledge's gem as it ships any other.
+  # An app gets what gem install gives, so it ships Fledge's gem as it ships
+  # any other.
   def test_fledges_gem_ships_listed_in_the_gemfile_or_needed_by_another_gem
     fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
     listed = bundle(name: "listed", dependencies: {}, locked: [fledge], platforms: ["x86_64-linux"], gemfile: "gem \"fledge\"\n", lock_dependencies: ["fledge"])

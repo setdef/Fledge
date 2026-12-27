@@ -143,7 +143,7 @@ links {
 
 ## packages
 
-The package managers fledge writes a package for, beside the archive, each by the name the app has in that package manager's registry. fledge writes a package only for a project that asks for one here, and never publishes it: you publish each with the package manager's tool. [Publish your app to package registries](../how-to/packages.md) walks through it.
+The package managers fledge writes a package for, beside the archive, each by the name the app has in that package manager's registry. fledge writes a package only for a project that asks for one here, and never publishes it: you publish each with the package manager's tool. A build writes the packages of the platform it builds for: this computer's, or the one that [`--target`](platforms.md#build-for-another-platform) gives. For a macOS or Linux app, a Windows computer can't write them. [Publish your app to package registries](../how-to/packages.md) walks through it.
 
 Of these packages, only a wheel can keep an app with a `minimum-version` off an older Mac ([`macos`](#macos)).
 
@@ -175,7 +175,7 @@ Each package has a `.sha256` beside it, as the archive has.
 
 `gem install` puts the app folder in the gem's folder, under `libexec`, and installs a command for each program. The command is a Ruby script that starts the program with the words it was given, and exits with its status.
 
-- **One gem for each platform.** A build writes its own platform's gem, so build on each platform you publish for. The platform in the file's name is the one [`fledge build`](platforms.md) uses, with `-gnu` after it on Linux with glibc, such as `cool-app-1.2.3-x86_64-linux-gnu.gem`, since RubyGems would take a plain `x86_64-linux` gem on musl too.
+- **One gem for each platform** that you build the app for. The platform in the file's name is the one [`fledge build`](platforms.md) uses, with `-gnu` after it on Linux with glibc, such as `cool-app-1.2.3-x86_64-linux-gnu.gem`, since RubyGems would take a plain `x86_64-linux` gem on musl too.
 - **The version** is `version` as RubyGems writes it: `2.0.0-beta.1` is `2.0.0.pre.beta.1`, which `gem install` takes only with `--pre`.
 - **The command** of an app of one program is the first of these that the project has: the program's `name` in `fledge.kdl`; the file name of the gemspec's executable, when that executable is the program; or the gem's name. So `name "greet"` with `rubygems "greet-cli"` installs `greet`, and a gemspec whose executable is `exe/rg` installs `rg`. Each program of an app of several has its own name as its command.
 - **Empty folders** of the app folder are not in a gem, which holds files and links.
@@ -193,7 +193,7 @@ fledge refuses, before it compiles anything, what RubyGems can't take, and says 
 
 `platforms` lists every platform you publish, by the names [`fledge build`](platforms.md) uses, such as `platforms arm64-darwin x86_64-linux x64-mingw-ucrt`. List only platforms you do publish: anyone can publish a package of a name you left free.
 
-- **Two files for each build.** The platform's package holds the app, and is named for the main package with the platform after it, such as `cool-app-linux-x64`, so a scope on the main package is on them all:
+- **Two files from each build.** The platform's package holds the app, and is named for the main package with the platform after it, such as `cool-app-linux-x64`, so a scope on the main package is on them all:
 
   | `platforms` | Package name ends in |
   | - | - |
@@ -224,9 +224,9 @@ fledge refuses, before it compiles anything, what npm can't take, and says what 
 
 `pip install`, `pipx install`, and `uv tool install` put the app folder in the environment they install into, with a command for each program. A person needs no Ruby, only the Python the installer runs on.
 
-- **One wheel for each platform.** A build writes its own platform's wheel, so build on each platform you publish for. The platform tag in the file's name is:
+- **One wheel for each platform** that you build the app for. The platform tag in the file's name is:
 
-  | Built on | Platform tag |
+  | The app's platform | Platform tag |
   | - | - |
   | Linux with glibc, x86-64 | `manylinux_2_28_x86_64`, with a newer glibc when a compiled file of the app's needs one |
   | Linux with glibc, ARM64 | `manylinux_2_39_aarch64`, or `manylinux_2_28_aarch64` in a project that [opts in](#opt-in-components), with a newer glibc when a compiled file of the app's needs one |
@@ -263,20 +263,20 @@ installers dmg nsis appimage deb
 ```
 <!-- SPDX-SnippetEnd -->
 
-| Value | Built on | File | What it does |
+| Value | For an app on | File | What it does |
 | - | - | - | - |
 | `dmg` | macOS | `NAME-PLATFORM.dmg` | a disk image of the app's bundle beside a link to Applications |
-| `nsis` | macOS, Linux, or Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
+| `nsis` | Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
 | `appimage` | Linux, in a project that [opts in](#opt-in-components) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
 | `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
-| `msix` | macOS, Linux, or Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer. fledge writes it itself, so the same app makes the same bytes on every computer, and each entry is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
+| `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer. fledge writes it itself, so the same app makes the same bytes on every computer, and each entry is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 
 - **Default:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
 - **None:** write `installers` with no values.
 - The setup program installs silently with `/S`. With a [`license-file`](#identity), it shows the license first, for the person to accept. Its Start menu shortcut carries the `identifier` as its AppUserModelID, which Windows needs before it shows the app's notifications. File times are left out of it, so building the same app again makes the same unsigned setup program, byte for byte, and each installed file is dated when it is installed.
 - `apt install ./FILE` installs a `.deb`, and `apt remove` removes it. The package depends on `libc6` at the newest glibc that a file of the app's needs.
 - An MSIX package holds the app as a full-trust desktop app for Windows 11 and later.
-- Each build makes only the installers for the app's system, so one `installers` line serves every platform. A build for [another platform](platforms.md#build-for-another-platform) makes a setup program, an MSIX package, a `.deb`, or, on macOS and Linux with `mksquashfs`, an AppImage. It stops before it starts when `installers` lists another of that platform's, and leaves out another default one and says so.
+- Each build makes only the installers for the app's system, so one `installers` line serves every platform. [What each installer and signature takes](platforms.md#what-each-installer-and-signature-takes) says which computers can write each. A build that can't write an installer that `installers` lists stops before it starts, and one that can't write a default installer leaves it out and says so.
 - A console app gets no installers; fledge refuses `installers` with values for one.
 - A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A build of a Mac or Windows app ignores `appimage`.
 - `msix` needs `windows` to give the package's publisher (see [windows](#windows)).

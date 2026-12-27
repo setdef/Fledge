@@ -50,6 +50,8 @@ $ fledge build --target x64-mingw-ucrt
 ```
 <!-- SPDX-SnippetEnd -->
 
+The build writes the app's archive, and the [installers](../reference/platforms.md#installers-for-another-platform) and [packages](packages.md) that `fledge.kdl` asks for. [Build your app for every platform](every-platform.md) covers the rest of building on another computer.
+
 You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer needs the MSYS2 that it [compiles its own gems with](#compile-from-source). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves every platform:
 
 | Computer | Download | Once unpacked |

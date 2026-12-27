@@ -1,6 +1,6 @@
 # Tutorial: ship a command-line tool
 
-In this tutorial we write a two-line Ruby program, build it into an app with Fledge, and run that app the way someone without Ruby would. Along the way we give it a proper name, add a gem, and get it ready to hand over.
+In this tutorial we write a two-line Ruby program, build it into an app with Fledge, and run that app the way someone without Ruby would. Along the way we give it a proper name, add a gem, build it for another platform, and get it ready to hand over.
 
 You need:
 
@@ -66,8 +66,8 @@ This is the program we'll ship, unchanged: the app runs `main.rb` as `ruby main.
 -->
 ```console
 $ fledge build
-Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.34.0
-Downloading fledge-kit-0.34.0-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.34.0
+Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.35.0
+Downloading fledge-kit-0.35.0-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.35.0
 ...
 /home/you/greet/dist/Greet-x86_64-linux.tar.gz
 ```
@@ -259,6 +259,39 @@ fledge ships the gems of the `Gemfile`'s default group, the ones outside every `
 
 A gem with a C extension takes one more thing: a compiler, on the computer that builds. See [Ship gems with C extensions](how-to/native-gems.md).
 
+## Build it for another platform
+
+Our app runs on Linux, and many of the people we'd hand it to have Windows. We don't need a Windows computer to build for them. Give `fledge build` the platform's name with `--target`. If you are on Windows yourself, write `x86_64-linux` in place of `x64-mingw-ucrt`, and build for Linux:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge build --target x64-mingw-ucrt
+...
+/home/you/greet/dist/greet-x64-mingw-ucrt.zip
+```
+<!-- SPDX-SnippetEnd -->
+
+The `...` stands for two downloads. An app holds the Ruby of the platform it's for, so fledge fetched the parts of Windows' runtime, and it keeps them for later builds as it keeps ours. Look inside this app's folder:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ ls dist/greet-x64-mingw-ucrt
+app  fledge.cfg  greet.exe  notices  ruby
+```
+<!-- SPDX-SnippetEnd -->
+
+Notice what changed and what didn't. The program is `greet.exe`, and Windows' Ruby is in a folder named `ruby`, but `app` holds the same project. Our Linux app is still in `dist`, since each file's name has its platform in it.
+
+We can't run `greet.exe` on Linux, so try an app on its own system before you hand it out. [Which computer builds an app](explanation/how-fledge-works.md#which-computer-builds-an-app) explains why this works, and what it can't do.
+
 ## Hand it over
 
 Send the archive and its `.sha256` file. The person you send them to checks the archive, unpacks it, and runs the program:
@@ -281,8 +314,6 @@ On macOS the check is `shasum -a 256 -c`, and on Windows, `Get-FileHash` in Powe
 
 To put `greet` on the person's `PATH`, so that they type `greet` and not its folder, see [Install a console app by hand](how-to/install-a-console-app.md).
 
-To ship the same tool for macOS and Windows, install Fledge on a Mac, and run `fledge build` there for macOS and `fledge build --target x64-mingw-ucrt` for Windows. [Build for another platform](reference/platforms.md#build-for-another-platform) says what that build can't take. Try each app on its own system before you hand it out.
-
 ## What's next
 
-You can now build a Ruby program into an app, rename it with `fledge.kdl`, ship its gems, and check the result on a computer with no Ruby. Next, [make a windowed app](how-to/windowed-app.md) with an icon and installers, or browse [the guides](how-to/README.md).
+You can now build a Ruby program into an app, rename it with `fledge.kdl`, ship its gems, build it for another platform, and check the result without a Ruby. Next, [make a windowed app](how-to/windowed-app.md) with an icon and installers, [build your app for every platform](how-to/every-platform.md), Macs included, or browse [the guides](how-to/README.md).

@@ -37,9 +37,9 @@ In a project with a gemspec, leave out what the gemspec says already: fledge tak
 > [!WARNING]
 > Don't give the app's gem the name of a library gem you publish. On a platform that has one, RubyGems installs a platform's gem in place of the gem for every platform of the same name and version, so `gem install` would give your library's users the app, which they can't `require`. Use another name, such as `alibi-app`. The command stays `alibi`.
 
-## Build and try them
+## Build the packages
 
-Run `fledge build` on a computer of each platform you publish for. On x86-64 Linux with glibc, it writes the packages beside the archive:
+A build writes the packages of one platform, beside the app's archive, so build the app for each platform you publish. One computer can do that for all of them. For the three platforms of this guide, on a Mac:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -48,15 +48,32 @@ Run `fledge build` on a computer of each platform you publish for. On x86-64 Lin
 -->
 ```console
 $ fledge build
-/home/you/alibi/dist/Alibi-x86_64-linux.tar.gz
-/home/you/alibi/dist/alibi-1.2.3-x86_64-linux-gnu.gem
-/home/you/alibi/dist/alibi-linux-x64-1.2.3.tgz
-/home/you/alibi/dist/alibi-1.2.3.tgz
-/home/you/alibi/dist/alibi-1.2.3-py3-none-manylinux_2_28_x86_64.whl
+$ fledge build --target x86_64-linux
+$ fledge build --target x64-mingw-ucrt
 ```
 <!-- SPDX-SnippetEnd -->
 
-Install the gem from its file, and run the command:
+The second build prints the paths of the archive and the packages for x86-64 Linux with glibc:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```text
+/Users/you/alibi/dist/Alibi-x86_64-linux.tar.gz
+/Users/you/alibi/dist/alibi-1.2.3-x86_64-linux-gnu.gem
+/Users/you/alibi/dist/alibi-linux-x64-1.2.3.tgz
+/Users/you/alibi/dist/alibi-1.2.3.tgz
+/Users/you/alibi/dist/alibi-1.2.3-py3-none-manylinux_2_28_x86_64.whl
+```
+<!-- SPDX-SnippetEnd -->
+
+[Build your app for every platform](every-platform.md) says which computers can build yours, and how to build on a CI service. A Windows computer writes packages for Windows alone.
+
+## Try each package on its platform
+
+Install each package on a computer of its platform before you publish it, since you can't replace a version once it is in a registry. On x86-64 Linux, install the gem from its file, and run the command:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -113,7 +130,7 @@ A person then installs it with `gem install alibi`, and gets the gem of their pl
 
 ## Publish to npm
 
-Each platform's build writes its platform's package and the main package, which is the same from each. Publish every platform's package with [`npm publish`](https://docs.npmjs.com/cli/commands/npm-publish), and then the main package once:
+Each build writes its platform's package and the main package, which is the same from each. Publish every platform's package with [`npm publish`](https://docs.npmjs.com/cli/commands/npm-publish), and then the main package once:
 
 <!-- SPDX-SnippetBegin -->
 <!--

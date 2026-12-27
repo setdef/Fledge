@@ -20,7 +20,7 @@ name "alibi"
 
 The app's program and its archives take that name. Without `name`, the app of a project named `alibi` is `Alibi`, and so is its program, which nobody on Linux can start by typing `alibi`.
 
-Run `fledge build` on a computer of each platform you publish for, and add each archive to the release `v1.2.3`, with the `.sha256` file that `fledge build` writes beside it. Keep the files' names, since mise picks an archive by its name:
+Build the app for each platform you publish. One computer can do that with `fledge build --target`, as [Build your app for every platform](every-platform.md) shows. Try each archive on its own system, and add it to the release `v1.2.3`, with the `.sha256` file that `fledge build` writes beside it. Keep the files' names, since mise picks an archive by its name:
 
 | Platform | Archive |
 | - | - |

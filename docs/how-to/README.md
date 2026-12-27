@@ -22,6 +22,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 
 ## Ship
 
+- [Build your app for every platform](every-platform.md): choose the computers to build on, build for macOS, Linux, and Windows from one of them, and build on a CI service.
 - [Publish your app to package registries](packages.md): write your app as a gem, npm packages, or a wheel, try it, and publish it to RubyGems.org, npm, or PyPI.
 - [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md): put your app's archives in a release, and write the file or the line with which each package manager installs them.
 - [Sign and notarize an app](signing.md): sign with a Developer ID or a Windows certificate, have Apple notarize, or sign with your own command.

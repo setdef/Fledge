@@ -42,9 +42,9 @@ icon "icons/app"
 
 and put each system's file beside it: `icons/app.icns` for macOS, `icons/app.ico` for Windows, and PNGs named for their size, such as `icons/app-256.png`, for Linux. A build reads only the file for its system, and fails, naming it, when it's missing. [Icon files](../reference/fledge-kdl.md#icon-files) lists every size.
 
-## Build on each desktop
+## Build for each desktop
 
-`fledge build` on each computer prints the archive, and then each installer. On a Mac:
+`fledge build` prints the path of the archive, and then of each installer. On a Mac:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -57,6 +57,22 @@ $ fledge build
 /Users/you/cool_app/dist/Cool App-arm64-darwin.dmg
 ```
 <!-- SPDX-SnippetEnd -->
+
+The Mac builds the app for the other desktops too, with their installers, when you add `--target` and the platform:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge build --target x64-mingw-ucrt
+/Users/you/cool_app/dist/Cool App-x64-mingw-ucrt.zip
+/Users/you/cool_app/dist/Cool App-x64-mingw-ucrt-setup.exe
+```
+<!-- SPDX-SnippetEnd -->
+
+Linux and Windows do the same, but only a Mac writes the disk image. [Build your app for every platform](every-platform.md) says which computer builds what.
 
 What each desktop gets:
 

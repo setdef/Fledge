@@ -51,7 +51,9 @@ $ fledge build --target x64-mingw-ucrt
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
+The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out. [Build your app for every platform](../how-to/every-platform.md) walks through building for several.
+
+### Installers for another platform
 
 The build writes a windowed Windows app's [setup program](fledge-kdl.md#installers), the same as a build on Windows writes, and its MSIX package, and a `.deb` for a Linux app, when `fledge.kdl` asks for one. On macOS and Linux it writes a Linux app's [AppImage](fledge-kdl.md#appimage-and-fuse) too, for a project that opts in, with your `mksquashfs` ([An AppImage built on macOS or another Linux](#an-appimage-built-on-macos-or-another-linux)). It can't write a disk image here, or an AppImage on Windows. When [`installers`](fledge-kdl.md#installers) lists one of them that the app's platform has, the build stops before it starts, and says where to build it. When one is only a default, the build leaves it out and says so. To get those, build on a computer of the app's platform: see [What each installer and signature takes](#what-each-installer-and-signature-takes).
 
@@ -61,7 +63,7 @@ A build of a Linux app on a Mac, or on Linux for another processor or C library,
 
 You can't build an AppImage on Windows: its disks don't record which files are executable, so the programs in an image packed there don't run.
 
-<a id="a-windows-app-built-on-macos-or-linux"></a>
+### A Windows app built on macOS or Linux
 
 On macOS and Linux, NSIS's compiler, `makensis`, writes the setup program. Fledge publishes a build of it with each release, and the first build of a windowed Windows app downloads it, less than 2 MB, as fledge downloads a runtime: it says what it downloads and from where, checks its SHA-256, and keeps it in the cache. You install nothing. A computer that can't reach GitHub takes it from [the folder or mirror that holds its runtimes](../how-to/runtimes.md#makensis-for-a-windows-app). A build that can't get it stops before it writes the app. To build an app with no setup program, write [`installers`](fledge-kdl.md#installers) without `nsis`.
 
@@ -69,7 +71,7 @@ Unless a command of yours signed the setup program, the build says that it isn't
 
 Unless the build signed the MSIX package, it says that it isn't signed, and a person can't install it by opening it. To sign it, give the build [`--sign-command`](../how-to/signing.md#windows-apps-sign-with-your-own-command). The Microsoft Store signs the packages it takes: see [What signing doesn't do](../how-to/signing.md#what-signing-doesnt-do).
 
-<a id="a-mac-app-built-on-linux-or-windows"></a>
+### A Mac app built on Linux or Windows
 
 A windowed Mac app is a bundle that macOS opens only when it is sealed: signed with a list of the hash of each of its files. On Linux or Windows, fledge seals it ad hoc with [rcodesign](https://github.com/indygreg/apple-platform-rs), and neither runs nor needs any of Apple's software. The first such build downloads rcodesign from its project's release, about 11 MB, saying what it downloads and from where, checks its SHA-256, and keeps it in the cache. It runs rcodesign once before it writes the app, and stops, saying what is left to do, when it can't get or run it. On Windows, rcodesign needs Microsoft's [Visual C++ Redistributable for x64](https://aka.ms/vc14/vc_redist.x64.exe), which not every computer has. A computer that can't reach GitHub takes it from [the folder or mirror that holds its runtimes](../how-to/runtimes.md#rcodesign-for-a-mac-app). rcodesign has no build for ARM64 Windows, where fledge runs the x64 one, which Windows 11 emulates.
 
@@ -77,6 +79,8 @@ A Mac app built on Linux or Windows is signed ad hoc, and the person who downloa
 
 - **A windowed app:** macOS says that Apple could not verify it is free of malware, and opens it only after they choose **Open Anyway** in System Settings, under Privacy & Security.
 - **A console app downloaded in a web browser:** macOS ends the program before it prints anything, until they run `xattr -dr com.apple.quarantine` on the app's folder.
+
+### What stops a build for another platform
 
 A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and `fledge build` [compiles a gem's extension](../how-to/native-gems.md#compile-for-another-platform) for a Windows or a Linux app. The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
 
@@ -89,6 +93,8 @@ A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the 
 - [`packages`](fledge-kdl.md#packages), when a Windows computer builds a macOS or Linux app;
 - [`build-tools`](fledge-kdl.md#build-tools);
 - [`visual-c-runtime`](fledge-kdl.md#accept-additional-license-obligations) in `accept-additional-license-obligations`, which copies Microsoft's DLLs from the computer that builds. `windows { visual-c-runtime central }` works.
+
+### How an app built elsewhere differs
 
 The app holds the same files, by path, bytes, and mode, as one built on its own platform, but for these:
 

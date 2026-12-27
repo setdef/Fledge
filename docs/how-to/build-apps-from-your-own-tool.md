@@ -130,7 +130,7 @@ end
 ```
 <!-- SPDX-SnippetEnd -->
 
-`fledge` says on standard error what it is doing, and why it failed, so your tool doesn't need to. The app is built for the computer the tool runs on, on the Ruby of the release you pin, and `fledge build` downloads that release's runtime the first time. A gem with an extension to compile needs a compiler on that computer ([Platforms](../reference/platforms.md)).
+`fledge` says on standard error what it is doing, and why it failed, so your tool doesn't need to. The app is built for the computer the tool runs on, on the Ruby of the release you pin, and `fledge build` downloads that release's runtime the first time. To build for another platform, add `"--target"` and the platform's name to the command: [Build your app for every platform](every-platform.md) says which computers can. A gem with an extension to compile needs a compiler on the computer that builds ([Platforms](../reference/platforms.md)).
 
 ## What your tool may rely on
 

@@ -1691,7 +1691,7 @@ jobs:
       - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)
         if: steps.android.outputs.ready == 'true'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        env:
+        env: &android-env
           FLEDGE_TEST_BUILDS: ${{ runner.temp }}/android-builds
           APPS: ${{ steps.phone.outputs.apps }}
           A: --verbose
@@ -1709,7 +1709,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
+          script: &android-script |
             if [ "$RUBY_SPEC_DUE" = true ]; then .github/scripts/named-check.sh "ruby/spec on Android" bundle exec ruby tasks/ruby_spec.rb android; fi
             if [ -n "$APPS" ]; then .github/scripts/named-check.sh "The Android apps" bundle exec ruby tasks/mobile_parity.rb android; fi
             if [ "$OPT_IN_DUE" = true ]; then if [ -z "$APPS" ]; then unset APPS; fi; .github/scripts/named-check.sh "The Android apps on the opt-in runtime" bundle exec ruby tasks/mobile_parity.rb android optin; fi
@@ -1718,17 +1718,7 @@ jobs:
       - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)
         if: steps.android.outputs.ready == 'true'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        env:
-          FLEDGE_TEST_BUILDS: ${{ runner.temp }}/android-builds
-          APPS: ${{ steps.phone.outputs.apps }}
-          A: --verbose
-          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/phone
-          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-          FLEDGE_REQUIRE_ANDROID: "1"
-          TESTS_DUE: ${{ steps.plan.outputs.android-tests }}
-          RUBY_SPEC_DUE: ${{ steps.plan.outputs.ruby-spec }}
-          OPT_IN_DUE: ${{ steps.compare-android.outputs.differs == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.runtime-android == 'true') }}
-          RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/android
+        env: *android-env
         with:
           api-level: 36
           target: google_apis_ps16k
@@ -1736,11 +1726,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
-            if [ "$RUBY_SPEC_DUE" = true ]; then .github/scripts/named-check.sh "ruby/spec on Android" bundle exec ruby tasks/ruby_spec.rb android; fi
-            if [ -n "$APPS" ]; then .github/scripts/named-check.sh "The Android apps" bundle exec ruby tasks/mobile_parity.rb android; fi
-            if [ "$OPT_IN_DUE" = true ]; then if [ -z "$APPS" ]; then unset APPS; fi; .github/scripts/named-check.sh "The Android apps on the opt-in runtime" bundle exec ruby tasks/mobile_parity.rb android optin; fi
-            if [ "$TESTS_DUE" = true ]; then .github/scripts/named-check.sh "The Android integration tests on a device" bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb,test/integration/phone_chosen_ruby_test.rb; fi
+          script: *android-script
 
       - if: steps.android.outputs.ready == 'true' && steps.plan.outputs.android-tests == 'true'
         name: Record that the Android integration tests passed (android)

@@ -41,7 +41,7 @@ module Fledge
 
       # What a build says of +lacking+, the groups it left out that hold
       # a gem the app doesn't get, or +nil+ when there are none. No app
-      # can have the groups +unshippable+, which hold Fledge's gem.
+      # can have the groups +unshippable+, which would ship Fledge's gem.
       def note(lacking, unshippable: [])
         return if lacking.empty?
 
@@ -59,9 +59,10 @@ module Fledge
         "If the app needs #{needed(offered, lacking)}, run #{command(offered)},#{choice(offered)} and build again."
       end
 
-      # What gets the app a gem of +groups+, which hold Fledge's gem too.
+      # What gets the app a gem of +groups+, which would ship Fledge's gem.
       private def move(groups)
-        "If the app needs a gem of #{groups.join(' or ')}, move the gem to a group without fledge, which no app can ship."
+        "If the app needs a gem of #{groups.join(' or ')}, move the gem to a group that holds neither " \
+          "fledge nor a gem that needs it, since no app can ship fledge."
       end
 
       private def needed(offered, lacking)

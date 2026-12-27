@@ -158,7 +158,8 @@ module Fledge
       end
 
       private def say_nothing_to_compile(app)
-        @err.puts "#{@name}: #{app.name} has no gem to compile for #{platform}: each is Ruby alone, or Gemfile.lock locks a build of it."
+        why = app.gemfile ? "each is Ruby alone, or #{@workshop.bundle(app).lockfile} locks a build of it" : "it has no Gemfile"
+        @err.puts "#{@name}: #{app.name} has no gem to compile for #{platform}: #{why}."
       end
 
       # Says which files nothing uses, and deletes them if +options+ ask.

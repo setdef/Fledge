@@ -72,7 +72,9 @@ class VendorCommandTest < Minitest::Test
       out, err, status = vendor(root, phone:)
 
       assert_equal [0, ""], [status, out], err
-      assert_match(/^fledge (ios )?vendor: \w+ has no gem to compile for (ios|arm64-darwin): each is Ruby alone, or Gemfile.lock locks a build of it\.$/, err)
+      lockfile = File.join(root, "Gemfile.lock")
+      why = File.file?(lockfile) ? "each is Ruby alone, or #{Regexp.escape(lockfile)} locks a build of it" : "it has no Gemfile"
+      assert_match(/^fledge (ios )?vendor: \w+ has no gem to compile for (ios|arm64-darwin): #{why}\.$/, err)
       refute_path_exists File.join(root, "vendor")
     end
   end

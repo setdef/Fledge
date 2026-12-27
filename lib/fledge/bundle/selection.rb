@@ -57,22 +57,36 @@ module Fledge
 
       # The groups of +left_out+ that hold a gem Bundler would set up on
       # the platform and that is none of +specs+, those the app gets.
-      # Fledge's gem is none, since no app may ship it.
+      # A gem that is Fledge's, or needs it, is none, since no app may ship
+      # Fledge.
       def lacking(left_out, specs)
         names = specs.map(&:name) << "bundler"
         lacked = @definition.dependencies.select { |dependency| set_up?(dependency) && !names.include?(dependency.name) }
-        left_out & (lacked - fledge).flat_map(&:groups)
+        left_out & (lacked - bringing_fledge).flat_map(&:groups)
       end
 
-      # The groups that hold Fledge's gem, which an app can't ship.
+      # The groups that would ship Fledge's gem, which an app can't.
       def unshippable
-        fledge.flat_map(&:groups)
+        bringing_fledge.flat_map(&:groups)
       end
 
-      # The Gemfile's lines for Fledge's gem.
-      private def fledge
-        locked = @definition.locked_gems.specs.select { |spec| spec.name == FLEDGE }
-        from_a_gem_server?(locked) ? @definition.dependencies.select { |dependency| dependency.name == FLEDGE } : []
+      # The Gemfile's lines that would bring Fledge's gem into an app.
+      private def bringing_fledge
+        lookup = @definition.locked_gems.specs.group_by(&:name)
+        @definition.dependencies.select { |dependency| brings_fledge?(lookup, dependency.name) }
+      end
+
+      # Whether the gem +name+, or one that any locked build of it needs,
+      # however many gems between, is Fledge's from a gem server.
+      private def brings_fledge?(lookup, name)
+        names = [name]
+        names.each do |each|
+          return true if each == FLEDGE && from_a_gem_server?(lookup[each])
+
+          needed = lookup.fetch(each, []).flat_map(&:dependencies).map(&:name) # : Array[String]
+          names.concat(needed.uniq - names)
+        end
+        false
       end
 
       # A gem named fledge from a folder or from git is source, such as

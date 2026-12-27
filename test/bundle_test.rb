@@ -305,10 +305,23 @@ class BundleTest < Minitest::Test
     beside = "group :development do\n  gem \"fledge\"\n  gem \"foo\"\nend\n"
 
     assert_empty notes.call(alone, %w[fledge])
-    assert_equal ["Leaving out the gem group development. If the app needs a gem of development, move the gem to a group without fledge, which no app can ship."],
+    assert_equal ["Leaving out the gem group development. If the app needs a gem of development, move the gem to a group that holds neither fledge nor a gem that needs it, since no app can ship fledge."],
       notes.call(beside, %w[fledge foo])
     assert_equal ["Leaving out the gem groups development, check. If the app needs check, run fledge bundle config set --local with check, and build again."],
       notes.call("#{beside}group :check do\n  gem \"bar\"\nend\n", %w[bar fledge foo])
+  end
+
+  # A group whose gem needs Fledge's gem, however many gems between, would
+  # ship it too.
+  def test_the_note_never_offers_a_group_whose_gem_brings_fledges_gem
+    fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
+    notes = -> (gemfile, dependencies) do
+      root = FakeProject.write(File.join(@dir, dependencies.join), dependencies: {}, locked: [@foo, @bar, fledge], platforms: ["x86_64-linux"], gemfile:,
+        lock_dependencies: dependencies, locked_dependencies: { @foo.lock_name => ["bar (>= 0)"], @bar.lock_name => ["fledge (>= 0)"] })
+      bundle_at(root).tap { |bundle| names(bundle, LINUX) }.notes
+    end
+
+    assert_empty notes.call("group :development do\n  gem \"foo\"\nend\n", %w[foo])
   end
 
   # The runtime has Bundler, so an app gets it whatever group asks for it.
@@ -558,7 +571,7 @@ class BundleTest < Minitest::Test
     root = FakeProject.write(@dir, dependencies: {}, locked: [], gemfile: "gem \"foo\"\n")
 
     error = assert_raises(Fledge::Error) { bundle_at(root) }
-    assert_match(/\ABundler can't read #{Regexp.escape(File.join(root, 'Gemfile'))} and Gemfile.lock:\n/, error.message)
+    assert_match(/\ABundler can't read #{Regexp.escape(File.join(root, 'Gemfile'))} and #{Regexp.escape(File.join(root, 'Gemfile.lock'))}:\n/, error.message)
     assert error.message.end_with?("\nWithout Bundler of your own, run that command as fledge bundle."), error.message
     assert_includes error.message, "* foo"
   end
@@ -603,7 +616,7 @@ class BundleTest < Minitest::Test
     File.delete(File.join(root, "Gemfile.lock"))
 
     error = assert_raises(Fledge::Error) { bundle_at(root) }
-    assert_equal "#{root} has Gemfile but no Gemfile.lock. Run fledge bundle lock, then build again.", error.message
+    assert_equal "#{root}/Gemfile has no lockfile at #{root}/Gemfile.lock. Run fledge bundle lock, then build again.", error.message
   end
 
   # A project whose Gemfile takes "elsewhere" from the folder +path+, which

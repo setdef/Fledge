@@ -113,7 +113,7 @@ module Fledge
       gemfile = File.join(app.root, app.gemfile.to_s)
       @lockfile = (File.basename(gemfile) == "gems.rb") ? File.join(app.root, "gems.locked") : "#{gemfile}.lock"
       unless File.file?(@lockfile)
-        raise Error, "#{app.root} has #{app.gemfile} but no #{File.basename(@lockfile)}. Run fledge bundle lock, then build again."
+        raise Error, "#{gemfile} has no lockfile at #{@lockfile}. Run fledge bundle lock, then build again."
       end
 
       @build_args = {} # : Hash[String, Array[String]]
@@ -181,7 +181,7 @@ module Fledge
       end
     rescue Bundler::BundlerError => e
       advice = "#{fledge_bundle_advice(e.message)}#{empty_checksum_advice(e.message)}"
-      raise Error, "Bundler can't read #{gemfile} and #{File.basename(@lockfile)}:\n#{e.message.rstrip}#{advice}"
+      raise Error, "Bundler can't read #{gemfile} and #{@lockfile}:\n#{e.message.rstrip}#{advice}"
     end
 
     # For a message of Bundler's that says to run a +bundle+ command, which

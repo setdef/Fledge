@@ -21,7 +21,9 @@ module Fledge
 
       def unshippable: () -> Array[Symbol]
 
-      private def fledge: () -> Array[Bundler::Dependency]
+      private def bringing_fledge: () -> Array[Bundler::Dependency]
+
+      private def brings_fledge?: (Hash[String, Array[Bundler::LazySpecification]] lookup, String name) -> bool
 
       private def from_a_gem_server?: (Array[Bundler::LazySpecification]? candidates) -> bool
 

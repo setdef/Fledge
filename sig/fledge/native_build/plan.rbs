@@ -1,0 +1,28 @@
+module Fledge
+  class NativeBuild
+    # What the Ruby that compiles does for one app.
+    class Plan
+      # A gem's job, as SCRIPT reads it.
+      type job = Hash[String, String | bool | Array[String] | Hash[String, String] | nil]
+
+      @build_args: Hash[String, Array[String]]
+      @home: String
+      @order: Array[locked_gem]?
+      @packages: Hash[locked_gem, package]
+      @wanted: Hash[locked_gem, package]
+
+      def initialize: (Hash[locked_gem, package] packages, wanted: Hash[locked_gem, package], home: String, build_args: Hash[String, Array[String]]) -> void
+
+      # Each gem's job, in the order to do them.
+      def jobs: () -> Hash[locked_gem, job]
+
+      private def order: () -> Array[locked_gem]
+
+      private def job: (locked_gem gem, needed: boolish) -> job
+
+      private def folder_job: (GitPackage | PathPackage package, needed: boolish) -> job
+
+      private def installed: (Gem::Specification spec) -> Hash[String, String]
+    end
+  end
+end

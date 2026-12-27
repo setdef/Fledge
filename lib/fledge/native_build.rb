@@ -12,6 +12,7 @@ require_relative "native_build/gcc_runtime"
 require_relative "native_build/toolchain"
 require_relative "native_build/built_files"
 require_relative "native_build/floors"
+require_relative "native_build/plan"
 require_relative "native_build/runtime_ruby"
 require_relative "native_build/skipped"
 require_relative "native_build/sought"
@@ -239,72 +240,15 @@ module Fledge
       return packages if wanted.empty?
 
       @ruby.check
-      order = install_order(packages, wanted)
-      needed = order.flat_map { |gem| packages.fetch(gem).spec.dependencies.map(&:name) }
-      jobs = order.map { |gem| job(gem, packages.fetch(gem), build_args.fetch(gem.name, []), needed: needed.include?(gem.name)) }
+      jobs = Plan.new(packages, wanted:, home:, build_args:).jobs
       @log.puts "Compiling #{wanted.keys.join(', ')} for #{@platform} with #{@ruby.name}"
-      results = @ruby.run(jobs.map { |job| job[2] })
+      results = @ruby.run(jobs.values)
       compiled = {} # : Hash[locked_gem, CompiledGem]
-      jobs.zip(results).each do |(gem, package, _, args), result|
-        compiled[gem] = compiled_gem(gem, package, args, result.to_h) if wanted.key?(gem)
+      jobs.keys.zip(results).each do |gem, result|
+        package = wanted[gem] # : uncompiled?
+        compiled[gem] = compiled_gem(gem, package, build_args.fetch(gem.name, []), result.to_h) if package
       end
       packages.to_h { |gem, package| [gem, compiled.fetch(gem, package)] }
-    end
-
-    # The gems to install for the build, each after the gems it depends on:
-    # every gem with an extension, and the gems that any
-    # of them needs, which its extconf.rb may require (rb_sys, or
-    # mini_portile2). A gem with an extension also needs the development
-    # dependencies the lockfile locks, which gem install --development
-    # installs first and which its extconf.rb may activate (Lota's activates
-    # Rice, whose headers it compiles against).
-    private def install_order(packages, wanted)
-      by_name = packages.keys.to_h { |gem| [gem.name, gem] }
-      order = [] # : Array[locked_gem]
-      seen = [] # : Array[locked_gem]
-      visit = lambda do |gem|
-        next if seen.include?(gem)
-
-        seen << gem
-        spec = packages.fetch(gem).spec
-        needs = wanted.key?(gem) ? spec.dependencies : spec.runtime_dependencies
-        needs.each { |dependency| by_name[dependency.name]&.then { |needed| visit.call(needed) } }
-        order << gem
-      end
-      wanted.each_key { |gem| visit.call(gem) }
-      order
-    end
-
-    # [gem, package, the plan's job for it, its build options]. +needed+ is
-    # whether another gem of the build depends on it.
-    private def job(gem, package, args, needed:)
-      planned = case package
-      when GemPackage then { "gem" => package.path }
-      when GitPackage, PathPackage then folder_job(package, needed:)
-      else raise Error, "#{gem} is neither a gem from a gem server nor one from git"
-      end
-      [gem, package, planned.merge("build_args" => args), args]
-    end
-
-    # The plan's job for a gem from git or a folder, in a copy of its
-    # folder. The gems of one repository share a copy.
-    private def folder_job(package, needed:)
-      checkout = File.join(home, "bundler", "gems", package.scope)
-      package.copy_to(checkout) unless package.is_a?(GitPackage) && File.directory?(checkout)
-      {
-        "gemspec" => File.join(checkout, package.gemspec),
-        "scope" => package.scope,
-        "extensions" => package.extensions?,
-        "needed" => (installed(package.spec) if needed),
-      }
-    end
-
-    # The name and specification under which RubyGems finds the gem of
-    # +spec+ once it is built, with nothing left to build.
-    private def installed(spec)
-      copy = spec.dup
-      copy.extensions = []
-      { "name" => spec.full_name, "specification" => copy.to_ruby }
     end
 
     # The gem folder the runtime's Ruby installs into.

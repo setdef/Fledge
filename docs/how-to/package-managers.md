@@ -232,6 +232,8 @@ scoop install example/alibi
 ```
 <!-- SPDX-SnippetEnd -->
 
+Scoop needs Git to add a bucket. A user who doesn't have it runs `scoop install git` first.
+
 `checkver` and `autoupdate` are for you: with them, [Scoop's `checkver.ps1`](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifest-Autoupdate) finds a newer release in the repository that `homepage` links to, and writes its version, addresses, and hashes into the manifest. It reads each hash from the `.sha256` file in the release.
 
 ## WinGet

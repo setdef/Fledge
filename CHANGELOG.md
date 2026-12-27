@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Each release has a gem of the Fledge app for each desktop platform beside its archive, and `SHA256SUMS` lists it. It runs on the Ruby that installs it, with the Ruby Fledge needs inside.
+
 ### Changed
 
 - `fledge build` refuses an app that would ship a gem named `fledge` from a gem server, since the app would carry a second Ruby and all of Fledge. It says which change keeps the gem out, such as moving it to the `development` group.

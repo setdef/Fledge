@@ -62,10 +62,13 @@ class CIRuns
   # that wants a person's action, keeps a run from counting.
   PASSED = %w[success skipped neutral].freeze
 
-  # The jobs that publish and prove nothing: ci.yml's job that starts the
+  # The jobs that publish and prove nothing. ci.yml's job that starts the
   # documentation site is skipped in a run that released nothing, and its
-  # failure leaves the run green.
-  UNCOUNTED = ["Documentation site"].freeze
+  # failure leaves the run green. The job that pushes to RubyGems.org is
+  # skipped in such a run too, where GitHub lists it as rubygems, the
+  # caller's name alone; one that ran has Cutter's job's name after it, and
+  # counts.
+  UNCOUNTED = ["Documentation site", "rubygems"].freeze
 
   # How many times a request is made when GitHub fails on its side (5xx).
   ATTEMPTS = 4

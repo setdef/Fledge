@@ -51,6 +51,18 @@ class CIRunsTest < Minitest::Test
     end
   end
 
+  # The job that pushes a release's gems to RubyGems.org is skipped in a
+  # run that released nothing, which a version commit's run has to be able
+  # to take as proof.
+  def test_a_skipped_job_that_would_push_to_rubygems_is_not_counted
+    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("rubygems", "skipped")] }) do |_, runs|
+      assert_equal 7, runs.green(SHA, skipped: false)
+    end
+    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("rubygems / rubygems", "failure")] }) do |_, runs|
+      assert_includes assert_raises(CIRuns::NotGreen) { runs.green(SHA) }.message, "rubygems / rubygems: failure"
+    end
+  end
+
   def test_refuses_a_run_with_a_failed_job_and_names_the_run_and_the_job
     with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (aarch64 Linux)", "failure")] }) do |_, runs|
       error = assert_raises(CIRuns::NotGreen) { runs.green(SHA) }

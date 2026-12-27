@@ -4,10 +4,12 @@ require_relative "test_helper"
 require "yaml"
 
 # How ci.yml calls Cutter's workflows that put a release in setdef's
-# Homebrew tap and Scoop bucket, and propose it to WinGet (Cutter's
-# docs/reference/homebrew.md, scoop.md, and winget.md). `cutter connect`
-# reads these jobs too: it keeps a deploy key or an account's token as
-# the secret each job passes, in the environment each job names.
+# Homebrew tap and Scoop bucket, propose it to WinGet, and push its gems
+# to RubyGems.org (Cutter's docs/reference/homebrew.md, scoop.md,
+# winget.md, and rubygems.md). `cutter connect` reads these jobs too: it
+# keeps a deploy key or an account's token as the secret each job passes,
+# in the environment each job names, and has RubyGems.org trust Cutter's
+# workflow in that environment, which keeps no secret.
 class WorkflowPackageManagersTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -15,6 +17,7 @@ class WorkflowPackageManagersTest < Minitest::Test
     "homebrew" => { "tap-key" => "${{ secrets.HOMEBREW_TAP_KEY }}" },
     "scoop" => { "bucket-key" => "${{ secrets.SCOOP_BUCKET_KEY }}" },
     "winget" => { "account-token" => "${{ secrets.WINGET_TOKEN }}" },
+    "rubygems" => {},
   }.freeze
 
   def jobs
@@ -45,7 +48,7 @@ class WorkflowPackageManagersTest < Minitest::Test
   def test_each_job_keeps_its_key_in_the_environment_of_the_release
     CHANNELS.each do |channel, secrets|
       assert_equal "release", jobs.fetch(channel).dig("with", "environment")
-      assert_equal secrets, jobs.fetch(channel).fetch("secrets")
+      assert_equal secrets, jobs.fetch(channel).fetch("secrets", {}), channel
     end
   end
 
@@ -53,7 +56,9 @@ class WorkflowPackageManagersTest < Minitest::Test
   # caller grants less.
   def test_each_job_may_read_the_release_and_file_an_issue_and_nothing_more
     CHANNELS.each_key do |channel|
-      assert_equal({ "contents" => "read", "issues" => "write" }, jobs.fetch(channel).fetch("permissions"))
+      token = (channel == "rubygems") ? { "id-token" => "write" } : {}
+
+      assert_equal({ "contents" => "read", "issues" => "write" }.merge(token), jobs.fetch(channel).fetch("permissions"))
     end
   end
 
@@ -70,6 +75,7 @@ class WorkflowPackageManagersTest < Minitest::Test
   # documentation site does, so each waits for the one before it.
   def test_the_jobs_after_the_release_run_one_at_a_time
     assert_includes jobs.fetch("scoop").fetch("needs"), "homebrew"
-    assert_includes jobs.fetch("docs").fetch("needs"), "scoop"
+    assert_includes jobs.fetch("rubygems").fetch("needs"), "scoop"
+    assert_includes jobs.fetch("docs").fetch("needs"), "rubygems"
   end
 end

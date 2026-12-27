@@ -385,8 +385,10 @@ module Fledge
     end
 
     # The configuration of +program+, one of #programs: its name, kind,
-    # identifier, and icon, with the project's version, publisher,
-    # copyright, and installers, and no programs of its own.
+    # identifier, and icon, with the project's version, publisher, and
+    # copyright, and no programs of its own. It has the project's installers
+    # unless the project has a windowed program and +program+ is not it,
+    # since they are for that one.
     #
     # === Example
     #

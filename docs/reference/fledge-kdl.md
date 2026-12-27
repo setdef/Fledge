@@ -329,7 +329,7 @@ installers dmg nsis appimage deb rpm
 - `dnf install ./FILE` installs an `.rpm`, and `dnf remove` removes it.
 - An MSIX package holds the app as a full-trust desktop app for Windows 11 and later.
 - Each build makes only the installers for the app's system, so one `installers` line serves every platform. [What each installer and signature takes](platforms.md#what-each-installer-and-signature-takes) says which computers can write each. A build that can't write an installer that `installers` lists stops before it starts, and one that can't write a default installer leaves it out and says so.
-- A console app can have `deb` and `rpm` alone; fledge refuses `installers` with any other value for one, and names it. A project with a windowed program lists its installers for that program, and `fledge build` of one of its console programs alone writes only the `.deb` and the `.rpm`, when `installers` lists them.
+- A console app can have `deb` and `rpm` alone; fledge refuses `installers` with any other value for one, and names it. A project with a windowed program lists its installers for that program, so `fledge build` of one of its console programs alone writes none, and needs no `description` or `publisher`. The windowed app's `.deb` and `.rpm` don't put its console programs on `PATH`.
 - A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A build of a Mac or Windows app ignores `appimage`.
 - `msix` needs `windows` to give the package's publisher (see [windows](#windows)).
 

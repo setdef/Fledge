@@ -21,9 +21,44 @@ module Fledge
       # A word that every system's shell reads as itself.
       WORD = /\A[\p{Alnum}_][\p{Alnum}._+-]*\z/
 
+      # The words a command may not be, in any case, where nothing but the
+      # app decides what they are, since it would take the place of what a
+      # person's shell finds.
+      RUBYS = %w[ruby gem bundle].freeze
+
       # The commands of the +package+ of +app+.
       def self.all(app, package)
         app.programs.map { |program| new(name: program.command || package, program:) }
+      end
+
+      # The commands of +app+ where no registry has a name for it, as in
+      # +installer+ (<tt>"a .deb"</tt>), which +asked_by+, a node of
+      # <tt>fledge.kdl</tt>, asks for. An app of one program with no name of
+      # its own takes the one its packages give, or else its program's file,
+      # which is what a person installs from the app's archive. Raises
+      # Fledge::Error, saying what to write, for commands that +installer+
+      # can't install.
+      def self.unregistered(app, asked_by:, installer:)
+        commands = app.programs.map { |program| new(name: program.command || packaged_name(app, asked_by, installer) || program.name, program:) }
+        commands.each do |command|
+          command.check(app, asked_by:)
+          next unless RUBYS.include?(command.name.downcase)
+
+          refuse(app, asked_by, "#{installer} can't install a command named #{command.name}, which would stand in for the " \
+            "#{command.name.downcase} that a person's shell finds. Give the app another name.")
+        end
+      end
+
+      private_class_method def self.packaged_name(app, asked_by, installer) # :nodoc:
+        names = app.config.packages&.command_names || []
+        return names.first if names.size < 2
+
+        refuse(app, asked_by, "the app's packages give it different names, #{names.join(' and ')}, so #{installer} can't take one. " \
+          "Give the app a name, such as name \"#{names.first}\".")
+      end
+
+      private_class_method def self.refuse(app, asked_by, why) # :nodoc:
+        raise Error, "#{File.join(app.root, Config::FILE)}: #{asked_by}: #{why}"
       end
 
       # Raises Fledge::Error unless a person can type the command as one

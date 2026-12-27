@@ -2,6 +2,7 @@ module Fledge
   class Packages
     class Command < Data
       WORD: Regexp
+      RUBYS: Array[String]
 
       attr_reader name: String
       attr_reader program: App::Program
@@ -9,6 +10,12 @@ module Fledge
       def self.new: (name: String, program: App::Program) -> instance
 
       def self.all: (App app, String package) -> Array[Command]
+
+      def self.unregistered: (App app, asked_by: String, installer: String) -> Array[Command]
+
+      private def self.packaged_name: (App app, String asked_by, String installer) -> String?
+
+      private def self.refuse: (App app, String asked_by, String why) -> bot
 
       def check: (App app, ?asked_by: String) -> void
     end

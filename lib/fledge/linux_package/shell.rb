@@ -14,10 +14,6 @@ module Fledge
       # A package's name (Debian Policy 5.6.7).
       PACKAGE = /\A[a-z0-9][a-z0-9+.-]+\z/
 
-      # The words a command may not be, in any case, since its link or its
-      # package would take the place of what a person's shell finds.
-      RUBYS = %w[ruby gem bundle].freeze
-
       # What a package needs, as a gem does, for apt show to tell, and a
       # project may leave unsaid: each node of fledge.kdl, what Identity
       # calls it, and an example.
@@ -34,8 +30,7 @@ module Fledge
       # command that a shell or a package can't be named, and for a project
       # that lacks what a package needs (ABOUT).
       def self.of(app)
-        commands = app.programs.map { |program| command(app, program) }
-        commands.each { |each| check(each, app) }
+        commands = Packages::Command.unregistered(app, asked_by: "installers", installer: "a .deb")
         package = package_of(commands.fetch(0), app)
         check_about(app)
         new(package:, commands:)
@@ -49,29 +44,6 @@ module Fledge
         nodes = unsaid.map { |node, (_, example)| "#{node} #{example.inspect}" }
         refuse(app, "a .deb tells apt show what the app is and who publishes it, and the project doesn't say. " \
           "Write #{nodes.join(' and ')}.")
-      end
-
-      private_class_method def self.command(app, program) # :nodoc:
-        Packages::Command.new(name: program.command || unnamed(app, program), program:)
-      end
-
-      # The command of an app of one program with no name of its own: the
-      # one its packages give, or else its program's file, which is what a
-      # person installs from the app's archive.
-      private_class_method def self.unnamed(app, program) # :nodoc:
-        names = app.config.packages&.command_names || []
-        return names.first || program.name if names.size < 2
-
-        refuse(app, "the app's packages give it different names, #{names.join(' and ')}, so a .deb can't take one. " \
-          "Give the app a name, such as name \"#{names.first}\".")
-      end
-
-      private_class_method def self.check(command, app) # :nodoc:
-        command.check(app, asked_by: "installers")
-        return unless RUBYS.include?(command.name.downcase)
-
-        refuse(app, "a .deb can't install a command named #{command.name}, which would stand in for the " \
-          "#{command.name.downcase} that a person's shell finds. Give the app another name.")
       end
 
       private_class_method def self.package_of(command, app) # :nodoc:

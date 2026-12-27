@@ -2,7 +2,6 @@ module Fledge
   module LinuxPackage
     class Shell < Data
       PACKAGE: Regexp
-      RUBYS: Array[String]
       ABOUT: Hash[String, [Symbol, String]]
 
       attr_reader package: String
@@ -13,12 +12,6 @@ module Fledge
       def self.of: (App app) -> Shell
 
       private def self.check_about: (App app) -> void
-
-      private def self.command: (App app, App::Program program) -> Packages::Command
-
-      private def self.unnamed: (App app, App::Program program) -> String
-
-      private def self.check: (Packages::Command command, App app) -> void
 
       private def self.package_of: (Packages::Command command, App app) -> String
 

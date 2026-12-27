@@ -382,7 +382,7 @@ class BundleTest < Minitest::Test
   def test_fledges_gem_in_a_group_the_app_ships_is_refused
     fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
     bundle = bundle(dependencies: {}, locked: [fledge], platforms: ["x86_64-linux"], gemfile: "gem \"fledge\"\n", lock_dependencies: ["fledge"])
-    message = "The Gemfile puts fledge in a group the app ships (default), and the app would carry a second Ruby and all of Fledge, " \
+    message = "The Gemfile lists fledge in a group the app ships (default), and the app would carry a second Ruby and all of Fledge, " \
       "more than 100 MB that its program never runs. Move gem \"fledge\" to a group that doesn't ship, such as development, and build again. " \
       "For an app that builds apps, write build-tools in fledge.kdl."
 
@@ -396,7 +396,7 @@ class BundleTest < Minitest::Test
     fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
     bundle = bundle(dependencies: {}, locked: [fledge], platforms: ["x64-mingw-ucrt"], gemfile: "gem \"fledge\"\n", lock_dependencies: ["fledge"])
 
-    assert_match(/puts fledge in a group the app ships/, assert_raises(Fledge::Error) { names(bundle, WINDOWS) }.message)
+    assert_match(/lists fledge in a group the app ships/, assert_raises(Fledge::Error) { names(bundle, WINDOWS) }.message)
   end
 
   def test_fledges_gem_in_a_group_the_app_leaves_out_ships_nothing
@@ -416,7 +416,7 @@ class BundleTest < Minitest::Test
 
     message = assert_raises(Fledge::Error) { names(bundle, LINUX) }.message
 
-    assert_includes message, "puts fledge in a group the app ships (development)"
+    assert_includes message, "lists fledge in a group the app ships (development)"
     assert_includes message, "Take development out of Bundler's with or only setting, and build again."
   ensure
     ENV.delete("BUNDLE_WITH")

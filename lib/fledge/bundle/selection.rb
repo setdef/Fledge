@@ -71,7 +71,7 @@ module Fledge
       # and never run. Leaving it out in silence would leave the app's
       # Bundler looking for a gem that its Gemfile asks for.
       private def refuse_fledge(groups, parent)
-        culprit = parent ? "#{parent}, which the app ships, depends on fledge" : "The Gemfile puts fledge in a group the app ships (#{(groups & @groups).join(', ')})"
+        culprit = parent ? "#{parent}, which the app ships, depends on fledge" : "The Gemfile lists fledge in a group the app ships (#{(groups & @groups).join(', ')})"
         raise Error, "#{culprit}, and the app would carry a second Ruby and all of Fledge, more than 100 MB that its program never runs. " \
           "#{parent ? 'Take that dependency out of the app, and build again.' : keep_out(groups)} For an app that builds apps, write build-tools in fledge.kdl."
       end

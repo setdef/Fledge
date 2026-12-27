@@ -38,10 +38,10 @@ class RpmCommandsTest < Minitest::Test
 
   def test_an_app_of_several_commands_is_one_package
     Dir.mktmpdir do |dir|
-      rpm = rpm(dir, "program \"bin/alibi\"\nprogram \"bin/server\" name=\"alibi-server\"\n", files: %w[bin/alibi bin/server])
+      rpm = rpm(dir, "name \"Alibi Tools\"\nprogram \"bin/alibi\"\nprogram \"bin/server\" name=\"alibi-server\"\n", files: %w[bin/alibi bin/server])
 
-      assert_equal "alibi", tag(rpm, :NAME)
-      assert_equal({ "/usr/bin/alibi" => "../lib/alibi/alibi", "/usr/bin/alibi-server" => "../lib/alibi/alibi-server" },
+      assert_equal "alibi-tools", tag(rpm, :NAME)
+      assert_equal({ "/usr/bin/alibi" => "../lib/alibi-tools/alibi", "/usr/bin/alibi-server" => "../lib/alibi-tools/alibi-server" },
         installed_files(rpm).select { |file| file.path.start_with?("/usr/bin/") }.to_h { |file| [file.path, file.link] })
     end
   end

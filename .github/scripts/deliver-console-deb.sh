@@ -22,7 +22,7 @@ set -eu
 
 older=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 newer=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
-package=greet
+package=greeting-tools
 
 fail() {
   echo "::error::Delivery (console .deb): $*" >&2

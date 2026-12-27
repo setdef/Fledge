@@ -13,7 +13,7 @@ module Fledge
 
       private def self.check_about: (App app) -> void
 
-      private def self.package_of: (Packages::Command command, App app) -> String
+      private def self.package_of: (String name, App app) -> String
 
       private def self.refuse: (App app, String why) -> bot
 

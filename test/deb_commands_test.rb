@@ -113,15 +113,24 @@ class DebCommandsTest < Minitest::Test
     end
   end
 
-  # Each program is a command, and the package is named for the first,
-  # which the project's installers install.
-  def test_an_app_of_several_programs_has_a_command_for_each_and_the_first_names_the_package
+  # Each program is a command, and the package is named for the app, so
+  # that the order, the number, and the names of the commands can change.
+  def test_an_app_of_several_programs_has_a_command_for_each_and_the_apps_name_names_the_package
     Dir.mktmpdir do |dir|
-      several = app(dir, "name \"Alibi Tools\"\nprogram \"bin/alibi\"\nprogram \"bin/server\" name=\"alibi-server\"\n", files: { "bin/alibi" => "", "bin/server" => "" })
+      several = app(dir, "name \"Alibi_Big Tools\"\nprogram \"bin/server\" name=\"alibi-server\"\nprogram \"bin/alibi\"\n", files: { "bin/alibi" => "", "bin/server" => "" })
       package = deb(dir, several)
 
-      assert_equal "alibi", field(package, "Package")
-      assert_equal({ "alibi" => "../lib/alibi/alibi", "alibi-server" => "../lib/alibi/alibi-server" }, commands(package))
+      assert_equal "alibi-big-tools", field(package, "Package")
+      assert_equal({ "alibi" => "../lib/alibi-big-tools/alibi", "alibi-server" => "../lib/alibi-big-tools/alibi-server" }, commands(package))
+    end
+  end
+
+  def test_an_app_of_several_programs_whose_name_cant_name_a_package_is_refused
+    Dir.mktmpdir do |dir|
+      several = app(dir, "name \"Alibi (Big)\"\nprogram \"bin/a1\"\nprogram \"bin/a2\"\n", files: { "bin/a1" => "", "bin/a2" => "" })
+
+      assert_match(/: installers: "Alibi \(Big\)" can't name a package,/,
+        assert_raises(Fledge::Error) { Fledge::Installers.check(several, LINUX) }.message)
     end
   end
 
@@ -178,7 +187,7 @@ class DebCommandsTest < Minitest::Test
   def test_a_command_that_cant_be_typed_or_name_a_package_is_refused_before_anything_is_built
     {
       "name \"Kitchen Timer\"\n" => /: installers: "Kitchen Timer" can't be a command, since a person can't type it as one word on every system\. Give the app a name without spaces, such as name "kitchen-timer"\.\z/,
-      "name \"x\"\n" => /: installers: "x" can't name a package, which takes two or more ASCII letters, digits, underscores, plus signs, hyphens, and periods, a letter or digit first\. Give the app such a name, such as name "greet"\.\z/,
+      "name \"x\"\n" => /: installers: "x" can't name a package, which takes two or more ASCII letters, digits, spaces, underscores, plus signs, hyphens, and periods, a letter or digit first\. Give the app such a name, such as name "greet"\.\z/,
       "name \"café\"\n" => /: installers: "café" can't name a package/,
       "name \"_greet\"\n" => /: installers: "_greet" can't name a package/,
       "name \"ruby\"\n" => /: installers: a package can't install a command named ruby, which would stand in for the ruby that a person's shell finds\. Give the app another name\.\z/,

@@ -193,7 +193,7 @@ These options stay in a system's node, each judged by that rule:
 - **The gemspec,** when the root has exactly one, is loaded as Bundler loads it, after evaluating the Gemfile, for the defaults it gives: the name, version, authors, and executables. A gemspec with no Gemfile is refused, since Fledge ships only what Bundler locks.
 - **The programs** are the file given, or for a folder its `main.rb` or the gemspec's one executable, or every `program` node when `fledge.kdl` has them. A file a `program` node lists builds that program alone.
 - **Names** come from `fledge.kdl`, the gemspec, or the folder, camelized as Bundler names a gem's module, and are refused when some system's file names can't hold them.
-- **The main program** is the windowed one, or else the first. It gives the app its installers, and a console app's `.deb` and `.rpm` their name, and, on macOS, its bundle.
+- **The main program** is the windowed one, or else the first. It gives the app its installers and, on macOS, its bundle.
 
 ## What ships of a project
 

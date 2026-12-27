@@ -341,12 +341,19 @@ After `sudo apt install ./alibi-x86_64-linux.deb`, a person runs `alibi` from th
 
 **What `apt show` tells.** The package needs `description` and `publisher`, as a gem does, from `fledge.kdl` or the gemspec, and `apt show` prints them as `Description` and `Maintainer`. It prints `license` and `homepage` as `License` and `Homepage` when the project gives them.
 
-**The package's name** is the command in lower case, with `-` for each `_`: the command `my_tool` is in the package `my-tool`. An app of several programs takes it from the first one `fledge.kdl` lists. An `identifier` doesn't change it. A newer `version` of a package with the same name upgrades the installed one.
+**The package's name** is in lower case, with `-` for each space and `_`:
+
+- An app of one command has the command's name: the command `my_tool` is in the package `my-tool`.
+- An app of several commands has the app's [`name`](#identity): `Greeting Tools` is `greeting-tools`. With no `name`, that is the one made from the gemspec or the folder, so the folder `my_tools` gives `mytools`.
+
+An `identifier` doesn't change the package's name. A newer `version` upgrades the installed one, also when the order, the number, or the names of the commands changed.
+
+A new package name is a new package: people who have the old one remove it first. So rename with care, and set `name` before you add a second command, or the package takes a new name unless the app's name is the first command's.
 
 fledge refuses, before it compiles anything, what a package can't take, and says what to write:
 
 - a command that isn't one word, such as `Kitchen Timer`
-- a command that can't name a package: one character, a letter outside ASCII, or a first character that isn't a letter or digit
+- a name that can't name a package: one character, a letter outside ASCII, a first character that isn't a letter or digit, or punctuation other than `_`, `+`, `-`, and `.`
 - a command named `ruby`, `gem`, or `bundle`, in any case
 - `packages` that give an app with no name of its own different names
 - a project that lacks a `description` or a `publisher`

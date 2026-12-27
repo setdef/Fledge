@@ -25,15 +25,15 @@ module Fledge
       }.freeze
 
       # The layout of the package of +app+, each of whose programs is a
-      # command, named as the app's other packages name it. The package is
-      # named for the first one, which is the app's main program, in lower
-      # case with a hyphen for each underscore, which a package's name
-      # can't hold. Raises Fledge::Error, saying what to write, for a
-      # command that a shell or a package can't be named, and for a project
-      # that lacks what a package needs (ABOUT).
+      # command, named as the app's other packages name it. The package of
+      # one command is named for it, and of several for the app, whose name
+      # stays when the commands change. Raises Fledge::Error, saying what to
+      # write, for a command that a shell can't be named, for a name that
+      # can't name a package, and for a project that lacks what a package
+      # needs (ABOUT).
       def self.of(app)
         commands = Packages::Command.unregistered(app, asked_by: "installers", installer: "a package")
-        package = package_of(commands.fetch(0), app)
+        package = package_of(commands.one? ? commands.fetch(0).name : app.name, app)
         check_about(app)
         new(package:, commands:)
       end
@@ -48,11 +48,13 @@ module Fledge
           "Write #{nodes.join(' and ')}.")
       end
 
-      private_class_method def self.package_of(command, app) # :nodoc:
-        package = command.name.downcase.tr("_", "-")
+      # +name+ in lower case, with a hyphen for each space and underscore,
+      # which a package's name can't hold.
+      private_class_method def self.package_of(name, app) # :nodoc:
+        package = name.downcase.tr(" _", "-")
         return package if package.match?(PACKAGE)
 
-        refuse(app, "#{command.name.inspect} can't name a package, which takes two or more ASCII letters, digits, " \
+        refuse(app, "#{name.inspect} can't name a package, which takes two or more ASCII letters, digits, spaces, " \
           "underscores, plus signs, hyphens, and periods, a letter or digit first. Give the app such a name, such as name \"greet\".")
       end
 

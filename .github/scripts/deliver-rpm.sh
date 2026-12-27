@@ -122,8 +122,8 @@ fi
 # installed VERSION: the console app of VERSION is installed, and each of its
 # commands runs, found by its name.
 installed() {
-  expect "the version dnf installed" "$(rpm -q --qf '%{version}' greet)" "$1"
-  rpm --verify greet || fail "rpm finds files of greet changed"
+  expect "the version dnf installed" "$(rpm -q --qf '%{version}' greeting-tools)" "$1"
+  rpm --verify greeting-tools || fail "rpm finds files of greeting-tools changed"
   commands | comm -13 "$work/commands" - >"$work/added"
   expect "the commands on PATH" "$(tr '\n' ' ' <"$work/added")" "greet greet-server "
   for command in greet greet-server; do
@@ -135,7 +135,7 @@ installed() {
 # refused PACKAGE WHY: dnf fails to install PACKAGE, saying WHY.
 refused() {
   if dnf_says install "$1"; then fail "dnf installed $1 though $2"; fi
-  grep -qF "greet: not installing: $2" "$work/out" || fail "dnf did not say '$2': $(cat "$work/out")"
+  grep -qF "greeting-tools: not installing: $2" "$work/out" || fail "dnf did not say '$2': $(cat "$work/out")"
   echo "ok: dnf refused: $2"
 }
 
@@ -147,13 +147,13 @@ if ! too_old "$older"; then
 
   dnf_says install "$older" || fail "dnf could not install $older: $(cat "$work/out")"
   installed 1.0.0
-  # A package that is named greet and lacks this file is not the app.
-  mv /usr/lib/greet/fledge.cfg "$work/fledge.cfg"
-  refused "$newer" "another package named greet is installed"
-  mv "$work/fledge.cfg" /usr/lib/greet/fledge.cfg
+  # A package that is named greeting-tools and lacks this file is not the app.
+  mv /usr/lib/greeting-tools/fledge.cfg "$work/fledge.cfg"
+  refused "$newer" "another package named greeting-tools is installed"
+  mv "$work/fledge.cfg" /usr/lib/greeting-tools/fledge.cfg
   dnf_says install "$newer" || fail "dnf could not upgrade to $newer: $(cat "$work/out")"
   installed 1.1.0
-  left greet
+  left greeting-tools
 fi
 
 echo "Delivered: Hello Window, and the commands greet and greet-server, as .rpms"

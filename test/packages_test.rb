@@ -146,6 +146,25 @@ class PackagesTest < Minitest::Test
     end
   end
 
+  # RubyGems.org takes a gem's platform from original_platform, and gem
+  # install, run in the folder of a gem whose two differ, finds no spec.
+  def test_each_platforms_gem_says_its_platform_as_rubygems_reads_it
+    Dir.mktmpdir do |dir|
+      app = Fledge::App.at(project(dir, KDL))
+      folder = File.join(dir, "Alibi")
+      FileUtils.mkdir_p(folder)
+      names = %w[x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl aarch64-linux-musl arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt]
+
+      said = names.map do |name|
+        packages = Fledge::Packages.for(app, Fledge::Platform.find(name.delete_suffix("-gnu")))
+        spec = Gem::Package.new(packages.write(folder, work: File.join(dir, name), glibc: nil).first).spec
+        [spec.platform.to_s, spec.original_platform.to_s]
+      end
+
+      assert_equal names.map { |name| [name, name] }, said
+    end
+  end
+
   def test_a_gem_says_what_fledge_kdl_says_and_nothing_it_does_not
     unix!
     Dir.mktmpdir do |dir|

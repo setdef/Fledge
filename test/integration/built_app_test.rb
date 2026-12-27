@@ -180,10 +180,10 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # gem installs a Fledge app's gem from its file, and the command it
-  # installs runs the app with the words it was given, and exits with its
-  # status. The words are ones a shell or a program that joins arguments
-  # into one line could change.
+  # gem installs a Fledge app's gem from its file, in the folder that holds
+  # it, and the command it installs runs the app with the words it was
+  # given, and exits with its status. The words are ones a shell or a
+  # program that joins arguments into one line could change.
   def test_the_gem_of_an_app_installs_from_its_file_and_runs_the_app
     words = ["it's", "a b", "say \"hi\"", "*", "g*", "?.rb", "[a]", "it's *", "'*'", "x*\\", "\\'*", "%PATH%", "%g*%", "a&b|c<d>e", "^", "back\\", "ünï 日本", ""]
     gem = shared_build("a gem of the app") { |work| packaged_app(File.join(work, "alibi"), 'rubygems "alibi"') }.grep(/\.gem\z/).first
@@ -191,7 +191,8 @@ class BuiltAppTest < Minitest::Test
       home = File.join(dir, "gems")
       bin = File.join(dir, "bin")
       environment = { "GEM_HOME" => home, "GEM_PATH" => home, "GEMRC" => File::NULL, "RUBYOPT" => nil, "BUNDLE_GEMFILE" => nil, **OFFLINE }
-      out, status = Open3.capture2e(environment, RbConfig.ruby, "-S", "gem", "install", "--local", "--no-document", "--bindir", bin, gem)
+      out, status = Open3.capture2e(environment, RbConfig.ruby, "-S", "gem", "install", "--local", "--no-document", "--bindir", bin,
+        "./#{File.basename(gem)}", chdir: File.dirname(gem))
       assert_predicate status, :success?, out
 
       command = File.join(bin, @platform.windows? ? "alibi.bat" : "alibi")

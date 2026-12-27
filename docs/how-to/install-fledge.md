@@ -1,10 +1,103 @@
 # Install Fledge
 
-In this guide, you download `fledge` from a release of Fledge, check the download, and run it. Each release has an archive of `fledge` for every desktop platform, built with Fledge itself: the archive holds `fledge`, the Ruby it runs on, and Fledge's gems, in one folder. You need no Ruby, Bundler, or compiler to install it or to run it.
+In this guide, you install `fledge` on your computer, with a package manager or from a release's archive. The guide also says how to upgrade it, remove it, and change from one way of installing it to another. Each way installs the same app, which is built with Fledge itself: `fledge`, the Ruby it runs on, and Fledge's gems, in one folder. You don't need Ruby, Bundler, or a compiler to install it or to run it, and each way leaves the `ruby`, `gem`, and `bundle` that your shell finds as they are.
 
 Fledge is installed only as this app. A project that keeps Fledge in its `Gemfile` moves to it, as [Move a project from the gem](#move-a-project-from-the-gem) says.
 
-## Pick the archive for your computer
+## Choose how to install it
+
+| Install it with | On | When |
+| - | - | - |
+| [Homebrew](#install-it-with-homebrew) | macOS 26 or later on Apple silicon, or Linux on x86-64 with glibc 2.28 or later | you install your other tools with Homebrew |
+| [Scoop](#install-it-with-scoop) | Windows 11 on x64 | you install your other tools with Scoop |
+| [mise](#install-it-with-mise) | every computer in [the table of archives](#pick-the-archive-for-your-computer) | everyone who works on a project, and its CI, should build with one version of Fledge |
+| [The archive](#install-it-from-the-archive) | every computer in that table | you use none of these package managers |
+
+Homebrew and Scoop install the newest release. For another one, use mise or the archive. Fledge has no app for an Intel Mac.
+
+## Install it with Homebrew
+
+With [Homebrew](https://brew.sh) installed, run:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+brew install setdef/tap/fledge
+```
+<!-- SPDX-SnippetEnd -->
+
+`fledge --version` then prints `fledge` and the version.
+
+The full name tells Homebrew which repository has Fledge's formula, and that you trust it. The short name doesn't, so `brew install` stops:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+# Wrong: Homebrew finds no fledge, or refuses to load it "from untrusted tap setdef/tap".
+brew install fledge
+```
+<!-- SPDX-SnippetEnd -->
+
+## Install it with Scoop
+
+With [Scoop](https://scoop.sh) installed, add setdef's bucket once, and install `fledge` from it:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```powershell
+scoop bucket add setdef https://github.com/setdef/scoop-bucket
+scoop install fledge
+```
+<!-- SPDX-SnippetEnd -->
+
+`fledge --version` then prints `fledge` and the version. When `scoop bucket add` stops with `Git is required for buckets`, run `scoop install git`, and then both commands again.
+
+## Install it with mise
+
+[mise](https://mise.jdx.dev)'s github backend installs `fledge` from Fledge's releases, and puts it on your `PATH`. Put this in a project's `mise.toml`, or in `~/.config/mise/config.toml` for every project, and run `mise install`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```toml
+[tools]
+"github:setdef/Fledge" = { version = "latest", strip_components = 1, bin_path = "." }
+```
+<!-- SPDX-SnippetEnd -->
+
+`mise exec -- fledge --version` then prints the version it installed. The line is the same on every platform in [the table of archives](#pick-the-archive-for-your-computer): mise picks the archive for your system and processor, and for musl on a Linux that has it. With `strip_components` and `bin_path`, mise puts the `fledge` program on your `PATH`, and leaves the app's Ruby off it.
+
+mise's github backend applies a default `minimum_release_age` of 24 hours when it resolves `latest`, so `version = "latest"` installs the newest release that is at least a day old. To install a newer release, write its number in place of `latest`, as in `version = "X.Y.Z"`: mise doesn't hold back an exact version. A project that pins the version builds with the same Fledge, and the same runtimes, on every computer.
+
+Fledge has no app for an Intel Mac. `mise install` succeeds there, but mise installs an archive for Windows, and `fledge` isn't found. In a project whose developers have both kinds of Mac, add `os` to the line, so that mise skips Fledge on an Intel Mac and installs the project's other tools:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```toml
+[tools]
+"github:setdef/Fledge" = { version = "latest", strip_components = 1, bin_path = ".", os = ["linux", "macos/arm64", "windows"] }
+```
+<!-- SPDX-SnippetEnd -->
+
+## Install it from the archive
+
+Each release has an archive of `fledge` for every desktop platform. Download the one for your computer, check it, unpack it, and put it on your `PATH`.
+
+### Pick the archive for your computer
 
 | Your computer | Archive |
 | - | - |
@@ -16,9 +109,9 @@ Fledge is installed only as this app. A project that keeps Fledge in its `Gemfil
 | Windows 11 on x64 | `fledge-x64-mingw-ucrt.zip` |
 | Windows 11 on ARM64 | `fledge-aarch64-mingw-ucrt.zip` |
 
-A release lists the archives under **Assets**, beside `SHA256SUMS`, which holds each file's SHA-256 checksum. Earlier releases have no archive of `fledge`. A `fledge` downloads the runtimes of the release it came from, so the apps it builds carry that release's Ruby. The commands in this guide download the newest release; for another, replace `latest/download` in each address with `download/` and the release's tag.
+A release lists the archives under **Assets**, beside `SHA256SUMS`, which holds each file's SHA-256 checksum. Releases before 0.30.3 have no archive of `fledge`. A `fledge` downloads the runtimes of the release it came from, so the apps it builds carry that release's Ruby. The commands in this section download the newest release; for another, replace `latest/download` in each address with `download/` and the release's tag.
 
-## On Linux or macOS
+### On Linux or macOS
 
 Download the archive and `SHA256SUMS`, here for macOS:
 
@@ -53,7 +146,7 @@ fledge-arm64-darwin.tar.gz: OK
 
 `--ignore-missing` skips the files of the release that you didn't download.
 
-On Linux, check the archive's own line of `SHA256SUMS` with `sha256sum`, with the name of the archive you downloaded in place of `fledge-x86_64-linux.tar.gz`. The command works with GNU's `sha256sum` and with BusyBox's, which Alpine has:
+On Linux, check the archive's line of `SHA256SUMS` with `sha256sum`, with the name of the archive you downloaded in place of `fledge-x86_64-linux.tar.gz`. The command works with GNU's `sha256sum` and with BusyBox's, which Alpine has:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -97,7 +190,7 @@ It prints `fledge` and the version of the release you downloaded.
 > ```
 > <!-- SPDX-SnippetEnd -->
 
-## On Windows
+### On Windows
 
 In PowerShell, download the archive and `SHA256SUMS`:
 
@@ -140,7 +233,7 @@ Expand-Archive fledge-x64-mingw-ucrt.zip -DestinationPath .
 ```
 <!-- SPDX-SnippetEnd -->
 
-## Run it by its name
+### Run it by its name
 
 Keep the folder whole, and put `fledge` on your `PATH`, so that your shell finds it in any project's folder: link it into a folder on `PATH` on Linux or macOS, or put its folder on `PATH` on Windows, as [Install a console app by hand](install-a-console-app.md) shows for any app Fledge builds. For the shell you are in, on Linux or macOS:
 
@@ -157,43 +250,60 @@ export PATH="$PWD/fledge-arm64-darwin:$PATH"
 > [!WARNING]
 > **The folder's `bin` holds the app's Ruby, not `fledge`.** Put the folder, or a link to its `fledge`, on your `PATH`, never its `bin`: that would put the app's `ruby`, `gem`, and `bundle` ahead of the ones you use. And `fledge` copied out of its folder doesn't run: it starts the Ruby beside it, and stops with `this app is incomplete` when it isn't there.
 
-## Install it with mise
+## Upgrade or remove it
 
-[mise](https://mise.jdx.dev)'s github backend installs `fledge` from Fledge's releases, and puts it on your `PATH`. Put this in a project's `mise.toml`, or in `~/.config/mise/config.toml` for every project, and run `mise install`:
+| Installed with | Upgrade it | Remove it |
+| - | - | - |
+| Homebrew | `brew upgrade fledge` | `brew uninstall fledge` |
+| Scoop | `scoop update fledge` | `scoop uninstall fledge` |
+| mise | `mise upgrade`, or, for an exact `version`, write the newer one and run `mise install` | `mise unuse github:setdef/Fledge` in the project's folder, or `mise unuse --global github:setdef/Fledge` for the line in `~/.config/mise/config.toml` |
+| the archive | put the newer release's folder in place of the old one, as [Update the app](install-a-console-app.md#update-the-app) shows, after you check its archive | delete the folder, and take it off your `PATH`, as [Remove the app](install-a-console-app.md#remove-the-app) shows |
 
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```toml
-[tools]
-"github:setdef/Fledge" = { version = "latest", strip_components = 1, bin_path = "." }
-```
-<!-- SPDX-SnippetEnd -->
+After an upgrade, build your apps again: an app keeps the runtime it was built with. [The changelog](../../CHANGELOG.md) lists what changed in each release, and marks each breaking change.
 
-`mise exec -- fledge --version` then prints the version it installed. The line is the same on every platform in [the table of archives](#pick-the-archive-for-your-computer): mise picks the archive for your system and processor, and for musl on a Linux that has it. With `strip_components` and `bin_path`, mise puts the `fledge` program on your `PATH`, and leaves the app's Ruby off it.
+Homebrew and Scoop don't look for newer releases each time you run them. To have the newest at once, run `brew update` or `scoop update` first. Scoop keeps the older version's folder until you run `scoop cleanup fledge`, and the archives it downloaded until you run `scoop cache rm fledge`.
 
-mise's github backend applies a default `minimum_release_age` of 24 hours when it resolves `latest`, so `version = "latest"` installs the newest release that is at least a day old. To install a newer release, write its number in place of `latest`, as in `version = "X.Y.Z"`: mise doesn't hold back an exact version. A project that pins the version builds with the same Fledge, and the same runtimes, on every computer.
+`fledge` keeps the runtimes and gems it downloads in `~/.cache/fledge`, or, when `XDG_CACHE_HOME` is set, in the `fledge` folder there. No package manager deletes that folder: once you have removed `fledge`, delete it too.
 
-Fledge has no app for an Intel Mac. `mise install` succeeds there, but mise installs an archive for Windows, and `fledge` isn't found. In a project whose developers have both kinds of Mac, add `os` to the line, so that mise skips Fledge on an Intel Mac and installs the project's other tools:
+## Change how you installed it
 
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```toml
-[tools]
-"github:setdef/Fledge" = { version = "latest", strip_components = 1, bin_path = ".", os = ["linux", "macos/arm64", "windows"] }
-```
-<!-- SPDX-SnippetEnd -->
+With `fledge` installed two ways, your shell runs the one that comes first on your `PATH`, and you may upgrade the other. So remove the one you have before you install the next:
+
+1. Remove it, as [the table](#upgrade-or-remove-it) says for the way you installed it. Keep `~/.cache/fledge`, which the next one uses.
+2. Install it the other way.
+3. Open a new terminal, and list each `fledge` that your shell finds. On Linux or macOS:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```sh
+   type -a fledge
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   In PowerShell:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```powershell
+   Get-Command fledge -All
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   The list has one line for `fledge`. If it has more, each path shows how that one was installed, such as `scoop\shims\fledge.exe`, or the folder you unpacked an archive into: remove the ones you don't want.
+
+If a project's `mise.toml` lists Fledge, leave the line there for the others who work on it: mise runs that version in the project's folder, and your other `fledge` runs everywhere else.
 
 ## Move a project from the gem
 
 Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile` as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`. That is no longer a way to install Fledge, so a project that has the line moves to the app:
 
-1. Install the app of the release the line's tag names, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the line in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
+1. Install the app of the release in the line's `tag`, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the line in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
 2. Take the `fledge` line out of the project's `Gemfile`, and lock the project again, so that `Gemfile.lock` holds only your program's gems. fledge refuses a lockfile the `Gemfile` has moved past.
 
    <!-- SPDX-SnippetBegin -->
@@ -210,12 +320,6 @@ Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile
 3. Run `fledge build` where you ran `bundle exec fledge build`, in scripts and CI jobs too: the app is no part of the project's bundle.
 
 The app then holds only the gems your program's `Gemfile.lock` locks, with none of Fledge's, and no longer pins your program's `bigdecimal` and `base64` to the older versions that Fledge's KDL reader needed.
-
-## Upgrade or remove it
-
-To upgrade, download the newer release's archive, check it, and put its folder in place of the old one, as [Update the app](install-a-console-app.md#update-the-app) shows. With mise, change `version`, or run `mise upgrade`. Then build your apps again: an app keeps the runtime it was built with. [The changelog](../../CHANGELOG.md) lists what changed in each release, and marks each breaking change.
-
-To remove `fledge`, delete its folder, and take it off your `PATH`. `fledge` keeps the runtimes and gems it downloads in `~/.cache/fledge`, or `fledge` in the folder `XDG_CACHE_HOME` names: delete that folder too.
 
 ## Next
 

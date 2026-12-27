@@ -149,7 +149,7 @@ fledge says on standard error, each time, that it used a kit unchecked. It still
 
 ## When a release no longer has a file
 
-A release, of Fledge's or of Outfit's, may have to be withdrawn, or a file in it. When GitHub answers 404, 410, or 451 (the status for a file withheld for legal reasons) for a file your Fledge needs, the build fails and tells you to upgrade:
+A release, of Fledge's or of Outfit's, may have to be withdrawn, or a file in it. When GitHub answers 404, 410, or 451 (the status for a file withheld for legal reasons) for a file your Fledge needs, the build fails and tells you to [upgrade](install-fledge.md#upgrade-or-remove-it):
 
 <!-- SPDX-SnippetBegin -->
 <!--

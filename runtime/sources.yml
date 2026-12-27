@@ -21,7 +21,7 @@
 # watch moves the two together (runtime/upstreams.yml, ruby). No runtime
 # takes it, and Fledge's tools run elsewhere on Outfit's ruby (mise.toml).
 ruby:
-  version: 4.1.0-preview2
+  version: 4.1.0
 
 # Outfit's rubies (ADR 110), from one release of outfit-rb/builds,
 # for each platform: default, the ruby
@@ -312,8 +312,8 @@ manylinux-ruby:
 # last pushed, and its move is the digest alone.
 images:
   alpine-ruby:
-    version: 4.1.0-preview2
-    image: ruby:4.1.0-preview2-alpine3.24@sha256:b9fd072f11e70def930c423b19151517905f4f0ec4c88823496319a87c9bd0d8
+    version: 4.1.0
+    image: ruby:4.1.0-alpine3.24@sha256:6fa69e8a5bbb65713f486db5f84731e5abd39be999b472a1adb94ebe915574ca
   debian-trixie-slim:
     version: "2026-12-20"
     image: debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979

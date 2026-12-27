@@ -8,14 +8,14 @@ class CarriedVersionsTest < Minitest::Test
   end
 
   def advised(carried, gems, about)
-    Fledge::CarriedVersions.new(carried).advised(Fledge::GemError.new("no good", gems: about), gems)
+    Fledge::CarriedVersions.new(carried, lockfile: "/work/app/Gemfile.lock").advised(Fledge::GemError.new("no good", gems: about), gems)
   end
 
   def test_a_gem_locked_at_another_version_than_the_runtimes_is_said_first_with_what_locks_it
     error = advised(%w[fiddle-1.1.9 json-3.2.0], [locked("fiddle", "1.1.8")], ["fiddle"])
 
     assert_instance_of Fledge::Error, error
-    assert_equal "Fledge's Ruby carries fiddle at version 1.1.9, and Gemfile.lock locks 1.1.8: run fledge bundle update fiddle to lock " \
+    assert_equal "Fledge's Ruby carries fiddle at version 1.1.9, and /work/app/Gemfile.lock locks 1.1.8: run fledge bundle update fiddle to lock " \
       "1.1.9, then build again. Where the Gemfile pins fiddle, or that command locks another version, first write " \
       "gem \"fiddle\", \"1.1.9\" in the Gemfile.\nno good", error.message
   end

@@ -36,18 +36,20 @@ module Fledge
 
     # The value of the block, which runs with Bundler's root at the
     # project of +gemfile+, the path of its Gemfile, as BUNDLE_GEMFILE
-    # puts it for bundle commands. Bundler goes back to where it was when
+    # puts it for bundle commands, and with the lockfile beside it, not the
+    # one that BUNDLE_LOCKFILE gives, which is that of the bundle Fledge
+    # runs in. Bundler goes back to where it was when
     # the block ends, however it ends. Bundler finds a lockfile's path
     # gems from its root (Bundler::Source::Path#root), which in Fledge's
     # process is wherever Fledge runs: often Fledge's own bundle, and with
     # no Gemfile there, nowhere (Bundler::GemfileNotFound).
     def self.at_project(gemfile)
-      saved = ENV.fetch("BUNDLE_GEMFILE", nil)
-      ENV["BUNDLE_GEMFILE"] = gemfile
+      saved = { "BUNDLE_GEMFILE" => nil, "BUNDLE_LOCKFILE" => nil }.merge(ENV.slice("BUNDLE_GEMFILE", "BUNDLE_LOCKFILE"))
+      ENV.update("BUNDLE_GEMFILE" => gemfile, "BUNDLE_LOCKFILE" => nil)
       Bundler.reset_settings_and_root!
       yield
     ensure
-      ENV["BUNDLE_GEMFILE"] = saved
+      ENV.update(saved)
       Bundler.reset_settings_and_root!
     end
   end

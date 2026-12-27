@@ -293,6 +293,24 @@ class BundleTest < Minitest::Test
     assert_equal "Leaving out the gem groups docs, check. Bundler's without setting lists them.", groups.note(%i[docs check])
   end
 
+  # An app can't ship Fledge's gem, so no build says how to get it a group
+  # that holds it.
+  def test_the_note_never_offers_a_group_that_holds_fledges_gem
+    fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
+    notes = -> (gemfile, dependencies) do
+      root = FakeProject.write(File.join(@dir, dependencies.join), dependencies: {}, locked: [@foo, @bar, fledge], platforms: ["x86_64-linux"], gemfile:, lock_dependencies: dependencies)
+      bundle_at(root).tap { |bundle| names(bundle, LINUX) }.notes
+    end
+    alone = "group :development do\n  gem \"fledge\"\nend\n"
+    beside = "group :development do\n  gem \"fledge\"\n  gem \"foo\"\nend\n"
+
+    assert_empty notes.call(alone, %w[fledge])
+    assert_equal ["Leaving out the gem group development. If the app needs a gem of development, move the gem to a group without fledge, which no app can ship."],
+      notes.call(beside, %w[fledge foo])
+    assert_equal ["Leaving out the gem groups development, check. If the app needs check, run fledge bundle config set --local with check, and build again."],
+      notes.call("#{beside}group :check do\n  gem \"bar\"\nend\n", %w[bar fledge foo])
+  end
+
   # The runtime has Bundler, so an app gets it whatever group asks for it.
   def test_bundler_in_a_group_left_out_is_no_gem_the_app_lacks
     bundle = bundle(dependencies: {}, locked: [], gemfile: "group :development do\n  gem \"bundler\"\nend\n", lock_dependencies: ["bundler"])
@@ -382,7 +400,7 @@ class BundleTest < Minitest::Test
   def test_fledges_gem_in_a_group_the_app_ships_is_refused
     fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
     bundle = bundle(dependencies: {}, locked: [fledge], platforms: ["x86_64-linux"], gemfile: "gem \"fledge\"\n", lock_dependencies: ["fledge"])
-    message = "The Gemfile lists fledge in a group the app ships (default), and the app would carry a second Ruby and all of Fledge, " \
+    message = "#{@dir}/my_app/Gemfile lists fledge in a group the app ships (default), and the app would carry a second Ruby and all of Fledge, " \
       "more than 100 MB that its program never runs. Move gem \"fledge\" to a group that doesn't ship, such as development, and build again. " \
       "For an app that builds apps, write build-tools in fledge.kdl."
 
@@ -452,7 +470,7 @@ class BundleTest < Minitest::Test
 
     assert_empty names(bundle, LINUX)
     error = assert_raises(Fledge::Error) { names(bundle, DARWIN) }
-    assert_equal "Gemfile.lock locks no gems for arm64-darwin. Run fledge bundle lock --add-platform arm64-darwin, then build again.",
+    assert_equal "#{@dir}/my_app/Gemfile.lock locks no gems for arm64-darwin. Run fledge bundle lock --add-platform arm64-darwin, then build again.",
       error.message
   end
 
@@ -470,7 +488,7 @@ class BundleTest < Minitest::Test
     bundle = bundle(dependencies: { "foo" => ">= 0" }, locked: [@foo], checksums: false)
 
     error = assert_raises(Fledge::Error) { names(bundle, LINUX) }
-    assert_equal "Gemfile.lock has no checksum for foo (1.0.0), which x86_64-linux needs, and Fledge checks every gem it " \
+    assert_equal "#{@dir}/my_app/Gemfile.lock has no checksum for foo (1.0.0), which x86_64-linux needs, and Fledge checks every gem it " \
       "ships. Run fledge bundle lock --add-checksums, then build again.", error.message
   end
 
@@ -481,7 +499,7 @@ class BundleTest < Minitest::Test
     bundle = bundle_at(root)
 
     error = assert_raises(Fledge::Error) { names(bundle, LINUX) }
-    assert_equal "Gemfile asks for Ruby ~> 3.3.0, and Fledge's runtime for x86_64-linux is Ruby 4.0.9.", error.message
+    assert_equal "#{@dir}/my_app/Gemfile asks for Ruby ~> 3.3.0, and Fledge's runtime for x86_64-linux is Ruby 4.0.9.", error.message
   end
 
   # A .ruby-version names a preview 4.1.0-preview1, which Bundler reads
@@ -500,7 +518,7 @@ class BundleTest < Minitest::Test
 
     assert_empty gems.call(LINUX, "4.1.0.preview1")
     error = assert_raises(Fledge::Error) { gems.call(WINDOWS, "4.1.0.dev") }
-    assert_equal "Gemfile asks for Ruby 4.1.0.preview1, and Fledge's runtime for x64-mingw-ucrt is Ruby 4.1.0.dev.", error.message
+    assert_equal "#{@dir}/my_app/Gemfile asks for Ruby 4.1.0.preview1, and Fledge's runtime for x64-mingw-ucrt is Ruby 4.1.0.dev.", error.message
     assert_raises(Fledge::Error) { gems.call(LINUX, "4.1.0") }
   end
 
@@ -528,7 +546,7 @@ class BundleTest < Minitest::Test
     assert_empty gems.call("\"< 4.2\", \">= 4.1.0.a\"", "4.1.0", "0", "4.0.22")
     assert_empty gems.call("\"4.1.0\", patchlevel: \"0\"", "4.1.0", "0", "4.0.22")
     error = assert_raises(Fledge::Error) { gems.call(prerelease_first, "4.1.0", "0", "4.0.22", locked: "-1") }
-    assert_equal "Gemfile asks for Ruby >= 4.1.0.a, < 4.2 at patch level -1, and Fledge's runtime for x86_64-linux is " \
+    assert_equal "#{@dir}/my_app/Gemfile asks for Ruby >= 4.1.0.a, < 4.2 at patch level -1, and Fledge's runtime for x86_64-linux is " \
       "Ruby 4.1.0 at patch level 0, which the app's Bundler, 4.0.22, refuses. Bundler before 4.1 asks for patch level -1 " \
       "when the first version a Gemfile's ruby names is a prerelease; name a release first, as in ruby \"< 4.2\", \">= 4.1.0.a\".",
       error.message
@@ -561,7 +579,7 @@ class BundleTest < Minitest::Test
 
     assert_includes error.message, "Your lockfile has an empty CHECKSUMS entry for \"native\""
     assert error.message.end_with?("\nfledge bundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, " \
-      "or one its gem server lists a checksum for. Write the SHA-256 of each of native's .gem files after its entry in Gemfile.lock's " \
+      "or one its gem server lists a checksum for. Write the SHA-256 of each of native's .gem files after its entry in #{lockfile}'s " \
       "CHECKSUMS section, as sha256=HEX (shasum -a 256 vendor/cache/native-*.gem prints them), then build again."), error.message
   end
 
@@ -628,7 +646,7 @@ class BundleTest < Minitest::Test
     FileUtils.rm_rf(File.join(@dir, "elsewhere"))
 
     error = assert_raises(Fledge::Error) { names(bundle_at(root), LINUX) }
-    assert_equal "Gemfile.lock takes elsewhere from #{File.join(@dir, 'elsewhere')}, outside the project, and that folder is not " \
+    assert_equal "#{@dir}/my_app/Gemfile.lock takes elsewhere from #{File.join(@dir, 'elsewhere')}, outside the project, and that folder is not " \
       "there. Check out elsewhere there, or move it into the project, or take it from a gem server.", error.message
   end
 
@@ -711,7 +729,7 @@ class BundleTest < Minitest::Test
 
     error = assert_raises(Fledge::Error) { names(bundle_at(root), LINUX) }
 
-    assert_equal "Gemfile.lock locks \"../../bar-2.0.0\", which can't be the name of a gem. Run fledge bundle lock, then build again.", error.message
+    assert_equal "#{@dir}/my_app/Gemfile.lock locks \"../../bar-2.0.0\", which can't be the name of a gem. Run fledge bundle lock, then build again.", error.message
   end
 
   # The lockfile's revision pins a git gem, as its checksum pins a .gem.
@@ -727,7 +745,7 @@ Fledge::GitGem.new(name: "g", version: "1.0", uri: "https://example.com/repo.git
   def test_a_git_gem_without_a_full_revision_is_refused
     error = assert_raises(Fledge::Error) { names(bundle_at(git_project(revision: "abc1234")), LINUX) }
 
-    assert_equal "Gemfile.lock takes g from https://example.com/repo.git without pinning it to a commit (its revision is " \
+    assert_equal "#{@dir}/my_app/Gemfile.lock takes g from https://example.com/repo.git without pinning it to a commit (its revision is " \
       "\"abc1234\"), and Fledge ships a git gem only at the full commit the lockfile locks. Run fledge bundle lock, then build again.",
       error.message
   end
@@ -857,7 +875,7 @@ Fledge::GitGem.new(name: "g", version: "1.0", uri: "https://example.com/repo.git
     bundle = bundle(dependencies: {}, locked: [], bundled_with: "4.0.19")
 
     error = assert_raises(Fledge::Error) { bundle.bundler_for("4.0.20", ruby_version: "4.0.9") }
-    assert_equal "Gemfile.lock has no checksum for bundler (4.0.19), the Bundler bundle exec runs the app with, and Fledge " \
+    assert_equal "#{@dir}/my_app/Gemfile.lock has no checksum for bundler (4.0.19), the Bundler bundle exec runs the app with, and Fledge " \
       "checks every gem it ships. Run fledge bundle install, which installs that Bundler and records its checksum, then " \
       "build again. A Bundler before 4.0.11 records none: run fledge bundle update --bundler, which locks the latest one.", error.message
   end

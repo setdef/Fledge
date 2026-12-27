@@ -93,10 +93,10 @@ class GemAppBuildTest < Minitest::Test
     _, err, status = build(root, host: "x64-mingw-ucrt")
 
     assert_equal 1, status
-    assert_equal "fledge build: Gemfile.lock locks no gems for x64-mingw-ucrt. Run fledge bundle lock --add-platform x64-mingw-ucrt, " \
+    assert_equal "fledge build: #{root}/Gemfile.lock locks no gems for x64-mingw-ucrt. Run fledge bundle lock --add-platform x64-mingw-ucrt, " \
       "then build again.\n", err
     _, err, = build(root, host: "arm64-darwin-23")
-    assert_equal "fledge build: Gemfile.lock locks no build of native for arm64-darwin, only for x86_64-linux-gnu. " \
+    assert_equal "fledge build: #{root}/Gemfile.lock locks no build of native for arm64-darwin, only for x86_64-linux-gnu. " \
       "If native has one, run fledge bundle lock --add-platform arm64-darwin, then build again.\n", err
     refute_path_exists File.join(@dir, "dist/MyApp-arm64-darwin")
   end

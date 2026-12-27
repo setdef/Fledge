@@ -12,15 +12,17 @@ module Fledge
       # The gem on RubyGems.org that holds the Fledge app.
       FLEDGE = "fledge"
 
-      # A selection from +definition+'s lockfile, named +lockfile_name+,
+      # A selection from +definition+, of the Gemfile at the path +gemfile+
+      # and the lockfile at the path +lockfile+,
       # for +platform+, whose runtime is Ruby +ruby_version+ on the RubyGems
       # platform +target+, setting up +groups+ (symbols). +runs+ answers
       # whether a locked specification's +required_ruby_version+ admits
       # the runtime's Ruby, and is asked only when a gem has a build to
       # fall back to.
-      def initialize(definition, lockfile_name:, platform:, ruby_version:, target:, groups:, runs:)
+      def initialize(definition, gemfile:, lockfile:, platform:, ruby_version:, target:, groups:, runs:)
         @definition = definition
-        @lockfile_name = lockfile_name
+        @gemfile = gemfile
+        @lockfile = lockfile
         @platform = platform
         @ruby_version = ruby_version
         @target = target
@@ -55,10 +57,22 @@ module Fledge
 
       # The groups of +left_out+ that hold a gem Bundler would set up on
       # the platform and that is none of +specs+, those the app gets.
+      # Fledge's gem is none, since no app may ship it.
       def lacking(left_out, specs)
         names = specs.map(&:name) << "bundler"
         lacked = @definition.dependencies.select { |dependency| set_up?(dependency) && !names.include?(dependency.name) }
-        left_out & lacked.flat_map(&:groups)
+        left_out & (lacked - fledge).flat_map(&:groups)
+      end
+
+      # The groups that hold Fledge's gem, which an app can't ship.
+      def unshippable
+        fledge.flat_map(&:groups)
+      end
+
+      # The Gemfile's lines for Fledge's gem.
+      private def fledge
+        locked = @definition.locked_gems.specs.select { |spec| spec.name == FLEDGE }
+        from_a_gem_server?(locked) ? @definition.dependencies.select { |dependency| dependency.name == FLEDGE } : []
       end
 
       # A gem named fledge from a folder or from git is source, such as
@@ -71,7 +85,7 @@ module Fledge
       # and never run. Leaving it out in silence would leave the app's
       # Bundler looking for a gem that its Gemfile asks for.
       private def refuse_fledge(groups, parent)
-        culprit = parent ? "#{parent}, which the app ships, depends on fledge" : "The Gemfile lists fledge in a group the app ships (#{(groups & @groups).join(', ')})"
+        culprit = parent ? "#{parent}, which the app ships, depends on fledge" : "#{@gemfile} lists fledge in a group the app ships (#{(groups & @groups).join(', ')})"
         raise Error, "#{culprit}, and the app would carry a second Ruby and all of Fledge, more than 100 MB that its program never runs. " \
           "#{parent ? 'Take that dependency out of the app, and build again.' : keep_out(groups)} For an app that builds apps, write build-tools in fledge.kdl."
       end
@@ -116,7 +130,7 @@ module Fledge
       #   with the runtime's platform as Bundler's local one.
       #++
       private def best(lookup, name, force_ruby, groups)
-        candidates = lookup[name] or raise Error, "#{@lockfile_name} locks no #{name}. Run fledge bundle lock, then build again."
+        candidates = lookup[name] or raise Error, "#{@lockfile} locks no #{name}. Run fledge bundle lock, then build again."
         force_ruby ||= @platform.force_ruby_platform?
         builds = [@target, Gem::Platform::RUBY].uniq.map do |platform|
           Bundler::MatchPlatform.select_best_platform_match(candidates, platform, force_ruby:)
@@ -139,7 +153,7 @@ module Fledge
         unless groups.include?(:default)
           advice = " If the app never needs it, take #{groups.join(' and ')} out of Bundler's with or only setting, then build again."
         end
-        "#{@lockfile_name} locks no build of #{name} for #{@platform}, only for " \
+        "#{@lockfile} locks no build of #{name} for #{@platform}, only for " \
           "#{candidates.map { |spec| spec.platform.to_s }.sort.join(', ')}. If #{name} has one, run fledge bundle lock " \
           "--add-platform #{@platform.lockfile_names.first}, then build again.#{advice}"
       end

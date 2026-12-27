@@ -14,11 +14,11 @@ module Fledge
     # a path gem whose folder is missing.
     class Sources # :nodoc:
       # Sources for the project at +root+, whose lockfile is named
-      # +lockfile_name+ and has +checksums+, each gem's SHA-256 by the
+      # +lockfile+ and has +checksums+, each gem's SHA-256 by the
       # name its CHECKSUMS section gives it.
-      def initialize(root:, lockfile_name:, checksums:)
+      def initialize(root:, lockfile:, checksums:)
         @root = root
-        @lockfile_name = lockfile_name
+        @lockfile = lockfile
         @checksums = checksums
       end
 
@@ -34,7 +34,7 @@ module Fledge
         when Bundler::Source::Rubygems then rubygem(spec, source, platform)
         when Bundler::Source::Git then git_gem(spec, source)
         when Bundler::Source::Path then own_gem(spec, source)
-        else raise Error, "#{@lockfile_name} takes #{spec.name} from #{source}, and Fledge ships only gems from a gem server or from the project."
+        else raise Error, "#{@lockfile} takes #{spec.name} from #{source}, and Fledge ships only gems from a gem server or from the project."
         end
       end
 
@@ -44,7 +44,7 @@ module Fledge
       private def check_name(spec)
         return if LockedGem.name?(spec.full_name)
 
-        raise Error, "#{@lockfile_name} locks #{spec.full_name.inspect}, which can't be the name of a gem. Run fledge bundle lock, then build again."
+        raise Error, "#{@lockfile} locks #{spec.full_name.inspect}, which can't be the name of a gem. Run fledge bundle lock, then build again."
       end
 
       # A gem from a gem server, asked as Bundler asks it:
@@ -57,7 +57,7 @@ module Fledge
         platform_name = spec.platform.to_s
         lock_name = (platform_name == "ruby") ? "#{spec.name} (#{spec.version})" : "#{spec.name} (#{spec.version}-#{platform_name})"
         sha256 = @checksums[lock_name] or
-          raise Error, "#{@lockfile_name} has no checksum for #{lock_name}, which #{platform} needs, and Fledge checks every gem " \
+          raise Error, "#{@lockfile} has no checksum for #{lock_name}, which #{platform} needs, and Fledge checks every gem " \
             "it ships. Run fledge bundle lock --add-checksums, then build again."
         remote = Bundler::Source::Rubygems::Remote.new(source.remotes.first)
         LockedGem.new(name: spec.name, version: spec.version.to_s, platform: platform_name, remote: remote.anonymized_uri.to_s, sha256:,
@@ -76,7 +76,7 @@ module Fledge
       def bundler(version)
         lock_name = "bundler (#{version})"
         sha256 = @checksums[lock_name] or
-          raise Error, "#{@lockfile_name} has no checksum for #{lock_name}, the Bundler bundle exec runs the app with, and Fledge " \
+          raise Error, "#{@lockfile} has no checksum for #{lock_name}, the Bundler bundle exec runs the app with, and Fledge " \
             "checks every gem it ships. Run fledge bundle install, which installs that Bundler and records its checksum, then " \
             "build again. A Bundler before 4.0.11 records none: run fledge bundle update --bundler, which locks the latest one."
         remote = Bundler::Source::Rubygems::Remote.new("https://rubygems.org/")
@@ -88,7 +88,7 @@ module Fledge
       private def git_gem(spec, source)
         revision = source.options["revision"].to_s
         unless revision.match?(/\A(?:\h{40}|\h{64})\z/)
-          raise Error, "#{@lockfile_name} takes #{spec.name} from #{source.uri} without pinning it to a commit (its revision is " \
+          raise Error, "#{@lockfile} takes #{spec.name} from #{source.uri} without pinning it to a commit (its revision is " \
             "#{revision.inspect}), and Fledge ships a git gem only at the full commit the lockfile locks. Run fledge bundle lock, then build again."
         end
         ref = %w[tag branch ref].filter_map { |kind| (value = source.options[kind]) && "#{kind} #{value}" }.first
@@ -150,7 +150,7 @@ module Fledge
         return cached if File.directory?(cached)
         return original if File.directory?(original)
 
-        raise Error, "#{@lockfile_name} takes #{spec.name} from #{original}, outside the project, and that folder is not there. " \
+        raise Error, "#{@lockfile} takes #{spec.name} from #{original}, outside the project, and that folder is not there. " \
           "Check out #{spec.name} there, or move it into the project, or take it from a gem server."
       end
 
@@ -160,7 +160,7 @@ module Fledge
       private def outside_app_path(spec, original, source)
         last = File.basename(source.options["path"].to_s)
         if [".", ".."].include?(last)
-          raise Error, "#{@lockfile_name} takes #{spec.name} from #{source.options['path']}, outside the project, and a path that ends in " \
+          raise Error, "#{@lockfile} takes #{spec.name} from #{source.options['path']}, outside the project, and a path that ends in " \
             "#{last.inspect} names no folder Fledge can put it in. Give the gem's folder its own name in the Gemfile's path:."
         end
 

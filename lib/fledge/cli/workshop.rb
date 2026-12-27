@@ -100,7 +100,9 @@ module Fledge
       def advising(contents, gems)
         yield
       rescue GemError => e
-        raise CarriedVersions.new(contents.gems).advised(e, gems ? gems.locked : [])
+        raise e unless gems
+
+        raise CarriedVersions.new(contents.gems, lockfile: gems.lockfile).advised(e, gems.locked)
       end
 
       # The gems of +app+, which has a Gemfile: Fledge keeps the gems it

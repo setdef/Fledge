@@ -20,7 +20,7 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   carried = Fledge::CarriedVersions.new(["fiddle-1.1.9"])
+  #   carried = Fledge::CarriedVersions.new(["fiddle-1.1.9"], lockfile: "/path/to/project/Gemfile.lock")
   #   carried.advised(error, locked).message.lines.first # => "Fledge's Ruby carries fiddle at version 1.1.9, ..."
   #--
   # SPDX-SnippetEnd
@@ -28,8 +28,10 @@ module Fledge
   class CarriedVersions
     # [names] The full name of every gem the runtime has
     #         (Fledge::RuntimeContents#gems).
-    def initialize(names)
+    # [lockfile] The path of the lockfile that locks the app's gems.
+    def initialize(names, lockfile:)
       @names = names
+      @lockfile = lockfile
     end
 
     # +error+ as a Fledge::Error whose message first says, for each gem it
@@ -62,7 +64,7 @@ module Fledge
       return if carried.empty? || carried.include?(gem.version)
 
       version = carried.max_by { |each| Gem::Version.new(each) }
-      "Fledge's Ruby carries #{name} at version #{version}, and Gemfile.lock locks #{gem.version}: run fledge bundle update #{name} " \
+      "Fledge's Ruby carries #{name} at version #{version}, and #{@lockfile} locks #{gem.version}: run fledge bundle update #{name} " \
         "to lock #{version}, then build again. Where the Gemfile pins #{name}, or that command locks another version, first write " \
         "gem \"#{name}\", \"#{version}\" in the Gemfile."
     end

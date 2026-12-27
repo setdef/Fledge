@@ -2,10 +2,10 @@ module Fledge
   class Bundle
     class Sources
       @root: String
-      @lockfile_name: String
+      @lockfile: String
       @checksums: Hash[String, String]
 
-      def initialize: (root: String, lockfile_name: String, checksums: Hash[String, String]) -> void
+      def initialize: (root: String, lockfile: String, checksums: Hash[String, String]) -> void
 
       def gem_for: (Bundler::LazySpecification spec, target platform) -> locked_gem?
 

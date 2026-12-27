@@ -41,6 +41,8 @@ module Fledge
 
     def locked: () -> Array[locked_gem]
 
+    def lockfile: () -> String
+
     def package: (String name) -> uncompiled?
 
     attr_reader bundler: String?

@@ -40,21 +40,28 @@ module Fledge
       end
 
       # What a build says of +lacking+, the groups it left out that hold
-      # a gem the app doesn't get, or +nil+ when there are none.
-      def note(lacking)
+      # a gem the app doesn't get, or +nil+ when there are none. No app
+      # can have the groups +unshippable+, which hold Fledge's gem.
+      def note(lacking, unshippable: [])
         return if lacking.empty?
 
-        "Leaving out the gem #{(lacking.size == 1) ? 'group' : 'groups'} #{lacking.join(', ')}. #{advice(lacking)}"
+        "Leaving out the gem #{(lacking.size == 1) ? 'group' : 'groups'} #{lacking.join(', ')}. #{advice(lacking, unshippable)}"
       end
 
       # What gets the app the groups of +lacking+, as a command to paste.
       # It leaves out those <tt>without</tt> lists, which Bundler refuses
       # to list in <tt>with</tt> too (Bundler::Settings::Validator).
-      private def advice(lacking)
-        offered = lacking - without
+      private def advice(lacking, unshippable)
+        offered = lacking - without - unshippable
+        return move(lacking & unshippable) if offered.empty? && (lacking & unshippable).any?
         return "Bundler's without setting lists #{(lacking.size == 1) ? 'it' : 'them'}." if offered.empty?
 
         "If the app needs #{needed(offered, lacking)}, run #{command(offered)},#{choice(offered)} and build again."
+      end
+
+      # What gets the app a gem of +groups+, which hold Fledge's gem too.
+      private def move(groups)
+        "If the app needs a gem of #{groups.join(' or ')}, move the gem to a group without fledge, which no app can ship."
       end
 
       private def needed(offered, lacking)

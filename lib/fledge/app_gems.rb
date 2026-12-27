@@ -232,6 +232,11 @@ module Fledge
       @packages.keys
     end
 
+    # The path of the lockfile that locks them.
+    def lockfile
+      @bundle.lockfile
+    end
+
     # The package of the gem named +name+, before any of it is compiled,
     # for a part of the build that reads the gem's files: one of those
     # #for added to the runtime, or a gem in a folder of the project, whose

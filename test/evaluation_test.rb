@@ -79,6 +79,20 @@ class EvaluationTest < Minitest::Test
     assert_equal [before, before], [after, [ENV.fetch("BUNDLE_GEMFILE", nil), Bundler.root]]
   end
 
+  # bundle exec gives fledge the lockfile of the bundle it is in, which
+  # Bundler's messages would name in place of the project's.
+  def test_bundler_takes_the_projects_lockfile_and_not_the_one_fledge_runs_with
+    project = FakeProject.write(@dir)
+    saved = ENV.fetch("BUNDLE_LOCKFILE", nil)
+    ENV["BUNDLE_LOCKFILE"] = "/elsewhere/Gemfile.lock"
+
+    during = Fledge::Evaluation.at_project(File.join(project, "Gemfile")) { Bundler.default_lockfile.to_s }
+
+    assert_equal [File.join(project, "Gemfile.lock"), "/elsewhere/Gemfile.lock"], [during, ENV.fetch("BUNDLE_LOCKFILE", nil)]
+  ensure
+    ENV["BUNDLE_LOCKFILE"] = saved
+  end
+
   # Each place fledge build evaluates what the developer wrote: the
   # project's gemspec, by Fledge::App.at; the Gemfile, the path gems'
   # gemspecs, and the project's own, by Fledge::Bundle.

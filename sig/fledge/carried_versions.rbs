@@ -1,8 +1,9 @@
 module Fledge
   class CarriedVersions
     @names: Array[String]
+    @lockfile: String
 
-    def initialize: (Array[String] names) -> void
+    def initialize: (Array[String] names, lockfile: String) -> void
 
     def advised: (GemError error, Array[locked_gem] locked) -> Error
 

@@ -159,7 +159,27 @@ class FledgeAppBuildTest < Minitest::Test
       File.write(File.join(project, "Gemfile"), File.read(File.join(project, "Gemfile")).sub(/group.*end\n/m, %(gem "fledge"\n)))
       out, status = developers(home, Gem.ruby, "-S", "bundle", "exec", "fledge", "build", "--out", "dist", env:, chdir: project)
       assert_equal 1, status.exitstatus, out
-      assert_includes out, "fledge build: The Gemfile lists fledge in a group the app ships (default)"
+      assert_includes out, "Gemfile lists fledge in a group the app ships (default)"
+    end
+  end
+
+  # bundle exec gives fledge the bundle it is in, whose files are neither
+  # the project's nor Fledge's own.
+  def test_under_bundle_exec_what_fledge_says_of_a_lockfile_gives_the_path_of_the_projects_it_builds
+    Dir.mktmpdir do |dir|
+      dir = File.realpath(dir)
+      home = install_the_gem(dir)
+      tools = locked_project(home, File.join(dir, "tools"), "gem \"fledge\"\n")
+      project = File.join(dir, "greet")
+      FileUtils.mkdir_p(project)
+      { "Gemfile" => "gem \"glossary\"\n", "Gemfile.lock" => "PLATFORMS\n  ruby\n\nDEPENDENCIES\n", "main.rb" => "" }
+        .each { |name, text| File.write(File.join(project, name), text) }
+
+      out, status = developers(home, Gem.ruby, "-S", "bundle", "exec", "fledge", "build", project, chdir: tools)
+
+      assert_equal 1, status.exitstatus, out
+      assert_includes out, "Bundler can't read #{File.join(project, 'Gemfile')} and Gemfile.lock"
+      assert_includes out, "add the updated ../greet/Gemfile.lock to version control"
     end
   end
 

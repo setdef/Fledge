@@ -481,7 +481,7 @@ class CrossBuildTest < Minitest::Test
         "Take build-tools out, or build on an #{WINDOWS} computer.",
       "fledge.kdl's accept-additional-license-obligations { visual-c-runtime } copies Microsoft's DLLs from the computer that builds, and " \
         "this one has none for #{WINDOWS}. Write windows { visual-c-runtime central } in their place, or build on an #{WINDOWS} computer.",
-      "Gemfile.lock locks no gems for #{WINDOWS}. Run fledge bundle lock --add-platform #{WINDOWS}, then build again.",
+      "#{root}/Gemfile.lock locks no gems for #{WINDOWS}. Run fledge bundle lock --add-platform #{WINDOWS}, then build again.",
     ].map { |line| "fledge build: #{line}\n" }.join, err
     assert_empty @server.requests
     refute_path_exists File.join(@dir, "dist")

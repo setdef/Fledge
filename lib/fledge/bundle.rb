@@ -119,6 +119,7 @@ module Fledge
       @build_args = {} # : Hash[String, Array[String]]
       @reached = [] # : Array[String]
       @lacking = [] # : Array[Symbol]
+      @unshippable = [] # : Array[Symbol]
       @shipped_lockfile = nil # : String?
       @gemfile = gemfile
       @gemspec_loads = gemspec_loads
@@ -148,7 +149,8 @@ module Fledge
       @build_args.fetch(name, [])
     end
 
-    # The lockfile's name, such as <tt>Gemfile.lock</tt>.
+    # The path of the lockfile. A message gives it, since the Gemfile that
+    # <tt>bundle exec fledge</tt> runs with can be another project's.
     #
     # === Example
     #
@@ -157,13 +159,11 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   bundle.lockfile_name # => "Gemfile.lock"
+    #   bundle.lockfile # => "/path/to/project/Gemfile.lock"
     #--
     # SPDX-SnippetEnd
     #++
-    def lockfile_name
-      File.basename(@lockfile)
-    end
+    attr_reader :lockfile
 
     private def read(gemfile)
       Evaluation.at_project(gemfile) do
@@ -181,7 +181,7 @@ module Fledge
       end
     rescue Bundler::BundlerError => e
       advice = "#{fledge_bundle_advice(e.message)}#{empty_checksum_advice(e.message)}"
-      raise Error, "Bundler can't read #{gemfile} and #{lockfile_name}:\n#{e.message.rstrip}#{advice}"
+      raise Error, "Bundler can't read #{gemfile} and #{File.basename(@lockfile)}:\n#{e.message.rstrip}#{advice}"
     end
 
     # For a message of Bundler's that says to run a +bundle+ command, which
@@ -205,7 +205,7 @@ module Fledge
       return no_gem_file_advice(name) if Dir.glob(File.join(File.dirname(@lockfile), "vendor", "cache", "#{name}-*.gem")).empty?
 
       "\nfledge bundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, or one its gem server " \
-        "lists a checksum for. Write the SHA-256 of each of #{name}'s .gem files after its entry in #{lockfile_name}'s CHECKSUMS " \
+        "lists a checksum for. Write the SHA-256 of each of #{name}'s .gem files after its entry in #{@lockfile}'s CHECKSUMS " \
         "section, as sha256=HEX (shasum -a 256 vendor/cache/#{name}-*.gem prints them), then build again."
     end
 
@@ -249,7 +249,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def notes
-      [@groups.note(@lacking)].compact
+      [@groups.note(@lacking, unshippable: @unshippable)].compact
     end
 
     # The gems from a gem server or from git that +platform+'s app ships:
@@ -308,9 +308,10 @@ module Fledge
       # Bundler's settings (a mirror, a login) are read from the project's
       # own folder, so the sources ask for them there.
       Evaluation.at_project(@gemfile) do
-        selection = Selection.new(@definition, lockfile_name:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:)
+        selection = Selection.new(@definition, gemfile: @gemfile, lockfile:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:)
         specs = selection.specs
         @lacking = selection.lacking(@groups.left_out, specs)
+        @unshippable = selection.unshippable
         @reached = specs.map(&:name)
         specs.filter_map { |spec| sources.gem_for(spec, platform) }.sort_by(&:name)
       end
@@ -325,7 +326,7 @@ module Fledge
       target = Gem::Platform.new(platform.name)
       check_locked(platform, target)
       Evaluation.at_project(@gemfile) do
-        Selection.new(@definition, lockfile_name:, platform:, ruby_version: RUBY_VERSION, target:, groups: @groups.shipped,
+        Selection.new(@definition, gemfile: @gemfile, lockfile:, platform:, ruby_version: RUBY_VERSION, target:, groups: @groups.shipped,
           runs: -> (_) { true }).specs
       end
     end
@@ -413,7 +414,7 @@ module Fledge
     private def check_ruby(ruby_version, patchlevel, bundler, platform)
       wanted = @definition.ruby_version or return
       problem = wanted.diff(Bundler::RubyVersion.new([ruby_version], patchlevel, "ruby", ruby_version))&.first
-      wants = "#{@app.gemfile} asks for Ruby #{wanted.versions.join(', ')}"
+      wants = "#{@gemfile} asks for Ruby #{wanted.versions.join(', ')}"
       raise Error, "#{wants}, and Fledge's runtime for #{platform} is Ruby #{ruby_version}." unless [nil, :patchlevel].include?(problem)
       return unless patchlevel_refused?(wanted.patchlevel, patchlevel, bundler)
 
@@ -460,7 +461,7 @@ module Fledge
       #++
       return @shipped_lockfile = lockfile_with(target) if locked.any? { |candidate| other_darwin?(candidate, target) }
 
-      raise Error, "#{lockfile_name} locks no gems for #{platform}. Run fledge bundle lock --add-platform #{platform.lockfile_names.first}, " \
+      raise Error, "#{@lockfile} locks no gems for #{platform}. Run fledge bundle lock --add-platform #{platform.lockfile_names.first}, " \
         "then build again."
     end
 
@@ -616,7 +617,7 @@ module Fledge
     end
 
     private def sources
-      @sources ||= Sources.new(root: @app.root, lockfile_name:, checksums: @checksums)
+      @sources ||= Sources.new(root: @app.root, lockfile:, checksums: @checksums)
     end
   end
 end

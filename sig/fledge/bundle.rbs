@@ -19,6 +19,7 @@ module Fledge
     @groups: Groups
     @reached: Array[String]
     @lacking: Array[Symbol]
+    @unshippable: Array[Symbol]
     @sources: Sources?
     @shipped_lockfile: String?
     @gemspec_loads: _GemspecLoads
@@ -27,7 +28,7 @@ module Fledge
 
     def build_args: (String name) -> Array[String]
 
-    def lockfile_name: () -> String
+    attr_reader lockfile: String
 
     private def build_settings: () -> Hash[String, Array[String]]
 

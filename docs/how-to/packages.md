@@ -168,7 +168,33 @@ On Windows, a person whose Ruby is RubyInstaller's and who has no MSYS2 reads `M
 
 ### With an older RubyGems on Linux
 
-On Linux with glibc, `gem install` works with the RubyGems that a person's distribution comes with. In a project, `bundle install` needs RubyGems 3.3.21 or later, and the Bundler that comes with it, once `Gemfile.lock` lists your gem. Ubuntu 22.04, Debian 12, and AlmaLinux 9 come with an older one, and Bundler says there that your gem's version `can no longer be found in that source`. A newer Bundler alone doesn't help. `gem update --system` doesn't work with those distributions' RubyGems, so tell such a person to update both this way:
+On Linux with glibc, what a person can do with your gem depends on their RubyGems:
+
+| Command | RubyGems it needs |
+| - | - |
+| `gem install` | 3.2.3 or later |
+| `bundle install`, when `Gemfile.lock` doesn't list your gem yet, or that computer wrote it | 3.2.0 or later |
+| `bundle install`, with a `Gemfile.lock` that lists your gem and that a newer RubyGems wrote | 3.3.21 or later |
+
+Ubuntu 22.04, Debian 11 and 12, and AlmaLinux 9 come with a RubyGems that `gem install` works with, and that is older than 3.3.21. AlmaLinux 8 (RubyGems 2.7.6.3) and Ubuntu 20.04 (3.1.2) come with one that is older than 3.2.0, where `gem install` can stop. A person whose RubyGems is too old gets nothing installed. `gem install` says:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```text
+ERROR:  Error installing alibi:
+	alibi requires RubyGems version >= 3.3.21. The current RubyGems version is 3.1.2. Try 'gem update --system' to update RubyGems itself.
+```
+<!-- SPDX-SnippetEnd -->
+
+`bundle install` says one of these. The platform in it, such as `x86_64-linux-musl`, needn't be theirs:
+
+- with a RubyGems older than 3.2.0: `alibi-1.2.3-x86_64-linux-musl requires rubygems version >= 3.3.21, which is incompatible with the current version, 3.1.2`
+- with a newer `Gemfile.lock`: `Your bundle is locked to alibi (1.2.3-x86_64-linux)`, and that the version `could not be found` or `can no longer be found`
+
+A newer Bundler alone doesn't help. Tell them to update RubyGems, which updates Bundler too. On AlmaLinux 8 and 9, Debian 11 and 12, and Ubuntu 22.04:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -176,6 +202,22 @@ On Linux with glibc, `gem install` works with the RubyGems that a person's distr
   SPDX-License-Identifier: MIT-0
 -->
 ```console
+$ sudo gem install rubygems-update --version 3.3.21
+$ sudo update_rubygems
+```
+<!-- SPDX-SnippetEnd -->
+
+`gem update --system` doesn't work with the RubyGems of Ubuntu and Debian. On AlmaLinux 8, `gem` then warns that it ignores `bigdecimal` and `io-console`, and works.
+
+On Ubuntu 20.04, those commands stop with ``undefined method `rubyforge_project=' ``, because of a line in a file of Ubuntu's RubyGems. Delete that line first:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo sed -i '/alias :upstream_rubyforge_project= :rubyforge_project=/d' /usr/lib/ruby/vendor_ruby/rubygems/defaults/operating_system.rb
 $ sudo gem install rubygems-update --version 3.3.21
 $ sudo update_rubygems
 ```

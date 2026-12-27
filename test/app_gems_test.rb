@@ -207,6 +207,21 @@ class AppGemsTest < Minitest::Test
     assert_empty gems.app_files
   end
 
+  # A gem in the project with nothing to build ships with the project's
+  # files, but an extension may require it while it compiles for a phone.
+  def test_an_extension_for_a_phone_is_given_the_gem_in_the_project_that_it_needs
+    write("gems/hasher/hasher.gemspec", "Gem::Specification.new { |s| s.name = 'hasher'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; " \
+      "s.extensions = ['ext/extconf.rb']; s.add_dependency('greeter') }\n")
+    hasher = Fledge::PathGem.new(name: "hasher", version: "1.0", folder: File.join(@root, "gems/hasher"), app_path: "gems/hasher", glob: "*.gemspec", inside: true)
+    helper = greeter("gems/greeter", [])
+    android = Fledge::MobilePlatform.find("android")
+    gems = gems(hasher, bundle: Class.new(Locked) { define_method(:project_gem) { |name| helper if name == "greeter" } })
+
+    gems.for(android, runtime: Fledge::RuntimeContents.read(FakeRuntime.write(@dir, android)))
+
+    assert_equal ["greeter"], gems.extension_dependencies.keys.map(&:name)
+  end
+
   # What the project's rules keep out of the app stays out: a folder a
   # CACHEDIR.TAG marks and the folder the build goes to may hold compiled
   # files of earlier builds, and cleaning changes only the bytes of

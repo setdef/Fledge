@@ -80,6 +80,9 @@ module Fledge
     # extensions where Bundler keeps them (Bundler::Source::Git, whose
     # extension folder Bundler's Gem::Specification#extension_dir names
     # [scope, folder].uniq.join("-")), then write where each went. A gem
+    # from git or a folder that another gem needs also goes where RubyGems
+    # looks for one, since the extconf.rb that requires it runs without
+    # Bundler, which would find it in its folder. A gem
     # whose extension fails to build prints RubyGems' own message, which
     # holds the build's output, as <tt>gem install</tt> does, and no
     # backtrace, and its name goes in the result, for the error Fledge
@@ -127,6 +130,12 @@ module Fledge
       sought = File.join(home, "fledge-sought")
       ENV["FLEDGE_SOUGHT"] = sought if cross
       looked_for = -> { File.exist?(sought) ? File.readlines(sought, chomp: true) : [] }
+      place = lambda do |folder, gem|
+        name = gem.fetch("name")
+        %w[gems specifications].each { |part| FileUtils.mkdir_p(File.join(home, part)) }
+        FileUtils.cp_r(folder, File.join(home, "gems", name))
+        File.binwrite(File.join(home, "specifications", "\#{name}.gemspec"), gem.fetch("specification"))
+      end
       results = plan.fetch("jobs").map do |job|
         File.delete(sought) if File.exist?(sought)
         if job["gem"]
@@ -134,6 +143,9 @@ module Fledge
             document: [], build_args: job.fetch("build_args"), wrappers: true, env_shebang: false, force: true)
           building = installer.spec
           spec = installer.install
+        elsif !job["extensions"]
+          place.call(File.dirname(job.fetch("gemspec")), job.fetch("needed"))
+          next
         else
           spec = Gem::Specification.load(job.fetch("gemspec"))
           building = spec
@@ -141,6 +153,7 @@ module Fledge
           extensions = File.join(home, "bundler", "gems", "extensions", Gem::Platform.local.to_s, Gem.extension_api_version)
           spec.extension_dir = File.join(extensions, [job.fetch("scope"), File.basename(spec.full_gem_path)].uniq.join("-"))
           Gem::Ext::Builder.new(spec, job.fetch("build_args")).build_extensions
+          place.call(spec.full_gem_path, job["needed"]) if job["needed"]
         end
         { "gem_dir" => spec.full_gem_path, "extension_dir" => spec.extension_dir, "sought" => looked_for.call }
       rescue Gem::Ext::BuildError => e
@@ -226,7 +239,9 @@ module Fledge
       return packages if wanted.empty?
 
       @ruby.check
-      jobs = install_order(packages, wanted).map { |gem| job(gem, packages.fetch(gem), build_args.fetch(gem.name, [])) }
+      order = install_order(packages, wanted)
+      needed = order.flat_map { |gem| packages.fetch(gem).spec.dependencies.map(&:name) }
+      jobs = order.map { |gem| job(gem, packages.fetch(gem), build_args.fetch(gem.name, []), needed: needed.include?(gem.name)) }
       @log.puts "Compiling #{wanted.keys.join(', ')} for #{@platform} with #{@ruby.name}"
       results = @ruby.run(jobs.map { |job| job[2] })
       compiled = {} # : Hash[locked_gem, CompiledGem]
@@ -237,7 +252,7 @@ module Fledge
     end
 
     # The gems to install for the build, each after the gems it depends on:
-    # every gem with an extension, and the gems from a gem server that any
+    # every gem with an extension, and the gems that any
     # of them needs, which its extconf.rb may require (rb_sys, or
     # mini_portile2). A gem with an extension also needs the development
     # dependencies the lockfile locks, which gem install --development
@@ -257,22 +272,39 @@ module Fledge
         order << gem
       end
       wanted.each_key { |gem| visit.call(gem) }
-      order.reject { |gem| !gem.is_a?(LockedGem) && !packages.fetch(gem).extensions? }
+      order
     end
 
-    # [gem, package, the plan's job for it, its build options].
-    private def job(gem, package, args)
-      case package
-      when GemPackage then [gem, package, { "gem" => package.path, "build_args" => args }, args]
-      when GitPackage
-        checkout = File.join(home, "bundler", "gems", package.scope)
-        package.copy_to(checkout) unless File.directory?(checkout)
-        [gem, package, { "gemspec" => File.join(checkout, package.gemspec), "scope" => package.scope, "build_args" => args }, args]
-      when PathPackage
-        checkout = package.copy_to(File.join(home, "bundler", "gems", package.scope))
-        [gem, package, { "gemspec" => File.join(checkout, package.gemspec), "scope" => package.scope, "build_args" => args }, args]
+    # [gem, package, the plan's job for it, its build options]. +needed+ is
+    # whether another gem of the build depends on it.
+    private def job(gem, package, args, needed:)
+      planned = case package
+      when GemPackage then { "gem" => package.path }
+      when GitPackage, PathPackage then folder_job(package, needed:)
       else raise Error, "#{gem} is neither a gem from a gem server nor one from git"
       end
+      [gem, package, planned.merge("build_args" => args), args]
+    end
+
+    # The plan's job for a gem from git or a folder, in a copy of its
+    # folder. The gems of one repository share a copy.
+    private def folder_job(package, needed:)
+      checkout = File.join(home, "bundler", "gems", package.scope)
+      package.copy_to(checkout) unless package.is_a?(GitPackage) && File.directory?(checkout)
+      {
+        "gemspec" => File.join(checkout, package.gemspec),
+        "scope" => package.scope,
+        "extensions" => package.extensions?,
+        "needed" => (installed(package.spec) if needed),
+      }
+    end
+
+    # The name and specification under which RubyGems finds the gem of
+    # +spec+ once it is built, with nothing left to build.
+    private def installed(spec)
+      copy = spec.dup
+      copy.extensions = []
+      { "name" => spec.full_name, "specification" => copy.to_ruby }
     end
 
     # The gem folder the runtime's Ruby installs into.

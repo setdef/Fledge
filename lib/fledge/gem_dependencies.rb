@@ -6,17 +6,24 @@ module Fledge
   module GemDependencies # :nodoc:
     # The packages among +packages+ (by gem) of the gems called +names+ and
     # of those they depend on when they run, at any depth, in the order they
-    # are reached.
+    # are reached. Given a block, asks it for the gem and package of each
+    # name that +packages+ lacks, which it answers with +nil+ when there is
+    # none.
     def self.of(names, packages)
       by_name = packages.keys.to_h { |gem| [gem.name, gem] }
       found = {} # : Hash[locked_gem, package]
       waiting = names.dup
+      seen = Set.new # : Set[String]
       until waiting.empty?
-        gem = by_name[waiting.shift.to_s]
-        next if gem.nil? || found.key?(gem)
+        name = waiting.shift.to_s
+        next unless seen.add?(name)
 
-        found[gem] = packages.fetch(gem)
-        waiting.concat(found.fetch(gem).spec.runtime_dependencies.map(&:name))
+        gem = by_name[name]
+        gem, package = gem ? [gem, packages.fetch(gem)] : (yield(name) if block_given?)
+        next if gem.nil? || package.nil?
+
+        found[gem] = package
+        waiting.concat(package.spec.runtime_dependencies.map(&:name))
       end
       found
     end

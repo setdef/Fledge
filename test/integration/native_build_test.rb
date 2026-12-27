@@ -561,6 +561,82 @@ class NativeBuildTest < Minitest::Test
     assert_equal ["hello-from-helper\n", true], [out, ran.success?]
   end
 
+  # The gems of one folder, greeter among them, whose extconf.rb takes its
+  # greeting from the gem helper, a dependency with +files+ that is beside
+  # it. No Bundler is there when it runs, so RubyGems has to find helper.
+  def folder_of_gems(files:, extensions: [])
+    greeter = FILES.merge("ext/greeter/extconf.rb" => "require \"helper\"\n#{EXTCONF.sub('"hello"', 'Helper::GREETING')}")
+    folder, = FakeRepo.write(@dir, "Greeters", gems: { "greeter" => greeter, "helper" => files },
+      extensions: { "greeter" => ["ext/greeter/extconf.rb"], "helper" => extensions })
+    gemspec = File.join(folder, "gems", "greeter", "greeter.gemspec")
+    File.write(gemspec, File.read(gemspec).sub(/^end$/, "  spec.add_dependency \"helper\"\nend"))
+    FakeRepo.git(folder, "-c", "user.name=Fledge", "-c", "user.email=fledge@example.com", "commit", "--quiet", "-am", "Need helper")
+    folder
+  end
+
+  # A project that takes those gems as +gemfile+, lines of its Gemfile,
+  # and +source+, the sections of its lockfile, say.
+  def project_of(gemfile, source)
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [], remote: @server.url("/"), gemfile:,
+      lock_dependencies: ["greeter!", "helper!"])
+    lock = File.join(root, "Gemfile.lock")
+    File.write(lock, "#{source}\n#{File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  greeter (1.0)\n  helper (1.0)\n")}")
+    program(root)
+    root
+  end
+
+  # What #project_of takes for greeter and helper in the folder +path+.
+  def taken_by_path(path)
+    [
+      "gem \"greeter\", path: \"#{path}/greeter\"\ngem \"helper\", path: \"#{path}/helper\"\n",
+      "PATH\n  remote: #{path}/greeter\n  specs:\n    greeter (1.0)\n      helper\n\nPATH\n  remote: #{path}/helper\n  specs:\n    helper (1.0)\n",
+    ]
+  end
+
+  def test_an_extension_that_requires_a_git_gem_the_app_locks_compiles
+    folder = folder_of_gems(files: { "lib/helper.rb" => "module Helper; GREETING = 'hello-from-helper'; end\n" })
+    source = "git: #{folder.inspect}, branch: \"trunk\", glob: \"gems/*/*.gemspec\""
+    root = project_of("gem \"greeter\", #{source}\ngem \"helper\", #{source}\n",
+      "GIT\n  remote: #{folder}\n  revision: #{FakeRepo.git(folder, 'rev-parse', 'HEAD').strip}\n  branch: trunk\n  glob: gems/*/*.gemspec\n  specs:\n" \
+        "    greeter (1.0)\n      helper\n    helper (1.0)\n")
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    out, ran, = run_app
+    assert_equal ["hello-from-helper\n", true], [out, ran.success?]
+  end
+
+  def test_an_extension_that_requires_a_compiled_path_gem_compiles
+    compiled = FILES.to_h { |path, content| [path.gsub("greeter", "helper"), content.gsub("greeter", "helper").gsub("Greeter", "Helper")] }
+    folder_of_gems(extensions: ["ext/helper/extconf.rb"],
+      files: compiled.merge("lib/helper.rb" => "require \"helper/helper\"\nHelper::GREETING = \"\#{Helper.greet}-from-helper\"\n"))
+    root = project_of(*taken_by_path("../Greeters/gems"))
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    out, ran, folder = run_app
+    assert_equal ["hello-from-helper\n", true], [out, ran.success?]
+    assert_empty Dir.glob("**/gems/helper-1.0", base: folder), "the copy that the build required stays behind"
+  end
+
+  # A gem in the project with nothing to compile ships with the project's
+  # files, so nothing but the extension needs it from the build.
+  def test_an_extension_that_requires_a_gem_in_the_project_compiles
+    folder = folder_of_gems(files: { "lib/helper.rb" => "module Helper; GREETING = 'hello-from-helper'; end\n" })
+    FileUtils.mkdir_p(File.join(@dir, "my_app"))
+    FileUtils.mv(File.join(folder, "gems"), File.join(@dir, "my_app"))
+    root = project_of(*taken_by_path("gems"))
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    out, ran, folder = run_app
+    assert_equal ["hello-from-helper\n", true], [out, ran.success?]
+    assert_equal ["app/gems/helper/lib/helper.rb"], Dir.glob("**/helper.rb", base: folder)
+  end
+
   def test_a_file_a_gems_build_writes_outside_its_require_paths_ships_where_its_ruby_reads_it
     root = path_project(path: "../greeter", folder: "greeter", files: TABLE)
     File.write(File.join(root, "exe", "my_app"), "require \"greeter\"\nputs Greeter.greet, Greeter::TABLE\n")

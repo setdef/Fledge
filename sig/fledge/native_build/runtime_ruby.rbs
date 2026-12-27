@@ -17,7 +17,7 @@ module Fledge
 
       def check: () -> void
 
-      def run: (Array[Hash[String, String | Array[String]]] jobs, ?source: String) -> Array[Hash[String, String | Array[String]]]
+      def run: (Array[planned] jobs, ?source: String) -> Array[Hash[String, String | Array[String]]]
 
       private def cross?: () -> bool
 

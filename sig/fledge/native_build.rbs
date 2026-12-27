@@ -7,6 +7,9 @@ module Fledge
     TOOLCHAIN: String
     SCRIPT: String
 
+    # A gem's job in the plan that SCRIPT reads.
+    type planned = Hash[String, String | bool | Array[String] | Hash[String, String] | nil]
+
     @computer: Platform
     @floor: LinuxFloor?
     @hidden: HiddenFolders
@@ -26,7 +29,11 @@ module Fledge
 
     private def install_order: (Hash[locked_gem, package] packages, Hash[locked_gem, package] wanted) -> Array[locked_gem]
 
-    private def job: (locked_gem gem, package package, Array[String] args) -> [locked_gem, GemPackage | GitPackage | PathPackage, Hash[String, String | Array[String]], Array[String]]
+    private def job: (locked_gem gem, package package, Array[String] args, needed: boolish) -> [locked_gem, GemPackage | GitPackage | PathPackage, planned, Array[String]]
+
+    private def folder_job: (GitPackage | PathPackage package, needed: boolish) -> planned
+
+    private def installed: (Gem::Specification spec) -> Hash[String, String]
 
     private def home: () -> String
 

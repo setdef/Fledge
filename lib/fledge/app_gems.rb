@@ -573,7 +573,7 @@ module Fledge
     # not marked, as a desktop's is not (#entries_for).
     private def mark_extensions(packages, platform, runtime)
       @extension_packages = packages.select { |_, package| package.extensions? }
-      @extension_dependencies = GemDependencies.of(@extension_packages.values.flat_map { |package| package.spec.runtime_dependencies.map(&:name) }, packages)
+      @extension_dependencies = dependencies(@extension_packages.values.flat_map { |package| package.spec.runtime_dependencies.map(&:name) }, packages)
       api = runtime.extension_api
       packages.to_h do |gem, package|
         root, folder = extension_folder(package, api)
@@ -679,7 +679,22 @@ module Fledge
     # The packages, with each one that has an extension compiled.
     private def compile(packages)
       uncompiled = packages.select { |_, package| package.extensions? }
-      @compiler.call(packages, build_args: uncompiled.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })
+      @compiler.call({ **packages, **needed_in_project(packages) }, build_args: uncompiled.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })
+        .slice(*packages.keys)
+    end
+
+    # The gems that the extensions of +packages+ may require as they
+    # compile, but that +packages+ lacks: those in folders of the project,
+    # whose files ship with the project's.
+    private def needed_in_project(packages)
+      names = packages.values.select(&:extensions?).flat_map { |package| package.spec.dependencies.map(&:name) }
+      dependencies(names, packages).except(*packages.keys)
+    end
+
+    # The packages of the gems called +names+ and of those they need, from
+    # +packages+ or a folder of the project.
+    private def dependencies(names, packages)
+      GemDependencies.of(names, packages) { |name| @bundle.project_gem(name)&.then { |gem| [gem, path_package(gem)] } }
     end
   end
 end

@@ -24,4 +24,14 @@ class GemDependenciesTest < Minitest::Test
   def test_a_gem_the_app_does_not_have_is_passed_over
     assert_empty Fledge::GemDependencies.of(["rake"], packages("other" => []))
   end
+
+  def test_a_gem_the_packages_lack_is_asked_for_once_and_its_dependencies_followed
+    elsewhere = packages("helper" => %w[core gone], "gone" => []).to_h { |gem, package| [gem.name, [gem, package]] }.except("gone")
+    asked = []
+
+    found = Fledge::GemDependencies.of(%w[rice helper], packages("rice" => %w[helper gone], "core" => [])) { |name| elsewhere[name].tap { asked << name } }
+
+    assert_equal %w[rice helper core], found.keys.map(&:name)
+    assert_equal %w[helper gone], asked
+  end
 end

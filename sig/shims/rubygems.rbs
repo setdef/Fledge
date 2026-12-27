@@ -26,6 +26,7 @@ module Gem
     attr_accessor platform: String
     def require_paths=: (Array[String] paths) -> Array[String]
     attr_accessor bindir: String
+    def required_rubygems_version=: (String requirement) -> Gem::Requirement
     attr_accessor executables: Array[String]
     attr_accessor extensions: Array[String]
     attr_accessor files: Array[String]

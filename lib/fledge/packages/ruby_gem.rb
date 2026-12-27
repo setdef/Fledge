@@ -20,6 +20,12 @@ module Fledge
       # The folder of the gem that holds its commands.
       BIN = "exe"
 
+      # The first RubyGems that tells a musl system from a glibc one. An
+      # older one takes a musl gem on glibc too, so the musl gem refuses it,
+      # and it takes the glibc gem. The glibc gem refuses none, since Linux
+      # distributions come with older ones (issue 682).
+      MUSL_AWARE = ">= 3.3.21"
+
       # RubyGems matches x86_64-linux on musl as well as on glibc, so a
       # glibc app's gem says gnu. No other platform can: RubyGems keeps the
       # name as written, as original_platform, beside the one it reads.
@@ -79,6 +85,7 @@ module Fledge
           spec.bindir = BIN
           spec.executables = commands.map(&:name)
           spec.require_paths = ["lib"]
+          spec.required_rubygems_version = MUSL_AWARE if @platform.musl?
         end
       end
 

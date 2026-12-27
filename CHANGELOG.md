@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On Linux with glibc, a RubyGems older than 3.3.21 installs your app's glibc gem. It could install the musl gem, whose app can't run there, as the RubyGems of Ubuntu 22.04, Debian 12, and AlmaLinux 9 did with `gem install`. The gems that `fledge build` writes for musl require RubyGems 3.3.21 or later. A gem that you pushed keeps what it was pushed with, so publish the next version ([The gem](docs/reference/fledge-kdl.md#the-gem)).
 - On a computer with no git, you can build a project that has no `.git` and no `.gitignore` of its own as often as you like. A build stopped with `fledge could not run git` when the only `.gitignore` files were gems', such as `mini_portile2`'s, in `vendor/bundle` or in an app that an earlier build had left in your project.
 - The gems that `fledge build` writes for macOS, Windows, and Linux with musl give their platform without `-gnu` after it, such as `arm64-darwin`, so `gem install` works on one in the folder that holds it ([Publish your app to package registries](docs/how-to/packages.md)). RubyGems.org takes a pushed gem's platform from the one written in it, `-gnu` included, so build again a gem that you haven't pushed.
 

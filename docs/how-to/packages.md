@@ -132,6 +132,21 @@ $ gem push dist/alibi-1.2.3-x86_64-linux-gnu.gem
 
 A person then installs it with `gem install alibi`, and gets the gem of their platform. On a platform you didn't push a gem for, the install fails. RubyGems.org takes a gem of up to 500 MB.
 
+On Linux with glibc, a person needs no newer RubyGems than the one their distribution comes with. On Linux with musl, such as Alpine, they need RubyGems 3.3.21 or later, which Alpine 3.20 and later come with. Somebody on musl with an older one gets an app that can't start, or an earlier version of yours. Tell them to update RubyGems and install again:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ gem update --system 3.3.21
+$ gem install alibi
+```
+<!-- SPDX-SnippetEnd -->
+
+[The gem](../reference/fledge-kdl.md#the-gem) says why, and what `bundle install` does there.
+
 ## Publish to npm
 
 Each build writes its platform's package and the main package, which is the same from each. Publish every platform's package with [`npm publish`](https://docs.npmjs.com/cli/commands/npm-publish), and then the main package once:

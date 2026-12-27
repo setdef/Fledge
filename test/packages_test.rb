@@ -165,6 +165,27 @@ class PackagesTest < Minitest::Test
     end
   end
 
+  # RubyGems 3.2.33 to 3.3.15 come with Linux distributions on glibc, and take
+  # a musl gem there unless it refuses them (issue 682). Each then takes the
+  # glibc gem, which has to accept them. 3.3.21 is the first that tells the
+  # two apart, and takes the musl gem on musl.
+  def test_a_musl_gem_alone_refuses_a_rubygems_that_takes_it_on_glibc
+    Dir.mktmpdir do |dir|
+      app = Fledge::App.at(project(dir, KDL))
+      folder = File.join(dir, "Alibi")
+      FileUtils.mkdir_p(folder)
+
+      taken = [LINUX, MUSL, MACOS, WINDOWS].to_h do |platform|
+        gem = Fledge::Packages.for(app, platform).write(folder, work: File.join(dir, platform.to_s), glibc: nil).first
+        required = Gem::Package.new(gem).spec.required_rubygems_version
+        [platform.to_s, %w[3.2.33 3.3.5 3.3.11 3.3.15 3.3.20 3.3.21].select { |version| required.satisfied_by?(Gem::Version.new(version)) }]
+      end
+
+      every = %w[3.2.33 3.3.5 3.3.11 3.3.15 3.3.20 3.3.21]
+      assert_equal({ "x86_64-linux" => every, "x86_64-linux-musl" => %w[3.3.21], "arm64-darwin" => every, "x64-mingw-ucrt" => every }, taken)
+    end
+  end
+
   def test_a_gem_says_what_fledge_kdl_says_and_nothing_it_does_not
     unix!
     Dir.mktmpdir do |dir|

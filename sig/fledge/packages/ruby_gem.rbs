@@ -3,6 +3,7 @@ module Fledge
     class RubyGem < Package
       APP: String
       BIN: String
+      MUSL_AWARE: String
 
       # The platform that the gem of an app for +platform+ is for, as
       # RubyGems writes it.

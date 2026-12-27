@@ -5,18 +5,16 @@ module Fledge
       RUBYS: Array[String]
       ABOUT: Hash[String, [Symbol, String]]
 
-      attr_reader license: String
+      attr_reader license: String?
 
       attr_reader package: String
       attr_reader commands: Array[Packages::Command]
 
-      def self.new: (package: String, commands: Array[Packages::Command], license: String) -> instance
+      def self.new: (package: String, commands: Array[Packages::Command], license: String?) -> instance
 
       def self.of: (App app) -> Shell
 
       private def self.check_about: (App app) -> void
-
-      private def self.sentence: (Array[String] words) -> String
 
       private def self.command: (App app, App::Program program) -> Packages::Command
 

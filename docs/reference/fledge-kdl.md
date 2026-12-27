@@ -30,7 +30,7 @@ The examples on this page describe one app, Cool App, a notes app made by Exampl
 | `description` | one line, such as `"Keeps your notes"` | the gemspec's `summary`, on one line | a Linux desktop entry's comment, a `.deb`'s synopsis, Windows' comments, an MSIX package's description, a gem's summary |
 | `long-description` | text in paragraphs | none | a `.deb`'s extended description, a gem's description |
 | `homepage` | an `http` or `https` URL | the gemspec's `homepage`, when it is such a URL | a `.deb`'s homepage, the links of the setup program's entry in Windows' installed apps, and a gem's homepage |
-| `license` | an [SPDX license expression](https://spdx.org/licenses/), such as `"MIT"` or `"MIT OR Apache-2.0"` | the gemspec's `licenses`, joined with `OR` | a gem's licenses, and the `License` of a [console app's `.deb`](#a-deb-of-a-console-app), which needs it |
+| `license` | an [SPDX license expression](https://spdx.org/licenses/), such as `"MIT"` or `"MIT OR Apache-2.0"` | the gemspec's `licenses`, joined with `OR` | a gem's licenses, and the `License` of a [console app's `.deb`](#a-deb-of-a-console-app) |
 | `license-file` | a UTF-8 file in the project, such as `"LICENSE.txt"` | none | a page the setup program shows before it installs, and a `.deb`'s `/usr/share/doc/PACKAGE/copyright` |
 
 <!-- SPDX-SnippetBegin -->
@@ -303,7 +303,7 @@ After `sudo apt install ./alibi-x86_64-linux.deb`, a person runs `alibi` from th
 
 **Commands.** Each program is a command, named as [the gem's](#the-gem) is. An app of one program with no `name` and no gemspec executable takes the name that `packages` gives it, and npm's less its scope; with no `packages` either, it takes the program's file name, which is the app's, such as `Greet` for a folder `greet`. To choose, write `name "greet"`.
 
-**What `apt show` tells.** The package needs `description`, `publisher`, `license`, and `homepage`, from `fledge.kdl` or the gemspec, and `apt show` prints them as `Description`, `Maintainer`, `License`, and `Homepage`.
+**What `apt show` tells.** The package needs `description` and `publisher`, as a gem does, from `fledge.kdl` or the gemspec, and `apt show` prints them as `Description` and `Maintainer`. It prints `license` and `homepage` as `License` and `Homepage` when the project gives them.
 
 **The package's name** is the command in lower case, with `-` for each `_`: the command `my_tool` is in the package `my-tool`. An app of several programs takes it from the first one `fledge.kdl` lists. An `identifier` doesn't change it. A newer `version` of a package with the same name upgrades the installed one.
 
@@ -313,7 +313,7 @@ fledge refuses, before it compiles anything, what a `.deb` can't take, and says 
 - a command that can't name a package: one character, a letter outside ASCII, or a first character that isn't a letter or digit
 - a command named `ruby`, `gem`, or `bundle`, in any case
 - `packages` that give an app with no name of its own different names
-- a project that lacks a `description`, `publisher`, `license`, or `homepage`
+- a project that lacks a `description` or a `publisher`
 
 **Names that are taken.** `apt` fails to install the package, and says why, on a computer where:
 

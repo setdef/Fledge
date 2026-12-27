@@ -136,7 +136,7 @@ A windowed app is reached from its desktop, so `Deb::Desktop` names the package 
 
 The cost of the command's name is that another program can have it, and `dpkg` by itself refuses only a path that another package lists as the same string. It replaces, without a word, an alternative's link such as `/usr/bin/awk`, a file that no package owns, and, on Debian 12 and Ubuntu 22.04, `/bin/grep`, since `/bin` is `/usr/bin` there; and to `apt` a distribution's `hello` with a lower version is one to upgrade (all read by installing probe packages in containers). So the package has a `preinst` (`Deb::Preinst`), which `dpkg` runs before it unpacks, and which refuses in those cases. It can't know of a distribution's package that isn't installed, since a build has no index of any distribution's packages and a maintainer script has no business asking `apt` for one; the reference warns of it.
 
-`apt show` prints every field of the control file, so `License`, which Debian Policy doesn't define, is one. A windowed app's package has neither the script nor the field.
+The package needs a description and a publisher, as `Packages::RubyGem` does, and no more, since Debian asks for no license field or homepage. `apt show` prints every field of the control file, so `License`, which Debian Policy doesn't define, is one when the project gives a license. A windowed app's package has neither the script nor the field.
 
 Options that lost:
 

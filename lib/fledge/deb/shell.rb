@@ -19,13 +19,12 @@ module Fledge
       # package would take the place of what a person's shell finds.
       RUBYS = %w[ruby gem bundle].freeze
 
-      # What apt show tells of a package that a project may leave unsaid:
-      # each node of fledge.kdl, what Identity calls it, and an example.
+      # What a package needs, as a gem does, for apt show to tell, and a
+      # project may leave unsaid: each node of fledge.kdl, what Identity
+      # calls it, and an example.
       ABOUT = {
         "description" => [:description, "Keeps your notes"],
         "publisher" => [:publisher, "Example, Inc."],
-        "license" => [:license, "MIT"],
-        "homepage" => [:homepage, "https://example.com/notes"],
       }.freeze
 
       # The layout of the package of +app+, each of whose programs is a
@@ -34,13 +33,13 @@ module Fledge
       # case with a hyphen for each underscore, which a package's name
       # can't hold. Raises Fledge::Error, saying what to write, for a
       # command that a shell or a package can't be named, and for a project
-      # that lacks what apt show tells (ABOUT).
+      # that lacks what a package needs (ABOUT).
       def self.of(app)
         commands = app.programs.map { |program| command(app, program) }
         commands.each { |each| check(each, app) }
         package = package_of(commands.fetch(0), app)
         check_about(app)
-        new(package:, commands:, license: app.identity.license.to_s)
+        new(package:, commands:, license: app.identity.license)
       end
 
       private_class_method def self.check_about(app) # :nodoc:
@@ -49,15 +48,8 @@ module Fledge
         return if unsaid.empty?
 
         nodes = unsaid.map { |node, (_, example)| "#{node} #{example.inspect}" }
-        refuse(app, "a .deb tells apt show what the app is, who publishes it, its license, and its homepage, and the project " \
-          "doesn't say. Write #{sentence(nodes)}.")
-      end
-
-      # +words+ as a sentence lists them.
-      private_class_method def self.sentence(words) # :nodoc:
-        return words.join(" and ") if words.size < 3
-
-        "#{words.take(words.size - 1).join(', ')}, and #{words.last}"
+        refuse(app, "a .deb tells apt show what the app is and who publishes it, and the project doesn't say. " \
+          "Write #{nodes.join(' and ')}.")
       end
 
       private_class_method def self.command(app, program) # :nodoc:
@@ -101,10 +93,11 @@ module Fledge
       end
 
       # The fields of the control file that are this layout's alone: the
-      # license, which apt show prints, though Debian Policy defines no
-      # field for it.
+      # license, when the project gives one, which apt show prints, though
+      # Debian Policy defines no field for it.
       def control_fields
-        ["License: #{license.gsub(/\s+/, ' ')}"]
+        said = license
+        said ? ["License: #{said.gsub(/\s+/, ' ')}"] : []
       end
 
       # The maintainer scripts of the package, by name.

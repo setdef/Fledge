@@ -665,10 +665,10 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     root = pure_project
     File.write(File.join(root, "fledge.kdl"), "name \"my-app\"\ninstallers \"deb\"\ndescription \"x\"\n" \
       "publisher \"x\"\nlicense \"MIT\"\nhomepage \"https://example.com\"\n")
-    # Git's index is where a Windows checkout keeps the executable bit.
-    FakeRepo.git(root, "init", "--quiet")
-    FakeRepo.git(root, "add", ".")
-    FakeRepo.git(root, "update-index", "--chmod=+x", "exe/my_app")
+    # No file of the project's is executable, so that a Linux computer and a
+    # Mac played on Windows, whose disk keeps no such bit, read what they
+    # would on their own disks. The next test has git keep one.
+    File.chmod(0o644, File.join(root, "exe/my_app"))
 
     built = ["x86_64-linux", "arm64-darwin-25", WINDOWS].map do |computer|
       out, err, status = cross(root, "x86_64-linux", host: computer)

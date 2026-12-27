@@ -6,7 +6,7 @@ The examples install `greet`, the app the [tutorial](../tutorial.md) builds, fro
 
 ## Install a .deb on Debian or Ubuntu
 
-A `.deb` puts the app under `/usr/lib` and its command in `/usr/bin`, for everyone on the computer. The developer asks for it in `fledge.kdl`, [names the command](../reference/fledge-kdl.md#a-deb-of-a-console-app), which also names the package, and says what `apt show` tells of it. A gemspec can say the last four instead:
+A `.deb` puts the app under `/usr/lib` and its command in `/usr/bin`, for everyone on the computer. The developer asks for it in `fledge.kdl`, [names the command](../reference/fledge-kdl.md#a-deb-of-a-console-app), which also names the package, and says what the app is and who publishes it, as `apt show` tells them. A gemspec can say the version, description, and publisher instead:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -19,8 +19,6 @@ version "1.0.0"
 installers deb
 description "Greets you"
 publisher "Example, Inc."
-license "MIT"
-homepage "https://example.com/greet"
 ```
 <!-- SPDX-SnippetEnd -->
 

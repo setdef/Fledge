@@ -13,10 +13,8 @@ class DebCommandsTest < Minitest::Test
 
   LINUX = Fledge::Platform.find("x86_64-linux")
 
-  # What apt show tells of a package, which a .deb of a console app needs.
-  ABOUT = {
-    "description" => "Says hello", "publisher" => "Example, Inc.", "license" => "MIT", "homepage" => "https://example.com/greet"
-  }.freeze
+  # What a .deb of a console app needs, as a gem does, for apt show to tell.
+  ABOUT = { "description" => "Says hello", "publisher" => "Example, Inc." }.freeze
 
   # The nodes of ABOUT that +kdl+ and its project's gemspec, if it has one,
   # don't say.
@@ -130,10 +128,20 @@ class DebCommandsTest < Minitest::Test
   # apt show prints every field of the control file.
   def test_the_package_tells_what_apt_show_prints
     Dir.mktmpdir do |dir|
-      package = deb(dir, app(dir, "name \"greet\"\n"))
+      package = deb(dir, app(dir, "name \"greet\"\nlicense \"MIT\"\nhomepage \"https://example.com/greet\"\n"))
 
       assert_equal ["Example, Inc.", "Says hello", "MIT", "https://example.com/greet"],
         %w[Maintainer Description License Homepage].map { |name| field(package, name) }
+    end
+  end
+
+  # A project with no license or homepage still gets its .deb, which
+  # tells neither.
+  def test_a_license_and_homepage_are_told_only_when_the_project_gives_them
+    Dir.mktmpdir do |dir|
+      package = deb(dir, app(dir, "name \"greet\"\n"))
+
+      assert_equal ["", ""], [field(package, "License"), field(package, "Homepage")]
     end
   end
 
@@ -141,9 +149,8 @@ class DebCommandsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       refused = app(dir, "name \"greet\"\n", complete: false)
 
-      assert_equal "#{File.join(refused.root, 'fledge.kdl')}: installers: a .deb tells apt show what the app is, who publishes it, " \
-        "its license, and its homepage, and the project doesn't say. Write " \
-        "description \"Keeps your notes\", publisher \"Example, Inc.\", license \"MIT\", and homepage \"https://example.com/notes\".",
+      assert_equal "#{File.join(refused.root, 'fledge.kdl')}: installers: a .deb tells apt show what the app is and who publishes it, " \
+        "and the project doesn't say. Write description \"Keeps your notes\" and publisher \"Example, Inc.\".",
         assert_raises(Fledge::Error) { Fledge::Installers.check(refused, LINUX) }.message
       assert_nil Fledge::Installers.check(refused, Fledge::Platform.find("arm64-darwin")), "no .deb, so nothing to need"
     end

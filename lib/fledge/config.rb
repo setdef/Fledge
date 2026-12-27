@@ -401,7 +401,10 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def for_program(program)
-      with(name: program.name, kind: program.kind, identifier: program.identifier, icon: program.icon, programs: nil)
+      # The installers of a project with a windowed program are for that one.
+      theirs = program.windowed? || programs.to_a.none?(&:windowed?)
+      with(name: program.name, kind: program.kind, identifier: program.identifier, icon: program.icon,
+        installers: theirs ? installers : [], programs: nil)
     end
 
     # The libraries the project's gems load from the system on +os+

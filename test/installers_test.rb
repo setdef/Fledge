@@ -184,16 +184,30 @@ class InstallersTest < Minitest::Test
     Dir.mktmpdir { |dir| assert_empty Fledge::Installers.formats(app(dir, ""), LINUX) }
   end
 
-  # A project's windowed program asks for its installers in the list its
-  # console programs share, so one built alone gets the .deb among them
-  # and none of the rest.
-  def test_a_console_program_built_alone_gets_only_the_deb_among_the_installers
+  # A project's windowed program asks for the installers, so a console
+  # program of it built alone gets none, and needs nothing that a .deb would.
+  def test_a_console_program_built_alone_from_a_windowed_apps_project_gets_no_installer
     Dir.mktmpdir do |dir|
       root = FakeApp.write(dir)
       FileUtils.mkdir_p(File.join(root, "bin"))
       File.write(File.join(root, "bin/cli"), "")
       File.write(File.join(root, "fledge.kdl"), "installers dmg nsis deb\n" \
         "program \"main.rb\" name=Game kind=windowed identifier=\"com.example.Game\"\nprogram \"bin/cli\" name=\"game-cli\"\n")
+
+      alone = Fledge::App.at(File.join(root, "bin/cli"))
+
+      assert_empty Fledge::Installers.formats(alone, LINUX)
+      assert_nil Fledge::Installers.check(alone, LINUX)
+      assert_equal ["deb"], Fledge::Installers.formats(Fledge::App.at(root), LINUX)
+    end
+  end
+
+  def test_a_program_built_alone_from_console_apps_gets_their_packages
+    Dir.mktmpdir do |dir|
+      root = FakeApp.write(dir)
+      FileUtils.mkdir_p(File.join(root, "bin"))
+      File.write(File.join(root, "bin/cli"), "")
+      File.write(File.join(root, "fledge.kdl"), "installers deb\nprogram \"main.rb\" name=\"game\"\nprogram \"bin/cli\" name=\"game-cli\"\n")
 
       assert_equal ["deb"], Fledge::Installers.formats(Fledge::App.at(File.join(root, "bin/cli")), LINUX)
     end

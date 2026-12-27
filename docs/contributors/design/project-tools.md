@@ -614,7 +614,14 @@ Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 
 
 `gem install fledge` installs the Fledge app: a gem of each desktop platform that holds the folder its archive holds, with a command that starts it, written by `fledge build` as any app's is (`packages { rubygems "fledge" }`, in `tasks/fledge_app.rb`'s project). So the gem runs the files CI tested, on any Ruby that runs `gem`. A gem of Fledge's source lost: it needs the Ruby that Fledge does, and `ferro-kdl` and `ferro-usage_lib`, which RubyGems.org doesn't have, and it would be a second Fledge to test on each platform.
 
-The gemspec's `allowed_push_host` and `rake release`'s refusal stay, since they keep a gem of the source from being pushed. Only Cutter's workflow pushes, from the files of a published release. `cutter connect rubygems`, run once after the first release with gems, creates `fledge` on RubyGems.org and has it trust that workflow.
+The gemspec's `allowed_push_host` and `rake release`'s refusal stay, since they keep a gem of the source from being pushed. Only Cutter's workflow pushes, from the files of a published release.
+
+A person, the maintainer, sets RubyGems.org up, once, with `cutter connect rubygems`. It creates `fledge` there, pushes the gems of the newest release, and has RubyGems.org trust Cutter's workflow. A pushed version can't be replaced, so run it only once both of these hold:
+
+- The newest release has the gem for computers with no build ([#686](https://github.com/setdef/Fledge/issues/686)), and its musl gems require the RubyGems that tells them from glibc's ([#682](https://github.com/setdef/Fledge/issues/682)).
+- The `cutter` that runs the command is v2.11.0 or later, as the one the workflows pin is. An older one can put the gem for `ruby` on RubyGems.org while a platform's gem is missing there.
+
+Until then, the job that pushes the gems files an issue for each release, and passes. In the run of a tag, such as `v1.0.0`, it fails instead ([Cutter's reference](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/reference/rubygems.md#what-a-run-says)), so set RubyGems.org up before that tag is pushed.
 
 The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-computers-with-no-build)) has to reach RubyGems.org after the platforms' gems, or somebody whose platform has a build gets it. Cutter pushes it only once RubyGems.org has each of the release's other `fledge` gems ([The gem for the platform `ruby`](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/reference/rubygems.md#the-gem-for-the-platform-ruby)). While one is missing, Cutter files an issue, and running the job again pushes what RubyGems.org lacks. Cutter waits only for the gems that the release has, so `release_files.rb` refuses a release that lacks a platform's gem.
 
@@ -623,6 +630,8 @@ The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-co
 Cutter never picks 1.0.0. A person tags a commit `v1.0.0`, and Cutter publishes it from the run of `ci.yml` that the tag's push starts. Pushing that tag takes an account that GitHub's ruleset "Release 1.0.0" lets create it. `ci.yml` runs for no other tag, so a tag of another version that a person pushes releases nothing; Cutter makes those tags itself.
 
 Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. [Cutter's guide](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/how-to/release-1.0.md) pushes the commit and the tag together instead. Then a refused push and a rebase leave the tag on a commit that isn't on `trunk`, and the first run to check the commit may be the tag's.
+
+Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), since the tag's run fails without it.
 
 1. **Push one commit that states 1.0.0.** Start from the tip of `trunk`, and change four things:
 

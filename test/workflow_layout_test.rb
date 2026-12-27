@@ -8,7 +8,8 @@ require "yaml"
 # are one matrix with a leg on each of five kinds, and fail-fast on, so
 # that the first failing step fails its leg and the run, and GitHub cancels
 # the other legs; before them, on Linux, the plan; after them, on Linux,
-# Cutter's version workflow, the release's files, and the release.
+# Cutter's version workflow, the release's files, and the release, and
+# then the jobs that publish the release, WinGet's on Windows.
 class WorkflowLayoutTest < Minitest::Test
   CI = YAML.load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
   KINDS = { "ubuntu-24.04" => "Linux", "ubuntu-24.04-arm" => "Linux", "macos-26" => "macOS", "windows-latest" => "Windows", "windows-11-arm" => "Windows" }.freeze

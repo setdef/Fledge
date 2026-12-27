@@ -12,6 +12,12 @@
 # isn't declared: a version may hold either character, so no texts around
 # it would tell it apart.
 title: Fledge
+# Cutter proposes each release to Microsoft under this identifier, from a
+# fork of microsoft/winget-pkgs that this account owns, one that can't
+# write to this repository.
+winget:
+  package: setdef.Fledge
+  account: setdef-bot
 version-files:
   - path: lib/fledge/version.rb
     kind: version.rb

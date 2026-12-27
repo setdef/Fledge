@@ -4,16 +4,17 @@ require_relative "test_helper"
 require "yaml"
 
 # How ci.yml calls Cutter's workflows that put a release in setdef's
-# Homebrew tap and Scoop bucket (Cutter's docs/reference/homebrew.md and
-# scoop.md). `cutter connect` reads these jobs too: it makes the tap or
-# bucket, and keeps the deploy key as the secret each job passes, in the
-# environment each job names.
+# Homebrew tap and Scoop bucket, and propose it to WinGet (Cutter's
+# docs/reference/homebrew.md, scoop.md, and winget.md). `cutter connect`
+# reads these jobs too: it keeps a deploy key or an account's token as
+# the secret each job passes, in the environment each job names.
 class WorkflowPackageManagersTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
   CHANNELS = {
     "homebrew" => { "tap-key" => "${{ secrets.HOMEBREW_TAP_KEY }}" },
     "scoop" => { "bucket-key" => "${{ secrets.SCOOP_BUCKET_KEY }}" },
+    "winget" => { "account-token" => "${{ secrets.WINGET_TOKEN }}" },
   }.freeze
 
   def jobs
@@ -54,6 +55,14 @@ class WorkflowPackageManagersTest < Minitest::Test
     CHANNELS.each_key do |channel|
       assert_equal({ "contents" => "read", "issues" => "write" }, jobs.fetch(channel).fetch("permissions"))
     end
+  end
+
+  # Cutter proposes nothing to WinGet without these, and Microsoft holds
+  # the account to what it agreed to, and the identifier to the package.
+  def test_cutter_has_the_package_and_the_account_that_proposes_it
+    settings = YAML.safe_load_file(File.join(ROOT, ".config/cutter.yml"))
+
+    assert_equal({ "package" => "setdef.Fledge", "account" => "setdef-bot" }, settings.fetch("winget"))
   end
 
   # ADR 114: a run holds at most one runner of each kind at once. Each of

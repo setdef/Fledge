@@ -76,7 +76,7 @@
 # workflow when every other job passed and CHANGELOG.md lists something
 # new, publishing the runtimes and Fledge apps this run made. After a
 # release, Cutter's workflows put it in setdef's Homebrew tap and Scoop
-# bucket.
+# bucket, and propose it to WinGet.
 # Cutter never picks 1.0.0: a person pushes the tag v1.0.0 on a commit
 # whose run on trunk passed, and the tag's run releases it
 # (docs/contributors/design/project-tools.md, "1.0.0"). Nothing here
@@ -2006,8 +2006,9 @@ jobs:
   # succeeds. Each job takes its deploy key from the environment release,
   # which is there already with its rules for branches and tags: GitHub
   # would make an environment of another name with no rule, and a run of
-  # any branch could read the key. The jobs after the release run one at a
-  # time, since a run holds at most one runner of each kind (ADR 114).
+  # any branch could read the key. These two and the documentation site's
+  # job run one at a time, since a run holds at most one runner of each
+  # kind (ADR 114).
   homebrew:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
@@ -2033,6 +2034,25 @@ jobs:
       environment: release
     secrets:
       bucket-key: ${{ secrets.SCOOP_BUCKET_KEY }}
+
+  # Proposes what the run released to Microsoft, with Cutter's workflow
+  # (its docs/reference/winget.md), as the account that .config/cutter.yml
+  # gives, with that account's token from the environment release. Until
+  # `cutter connect winget` has stored the token, the job warns, files an
+  # issue for the release, and succeeds. It takes a Windows runner, after
+  # the legs have let theirs go (ADR 114).
+  winget:
+    needs: [check, release]
+    if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
+    uses: setdef/Cutter/.github/workflows/winget.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
+    permissions:
+      contents: read
+      issues: write
+    with:
+      releases: ${{ needs.release.outputs.releases }}
+      environment: release
+    secrets:
+      account-token: ${{ secrets.WINGET_TOKEN }}
 
   # Starts the workflow that publishes the documentation site (docs.yml),
   # once a release is published, the tag v1.0.0's among them: GitHub doesn't

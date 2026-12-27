@@ -7,14 +7,33 @@ module Fledge
     # The script a package for npm installs as a command, which finds the
     # package of the platform it runs on and starts one program of its app.
     # Where Node can replace itself (process.execve), the script becomes
-    # the app. Elsewhere, Windows included, it waits for the app.
+    # the app. Elsewhere, Windows included, it waits for the app. A script
+    # that can't start its app exits with 127 when the app isn't there, and
+    # else with 126, as env does (POSIX).
     class NodeStarter
       # What follows the script's constants.
       SCRIPT = <<~'JS'
 
-        function fail(message) {
+        function fail(status, message) {
           console.error(`${command}: ${message}`);
-          process.exit(1);
+          process.exit(status);
+        }
+
+        function cannotStart(program, reason) {
+          if (!fs.existsSync(program)) fail(127, `the app isn't there: ${program}. Install it again.`);
+          fail(126, `can't start the app: ${program} (${reason}). Install it again.`);
+        }
+
+        // Node before 26.1 aborts, with a stack trace, when execve fails
+        // (nodejs/node pull request 62878), so the script looks first.
+        function check(program) {
+          try {
+            const found = fs.statSync(program);
+            if (!found.isFile() || found.size === 0) cannotStart(program, "not a program");
+            fs.accessSync(program, fs.constants.X_OK);
+          } catch (error) {
+            cannotStart(program, error.code);
+          }
         }
 
         // The C library Node runs on picks between the Linux packages, since
@@ -39,11 +58,18 @@ module Fledge
         }
 
         function wait(program, words, options) {
-          const child = spawn(program, words, { stdio: "inherit", ...options });
+          // Node throws for some programs it can't spawn, and has an event for others.
+          let child;
+          try {
+            child = spawn(program, words, { stdio: "inherit", ...options });
+          } catch (error) {
+            cannotStart(program, error.code);
+          }
           // Ctrl-C reaches both processes, and is the app's to act on.
           process.on("SIGINT", () => {});
           for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill(signal));
-          child.on("error", (error) => fail(error.message));
+          // A child with a pid started, and gives the status.
+          child.on("error", (error) => child.pid || cannotStart(program, error.code));
           child.on("exit", (status, signal) => {
             if (!signal) process.exit(status);
             process.removeAllListeners(signal);
@@ -60,24 +86,29 @@ module Fledge
           }
           // Node warns that execve is experimental, on the app's terminal.
           process.emitWarning = () => {};
-          process.execve(program, [program, ...words], process.env);
+          try {
+            process.execve(program, [program, ...words], process.env);
+          } catch (error) {
+            cannotStart(program, error.code);
+          }
         }
 
-        const name = packages[platform()] || fail(`there is no build for ${platform()}.`);
+        const name = packages[platform()] || fail(127, `there is no build for ${platform()}.`);
         let folder;
         try {
           folder = path.dirname(require.resolve(`${name}/package.json`));
         } catch {
-          fail(`the package ${name} isn't installed. Install again, with optional dependencies.`);
+          fail(127, `the package ${name} isn't installed. Install again, with optional dependencies.`);
         }
         const words = process.argv.slice(2);
+        const program = path.join(folder, "app", process.platform === "win32" ? `${file}.exe` : file);
+        check(program);
         if (process.platform === "win32") {
-          const program = path.join(folder, "app", `${file}.exe`);
           wait(program, words.map(quoted), { argv0: `"${program}"`, windowsVerbatimArguments: true });
         } else if (process.execve) {
-          become(path.join(folder, "app", file), words);
+          become(program, words);
         } else {
-          wait(path.join(folder, "app", file), words, {});
+          wait(program, words, {});
         }
       JS
 
@@ -94,7 +125,7 @@ module Fledge
       def source
         constants = { "command" => @command, "file" => @file, "packages" => @packages }
         "#!/usr/bin/env node\n// Written by fledge build: starts the app with the words it was given.\n\"use strict\";\n" \
-          "const { spawn } = require(\"node:child_process\");\nconst path = require(\"node:path\");\n\n" \
+          "const { spawn } = require(\"node:child_process\");\nconst fs = require(\"node:fs\");\nconst path = require(\"node:path\");\n\n" \
           "#{constants.map { |name, value| "const #{name} = #{JSON.generate(value)};\n" }.join}#{SCRIPT}"
       end
     end

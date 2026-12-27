@@ -178,6 +178,8 @@ Beside your program's statuses, a person can meet these, each with a message on 
 | 70 | The app could not start: `fledge.cfg` is damaged, a file of Ruby's is missing, or Ruby, RubyGems, or Bundler failed to start. | Read the message; unpack the archive again into a new folder. |
 | 72 | The computer lacks something the app needs from its system: a Linux library or typelib, Microsoft's Visual C++ Redistributable, or a new enough macOS. | Install what the message says, from the distribution's packages or Microsoft's link in the message, or update macOS. |
 
+The command of a gem, an npm package, or a wheel can also [exit with 126 or 127](fledge-kdl.md#when-a-command-cant-start-the-app), before the app starts.
+
 ## Notices
 
 The `notices` folder holds the licenses and notices of everything in the runtime: Ruby, its libraries, Fledge's launcher, and the tools it carries. Its notices list the runtime alone; your app's code and gems are yours to license, and to give notices for. `NOTICES.txt` gives the address of the release that the app's ruby came from.

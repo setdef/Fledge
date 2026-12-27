@@ -1,6 +1,7 @@
 module Fledge
   class Packages
     class RubyStarter
+      CHECK: String
       REPLACE: String
       WAIT: String
 

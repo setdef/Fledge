@@ -171,6 +171,17 @@ packages {
 
 Each package has a `.sha256` beside it, as the archive has.
 
+### When a command can't start the app
+
+A command that any of the three packages installs exits with its program's status. When it can't start the program, it says why and what to do on standard error, and exits with one of the statuses that [`env`](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/env.html) gives them:
+
+| Status | Meaning |
+| - | - |
+| 127 | The app isn't there: its program's file is missing, or, for npm, the platform's package isn't installed or there is none for the platform. |
+| 126 | The app is there and can't be started, such as a program that may not run, or, on Linux, one built for the other C library. |
+
+So that a script can tell these from your program's statuses, don't have your program exit with 126 or 127. A damaged program file is an exception: on some systems, the command ends with the shell's or Node's message and status. So does an npm package's command on a Node before 26.1, when the system refuses a program whose file has its bytes and may run.
+
 ### The gem
 
 `gem install` puts the app folder in the gem's folder, under `libexec`, and installs a command for each program. The command is a Ruby script that starts the program with the words it was given, and exits with its status.

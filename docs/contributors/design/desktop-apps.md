@@ -166,6 +166,8 @@ Options that lost:
 
 A package is the signed app folder inside a package manager's format, with a starter for each command, so that what a person installs is what they would have unpacked. Packages are written where installers are, and `Packages.check` asks every package whether its registry can take it before the build compiles anything.
 
+A starter that can't start the app exits with 127 or 126, as `env` does, so it looks at the program before it hands it to the system: a shell runs an empty file and succeeds, and Node before 26.1 aborts when `execve` fails. The npm starter can't foresee every refusal. The options that lost, for those Nodes: waiting for the app, which keeps Node running beside every app on Node 22 and 24; and `execve` of `/usr/bin/env` with the program, whose messages don't say what to do.
+
 The gem is written by RubyGems' `Gem::Package`, from a copy of the folder in the build's work folder, and checked by RubyGems' `Gem::SpecificationPolicy`, so that a refusal is RubyGems' and not a copy of its rules. `Gem::Package` reads each file relative to the current folder, so the build changes folder while it writes one, which only a process that builds one app at a time can do. The options that lost: `gem build` in a subprocess, which would need a gemspec written to a file and a Ruby found to run it, and writing the gem's tar files directly, which would make the format Fledge's to carry.
 
 The wheel is written by rubyzip, since Ruby's standard library writes no ZIP, with no data descriptor, which PyPI refuses. Two choices shape it, one for each system the command runs on:

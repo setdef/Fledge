@@ -278,7 +278,8 @@ class PackagesTest < Minitest::Test
     assert_includes windows, "pid = spawn("
     assert_includes windows, "Process.wait2(pid)"
     assert_includes windows, "../libexec/alibi.exe"
-    assert linux.end_with?("exec([program, program], *ARGV)\n"), linux
+    assert_includes linux, "  exec([program, program], *ARGV)\n"
+    refute_includes linux, "spawn("
   end
 
   def test_a_windowed_program_is_refused

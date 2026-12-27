@@ -309,7 +309,7 @@ class NpmTest < Minitest::Test
 
       packages = %w[darwin-arm64 linux-x64 linux-x64-musl win32-x64].to_h { |name| [name, "@example/alibi-#{name}"] }
       assert script.start_with?("#!/usr/bin/env node\n// Written by fledge build: starts the app with the words it was given.\n\"use strict\";\n"), script
-      assert_includes script, "const { spawn } = require(\"node:child_process\");\nconst path = require(\"node:path\");\n"
+      assert_includes script, "const { spawn } = require(\"node:child_process\");\nconst fs = require(\"node:fs\");\nconst path = require(\"node:path\");\n"
       constants = script.lines.grep(/\Aconst (command|file|packages) = /).to_h { |line| line.delete_prefix("const ").chomp(";\n").split(" = ", 2) }
       assert_equal({ "command" => "alibi", "file" => "Alibi" }, constants.except("packages").transform_values { |value| JSON.parse(value) })
       assert_equal packages, JSON.parse(constants.fetch("packages"))

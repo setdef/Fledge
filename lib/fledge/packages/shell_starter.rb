@@ -7,7 +7,9 @@ module Fledge
     # status, signals, and the terminal are the app's. pip installs it in
     # the +bin+ folder of an environment whose +lib+ folder holds the app,
     # and pipx and uv link to it from a folder on +PATH+, so the script
-    # follows its links to find the app.
+    # follows its links to find the app. A script that can't start the app
+    # exits with 127 when the app isn't there, and else with 126, as env
+    # does (POSIX).
     class ShellStarter
       # The script that starts the program +name+, the file at +name+ in the
       # app folder, which is +app+ in the environment's lib folder.
@@ -25,13 +27,24 @@ module Fledge
           case $self in */*) ;; *) self=./$self ;; esac
           while :; do
             program=${self%/*}/../lib/#{@app}/#{quoted}
-            [ -f "$program" ] && exec "$program" "$@"
+            [ -e "$program" ] && break
             [ -h "$self" ] || break
             link=$(readlink "$self")
             case $link in /*) self=$link ;; *) self=${self%/*}/$link ;; esac
           done
-          echo "$0: can't find the app this command starts. Install it again." >&2
-          exit 127
+          stop() {
+            trap - EXIT
+            echo "${0##*/}: $2: $program. Install it again." >&2
+            exit "$1"
+          }
+          [ -e "$program" ] || stop 127 "the app isn't there"
+          { [ -f "$program" ] && [ -x "$program" ] && [ -s "$program" ]; } || stop 126 "can't start the app"
+          # A shell that can't exec the program exits, and runs the trap, or, as
+          # bash does with execfail, goes on to the last line.
+          trap 'stop 126 "can'\\''t start the app"' EXIT
+          [ -z "$BASH_VERSION" ] || shopt -s execfail
+          exec "$program" "$@"
+          stop 126 "can't start the app"
         SH
       end
 

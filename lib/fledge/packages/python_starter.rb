@@ -7,7 +7,8 @@ module Fledge
     # The Python module a wheel for Windows runs its commands with, since
     # pip writes a program for a command only from a function of Python's
     # (an entry point). Windows has no exec, so the function waits for the
-    # app, and returns its status.
+    # app, and returns its status. A function that can't start it exits with
+    # 127 when the app isn't there, and else with 126, as env does (POSIX).
     class PythonStarter
       # The command line, written as RubyStarter::WAIT writes it and for its
       # reasons: the app's Ruby expands a wildcard in a word that isn't in
@@ -29,7 +30,13 @@ module Fledge
         def _run(name):
             program = os.path.join(os.path.dirname(os.path.abspath(__file__)), "libexec", name)
             words = [_quoted(word) for word in sys.argv[1:]]
-            process = subprocess.Popen(" ".join(['"' + program + '"'] + words))
+            try:
+                process = subprocess.Popen(" ".join(['"' + program + '"'] + words))
+            except OSError as error:
+                found = os.path.exists(program)
+                problem = "can't start the app: %s (%s)" % (program, error.strerror) if found else "the app isn't there: " + program
+                print("%s: %s. Install it again." % (os.path.splitext(name)[0], problem), file=sys.stderr)
+                sys.exit(126 if found else 127)
             # Ctrl-C reaches both processes, and is the app's to act on.
             signal.signal(signal.SIGINT, signal.SIG_IGN)
             status = process.wait()

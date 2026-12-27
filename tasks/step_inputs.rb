@@ -109,6 +109,8 @@ class StepInputs
   DEB_INSTALL = %w[
     lib/fledge/deb.rb
     lib/fledge/deb/**/*
+    lib/fledge/linux_package.rb
+    lib/fledge/linux_package/**/*
     lib/fledge/archive/**/*
     lib/fledge/repeatable_tar_gz.rb
     lib/fledge/linux_floor.rb
@@ -138,6 +140,8 @@ class StepInputs
   SYSTEM_LIBRARY_INSTALL = %w[
     lib/fledge/deb.rb
     lib/fledge/deb/**/*
+    lib/fledge/linux_package.rb
+    lib/fledge/linux_package/**/*
     lib/fledge/archive/**/*
     lib/fledge/repeatable_tar_gz.rb
     lib/fledge/linux_floor.rb

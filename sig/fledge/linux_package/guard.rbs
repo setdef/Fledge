@@ -1,0 +1,19 @@
+module Fledge
+  module LinuxPackage
+    class Guard < Data
+      FOLDERS: Array[String]
+
+      attr_reader package: String
+      attr_reader commands: Array[String]
+      attr_reader replacing: String
+      attr_reader remove: String
+      attr_reader root: String
+
+      def self.new: (package: String, commands: Array[String], replacing: String, remove: String, ?root: String) -> instance
+
+      def initialize: (package: String, commands: Array[String], replacing: String, remove: String, ?root: String) -> void
+
+      def to_s: () -> String
+    end
+  end
+end

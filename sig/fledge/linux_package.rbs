@@ -1,0 +1,9 @@
+module Fledge
+  module LinuxPackage
+    type layout = Desktop | Shell
+
+    def self.layout: (App app) -> layout
+
+    def self.version: (String version) -> String
+  end
+end

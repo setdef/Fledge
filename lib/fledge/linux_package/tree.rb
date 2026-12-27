@@ -4,8 +4,9 @@ require "tmpdir"
 require_relative "../archive/members"
 
 module Fledge
-  module Deb
-    # The files, folders, and links one of a .deb's tars holds, each at its
+  module LinuxPackage
+    # The files, folders, and links that a package installs, or that one of
+    # a .deb's tars holds, each at its
     # path under <tt>/</tt>, with the folders above it, and all of them with
     # one time, so that the same app makes the same bytes on every computer.
     class Tree # :nodoc:
@@ -33,6 +34,18 @@ module Fledge
       # Puts a symbolic link to +target+ at +path+.
       def link(path, target)
         put(path, Archive::Members::Member.new(name: path, type: :symlink, mode: 0o777, link: target, source: "", size: 0, time: 0))
+      end
+
+      # Puts the app's folder +folder+, each file where +layout+ places it,
+      # and then what a person reaches the app by. +known+ is what the build
+      # knows of each file's mode and each link (Archive::Members).
+      def app(folder, known, layout)
+        top = File.basename(folder).dup.force_encoding(Encoding::UTF_8)
+        Archive::Members.new(folder, known:).to_a.each do |member|
+          path = layout.place((member.name == top) ? "" : member.name.delete_prefix("#{top}/"))
+          put(path, member) if path
+        end
+        layout.add(self)
       end
 
       # The members, each folder before what it holds, in the order of

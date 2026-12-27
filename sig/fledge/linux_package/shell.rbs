@@ -1,16 +1,14 @@
 module Fledge
-  module Deb
+  module LinuxPackage
     class Shell < Data
       PACKAGE: Regexp
       RUBYS: Array[String]
       ABOUT: Hash[String, [Symbol, String]]
 
-      attr_reader license: String?
-
       attr_reader package: String
       attr_reader commands: Array[Packages::Command]
 
-      def self.new: (package: String, commands: Array[Packages::Command], license: String?) -> instance
+      def self.new: (package: String, commands: Array[Packages::Command]) -> instance
 
       def self.of: (App app) -> Shell
 
@@ -27,10 +25,6 @@ module Fledge
       private def self.refuse: (App app, String why) -> bot
 
       def place: (String path) -> String
-
-      def control_fields: () -> Array[String]
-
-      def control_scripts: () -> Hash[String, String]
 
       def add: (Tree tree) -> void
     end

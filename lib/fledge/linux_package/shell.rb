@@ -3,15 +3,14 @@
 require_relative "../config"
 require_relative "../error"
 require_relative "../packages/command"
-require_relative "preinst"
 
 module Fledge
-  module Deb
+  module LinuxPackage
     # Where a console app's package puts the app, and how a person reaches
     # it: the folder under /usr/lib, and a link in /usr/bin for each of the
     # app's commands, which the launcher follows back to its folder. Only
     # the commands are linked, so the app's runtime stays off PATH.
-    class Shell < Data.define(:package, :commands, :license) # :nodoc:
+    class Shell < Data.define(:package, :commands) # :nodoc:
       # A package's name (Debian Policy 5.6.7).
       PACKAGE = /\A[a-z0-9][a-z0-9+.-]+\z/
 
@@ -39,7 +38,7 @@ module Fledge
         commands.each { |each| check(each, app) }
         package = package_of(commands.fetch(0), app)
         check_about(app)
-        new(package:, commands:, license: app.identity.license)
+        new(package:, commands:)
       end
 
       private_class_method def self.check_about(app) # :nodoc:
@@ -90,19 +89,6 @@ module Fledge
       # Where the file at +path+ in the app's folder is installed.
       def place(path)
         File.join("usr/lib", package, path).delete_suffix("/")
-      end
-
-      # The fields of the control file that are this layout's alone: the
-      # license, when the project gives one, which apt show prints, though
-      # Debian Policy defines no field for it.
-      def control_fields
-        said = license
-        said ? ["License: #{said.gsub(/\s+/, ' ')}"] : []
-      end
-
-      # The maintainer scripts of the package, by name.
-      def control_scripts
-        { "preinst" => Preinst.new(package:, commands: commands.map(&:name)).to_s }
       end
 
       # Puts into +tree+ the link of each command, relative, as Debian

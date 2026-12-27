@@ -4,6 +4,7 @@ require_relative "app_image"
 require_relative "config"
 require_relative "deb"
 require_relative "dmg"
+require_relative "linux_package"
 require_relative "msix"
 require_relative "nsis"
 require_relative "repeatable_tar_gz"
@@ -87,7 +88,7 @@ module Fledge
     # every installer its <tt>fledge.kdl</tt> lists for the platform:
     # one of Config::OPT_IN_INSTALLERS needs the opt-in runtime, so the
     # error says which line opts in, and a console app's <tt>.deb</tt>
-    # needs commands a package can have (Deb.layout). It is for a build to
+    # needs commands a package can have (LinuxPackage.layout). It is for a build to
     # ask before it writes anything.
     #
     # === Example
@@ -104,7 +105,7 @@ module Fledge
     #++
     def self.check(app, platform)
       formats = formats(app, platform)
-      Deb.layout(app) if formats.include?("deb")
+      LinuxPackage.layout(app) if formats.include?("deb")
       check_opt_in(app, formats)
     end
 
@@ -217,7 +218,7 @@ module Fledge
     # Writes +app+'s <tt>.deb</tt>, with its license text and changelog.
     private_class_method def self.deb(app, folder:, platform:, to:, glibc:, known:, log:, cross:, time:)
       changelog = app.config.linux&.deb_changelog
-      Deb.write(identity: app.identity, layout: Deb.layout(app), folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.os),
+      Deb.write(identity: app.identity, layout: LinuxPackage.layout(app), folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.os),
         system_typelibs: app.config.system_typelibs(platform.os), deb_depends: app.config.deb_depends(platform.os), license: license(app), changelog: changelog && project_file(app, changelog, "linux: deb-changelog"),
         known:, log:, cross:, time:)
     end

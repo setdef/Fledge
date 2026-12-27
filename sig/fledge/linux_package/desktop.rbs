@@ -1,5 +1,5 @@
 module Fledge
-  module Deb
+  module LinuxPackage
     class Desktop < Data
       attr_reader identity: Identity
 
@@ -9,9 +9,7 @@ module Fledge
 
       def place: (String path) -> String?
 
-      def control_fields: () -> Array[String]
-
-      def control_scripts: () -> Hash[String, String]
+      def commands: () -> Array[Packages::Command]
 
       def add: (Tree tree) -> void
 

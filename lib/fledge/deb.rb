@@ -1,20 +1,15 @@
 # frozen_string_literal: true
 
-require "rubygems"
 require "tmpdir"
 require "zlib"
-require_relative "archive/members"
 require_relative "command"
 require_relative "error"
+require_relative "linux_package"
 require_relative "platform"
 require_relative "repeatable_tar_gz"
 require_relative "deb/ar"
-require_relative "deb/desktop"
-require_relative "deb/preinst"
-require_relative "deb/shell"
 require_relative "deb/system_libraries"
 require_relative "deb/tar"
-require_relative "deb/tree"
 
 module Fledge
   # A Linux app as a package Debian and Ubuntu install with +apt+ and
@@ -51,28 +46,9 @@ module Fledge
     # Debian's name for each platform's processor.
     ARCHITECTURES = { "x86_64-linux" => "amd64", "aarch64-linux" => "arm64" }.freeze
 
-    # The layout of +app+'s package: Deb::Desktop for a windowed app, and
-    # Deb::Shell for a console app, which raises Fledge::Error when no
-    # package can have its commands.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Deb.layout(Fledge::App.at("examples/libui_app")).package # => "com.setdef.fledge.libuiapp"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.layout(app)
-      app.identity.windowed? ? Desktop.new(identity: app.identity) : Shell.of(app)
-    end
-
     # Writes the <tt>.deb</tt> of the app whose Fledge::Identity is
     # +identity+ and whose built folder is +folder+, laid out as +layout+
-    # (Deb.layout) says, for +platform+, to +to+, and returns +to+. +glibc+ is the glibc the app needs
+    # (LinuxPackage.layout) says, for +platform+, to +to+, and returns +to+. +glibc+ is the glibc the app needs
     # (NativeBuild::Floors.glibc), which the build read from its files
     # and recorded, so that a <tt>.deb</tt> made where no tool reads
     # them, by <tt>fledge build --from</tt>, says the same; the package
@@ -109,19 +85,19 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.write(identity:, folder:, platform:, to:, glibc:, system_libraries: [], system_typelibs: [], deb_depends: [], license: nil, changelog: nil, known: nil,
-      log: nil, cross: false, time: RepeatableTarGz::TIME, layout: Desktop.new(identity:)
+      log: nil, cross: false, time: RepeatableTarGz::TIME, layout: LinuxPackage::Desktop.new(identity:)
     )
       package = layout.package
       Dir.mktmpdir("fledge-deb") do |work|
-        data = Tree.new(work, time:)
-        lay_out(data, folder, known, layout)
+        data = LinuxPackage::Tree.new(work, time:)
+        data.app(folder, known, layout)
         documents(data, package, license:, changelog:)
         libraries = SystemLibraries.new(folder:, package:, cpu: platform.cpu, listed: system_libraries)
         found = packages_of(libraries, File.join(work, "libraries"), log, cross:)
         depends = ["libc6 (>= #{glibc})", *found, *typelib_packages(system_typelibs), *deb_depends].uniq
-        control = Tree.new(work, time:)
+        control = LinuxPackage::Tree.new(work, time:)
         control.file("control", control_file(identity, layout, ARCHITECTURES.fetch(platform.name), data.kibibytes, depends))
-        layout.control_scripts.each { |name, script| control.file(name, script, mode: 0o755) }
+        control.file("preinst", preinst(layout), mode: 0o755) unless layout.commands.empty?
         write_archive(to, work, control:, data:, time:)
       end
       to
@@ -162,59 +138,15 @@ module Fledge
       Ar.write(to, { "debian-binary" => version, **tars }, time:)
     end
 
-    # The package's name: the app's identifier in lower case, which Debian
-    # Policy 5.6.7 allows (letters, digits, plus, minus, and full stops)
-    # and which no distribution's package shares with an app's by chance.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Deb.package_name(identity) # => "com.example.myapp"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.package_name(identity)
-      identity.identifier.to_s.downcase
-    end
-
-    # +version+ as Debian Policy 5.6.12 spells an upstream version: a
-    # pre-release keeps the spelling it has in +version+, after a tilde,
-    # which sorts before the release, as <tt>1.2.3~beta.1</tt> sorts before
-    # <tt>1.2.3</tt>. A hyphen and a dot both begin it, so
-    # <tt>1.2.3-beta.1</tt> and <tt>1.2.3.beta.1</tt> give the same. A hyphen
-    # before a digit is RubyGems' own prerelease, so <tt>1.2.3-1</tt> gives
-    # <tt>1.2.3~pre.1</tt>.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Deb.version("1.2.3-beta.1") # => "1.2.3~beta.1"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.version(version)
-      release, pre = version.split("-", 2)
-      spelled = pre&.match?(/\A[A-Za-z]/) ? "#{release}.#{pre.tr('-', '.')}" : version
-      Gem::Version.new(spelled).to_s.sub(/\.(?=[A-Za-z])/, "~")
-    end
-
-    # Puts the app's folder +folder+ into +tree+, each file where +layout+
-    # places it, and then what a person reaches the app by.
-    private_class_method def self.lay_out(tree, folder, known, layout) # :nodoc:
-      top = File.basename(folder).dup.force_encoding(Encoding::UTF_8)
-      Archive::Members.new(folder, known:).to_a.each do |member|
-        path = layout.place((member.name == top) ? "" : member.name.delete_prefix("#{top}/"))
-        tree.put(path, member) if path
-      end
-      layout.add(tree)
+    # The preinst script of a console app's package, which dpkg runs before
+    # it unpacks the package (Debian Policy 6.5). dpkg by itself replaces an
+    # alternative's link, a file that no package owns, and, where /usr is
+    # merged, a file a package lists in /bin, without a word. It sets
+    # DPKG_ROOT for a script that it runs outside the system it installs
+    # into.
+    private_class_method def self.preinst(layout) # :nodoc:
+      LinuxPackage::Guard.new(package: layout.package, commands: layout.commands.map(&:name),
+        replacing: '"$1" = upgrade', remove: "apt remove", root: "$DPKG_ROOT").to_s
     end
 
     # Puts <tt>/usr/share/doc/PACKAGE</tt> into +tree+: +license+, the app's
@@ -244,15 +176,16 @@ module Fledge
     # its synopsis, and its long description after it (Policy 5.6.13);
     # its homepage, when it has one (5.6.23); its publisher, or its
     # name, for its maintainer, since <tt>fledge.kdl</tt> has no
-    # address; and the fields of its layout. +Depends+ is +depends+:
+    # address; and a console app's license, when it has one, which apt show
+    # prints, though Debian Policy defines no field for it. +Depends+ is +depends+:
     # the glibc the app needs, so apt refuses an older Debian or Ubuntu,
     # saying why, and the packages of the libraries the gems load from
     # the distribution.
     private_class_method def self.control_file(identity, layout, architecture, size, depends)
-      homepage = identity.homepage
+      homepage, license = identity.homepage, identity.license
       fields = [
         "Package: #{layout.package}",
-        "Version: #{version(identity.version)}",
+        "Version: #{LinuxPackage.version(identity.version)}",
         "Architecture: #{architecture}",
         "Maintainer: #{line(identity.publisher || identity.name)}",
         "Installed-Size: #{size}",
@@ -261,7 +194,7 @@ module Fledge
         "Priority: optional",
       ]
       fields << "Homepage: #{homepage}" if homepage
-      fields.concat(layout.control_fields)
+      fields << "License: #{line(license)}" if license && !layout.commands.empty?
       fields << "Description: #{line(identity.description || identity.name)}"
       "#{fields.join("\n")}\n#{extended(identity.long_description)}"
     end

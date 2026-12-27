@@ -73,13 +73,11 @@ module Fledge
     # The package's processor architecture for each Windows platform.
     ARCHITECTURES = { "x64-mingw-ucrt" => "x64", "aarch64-mingw-ucrt" => "arm64" }.freeze
 
-    # The oldest Windows the package installs on: Windows 11, version
-    # 21H2, build 22000, its original release (Microsoft Learn, "Windows
-    # 11 release information"), because Fledge supports Windows 11 and
-    # later. A manifest with EntryPoint, not uap10's RuntimeBehavior,
+    # The oldest Windows the package installs on, which is the oldest that an
+    # app runs on. A manifest with EntryPoint, not uap10's RuntimeBehavior,
     # installs there (Microsoft Learn, "Generating MSIX package
     # components").
-    MIN_VERSION = "10.0.22000.0"
+    MIN_VERSION = Platform::WINDOWS_MINIMUM
 
     # The newest Windows the package was tested on: Windows 11 24H2.
     MAX_VERSION_TESTED = "10.0.26100.0"

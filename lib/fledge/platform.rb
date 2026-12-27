@@ -72,6 +72,11 @@ module Fledge
     # file in the runtime may need a newer one (the build of Ruby sets it).
     MACOS_MINIMUM = "26.0"
 
+    # The oldest Windows that an app runs on: Windows 11, version 21H2, build
+    # 22000, its original release (Microsoft Learn, "Windows 11 release
+    # information"), because Fledge supports Windows 11 and later.
+    WINDOWS_MINIMUM = "10.0.22000.0"
+
     # The platform a person who writes another word for one most likely
     # means.
     LIKELY = {

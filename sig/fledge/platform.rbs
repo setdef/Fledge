@@ -2,6 +2,7 @@ module Fledge
   class Platform < Data
     NAMES: Array[String]
     MACOS_MINIMUM: String
+    WINDOWS_MINIMUM: String
 
     # The platform a person who writes another word for one most likely
     # means.

@@ -3,6 +3,7 @@
 require_relative "../config"
 require_relative "../error"
 require_relative "../packages/command"
+require_relative "preinst"
 
 module Fledge
   module Deb
@@ -10,7 +11,7 @@ module Fledge
     # it: the folder under /usr/lib, and a link in /usr/bin for each of the
     # app's commands, which the launcher follows back to its folder. Only
     # the commands are linked, so the app's runtime stays off PATH.
-    class Shell < Data.define(:package, :commands) # :nodoc:
+    class Shell < Data.define(:package, :commands, :license) # :nodoc:
       # A package's name (Debian Policy 5.6.7).
       PACKAGE = /\A[a-z0-9][a-z0-9+.-]+\z/
 
@@ -18,16 +19,45 @@ module Fledge
       # package would take the place of what a person's shell finds.
       RUBYS = %w[ruby gem bundle].freeze
 
+      # What apt show tells of a package that a project may leave unsaid:
+      # each node of fledge.kdl, what Identity calls it, and an example.
+      ABOUT = {
+        "description" => [:description, "Keeps your notes"],
+        "publisher" => [:publisher, "Example, Inc."],
+        "license" => [:license, "MIT"],
+        "homepage" => [:homepage, "https://example.com/notes"],
+      }.freeze
+
       # The layout of the package of +app+, each of whose programs is a
       # command, named as the app's other packages name it. The package is
       # named for the first one, which is the app's main program, in lower
       # case with a hyphen for each underscore, which a package's name
       # can't hold. Raises Fledge::Error, saying what to write, for a
-      # command that a shell or a package can't be named.
+      # command that a shell or a package can't be named, and for a project
+      # that lacks what apt show tells (ABOUT).
       def self.of(app)
         commands = app.programs.map { |program| command(app, program) }
         commands.each { |each| check(each, app) }
-        new(package: package_of(commands.fetch(0), app), commands:)
+        package = package_of(commands.fetch(0), app)
+        check_about(app)
+        new(package:, commands:, license: app.identity.license.to_s)
+      end
+
+      private_class_method def self.check_about(app) # :nodoc:
+        identity = app.identity
+        unsaid = ABOUT.reject { |_, (value, _)| identity.public_send(value) }
+        return if unsaid.empty?
+
+        nodes = unsaid.map { |node, (_, example)| "#{node} #{example.inspect}" }
+        refuse(app, "a .deb tells apt show what the app is, who publishes it, its license, and its homepage, and the project " \
+          "doesn't say. Write #{sentence(nodes)}.")
+      end
+
+      # +words+ as a sentence lists them.
+      private_class_method def self.sentence(words) # :nodoc:
+        return words.join(" and ") if words.size < 3
+
+        "#{words[0...-1].join(', ')}, and #{words.last}"
       end
 
       private_class_method def self.command(app, program) # :nodoc:
@@ -68,6 +98,18 @@ module Fledge
       # Where the file at +path+ in the app's folder is installed.
       def place(path)
         File.join("usr/lib", package, path).delete_suffix("/")
+      end
+
+      # The fields of the control file that are this layout's alone: the
+      # license, which apt show prints, though Debian Policy defines no
+      # field for it.
+      def control_fields
+        ["License: #{license.gsub(/\s+/, ' ')}"]
+      end
+
+      # The maintainer scripts of the package, by name.
+      def control_scripts
+        { "preinst" => Preinst.new(package:, commands: commands.map(&:name)).to_s }
       end
 
       # Puts into +tree+ the link of each command, relative, as Debian

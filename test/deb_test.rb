@@ -29,6 +29,17 @@ class DebTest < Minitest::Test
     end
   end
 
+  # A windowed app's package has no script and no license field: it is the
+  # package it was before a console app could have one.
+  def test_a_windowed_apps_package_has_a_control_file_alone
+    Dir.mktmpdir do |dir|
+      deb = build(dir, identity: identity(license: "MIT"))
+
+      assert_equal %w[./ ./control], entries(deb, "control.tar.gz").map(&:name)
+      assert_equal "", field(deb, "License")
+    end
+  end
+
   # A gem's compiled file needs the glibc it was compiled with, which may
   # be newer than the runtime's floor: the package depends on the glibc
   # the build read from the app's files and recorded

@@ -7,6 +7,9 @@
 name "Greeting Tools"
 version "1.0.0"
 publisher setdef
+description "Greets from two commands"
+license "MIT-0"
+homepage "https://github.com/setdef/Fledge"
 installers deb
 program "bin/greet"
 program "bin/greet-server"

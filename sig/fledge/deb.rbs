@@ -26,7 +26,7 @@ module Fledge
 
     def self.extended: (String? text) -> String
 
-    private def self.control_file: (Identity identity, String package, String architecture, Integer size, Array[String] depends) -> String
+    private def self.control_file: (Identity identity, (Desktop | Shell) layout, String architecture, Integer size, Array[String] depends) -> String
 
     private def self.line: (String text) -> String
   end

@@ -21,6 +21,15 @@ module Fledge
         path.start_with?("share/") ? "usr/#{path}" : File.join("usr/lib", package, path).delete_suffix("/")
       end
 
+      # A windowed app's control file has no more fields than any app's.
+      def control_fields
+        []
+      end
+
+      def control_scripts
+        {}
+      end
+
       # Puts into +tree+ the desktop entry, which runs the installed program.
       def add(tree)
         program = File.join("/usr/lib", package, identity.name)

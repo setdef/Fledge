@@ -13,11 +13,25 @@ class DebCommandsTest < Minitest::Test
 
   LINUX = Fledge::Platform.find("x86_64-linux")
 
-  # The app of the project in +dir+ whose fledge.kdl holds +kdl+ and an
-  # installers node asking for a .deb, with +files+, by their paths.
-  def app(dir, kdl = "", files: {}, folder: "greet")
+  # What apt show tells of a package, which a .deb of a console app needs.
+  ABOUT = {
+    "description" => "Says hello", "publisher" => "Example, Inc.", "license" => "MIT", "homepage" => "https://example.com/greet",
+  }.freeze
+
+  # The nodes of ABOUT that +kdl+ and its project's gemspec, if it has one,
+  # don't say.
+  def about(kdl, files)
+    return "" if files.keys.any? { |path| path.end_with?(".gemspec") }
+
+    ABOUT.filter_map { |name, value| "#{name} \"#{value}\"\n" unless kdl.match?(/^#{name} /) }.join
+  end
+
+  # The app of the project in +dir+ whose fledge.kdl holds +kdl+, an
+  # installers node asking for a .deb, and what of ABOUT it lacks, with
+  # +files+, by their paths.
+  def app(dir, kdl = "", files: {}, folder: "greet", complete: true)
     root = File.join(dir, folder)
-    { "main.rb" => "", "fledge.kdl" => "installers deb\n#{kdl}", **files }.each do |path, content|
+    { "main.rb" => "", "fledge.kdl" => "installers deb\n#{about(kdl, files) if complete}#{kdl}", **files }.each do |path, content|
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
       File.write(File.join(root, path), content)
     end
@@ -69,7 +83,7 @@ class DebCommandsTest < Minitest::Test
   # gem's or a wheel's is, though the program's file has the app's name.
   def test_a_gemspecs_executable_is_the_command_and_the_package
     Dir.mktmpdir do |dir|
-      gemspec = "Gem::Specification.new { |s| s.name = 'my_tool'; s.version = '1.4.0'; s.summary = 'x'; s.authors = ['x']; s.bindir = 'exe'; s.executables = ['my_tool'] }\n"
+      gemspec = "Gem::Specification.new { |s| s.name = 'my_tool'; s.version = '1.4.0'; s.summary = 'x'; s.authors = ['x']; s.license = 'MIT'; s.homepage = 'https://example.com/my-tool'; s.bindir = 'exe'; s.executables = ['my_tool'] }\n"
       package = deb(dir, app(dir, files: { "my_tool.gemspec" => gemspec, "Gemfile" => "source 'https://rubygems.org'\ngemspec\n", "exe/my_tool" => "" }, folder: "my_tool"))
 
       assert_equal ["my-tool", "1.4.0"], [field(package, "Package"), field(package, "Version")]
@@ -110,6 +124,47 @@ class DebCommandsTest < Minitest::Test
 
       assert_equal "alibi", field(package, "Package")
       assert_equal({ "alibi" => "../lib/alibi/alibi", "alibi-server" => "../lib/alibi/alibi-server" }, commands(package))
+    end
+  end
+
+  # apt show prints every field of the control file.
+  def test_the_package_tells_what_apt_show_prints
+    Dir.mktmpdir do |dir|
+      package = deb(dir, app(dir, "name \"greet\"\n"))
+
+      assert_equal ["Example, Inc.", "Says hello", "MIT", "https://example.com/greet"],
+        %w[Maintainer Description License Homepage].map { |name| field(package, name) }
+    end
+  end
+
+  def test_what_apt_show_would_lack_is_refused_before_anything_is_built
+    Dir.mktmpdir do |dir|
+      refused = app(dir, "name \"greet\"\n", complete: false)
+
+      assert_equal "#{File.join(refused.root, 'fledge.kdl')}: installers: a .deb tells apt show what the app is, who publishes it, " \
+        "its license, and its homepage, and the project doesn't say. Write " \
+        "description \"Keeps your notes\", publisher \"Example, Inc.\", license \"MIT\", and homepage \"https://example.com/notes\".",
+        assert_raises(Fledge::Error) { Fledge::Installers.check(refused, LINUX) }.message
+      assert_nil Fledge::Installers.check(refused, Fledge::Platform.find("arm64-darwin")), "no .deb, so nothing to need"
+    end
+    ABOUT.each_key do |name|
+      Dir.mktmpdir do |dir|
+        kdl = ABOUT.except(name).map { |node, value| "#{node} \"#{value}\"\n" }.join
+
+        message = assert_raises(Fledge::Error, name) { Fledge::Installers.check(app(dir, kdl, complete: false), LINUX) }.message
+        assert_match(/ Write #{name} "[^"]+"\.\z/, message)
+      end
+    end
+  end
+
+  # dpkg runs preinst before it unpacks, so it can refuse
+  # (test/integration/deb_dpkg_test.rb has it do so).
+  def test_the_package_has_a_preinst_that_dpkg_can_run
+    Dir.mktmpdir do |dir|
+      script = entries(deb(dir, app(dir, "name \"greet\"\n")), "control.tar.gz").find { |entry| entry.name == "./preinst" }
+
+      assert_equal 0o755, script.mode
+      assert script.content.start_with?("#!/bin/sh\n"), script.content
     end
   end
 

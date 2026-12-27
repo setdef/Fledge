@@ -5,6 +5,8 @@ require_relative "support/stand_in_program"
 
 class InstallersTest < Minitest::Test
   MACOS = Fledge::Platform.find("arm64-darwin")
+  # What apt show tells of a console app's .deb.
+  ABOUT = "description \"x\"\npublisher \"x\"\nlicense \"MIT\"\nhomepage \"https://example.com\"\n"
   LINUX = Fledge::Platform.find("aarch64-linux")
   WINDOWS = Fledge::Platform.find("x64-mingw-ucrt")
 
@@ -173,7 +175,7 @@ class InstallersTest < Minitest::Test
   # other installer anywhere.
   def test_a_console_app_that_asks_gets_a_deb_alone
     Dir.mktmpdir do |dir|
-      asked = app(dir, "installers deb\n")
+      asked = app(dir, "installers deb\n#{ABOUT}")
       musl = Fledge::Platform.new(name: "x86_64-linux-musl")
 
       assert_equal [[], ["deb"], [], []], [MACOS, LINUX, WINDOWS, musl].map { |platform| Fledge::Installers.formats(asked, platform) }

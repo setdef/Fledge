@@ -24,7 +24,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage` | one installer each, written with that system's tool |
 | `Msix`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its file ([Writing an MSIX package](#writing-an-msix-package)) |
-| `Deb`, `Deb::Desktop`, `Deb::Shell`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
+| `Deb`, `Deb::Desktop`, `Deb::Shell`, `Deb::Preinst`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
 | `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
 | `Assembly::Record` | the mode and link the build knows of each file it puts in the app |
@@ -134,12 +134,15 @@ Options that lost:
 
 A windowed app is reached from its desktop, so `Deb::Desktop` names the package for the identifier, which no distribution's package shares by chance, and moves the app's `share` into `/usr/share`. A console app is reached by typing, and needs no identifier, so `Deb::Shell` names the package for the command, which is the name a person would give `apt`, and links each command from `/usr/bin`. The launcher finds its folder through `/proc/self/exe`, so a link is all it takes, and the link is relative, as Debian Policy 10.5 asks within `/usr`. The commands are the ones `Packages::Command` gives the other packages, so a person types one word however they installed the app.
 
-The cost of the command's name is that it can be a distribution's package's too, and then `apt` takes the two for one package. The reference warns of it; nothing can check it, since a build has no index of any distribution's packages.
+The cost of the command's name is that another program can have it, and `dpkg` by itself refuses only a path that another package lists as the same string. It replaces, without a word, an alternative's link such as `/usr/bin/awk`, a file that no package owns, and, on Debian 12 and Ubuntu 22.04, `/bin/grep`, since `/bin` is `/usr/bin` there; and to `apt` a distribution's `hello` with a lower version is one to upgrade (all read by installing probe packages in containers). So the package has a `preinst` (`Deb::Preinst`), which `dpkg` runs before it unpacks, and which refuses in those cases. It can't know of a distribution's package that isn't installed, since a build has no index of any distribution's packages and a maintainer script has no business asking `apt` for one; the reference warns of it.
+
+`apt show` prints every field of the control file, so `License`, which Debian Policy doesn't define, is one. A windowed app's package has neither the script nor the field.
 
 Options that lost:
 
 - **Naming the package for the identifier,** as a windowed app's: nobody would guess `com.example.greet` when they type `greet`, and a console app has no identifier.
 - **A prefix, such as `fledge-greet`,** to keep clear of distributions' names: the same.
+- **`Conflicts`** on the names: a package can't conflict with its own name, and a command says nothing of which package has it.
 - **The app's folder on `PATH`,** from a file in `/etc/profile.d`: it applies to new login shells alone, and puts what the folder holds beside the commands.
 - **A shell script in `/usr/bin`** that runs the program: one more process, and the person's `PATH` decides its shell.
 - **Links in `/usr/local/bin`:** Debian Policy 9.1.2 keeps it for the administrator.

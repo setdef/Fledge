@@ -663,7 +663,8 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
   # from a Linux computer, a Mac, and Windows, whose disk keeps no link.
   def test_a_console_apps_deb_has_the_same_bytes_on_every_computer
     root = pure_project
-    File.write(File.join(root, "fledge.kdl"), "name \"my-app\"\ninstallers \"deb\"\n")
+    File.write(File.join(root, "fledge.kdl"), "name \"my-app\"\ninstallers \"deb\"\ndescription \"x\"\n" \
+      "publisher \"x\"\nlicense \"MIT\"\nhomepage \"https://example.com\"\n")
     # Git's index is where a Windows checkout keeps the executable bit.
     FakeRepo.git(root, "init", "--quiet")
     FakeRepo.git(root, "add", ".")

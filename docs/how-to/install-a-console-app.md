@@ -6,7 +6,7 @@ The examples install `greet`, the app the [tutorial](../tutorial.md) builds, fro
 
 ## Install a .deb on Debian or Ubuntu
 
-A `.deb` puts the app under `/usr/lib` and its command in `/usr/bin`, for everyone on the computer. The developer asks for it in `fledge.kdl`, and [names the command](../reference/fledge-kdl.md#a-deb-of-a-console-app), which also names the package:
+A `.deb` puts the app under `/usr/lib` and its command in `/usr/bin`, for everyone on the computer. The developer asks for it in `fledge.kdl`, [names the command](../reference/fledge-kdl.md#a-deb-of-a-console-app), which also names the package, and says what `apt show` tells of it. A gemspec can say the last four instead:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -17,6 +17,10 @@ A `.deb` puts the app under `/usr/lib` and its command in `/usr/bin`, for everyo
 name "greet"
 version "1.0.0"
 installers deb
+description "Greets you"
+publisher "Example, Inc."
+license "MIT"
+homepage "https://example.com/greet"
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -34,7 +38,7 @@ Hello, Ada!
 ```
 <!-- SPDX-SnippetEnd -->
 
-Keep the `./`: without it, `apt` looks for a package of that name in its sources. On a system whose glibc is older than the app needs, `apt` refuses the package and names the `libc6` it lacks.
+Keep the `./`: without it, `apt` looks for a package of that name in its sources. On a system whose glibc is older than the app needs, `apt` refuses the package and names the `libc6` it lacks. It also refuses one whose command or package name [another program has](../reference/fledge-kdl.md#a-deb-of-a-console-app).
 
 To upgrade, install the newer version's `.deb` the same way. To remove the app, give `apt` the package's name:
 

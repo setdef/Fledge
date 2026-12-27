@@ -6,8 +6,11 @@
 #
 #   deliver-console-deb.sh OLDER.deb NEWER.deb
 #
-# apt must install the older one from the file alone, with no network,
-# and a shell that looks on PATH must find each of the app's commands and
+# apt must refuse the older one while another program has one of its
+# commands' names, or another package its name, where dpkg by itself
+# would have replaced it; then install it from the file alone, with no
+# network; apt show must tell what the app is, who publishes it, its
+# license, and its homepage; a shell that looks on PATH must find each of the app's commands and
 # no other new one, with the ruby, gem, and bundle that it found before;
 # the commands must run as an ordinary user; apt must upgrade to the
 # newer one; and removing the package by its name must leave no file
@@ -75,8 +78,43 @@ run() {
   done
 }
 
+# refused WHY: apt fails to install the older package, saying WHY.
+refused() {
+  if DEBIAN_FRONTEND=noninteractive apt-get install -y "$older" >"$work/out" 2>&1; then
+    fail "apt installed the package though $1"
+  fi
+  grep -qF "$package: not installing: $1" "$work/out" || fail "apt did not say '$1': $(cat "$work/out")"
+  echo "ok: apt refused: $1"
+}
+
+# A file that no package owns, as an alternative's link is, and one in
+# /bin, which is /usr/bin where /usr is merged.
+for taken in /usr/bin/greet /bin/greet-server /usr/games/greet; do
+  mkdir -p "$(dirname "$taken")"
+  echo theirs >"$taken"
+  case "$taken" in /bin/*) said="/usr/bin/greet-server" ;; *) said=$taken ;; esac
+  refused "$said is there already, and is not this app's."
+  expect "$taken" "$(cat "$taken")" theirs
+  rm "$taken"
+done
+
+# A package of the same name.
+mkdir -p "$work/theirs/DEBIAN"
+printf 'Package: %s\nVersion: 0.1\nArchitecture: all\nMaintainer: x\nDescription: x\n' "$package" >"$work/theirs/DEBIAN/control"
+dpkg-deb --root-owner-group --build "$work/theirs" "$work/theirs.deb" >/dev/null
+dpkg -i "$work/theirs.deb" >/dev/null
+refused "another package named $package is installed"
+expect "the version of the other package" "$(dpkg-query -W -f '${Version}' "$package")" 0.1
+apt-get remove -y -qq "$package" >/dev/null
+rm -rf "$work/theirs" "$work/theirs.deb" "$work/out"
+
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$older" >/dev/null || fail "apt could not install $older"
 run 1.0.0
+apt show "$package" >"$work/show" 2>/dev/null
+for line in "Maintainer: setdef" "Homepage: https://github.com/setdef/Fledge" "License: MIT-0" "Description: Greets from two commands"; do
+  grep -qxF "$line" "$work/show" || fail "apt show lacks '$line': $(cat "$work/show")"
+  echo "ok: apt show says $line"
+done
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$newer" >/dev/null || fail "apt could not upgrade to $newer"
 run 1.1.0
 

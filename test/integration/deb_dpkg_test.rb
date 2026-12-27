@@ -44,25 +44,21 @@ class DebDpkgTest < Minitest::Test
   end
 
   # A console app's command is a link in /usr/bin that leads to the
-  # program in its folder, and removing the package takes it away.
-  def test_dpkg_installs_and_removes_a_console_apps_command
+  # program in its folder, a newer version upgrades it, and removing the
+  # package takes it away.
+  def test_dpkg_installs_upgrades_and_removes_a_console_apps_command
     need_dpkg
     Dir.mktmpdir do |dir|
-      project = File.join(dir, "greet")
-      FileUtils.mkdir_p(project)
-      File.write(File.join(project, "main.rb"), "")
-      File.write(File.join(project, "fledge.kdl"), "name \"greet\"\ninstallers deb\n")
-      folder = File.join(dir, "greet-#{HOST}")
-      entry = Fledge::Entry.file("greet", "launcher", mode: 0o755)
-      entry.write_into(folder)
-      deb = Fledge::Installers.write("deb", app: Fledge::App.at(project), folder:, platform: HOST, tools: nil, glibc: "2.28", timestamped: false,
-        known: { "greet" => entry })
       root = empty_root(dir)
-
-      dpkg(dir, root, "--install", deb)
-
       command = File.join(root, "usr/bin/greet")
+
+      dpkg(dir, root, "--install", console_deb(dir, "1.0.0"))
+
       assert_equal "../lib/greet/greet", File.readlink(command)
+      assert_equal "launcher", File.read(command)
+
+      dpkg(dir, root, "--install", console_deb(dir, "1.1.0"))
+
       assert_equal "launcher", File.read(command)
 
       dpkg(dir, root, "--remove", "greet")
@@ -70,6 +66,69 @@ class DebDpkgTest < Minitest::Test
       refute File.symlink?(command)
       refute_path_exists File.join(root, "usr/lib/greet")
     end
+  end
+
+  # dpkg would replace a file that no package owns, such as an
+  # alternative's link, without a word, and one in /bin where /usr is
+  # merged, so the package refuses, and says what is there.
+  def test_the_console_apps_package_refuses_to_take_the_place_of_a_command
+    need_dpkg
+    %w[usr/bin usr/sbin usr/games bin sbin].each do |folder|
+      Dir.mktmpdir do |dir|
+        root = empty_root(dir)
+        other = File.join(root, folder, "greet")
+        FileUtils.mkdir_p(File.dirname(other))
+        File.write(other, "theirs")
+
+        out = refused(dir, root, console_deb(dir, "1.0.0"))
+
+        assert_includes out, "greet: not installing: /#{folder}/greet is there already, and is not this app's.", folder
+        assert_equal "theirs", File.read(other), folder
+        refute_path_exists File.join(root, "usr/lib/greet/greet"), folder
+      end
+    end
+  end
+
+  # To apt, a distribution's package and the app's of one name are one, so
+  # the app's would replace theirs as an upgrade.
+  def test_the_console_apps_package_refuses_to_replace_another_package_of_its_name
+    need_dpkg
+    Dir.mktmpdir do |dir|
+      root = empty_root(dir)
+      theirs = File.join(dir, "theirs")
+      FileUtils.mkdir_p([File.join(theirs, "DEBIAN"), File.join(theirs, "usr/share")])
+      File.write(File.join(theirs, "DEBIAN/control"), "Package: greet\nVersion: 0.1\nArchitecture: all\nMaintainer: x\nDescription: x\n")
+      File.write(File.join(theirs, "usr/share/greet"), "theirs")
+      out, status = Open3.capture2e("dpkg-deb", "--root-owner-group", "--build", theirs, "#{theirs}.deb")
+      assert_predicate status, :success?, out
+      dpkg(dir, root, "--install", "#{theirs}.deb")
+
+      out = refused(dir, root, console_deb(dir, "1.0.0"))
+
+      assert_includes out, "greet: not installing: another package named greet is installed"
+      assert_equal "theirs", File.read(File.join(root, "usr/share/greet"))
+    end
+  end
+
+  # The .deb of version +version+ of the console app greet, in +dir+.
+  private def console_deb(dir, version)
+    project = File.join(dir, version, "greet")
+    FileUtils.mkdir_p(project)
+    File.write(File.join(project, "main.rb"), "")
+    File.write(File.join(project, "fledge.kdl"), "name \"greet\"\nversion \"#{version}\"\ninstallers deb\n" \
+      "description \"x\"\npublisher \"x\"\nlicense \"MIT\"\nhomepage \"https://example.com\"\n")
+    folder = File.join(dir, version, "greet-#{HOST}")
+    entries = [Fledge::Entry.file("greet", "launcher", mode: 0o755), Fledge::Entry.file("fledge.cfg", "entry = main.rb\n")]
+    entries.each { |entry| entry.write_into(folder) }
+    Fledge::Installers.write("deb", app: Fledge::App.at(project), folder:, platform: HOST, tools: nil, glibc: "2.28", timestamped: false,
+      known: entries.to_h { |entry| [entry.path, entry] })
+  end
+
+  # What dpkg says when it refuses to install +deb+ into +root+.
+  private def refused(dir, root, deb)
+    out, status = run_dpkg(dir, root, "--install", deb)
+    refute_predicate status, :success?, out
+    out
   end
 
   # An empty root for dpkg to install into, in +dir+.
@@ -90,9 +149,13 @@ class DebDpkgTest < Minitest::Test
   # Runs dpkg on the empty root +root+, which holds nothing the package
   # depends on, and needs no root account for it.
   private def dpkg(dir, root, *)
-    out, status = Open3.capture2e("dpkg", "--root=#{root}", "--log=#{File.join(dir, 'dpkg.log')}", "--force-not-root", "--force-depends",
-      "--force-script-chrootless", *, binmode: true)
+    out, status = run_dpkg(dir, root, *)
     assert_predicate status, :success?, out
     out
+  end
+
+  private def run_dpkg(dir, root, *)
+    Open3.capture2e("dpkg", "--root=#{root}", "--log=#{File.join(dir, 'dpkg.log')}", "--force-not-root", "--force-depends",
+      "--force-script-chrootless", *, binmode: true)
   end
 end

@@ -9,6 +9,10 @@ module Fledge
 
       def place: (String path) -> String?
 
+      def control_fields: () -> Array[String]
+
+      def control_scripts: () -> Hash[String, String]
+
       def add: (Tree tree) -> void
 
       private def entry_name: () -> String

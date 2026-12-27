@@ -25,12 +25,12 @@ The examples on this page describe one app, Cool App, a notes app made by Exampl
 | `kind` | `console` or `windowed` | `console` | whether the program runs in a terminal or opens windows |
 | `identifier` | reverse-DNS, such as `"com.example.CoolApp"` | none | the name each system identifies the app by; a windowed app and a phone's app need one |
 | `icon` | the icon files' path without an extension, from the project's root, such as `"icons/app"` | none, so each system shows its default icon | see [Icon files](#icon-files) |
-| `publisher` | text | the gemspec's authors, joined with commas | Windows' company name, the setup program's publisher, a `.deb`'s maintainer, an MSIX package's publisher name |
+| `publisher` | text | the gemspec's authors, joined with commas | Windows' company name, the setup program's publisher, a `.deb`'s maintainer, an MSIX package's publisher name; a [console app's `.deb`](#a-deb-of-a-console-app) needs it |
 | `copyright` | text, such as `"© 2026 Example, Inc."` | none | macOS's copyright line, Windows' copyright, the setup program's branding |
 | `description` | one line, such as `"Keeps your notes"` | the gemspec's `summary`, on one line | a Linux desktop entry's comment, a `.deb`'s synopsis, Windows' comments, an MSIX package's description, a gem's summary |
 | `long-description` | text in paragraphs | none | a `.deb`'s extended description, a gem's description |
 | `homepage` | an `http` or `https` URL | the gemspec's `homepage`, when it is such a URL | a `.deb`'s homepage, the links of the setup program's entry in Windows' installed apps, and a gem's homepage |
-| `license` | an [SPDX license expression](https://spdx.org/licenses/), such as `"MIT"` or `"MIT OR Apache-2.0"` | the gemspec's `licenses`, joined with `OR` | a gem's licenses |
+| `license` | an [SPDX license expression](https://spdx.org/licenses/), such as `"MIT"` or `"MIT OR Apache-2.0"` | the gemspec's `licenses`, joined with `OR` | a gem's licenses, and the `License` of a [console app's `.deb`](#a-deb-of-a-console-app), which needs it |
 | `license-file` | a UTF-8 file in the project, such as `"LICENSE.txt"` | none | a page the setup program shows before it installs, and a `.deb`'s `/usr/share/doc/PACKAGE/copyright` |
 
 <!-- SPDX-SnippetBegin -->
@@ -303,6 +303,8 @@ After `sudo apt install ./alibi-x86_64-linux.deb`, a person runs `alibi` from th
 
 **Commands.** Each program is a command, named as [the gem's](#the-gem) is. An app of one program with no `name` and no gemspec executable takes the name that `packages` gives it, and npm's less its scope; with no `packages` either, it takes the program's file name, which is the app's, such as `Greet` for a folder `greet`. To choose, write `name "greet"`.
 
+**What `apt show` tells.** The package needs `description`, `publisher`, `license`, and `homepage`, from `fledge.kdl` or the gemspec, and `apt show` prints them as `Description`, `Maintainer`, `License`, and `Homepage`.
+
 **The package's name** is the command in lower case, with `-` for each `_`: the command `my_tool` is in the package `my-tool`. An app of several programs takes it from the first one `fledge.kdl` lists. An `identifier` doesn't change it. A newer `version` of a package with the same name upgrades the installed one.
 
 fledge refuses, before it compiles anything, what a `.deb` can't take, and says what to write:
@@ -311,9 +313,17 @@ fledge refuses, before it compiles anything, what a `.deb` can't take, and says 
 - a command that can't name a package: one character, a letter outside ASCII, or a first character that isn't a letter or digit
 - a command named `ruby`, `gem`, or `bundle`, in any case
 - `packages` that give an app with no name of its own different names
+- a project that lacks a `description`, `publisher`, `license`, or `homepage`
+
+**Names that are taken.** `apt` fails to install the package, and says why, on a computer where:
+
+- a command of the app's name is in `/usr/bin`, `/usr/sbin`, `/usr/games`, `/bin`, or `/sbin`, and isn't this app's
+- a package of the same name is installed and isn't this app, whatever its version
+
+The person removes what has the name, or you rename the app. A command in `/usr/local` doesn't stop the install, and the person's shell goes on finding it first.
 
 > [!WARNING]
-> Don't give a command the name of a package that Debian or Ubuntu has, such as `hello`. To `apt`, your package and theirs are one: `apt upgrade` replaces your app with theirs when theirs has the greater version. Where another package has a file of your command's name, such as `/usr/bin/convert`, `apt` can't install both.
+> Don't give a command the name of a package that Debian or Ubuntu has, such as `hello`, installed or not. To `apt`, your package and theirs are one: on a computer that takes theirs from its sources, `apt upgrade` replaces your app with theirs when theirs has the greater version, and `apt install hello` answers that your app is installed already.
 
 ### AppImage and FUSE
 

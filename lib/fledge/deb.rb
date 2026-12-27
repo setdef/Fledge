@@ -10,6 +10,7 @@ require_relative "platform"
 require_relative "repeatable_tar_gz"
 require_relative "deb/ar"
 require_relative "deb/desktop"
+require_relative "deb/preinst"
 require_relative "deb/shell"
 require_relative "deb/system_libraries"
 require_relative "deb/tar"
@@ -119,7 +120,8 @@ module Fledge
         found = packages_of(libraries, File.join(work, "libraries"), log, cross:)
         depends = ["libc6 (>= #{glibc})", *found, *typelib_packages(system_typelibs), *deb_depends].uniq
         control = Tree.new(work, time:)
-        control.file("control", control_file(identity, package, ARCHITECTURES.fetch(platform.name), data.kibibytes, depends))
+        control.file("control", control_file(identity, layout, ARCHITECTURES.fetch(platform.name), data.kibibytes, depends))
+        layout.control_scripts.each { |name, script| control.file(name, script, mode: 0o755) }
         write_archive(to, work, control:, data:, time:)
       end
       to
@@ -240,16 +242,16 @@ module Fledge
     # The +control+ file: Debian Policy 5.3's mandatory fields and
     # priority and section; the app's description, or else its name, for
     # its synopsis, and its long description after it (Policy 5.6.13);
-    # its homepage, when it has one (5.6.23); and its publisher, or its
+    # its homepage, when it has one (5.6.23); its publisher, or its
     # name, for its maintainer, since <tt>fledge.kdl</tt> has no
-    # address. +Depends+ is +depends+:
+    # address; and the fields of its layout. +Depends+ is +depends+:
     # the glibc the app needs, so apt refuses an older Debian or Ubuntu,
     # saying why, and the packages of the libraries the gems load from
     # the distribution.
-    private_class_method def self.control_file(identity, package, architecture, size, depends)
+    private_class_method def self.control_file(identity, layout, architecture, size, depends)
       homepage = identity.homepage
       fields = [
-        "Package: #{package}",
+        "Package: #{layout.package}",
         "Version: #{version(identity.version)}",
         "Architecture: #{architecture}",
         "Maintainer: #{line(identity.publisher || identity.name)}",
@@ -259,6 +261,7 @@ module Fledge
         "Priority: optional",
       ]
       fields << "Homepage: #{homepage}" if homepage
+      fields.concat(layout.control_fields)
       fields << "Description: #{line(identity.description || identity.name)}"
       "#{fields.join("\n")}\n#{extended(identity.long_description)}"
     end

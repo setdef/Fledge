@@ -346,7 +346,7 @@ After `sudo apt install ./alibi-x86_64-linux.deb`, a person runs `alibi` from th
 - An app of one command has the command's name: the command `my_tool` is in the package `my-tool`.
 - An app of several commands has the app's [`name`](#identity): `Greeting Tools` is `greeting-tools`. With no `name`, that is the one made from the gemspec or the folder, so the folder `my_tools` gives `mytools`.
 
-An `identifier` doesn't change the package's name. A newer `version` upgrades the installed one, also when the order, the number, or the names of the commands changed.
+An `identifier` doesn't change the package's name. A newer `version` with the same package name upgrades the installed one. An app of several commands keeps its package's name, so it can reorder, add, rename, and remove commands as long as two or more remain. When an app of one command renames it, the package is renamed too.
 
 A new package name is a new package: people who have the old one remove it first. So rename with care, and set `name` before you add a second command, or the package takes a new name unless the app's name is the first command's.
 

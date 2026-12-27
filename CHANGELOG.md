@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `fledge build` refuses an app that would ship a gem named `fledge` from a gem server, since the app would carry a second Ruby and all of Fledge. It says which change keeps the gem out, such as moving it to the `development` group.
+
 ### Fixed
 
 - The gems that `fledge build` writes for macOS, Windows, and Linux with musl give their platform without `-gnu` after it, such as `arm64-darwin`, so `gem install` works on one in the folder that holds it ([Publish your app to package registries](docs/how-to/packages.md)). RubyGems.org takes a pushed gem's platform from the one written in it, `-gnu` included, so build again a gem that you haven't pushed.

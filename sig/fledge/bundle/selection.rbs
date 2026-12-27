@@ -1,6 +1,9 @@
 module Fledge
   class Bundle
     class Selection
+      # The gem on RubyGems.org that holds the Fledge app.
+      FLEDGE: String
+
       @definition: Bundler::Definition
       @lockfile_name: String
       @platform: target
@@ -14,6 +17,12 @@ module Fledge
       def specs: () -> Array[Bundler::LazySpecification]
 
       def lacking: (Array[Symbol] left_out, Array[Bundler::LazySpecification] specs) -> Array[Symbol]
+
+      private def from_a_gem_server?: (Array[Bundler::LazySpecification]? candidates) -> bool
+
+      private def refuse_fledge: (Array[Symbol] groups, String? parent) -> bot
+
+      private def keep_out: (Array[Symbol] groups) -> String
 
       private def best: (Hash[String, Array[Bundler::LazySpecification]] lookup, String name, bool force_ruby, Array[Symbol] groups) -> Bundler::LazySpecification?
 

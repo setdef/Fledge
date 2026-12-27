@@ -9,6 +9,9 @@ module Fledge
     # not the gems the Gemfile limits to other platforms, each the build Bundler
     # would choose on that platform's runtime (Bundler::MatchPlatform).
     class Selection # :nodoc:
+      # The gem on RubyGems.org that holds the Fledge app.
+      FLEDGE = "fledge"
+
       # A selection from +definition+'s lockfile, named +lockfile_name+,
       # for +platform+, whose runtime is Ruby +ruby_version+ on the RubyGems
       # platform +target+, setting up +groups+ (symbols). +runs+ answers
@@ -30,19 +33,20 @@ module Fledge
       def specs
         lookup = @definition.locked_gems.specs.group_by(&:name)
         queue = @definition.dependencies.select { |dependency| ships?(dependency) }
-          .map { |dependency| [dependency.name, dependency.force_ruby_platform || false, dependency.groups] } # : Array[[String, bool, Array[Symbol]]]
+          .map { |dependency| [dependency.name, dependency.force_ruby_platform || false, dependency.groups, nil] } # : Array[[String, bool, Array[Symbol], String?]]
         seen = {} # : Hash[String, bool]
         specs = [] # : Array[Bundler::LazySpecification]
         missing = [] # : Array[String]
-        while (name, force_ruby, groups = queue.shift)
+        while (name, force_ruby, groups, parent = queue.shift)
           next if seen[name] || name == "bundler"
 
           seen[name] = true
+          refuse_fledge(groups, parent) if name == FLEDGE && from_a_gem_server?(lookup[name])
           spec = best(lookup, name, force_ruby, groups)
           next missing << no_build(name, lookup.fetch(name), groups) unless spec
 
           specs << spec
-          spec.dependencies.each { |dependency| queue << [dependency.name, false, groups] unless dependency.type == :development }
+          spec.dependencies.each { |dependency| queue << [dependency.name, false, groups, spec.name] unless dependency.type == :development }
         end
         raise Error, missing.join("\n") unless missing.empty?
 
@@ -55,6 +59,30 @@ module Fledge
         names = specs.map(&:name) << "bundler"
         lacked = @definition.dependencies.select { |dependency| set_up?(dependency) && !names.include?(dependency.name) }
         left_out & lacked.flat_map(&:groups)
+      end
+
+      # A gem named fledge from a folder or from git is source, such as
+      # Fledge's own checkout, which ships as the Fledge app.
+      private def from_a_gem_server?(candidates)
+        candidates.to_a.any? { |spec| spec.source.instance_of?(Bundler::Source::Rubygems) }
+      end
+
+      # The gem holds an app with its own Ruby, which an app would carry
+      # and never run. Leaving it out in silence would leave the app's
+      # Bundler looking for a gem that its Gemfile asks for.
+      private def refuse_fledge(groups, parent)
+        culprit = parent ? "#{parent}, which the app ships, depends on fledge" : "The Gemfile puts fledge in a group the app ships (#{(groups & @groups).join(', ')})"
+        raise Error, "#{culprit}, and the app would carry a second Ruby and all of Fledge, more than 100 MB that its program never runs. " \
+          "#{parent ? 'Take that dependency out of the app, and build again.' : keep_out(groups)} For an app that builds apps, write build-tools in fledge.kdl."
+      end
+
+      # What takes fledge, of +groups+, out of the app. A group other than
+      # the default one ships because Bundler's with or only setting lists
+      # it.
+      private def keep_out(groups)
+        return "Move gem \"fledge\" to a group that doesn't ship, such as development, and build again." if groups.include?(:default)
+
+        "Take #{(groups & @groups).join(' and ')} out of Bundler's with or only setting, and build again."
       end
 
       # The build of +name+ Bundler would set up: the best match for the

@@ -377,6 +377,68 @@ class BundleTest < Minitest::Test
     ENV.delete("BUNDLE_WITH")
   end
 
+  # Fledge's gem on a gem server holds the Fledge app, so an app that
+  # shipped it would carry a second Ruby and all of Fledge.
+  def test_fledges_gem_in_a_group_the_app_ships_is_refused
+    fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
+    bundle = bundle(dependencies: {}, locked: [fledge], platforms: ["x86_64-linux"], gemfile: "gem \"fledge\"\n", lock_dependencies: ["fledge"])
+    message = "The Gemfile puts fledge in a group the app ships (default), and the app would carry a second Ruby and all of Fledge, " \
+      "more than 100 MB that its program never runs. Move gem \"fledge\" to a group that doesn't ship, such as development, and build again. " \
+      "For an app that builds apps, write build-tools in fledge.kdl."
+
+    assert_equal message, assert_raises(Fledge::Error) { names(bundle, LINUX) }.message
+    assert_equal message, assert_raises(Fledge::Error) { bundle.check_locks(LINUX) }.message
+  end
+
+  # The refusal comes before the one for a missing build, whose advice,
+  # to lock the platform, can't be followed for Fledge's gem.
+  def test_fledges_gem_is_refused_before_a_platform_it_has_no_build_for
+    fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
+    bundle = bundle(dependencies: {}, locked: [fledge], platforms: ["x64-mingw-ucrt"], gemfile: "gem \"fledge\"\n", lock_dependencies: ["fledge"])
+
+    assert_match(/puts fledge in a group the app ships/, assert_raises(Fledge::Error) { names(bundle, WINDOWS) }.message)
+  end
+
+  def test_fledges_gem_in_a_group_the_app_leaves_out_ships_nothing
+    fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
+    bundle = bundle(dependencies: { "foo" => ">= 0" }, locked: [@foo, fledge], platforms: ["x86_64-linux"],
+      gemfile: "group :development do\n  gem \"fledge\"\nend\n", lock_dependencies: ["fledge"])
+
+    assert_equal ["foo 1.0.0"], names(bundle, LINUX)
+    assert_equal({ "WITHOUT" => "development", "WITH" => "", "ONLY" => "" }, group_settings(bundle))
+  end
+
+  def test_fledges_gem_in_a_group_bundlers_with_lists_is_refused_naming_the_setting
+    ENV["BUNDLE_WITH"] = "development"
+    fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
+    bundle = bundle(dependencies: {}, locked: [fledge], platforms: ["x86_64-linux"],
+      gemfile: "group :development do\n  gem \"fledge\"\nend\n", lock_dependencies: ["fledge"])
+
+    message = assert_raises(Fledge::Error) { names(bundle, LINUX) }.message
+
+    assert_includes message, "puts fledge in a group the app ships (development)"
+    assert_includes message, "Take development out of Bundler's with or only setting, and build again."
+  ensure
+    ENV.delete("BUNDLE_WITH")
+  end
+
+  def test_a_gem_that_brings_fledges_gem_into_the_app_is_named
+    fledge = FakeGem.build(@dir, "fledge", "1.0.0", platform: "x86_64-linux-gnu")
+    bundle = bundle(dependencies: { "foo" => ">= 0" }, locked: [@foo, fledge], platforms: ["x86_64-linux"],
+      locked_dependencies: { @foo.lock_name => ["fledge (>= 0)"] })
+
+    message = assert_raises(Fledge::Error) { names(bundle, LINUX) }.message
+
+    assert_includes message, "foo, which the app ships, depends on fledge"
+    assert_includes message, "Take that dependency out of the app, and build again."
+  end
+
+  # Fledge's own checkout is a gem named fledge from a folder, which
+  # tasks/fledge_app.rb ships as the app.
+  def test_a_gem_named_fledge_from_a_folder_ships
+    assert_equal ["foo 1.0.0"], names(bundle(name: "fledge", dependencies: { "foo" => ">= 0" }, locked: [@foo]), LINUX)
+  end
+
   def test_a_gem_limited_to_a_ruby_version_follows_the_runtimes
     bundle = bundle(dependencies: {}, locked: [@foo, @bar],
       gemfile: "gem \"foo\", platforms: :mri_40\ngem \"bar\", platforms: :ruby_33\n", lock_dependencies: %w[bar foo])

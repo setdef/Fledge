@@ -52,7 +52,7 @@ $ fledge build --target x64-mingw-ucrt
 
 The build writes the app's archive, and the [installers](../reference/platforms.md#installers-for-another-platform) and [packages](packages.md) that `fledge.kdl` asks for. [Build your app for every platform](every-platform.md) covers the rest of building on another computer.
 
-You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer needs the MSYS2 that it [compiles its own gems with](#compile-from-source). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves every platform:
+You need `make`, which a Mac has with Xcode's command line tools and Linux has in `build-essential` or `make`. A Windows computer needs the MSYS2 that it [compiles its own gems with](#compile-from-source). Some gems' builds need another tool: `sqlite3`'s stops without `pkg-config` ([A gem that builds a C library](phones.md#a-gem-that-builds-a-c-library) says how to install it). The first such build downloads the compiler, [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), from its project's release, and checks its SHA-256. fledge says what it downloads, how large it is, and which gems it compiles. One download serves every platform:
 
 | Computer | Download | Once unpacked |
 | - | - | - |
@@ -373,7 +373,7 @@ A gem built so that it links the runtime statically (`/MT`) needs neither.
 
 ## Windows on ARM64: sqlite3 doesn't compile
 
-The `sqlite3` gem doesn't compile on Windows on ARM64 (`aarch64-mingw-ucrt`), so `fledge build` can't build an app there whose `Gemfile.lock` locks it. The same app builds on x64 Windows.
+The `sqlite3` gem doesn't compile on Windows on ARM64 (`aarch64-mingw-ucrt`), so `fledge build` can't build an app there whose `Gemfile.lock` locks it. Build the app for ARM64 Windows on another computer, where the gem compiles, with `fledge build --target aarch64-mingw-ucrt` ([Compile for another platform](#compile-for-another-platform)). Its build needs `pkg-config` there.
 
 `sqlite3` publishes no build for `aarch64-mingw-ucrt`, so a lockfile locks its source, which compiles SQLite through `mini_portile2`. `mini_portile2` reads the target's name from the compiler and gives it to SQLite's `configure` as `--host`. On Windows on ARM64 that name is `aarch64-w64-windows-gnu`, which `configure` rejects. `gem install sqlite3` fails the same way on RubyInstaller's ARM64 Ruby, and fledge compiles a source gem as `gem install` does, so the fault is in the `sqlite3` and `mini_portile2` gems, through `sqlite3` 2.10.2 and `mini_portile2` 2.8.9.
 

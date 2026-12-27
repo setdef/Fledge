@@ -174,7 +174,7 @@ Traps:
 
 Options that lost:
 
-- **[nfpm](https://github.com/goreleaser/nfpm)** (MIT), a Go program that writes the package with no tool of rpm's, and the same bytes on each system. It expands `$NAME` from the environment in a project's text: a description of "Costs $5" loses its number. Fledge would also pin a build of it for each kind of computer, and download it before the first `.rpm`. Its RPM library, `go.digitalxero.dev/rpm`, was first released in June 2026.
+- **[nfpm](https://github.com/goreleaser/nfpm)** (MIT), a Go program that writes the package with no tool of rpm's, and the same bytes on each system. It lost because Fledge would pin a build of it for each kind of computer that builds, and download it before the first `.rpm`. It can sign a package with an OpenPGP key, which Fledge's writer can't (`rpm/rpm.go` and `internal/sign/pgp.go`, read at commit 849f51b). It also expands `$NAME` from the environment in the text it is given, so a description of "Costs $5" loses its number (`nfpm.go`). Fledge could likely work around that, though nobody has tried.
 - **[rpm-rs](https://github.com/rpm-rs/rpm-rs)** (Apache-2.0 or MIT), a Rust library that writes and signs packages: no gem binds it. Revisit if one does.
 - **`rpmbuild`,** which a developer would install, and which writes its version and the computer's name into the package.
 - **[fpm](https://github.com/jordansissel/fpm),** which writes an `.rpm` by running `rpmbuild`.

@@ -31,9 +31,13 @@ require_relative "gem_notices"
 module FledgeApp
   # The project's fledge.kdl: the program is the gemspec's one
   # executable, the app takes the command's name, and the build writes,
-  # beside the archive, the gem that RubyGems.org serves (issue 675).
+  # beside the archive, the gem that RubyGems.org serves (issue 675). The
+  # gem's page takes what Fledge does, its license, and where its source
+  # and changelog are from fledge.gemspec, and, as its homepage, where the
+  # documentation is.
   CONFIG = <<~KDL
     name "fledge"
+    homepage "https://setdef.github.io/Fledge/"
     packages {
         rubygems "fledge"
     }

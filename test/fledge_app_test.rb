@@ -44,12 +44,24 @@ class FledgeAppTest < Minitest::Test
     end
   end
 
+  # RubyGems.org shows these on the gem's page.
+  def test_the_gem_says_what_fledge_does_its_license_and_where_its_source_changelog_and_documentation_are
+    Dir.mktmpdir do |dir|
+      identity = Fledge::App.at(FledgeApp.stage(root: ROOT, to: dir)).identity
+
+      assert_equal ["Ship a Ruby app to people who don't use Ruby.", "MIT", "https://setdef.github.io/Fledge/"],
+        [identity.description, identity.license, identity.homepage]
+      assert_equal ["https://github.com/setdef/Fledge", "https://github.com/setdef/Fledge/blob/trunk/CHANGELOG.md"],
+        [identity.links.source, identity.links.changelog]
+    end
+  end
+
   def test_the_gem_is_named_as_fledge_build_names_it
     platforms = %w[x86_64-linux aarch64-linux-musl arm64-darwin x64-mingw-ucrt].map { |name| Fledge::Platform.find(name) }
 
     names = platforms.map { |platform| FledgeApp.gem_file(platform, version: "1.2.3") }
+    expected = %w[x86_64-linux-gnu aarch64-linux-musl arm64-darwin x64-mingw-ucrt].map { |platform| "fledge-1.2.3-#{platform}.gem" }
 
-    assert_equal %w[fledge-1.2.3-x86_64-linux-gnu.gem fledge-1.2.3-aarch64-linux-musl.gem fledge-1.2.3-arm64-darwin.gem
-      fledge-1.2.3-x64-mingw-ucrt.gem], names
+    assert_equal expected, names
   end
 end

@@ -96,6 +96,12 @@ class FledgeAppBuildTest < Minitest::Test
 
       assert_equal [0, "fledge #{Fledge::VERSION}\n"], [status.exitstatus, out.delete("\r")]
       assert_equal tree(built), tree(File.join(home, "gems", File.basename(the_gem, ".gem"), "libexec"))
+      assert_empty Gem::Package.new(the_gem).spec.dependencies
+
+      out, status = developers(home, Gem.ruby, "-S", "gem", "uninstall", "--all", "--executables", "fledge")
+
+      assert_equal 0, status.exitstatus, out
+      assert_empty Dir.glob("**/fledge*", base: home)
     end
   end
 
@@ -160,8 +166,8 @@ class FledgeAppBuildTest < Minitest::Test
   # +home+, with nothing of this test's bundle.
   private def developers(home, *command, env: {}, **)
     Bundler.with_unbundled_env do
-      gems = { "GEM_HOME" => home, "GEM_PATH" => [home, Gem.default_dir].join(File::PATH_SEPARATOR),
-        "PATH" => [File.join(home, "bin"), ENV.fetch("PATH")].join(File::PATH_SEPARATOR), "BUNDLE_FROZEN" => nil }
+      path = [File.join(home, "bin"), ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
+      gems = { "GEM_HOME" => home, "GEM_PATH" => [home, Gem.default_dir].join(File::PATH_SEPARATOR), "PATH" => path, "BUNDLE_FROZEN" => nil }
       Open3.capture2e(OFFLINE.merge(gems, env), *command, **)
     end
   end

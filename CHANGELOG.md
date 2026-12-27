@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-27
+
 ### Added
 
 - A project can choose which release of [Outfit](https://github.com/outfit-rb)'s rubies its apps are built on, such as one with a fix, an older one, or a build of Ruby's master: write `ruby "outfit-rb/builds" release="1.0.2"` in `fledge.kdl`. The choice holds for every platform until you change it. Fledge's CI doesn't test such a ruby with your Fledge, and each build says so ([`ruby`](docs/reference/fledge-kdl.md#ruby)).
@@ -1019,7 +1021,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/setdef/Fledge/releases/tag/v0.35.0
 [0.34.0]: https://github.com/setdef/Fledge/releases/tag/v0.34.0
 [0.33.0]: https://github.com/setdef/Fledge/releases/tag/v0.33.0
 [0.32.0]: https://github.com/setdef/Fledge/releases/tag/v0.32.0

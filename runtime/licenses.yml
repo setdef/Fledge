@@ -415,17 +415,17 @@ components:
 
   - id: squashfuse
     name: squashfuse, which reads the AppImage's file system, linked into the AppImage runtime
-    version: 0.6.5
+    version: 0.6.6
     license: BSD-2-Clause
     kind: program
     optin_only: true
-    download: https://github.com/vasi/squashfuse/releases/download/0.6.5/squashfuse-0.6.5.tar.gz
+    download: https://github.com/vasi/squashfuse/releases/download/0.6.6/squashfuse-0.6.6.tar.gz
     notice: squashfuse
     ships: linked into tools/appimage-runtime
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: [tools/appimage-runtime]
-        evidence: "squashfuse 0.6.5"
+        evidence: "squashfuse 0.6.6"
 
   - id: zstd
     name: Zstandard (libzstd), which decompresses the AppImage's file system, linked into the AppImage runtime

@@ -178,7 +178,7 @@ class FledgeAppBuildTest < Minitest::Test
       out, status = developers(home, Gem.ruby, "-S", "bundle", "exec", "fledge", "build", project, chdir: tools)
 
       assert_equal 1, status.exitstatus, out
-      assert_includes out, "Bundler can't read #{File.join(project, 'Gemfile')} and Gemfile.lock"
+      assert_includes out, "Bundler can't read #{File.join(project, 'Gemfile')} and #{File.join(project, 'Gemfile.lock')}:"
       assert_includes out, "add the updated ../greet/Gemfile.lock to version control"
     end
   end

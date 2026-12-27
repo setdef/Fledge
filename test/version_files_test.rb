@@ -6,8 +6,8 @@ require "yaml"
 # The lines .config/cutter.yml declares as stating Fledge's version.
 # Cutter releases nothing while a file lacks the line its declaration
 # describes, so a line rewrapped in an edit stops every release
-# (issue 394). cutter lint reads the settings and the changelog, and not
-# these lines, so this test finds them by the rules of "Declarations" in
+# (issue 394). cutter lint finds such a line too, but no check of Fledge's
+# runs it, so this test finds them by the rules of "Declarations" in
 # Cutter's docs/reference/release.md.
 class VersionFilesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)

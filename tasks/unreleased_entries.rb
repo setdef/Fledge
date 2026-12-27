@@ -6,7 +6,9 @@
 #
 # Where Cutter can tell an entry reworded since the release from a new
 # one, this counts it as new, so a plan made from it errs on the side of
-# a release's checks.
+# a release's checks. Cutter also counts an entry that a commit with code
+# added under a dated section, which this doesn't read: the check before
+# a push refuses a change there (tasks/released_notes.rb).
 class UnreleasedEntries
   # The section, up to the next release's heading.
   SECTION = /^## \[Unreleased\]\n(.*?)(?=^## |\z)/m

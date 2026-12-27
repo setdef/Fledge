@@ -18,10 +18,11 @@
 # hand. A run is run again at most twice (RunnerlessRuns::ATTEMPTS).
 #
 # It follows CI only while build-cop.yml calls Cutter's build cop with
-# its revert off. With its revert on, the cop runs the failed jobs of
-# trunk's newest finished red run of CI again itself, up to the same
-# three attempts, and no input of it leaves such a run out, so the two
-# would both run one run's jobs again (test/workflow_build_cop_test.rb).
+# its revert off. With its revert on, the cop itself runs the failed
+# jobs of trunk's newest finished red run of CI again, for up to a day
+# when they got no runner, and no input of it leaves such a run out, so
+# the two would both run one run's jobs again
+# (test/workflow_build_cop_test.rb).
 #
 # Run it by hand (workflow_dispatch) with a run and an attempt to see
 # what it would do: by default a dry run, which reads and changes

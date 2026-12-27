@@ -288,7 +288,9 @@ class CIPlan
   # releases the commit when it is releasing and its files state the
   # version the release has (Cutter's docs/reference/release.md), and that
   # is the commit that writes the version, or, when its run failed, the
-  # next commit whose run passes, whatever its subject (issue 513).
+  # next commit whose run passes, whatever its subject (issue 513). A
+  # later push to trunk can still hold the release back (a revert, or
+  # release-without-tag: false), which a plan can't know.
   def publishes?
     release? || (releasing? && states_a_new_version?)
   end

@@ -1834,8 +1834,8 @@ jobs:
   # on trunk. A run whose commit doesn't state that version in the files
   # .config/cutter.yml lists releases nothing: Cutter writes the version
   # into them in a commit of its own, and that commit's run releases it.
-  # A pull request's run releases nothing, and Cutter's jobs refuse its
-  # event, so they don't run there.
+  # A pull request's run releases nothing, and Cutter's jobs do nothing
+  # for its event, so they don't run there.
 
   # The version this run would release, which the release job checks
   # against what it releases (Cutter's docs/reference/version.md); Cutter
@@ -1846,7 +1846,7 @@ jobs:
   version:
     needs: check
     if: github.event_name != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/version.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
+    uses: setdef/Cutter/.github/workflows/version.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
     permissions:
       contents: read
       actions: write
@@ -1958,12 +1958,12 @@ jobs:
   # starts it after a job failed, so that Cutter says why it holds the
   # release, where GitHub would skip it with no word.
   #
-  # GitHub refuses the run's token a tag at a commit whose workflow files
-  # differ from those on the default branch's tip, and a run of this file takes hours,
-  # in which a push to trunk can change a workflow file: Cutter then
-  # releases nothing from the commit. So Cutter gets a GitHub App, which
-  # tags it instead. The App's ID is a repository variable, since a job
-  # that calls a workflow can't read a secret for an input, and its key is
+  # GitHub refuses the run's token a tag at a commit with a workflow file
+  # that no branch's tip has, and a run of this file takes hours, in which
+  # a push to trunk can change one. So Cutter gets a GitHub App, and tags
+  # with its token when GitHub refuses the run's. The App's ID is a
+  # repository variable, since a job that calls a workflow can't read a
+  # secret for an input, and its key is
   # a secret of the environment release, which only runs for trunk, a
   # release/ branch, and a version tag may use: a run for another ref (a
   # bisect/ branch) names no environment, and Cutter previews nothing
@@ -1971,7 +1971,7 @@ jobs:
   release:
     needs: [plan, check, version, release-files]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    uses: setdef/Cutter/.github/workflows/release.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
+    uses: setdef/Cutter/.github/workflows/release.yml@c41af2bd8b5912cf8029a16388043864e177ecee # v2.8.0
     permissions:
       contents: write
       actions: write

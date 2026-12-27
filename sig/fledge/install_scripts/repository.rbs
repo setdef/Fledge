@@ -1,0 +1,16 @@
+module Fledge
+  class InstallScripts
+    class Repository < Data
+      ADDRESS: Regexp
+
+      attr_reader owner: String
+      attr_reader name: String
+
+      def self.new: (owner: String, name: String) -> instance
+
+      def self.at: (String? address) -> Repository?
+
+      def releases: () -> String
+    end
+  end
+end

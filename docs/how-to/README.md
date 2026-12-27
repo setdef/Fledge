@@ -26,6 +26,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 - [Include the notices of your app's gems](gem-notices.md): find the licenses of the gems, and of what they compile in, and put the missing notices in the app.
 - [Publish your app to package registries](packages.md): write your app as a gem, npm packages, or a wheel, try it, and publish it to RubyGems.org, npm, or PyPI.
 - [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md): put your app's archives in a release, and write the file or the line with which each package manager installs them.
+- [Let people install your app with one line](install-scripts.md): write scripts that install the app from its GitHub releases, and put a line for each system on your website.
 - [Sign and notarize an app](signing.md): sign with a Developer ID or a Windows certificate, have Apple notarize, or sign with your own command.
 - [Build for iPhone and Android](phones.md): write an Xcode or Gradle project, run a program on the Simulator or an emulator, and change the native host.
 - [Install a console app by hand](install-a-console-app.md): unpack an app's archive and put its program on `PATH`, on macOS, Linux, and Windows, or install its `.deb` or `.rpm`.

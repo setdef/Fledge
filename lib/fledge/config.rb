@@ -74,7 +74,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Config < Data.define(:name, :kind, :identifier, :version, :build, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations, :license, :links, :packages, :ruby)
+  class Config < Data.define(:name, :kind, :identifier, :version, :build, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations, :license, :links, :packages, :install_scripts, :ruby)
     ##
     # :attr_reader: name
     # The app's name, or +nil+ for the one Fledge makes.
@@ -137,6 +137,11 @@ module Fledge
     ##
     # :attr_reader: packages
     # The packages a build writes (Config::Packages), or +nil+ for none.
+
+    ##
+    # :attr_reader: install_scripts
+    # The scripts that install the app from its releases, which a build writes
+    # (Config::InstallScripts), or +nil+ for none.
 
     ##
     # :attr_reader: ruby
@@ -229,6 +234,7 @@ module Fledge
       license-file
       installers
       packages
+      install-scripts
       program
       ios
       android
@@ -307,7 +313,7 @@ module Fledge
     def self.none
       new(name: nil, kind: nil, identifier: nil, version: nil, build: nil, icon: nil, publisher: nil, copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil,
         android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil,
-        license: nil, links: nil, packages: nil, ruby: nil)
+        license: nil, links: nil, packages: nil, install_scripts: nil, ruby: nil)
     end
 
     # The configuration in +root+/fledge.kdl, or Config.none when there is
@@ -373,6 +379,7 @@ module Fledge
         license: text(nodes, "license", 'license "MIT"') { |value, node| license(value, node) },
         links: Links.from(nodes.one("links")),
         packages: Packages.from(nodes.one("packages")),
+        install_scripts: InstallScripts.from(nodes.one("install-scripts")),
         ruby: Ruby.from(nodes.one("ruby"))
       )
     end
@@ -752,6 +759,7 @@ require_relative "config/additional_license_obligations"
 require_relative "config/build"
 require_relative "config/document"
 require_relative "config/file_association"
+require_relative "config/install_scripts"
 require_relative "config/links"
 require_relative "config/linux"
 require_relative "config/macos"

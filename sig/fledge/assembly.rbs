@@ -40,6 +40,7 @@ module Fledge
     @project: ProjectFiles
     @needs: Array[String]
     @packages: Packages?
+    @install_scripts: InstallScripts::_Scripts?
     @bundler: String?
     @visual_c_runtime: Array[String]
     @log: CLI::_Output?
@@ -104,6 +105,8 @@ module Fledge
     private def launcher_name: (App::Program program) -> String
 
     private def packages: () -> Packages
+
+    private def install_scripts: () -> InstallScripts::_Scripts
 
     private def folder: () -> String
 

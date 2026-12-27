@@ -1,0 +1,17 @@
+module Fledge
+  class InstallScripts
+    class Facts < Data
+      SYSTEMS: Hash[String, String]
+
+      attr_reader app: App
+      attr_reader platforms: Array[String]
+      attr_reader commands: Array[Packages::Command]
+
+      def self.new: (app: App, platforms: Array[String], commands: Array[Packages::Command]) -> instance
+
+      def to_h: () -> Hash[String, String]
+
+      private def oldest: (String name) -> String
+    end
+  end
+end

@@ -1,0 +1,52 @@
+module Fledge
+  class InstallScripts
+    interface _Scripts
+      def check: () -> void
+
+      def file_names: () -> Array[String]
+
+      def write: (String out) -> Array[String]
+    end
+
+    module None
+      extend None
+
+      def check: () -> void
+
+      def file_names: () -> Array[String]
+
+      def write: (String _out) -> Array[String]
+    end
+
+    NAMES: Array[String]
+    LINK: String
+    PLAIN: Regexp
+    ENVIRONMENT: String
+
+    @app: App
+    @platform: Platform
+    @platforms: Array[String]
+
+    def self.for: (App app, Platform platform) -> _Scripts
+
+    def initialize: (App app, Platform platform, Array[String] platforms) -> void
+
+    def check: () -> void
+
+    def file_names: () -> Array[String]
+
+    def write: (String out) -> Array[String]
+
+    def text: (String name, ?releases: String, ?environment: String) -> String
+
+    private def releases: () -> String
+
+    private def commands: () -> Array[Packages::Command]
+
+    private def check_names: () -> void
+
+    private def refuse_windowed: () -> void
+
+    private def refuse: (String message) -> bot
+  end
+end

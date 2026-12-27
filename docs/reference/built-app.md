@@ -14,14 +14,15 @@ This page describes the app `fledge build` writes: its files, the `fledge.cfg` i
 | `NAME-VERSION-PLATFORM.gem` | the gem [`packages`](fledge-kdl.md#packages) asks for |
 | `NAME-OS-CPU-VERSION.tgz`, `NAME-VERSION.tgz` | the npm packages `packages` asks for: the platform's and the main one |
 | `NAME-VERSION-py3-none-PLATFORM.whl` | the wheel `packages` asks for |
+| `install.sh`, `install.ps1` | the scripts [`install-scripts`](fledge-kdl.md#install-scripts) asks for |
 | each of those `.sha256` | the file's SHA-256 and name, as `sha256sum -c` reads them |
 | `CACHEDIR.TAG` | marks the folder as build output, so that backups and later builds skip it |
 
 A `.tar.gz` records no owner of yours: each entry belongs to user and group 0.
 
-The build prints the absolute path of each archive, installer, and package on standard output, one per line. It doesn't print the `.sha256` files.
+The build prints the absolute path of each archive, installer, package, and install script on standard output, one per line. It doesn't print the `.sha256` files.
 
-A build replaces the app, archive, installers, and packages that an earlier build of the same name wrote in the folder. It writes `CACHEDIR.TAG` when it made the folder or found it empty, so a folder that already held something gets none. fledge refuses the project's folder as the output folder.
+A build replaces the app, archive, installers, packages, and install scripts that an earlier build of the same name wrote in the folder. It writes `CACHEDIR.TAG` when it made the folder or found it empty, so a folder that already held something gets none. fledge refuses the project's folder as the output folder.
 
 ## Which program and project a build takes
 

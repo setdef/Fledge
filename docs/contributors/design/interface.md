@@ -84,7 +84,7 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 | `CLI::Workshop` | what a command that makes an app's gems ready needs: this computer, the settings, and, from them, the runtimes, the gems, the compilers, and the work folder of one app |
 | `CLI::BundleCommand` | `fledge bundle`: becomes the Bundler of the Ruby that runs fledge; see [fledge bundle](#fledge-bundle) |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
-| `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Windows`, `Phone`, `Links`, and `Packages` for its nested nodes |
+| `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Windows`, `Phone`, `Links`, `Packages`, and `InstallScripts` for its nested nodes |
 | `App` | a project: its root, its name, its Gemfile, its `Config`, and its programs, each an `App::Program` with an entry and an `Identity` |
 | `ProjectFiles`, `IgnoredFiles` | what of the project's folder ships, with the note a build prints of it, and what git ignores in a folder; see [What ships of a project](#what-ships-of-a-project) |
 | `Identity` | how one program presents itself: name, kind, identifier, version, publisher, copyright, icon, descriptions, homepage, and file associations, with the gemspec's values as defaults (`Identity::GemspecDefaults`) |

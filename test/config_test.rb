@@ -99,6 +99,18 @@ class ConfigTest < Minitest::Test
     assert_equal "Cool App", load(%(name "Cool App"\n)).name
   end
 
+  def test_reads_the_platforms_that_install_scripts_are_for
+    asked = load("install-scripts {\n platforms arm64-darwin x86_64-linux\n platforms x86_64-linux\n}\n").install_scripts
+
+    assert_equal %w[arm64-darwin x86_64-linux], asked&.platforms
+    assert_refusals(
+      "install-scripts\n" => /install-scripts lists no platforms; list every platform you publish, such as install-scripts \{\n    platforms arm64-darwin x86_64-linux\n\}/,
+      "install-scripts x86_64-linux\n" => /install-scripts takes no value; write its nodes in braces, such as install-scripts \{/,
+      "install-scripts { releases x }\n" => /releases/,
+      "install-scripts { platforms linux }\n" => /install-scripts: platforms has "linux", which is not a platform: arm64-darwin,/
+    )
+  end
+
   # npm keeps these two names for itself, and no name that only starts
   # with one.
   def test_reads_a_name_that_starts_as_one_npm_keeps
@@ -119,7 +131,7 @@ class ConfigTest < Minitest::Test
     KDL
     assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10", build: nil,
       icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil, ruby: nil), config
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil, install_scripts: nil, ruby: nil), config
     assert_equal "console", load("kind console\n").kind
     assert_equal "0.1.0.pre.2", load(%(version "0.1.0.pre.2"\n)).version
   end
@@ -256,7 +268,7 @@ class ConfigTest < Minitest::Test
   # code holds are gone, and fail like any other node Fledge does not
   # know.
   def test_refuses_what_it_cannot_use
-    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license, links, license-file, installers, packages, program, ios, android, linux, macos, windows, file-association, build-tools, ruby, ship-ignored, and accept-additional-license-obligations."
+    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license, links, license-file, installers, packages, install-scripts, program, ios, android, linux, macos, windows, file-association, build-tools, ruby, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
       "name [\n" => /\Afledge\.kdl: this is not KDL 2: Failed to parse KDL document\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
@@ -400,7 +412,7 @@ class ConfigTest < Minitest::Test
 
     assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", build: nil, icon: "art",
       publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil, ruby: nil), config.for_program(config.programs.to_a.first)
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil, install_scripts: nil, ruby: nil), config.for_program(config.programs.to_a.first)
   end
 
   # A refusal names the node by its path, and by its first value where

@@ -17,6 +17,7 @@ class LintFilesTest < Minitest::Test
     assert_includes scripts, "bin/setup"
     assert_includes scripts, ".githooks/pre-push"
     assert_includes scripts, ".github/scripts/windows-ruby-env.sh"
+    assert_includes scripts, "lib/fledge/install_scripts/install.sh"
     refute_includes scripts, "bin/check"
   end
 

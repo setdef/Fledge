@@ -1,0 +1,13 @@
+module Fledge
+  class Config
+    class InstallScripts < Data
+      EXAMPLE: String
+
+      attr_reader platforms: Array[String]
+
+      def self.new: (platforms: Array[String]) -> instance
+
+      def self.from: (Config::Node? node) -> InstallScripts?
+    end
+  end
+end

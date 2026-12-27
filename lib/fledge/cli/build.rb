@@ -8,6 +8,7 @@ require_relative "../checksum"
 require_relative "../cross_build"
 require_relative "../entitlements"
 require_relative "../error"
+require_relative "../install_scripts"
 require_relative "../installers"
 require_relative "../license_expression"
 require_relative "../mac_bundle/project_keys"
@@ -145,6 +146,7 @@ module Fledge
         unless phone
           Installers.check(app, platform)
           Packages.for(app, platform).check
+          InstallScripts.for(app, platform).check
           @fledge.check if app.config.build_tools
         end
         signing = phone ? nil : signing(app, options, platform)

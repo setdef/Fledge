@@ -9,6 +9,7 @@ require_relative "disk"
 require_relative "desktop_entry"
 require_relative "entry"
 require_relative "error"
+require_relative "install_scripts"
 require_relative "installers"
 require_relative "mac_bundle"
 require_relative "native_build/floors"
@@ -208,7 +209,8 @@ module Fledge
 
     # The paths of the files #call wrote beside the archive, from the
     # signed app, after it has run: the app's installers, such as
-    # <tt>OUT/NAME-PLATFORM.dmg</tt>; empty for an app that has none.
+    # <tt>OUT/NAME-PLATFORM.dmg</tt>, its packages, and the scripts that
+    # install it; empty for an app that has none.
     #
     # === Example
     #
@@ -500,11 +502,11 @@ module Fledge
 
     # Writes the installers and packages that hold the app, beside its
     # archive, from the folder as it is once everything in it is signed,
-    # with the runtime's +tools+ and in the folder +work+, and returns
-    # their paths.
+    # with the runtime's +tools+ and in the folder +work+, and the scripts
+    # that install it, and returns their paths.
     private def write_beside_archive(tools, work)
       installers = Installers.write_all(@app, @platform, formats: @installers, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, time: @time, known: @record.to_h, log: @log, cross: @cross, makensis: @makensis)
-      [*installers, *packages.write(folder, work:, glibc:)]
+      [*installers, *packages.write(folder, work:, glibc:), *install_scripts.write(@out)]
     end
 
     # The runtime, unpacked into +work+: the archive's, or the runtime of
@@ -633,6 +635,10 @@ module Fledge
       @packages ||= Packages.for(@app, @platform, log: @log)
     end
 
+    private def install_scripts
+      @install_scripts ||= InstallScripts.for(@app, @platform)
+    end
+
     private def folder
       File.join(@out, base_name)
     end
@@ -646,6 +652,7 @@ module Fledge
       FileUtils.rm_f(archive)
       FileUtils.rm_f(Installers::SUFFIX.keys.map { |format| Installers.file_name(format, folder) })
       FileUtils.rm_f(packages.file_patterns.flat_map { |pattern| Dir.glob(pattern, base: @out) }.map { |name| File.join(@out, name) })
+      FileUtils.rm_f(install_scripts.file_names.map { |name| File.join(@out, name) })
     end
 
     # The project's entries in +app+ under +contents+ (Assembly.app_entries).

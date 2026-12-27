@@ -264,6 +264,40 @@ fledge refuses, before it compiles anything, what PyPI can't take, and says what
 - a command that isn't one word on every system
 - a `README.md` that isn't UTF-8
 
+## install-scripts
+
+Asks each build for two scripts that install a console app from its releases on GitHub, `install.sh` for macOS and Linux and `install.ps1` for Windows. You upload them with a release, and a person installs the app with one line. [Let people install your app with one line](../how-to/install-scripts.md) walks through it, and says what the scripts do.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+links {
+    source "https://github.com/example/cool-app"
+}
+install-scripts {
+    platforms arm64-darwin x86_64-linux x64-mingw-ucrt
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+- **`platforms`** lists every platform you publish, by the names [`fledge build`](platforms.md) uses. On a computer of any other, the scripts say that the app has no build for it, and install nothing.
+- **The releases** are those of the GitHub repository in [`links { source }`](#links), or in the gemspec's `source_code_uri`. An address of something in the repository, such as `https://github.com/example/cool-app/tree/main`, will do.
+- **The files** are `install.sh` and `install.ps1`, beside the archive, each with a `.sha256`. They are the same bytes whichever platform's build writes them, when the builds share a fledge version, `fledge.kdl`, and gemspec.
+- **The commands** are the ones [a `.deb` or an `.rpm` installs](#a-deb-of-a-console-app): each program's name, or, for an app of one program with no `name`, the gemspec's executable, the name that `packages` gives it, or its program's file name.
+- **The oldest system** that the scripts install on is the one that [the app runs on](platforms.md#desktops). A compiled file of a gem's can raise the glibc that one platform's app needs. `install.sh` reads that from the app that it downloads, and stops before it installs one that needs a newer glibc than the computer has.
+
+fledge refuses, before it compiles anything, what the scripts can't install, and says what to write:
+
+- an app with a windowed program, which [`installers`](#installers) are for
+- a project whose source isn't in a repository on GitHub, or that doesn't say where it is
+- a `platforms` that lacks the platform of the build
+- a command that isn't one word on every system, or that is named `ruby`, `gem`, or `bundle`, in any case
+- an app or a command whose name has anything but ASCII letters, digits, `.`, `_`, `-`, and `+`, since GitHub changes other characters in the name of a release's file
+- `packages` that give an app with no name of its own different names
+
 ## installers
 
 The installers an app gets, besides its archive. A windowed app can have any of them; a console app, only [`deb`](#a-deb-of-a-console-app) and [`rpm`](#the-rpm).

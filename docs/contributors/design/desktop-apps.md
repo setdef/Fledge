@@ -22,6 +22,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages::NoBuildGem`, `Packages::GemPage`, `Packages::RepeatableGem` | the gem for computers that the app has no build for, what both of an app's gems say of it, and a gem's file that is the same bytes on every system ([A gem for computers with no build](#a-gem-for-computers-with-no-build)) |
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
+| `InstallScripts`, `InstallScripts::Repository` | the two scripts that install a console app from its releases, and the repository on GitHub that has them ([Install scripts](#install-scripts)) |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage` | one installer each, written with that system's tool |
 | `Msix`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its file ([Writing an MSIX package](#writing-an-msix-package)) |
 | `LinuxPackage`, `LinuxPackage::Desktop`, `LinuxPackage::Shell`, `LinuxPackage::Guard`, `LinuxPackage::Tree` | what an app is as a Linux package of any format: its name and version, where its files go, how a person reaches it, and the script that keeps it from taking another's place |
@@ -247,6 +248,34 @@ Options that lost for the platforms:
 - **Every platform that Fledge builds for, or that `Gemfile.lock` lists.** Neither is what the developer published.
 - **The gems that are in the output folder already.** The file would differ with the computer and the order of the builds.
 - **A list in `fledge.kdl`,** as npm's `platforms` is. npm needs its list to choose a package, and this would be a second one, for a line of text, that goes wrong when a platform is published later.
+
+## Install scripts
+
+`InstallScripts` fills in `install.sh` and `install.ps1`, whose sources are in `lib/fledge/install_scripts`. They are written with the packages, but not from the app's folder, so a Windows computer writes them for every platform. They run on computers of people who never saw them, with tools of any age, and this is what shapes them:
+
+- **Every build writes the same bytes,** so a script has nothing that one platform's build alone knows. The glibc that a gem's compiled files raise is such a fact, and `install.sh` reads it from the unpacked app's `fledge.cfg`. A change to that line in `Assembly.launch_config` is a change to the script, and `test/integration/install_sh_test.rb` fails without it.
+- **Nothing runs before all of a script has arrived.** The whole of `install.sh` is in one pair of braces, and `install.ps1` ends with the block that it runs. The options are before that block, since a script that is cut after it would otherwise run without them.
+- **A version is unpacked beside the one before it,** and a script that is stopped leaves a command that works. On macOS and Linux, `mv` renames each command's link over the old one, in one step. On Windows, the folder on the `Path` is a junction, `current`, made under another name first. Windows can't rename one over another, so for a moment between two calls there is none.
+- **The app's Ruby starts once before the switch.** The checks of the system's version give the better message, and this catches what they can't foresee, such as a folder that programs can't run from, or a Linux with its loader elsewhere.
+- **It replaces only what it put there.** The first line of `INSTALLED.txt`, or of `uninstall.ps1`, says which app the folder has and from which repository, and a command's link has to lead into that folder.
+
+Options that lost:
+
+- **GitHub's API,** to learn the newest release: it takes 60 requests an hour from one address, which a company or a CI service shares. `releases/latest` redirects to the newest one's tag.
+- **The version written in the script:** a copy that a developer puts on a website, or a person keeps, would go on installing that version, and Fledge doesn't know how the developer tags one.
+- **Writing the folder into `~/.zshrc` and its like:** those are the person's files. Windows has one place for it, the user `Path`, which installers write to, and changing that without harm takes several lines of PowerShell, too many to paste.
+- **Replacing the app's folder in place:** two renames, with no app between them, and on Windows any program that has a file of it open stops the first.
+- **A `current` link on macOS and Linux:** no command that both have replaces a link to a folder in one step.
+- **The x64 build on an ARM64 Windows with no build of its own:** the developer lists what they publish for, and hasn't said that they tried it there.
+- **An `uninstall.sh`:** one `rm` does it, and a person can read it whole.
+
+Traps:
+
+- **Windows PowerShell 5.1 comes with Windows, and PowerShell 7 doesn't,** so 5.1 has to run the script. Its `New-Item -Value` reads brackets as a wildcard. `Get-Content` in a pipeline keeps its file open while `iex` runs, so the line that removes the app reads the file in parentheses.
+- **`exit` closes the terminal** of a person who runs `install.ps1` with `iex`. It throws.
+- **zsh has variables of its own,** such as `commands` and `status`, that a script can't use under those names.
+- **BusyBox's `wget` and GNU's** differ in their options and in how they say that a file isn't there, and GNU's tries 20 times unless told.
+- **A script killed outright** leaves the version that it was unpacking in the app's folder, until the person removes the app.
 
 ## Archives
 

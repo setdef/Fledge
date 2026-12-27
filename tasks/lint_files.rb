@@ -18,10 +18,11 @@ module LintFiles
 
   extend self
 
-  # The shell scripts: the tracked files in bin, .githooks, and
-  # .github/scripts that start with a shell's shebang.
+  # The shell scripts: the tracked files in bin, .githooks,
+  # .github/scripts, and the folder of the scripts that install an app that
+  # start with a shell's shebang.
   def shell(root)
-    tracked(root, "bin", ".githooks", ".github/scripts").select do |path|
+    tracked(root, "bin", ".githooks", ".github/scripts", "lib/fledge/install_scripts").select do |path|
       File.read(File.join(root, path), 64).start_with?(*SHEBANGS)
     end
   end

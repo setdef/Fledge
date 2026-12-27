@@ -2,7 +2,7 @@
 
 Homebrew, Scoop, WinGet, and mise each install a program from the archive that `fledge build` writes. You put the archives in a release, and tell the package manager where they are: in a file you write for Homebrew, Scoop, and WinGet, and in one line of your users' `mise.toml` for mise.
 
-This guide publishes version 1.2.3 of a console app, `alibi`, from the releases of the GitHub repository `example/alibi`. RubyGems, npm, and PyPI take a package instead, which `fledge build` also writes: see [Publish your app to package registries](packages.md). A windowed app comes with [installers](windowed-app.md).
+This guide publishes version 1.2.3 of a console app, `alibi`, from the releases of the GitHub repository `example/alibi`. RubyGems, npm, and PyPI take a package instead, which `fledge build` also writes: see [Publish your app to package registries](packages.md). To have people install the app from the same releases with no package manager, see [Let people install your app with one line](install-scripts.md). A windowed app comes with [installers](windowed-app.md).
 
 ## Put the archives in a release
 

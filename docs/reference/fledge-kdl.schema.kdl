@@ -253,6 +253,22 @@ document {
             }
         }
     }
+    node install-scripts description="The scripts that install a console app from its releases, and the platforms it is published for" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node platforms description="Every platform you publish" {
+                min 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^(arm64-darwin|x86_64-linux|aarch64-linux|x86_64-linux-musl|aarch64-linux-musl|x64-mingw-ucrt|aarch64-mingw-ucrt)$"#
+                }
+            }
+        }
+    }
     node license-file description="A UTF-8 file in the project that holds the app's license" {
         max 1
         tag { pattern "(?!)"; }

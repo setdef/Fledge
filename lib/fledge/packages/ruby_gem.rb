@@ -3,6 +3,7 @@
 require "fileutils"
 require "rubygems"
 require "rubygems/package"
+require_relative "gem_page"
 require_relative "package"
 require_relative "ruby_starter"
 
@@ -72,16 +73,8 @@ module Fledge
       end
 
       private def specification
-        Gem::Specification.new do |spec|
-          spec.name = @name
-          spec.version = identity.version
+        page.specification.tap do |spec|
           spec.platform = self.class.gem_platform(@platform)
-          spec.summary = identity.description
-          spec.description = identity.long_description || identity.description
-          spec.author = identity.publisher
-          spec.homepage = identity.homepage
-          spec.licenses = licenses
-          spec.metadata = metadata
           spec.bindir = BIN
           spec.executables = commands.map(&:name)
           spec.require_paths = ["lib"]
@@ -89,16 +82,8 @@ module Fledge
         end
       end
 
-      # A gem's licenses are alternatives, so an expression that is one of
-      # several is listed as them.
-      private def licenses
-        license = identity.license or return []
-        license.include?("(") ? [license] : license.split(" OR ")
-      end
-
-      private def metadata
-        links = identity.links
-        { "source_code_uri" => links.source, "changelog_uri" => links.changelog, "bug_tracker_uri" => links.issues }.compact
+      private def page
+        GemPage.new(@name, identity)
       end
 
       # RubyGems documents what is in a gem's lib folder, and a gem with no

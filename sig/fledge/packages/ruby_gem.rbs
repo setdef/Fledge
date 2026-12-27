@@ -31,9 +31,7 @@ module Fledge
 
       private def specification: () -> Gem::Specification
 
-      private def licenses: () -> Array[String]
-
-      private def metadata: () -> Hash[String, String]
+      private def page: () -> GemPage
 
       private def placeholder: () -> String
 

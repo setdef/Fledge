@@ -1,0 +1,16 @@
+module Fledge
+  class Packages
+    class GemPage
+      @name: String
+      @identity: Identity
+
+      def initialize: (String name, Identity identity) -> void
+
+      def specification: () -> Gem::Specification
+
+      private def licenses: () -> Array[String]
+
+      private def metadata: () -> Hash[String, String]
+    end
+  end
+end

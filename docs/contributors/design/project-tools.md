@@ -633,11 +633,10 @@ Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wro
 
 Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), since the tag's run fails without it.
 
-1. **Push one commit that states 1.0.0.** Start from the tip of `trunk`, and change four things:
+1. **Push one commit that states 1.0.0.** Start from the tip of `trunk`, and change three things:
 
    - In `CHANGELOG.md`, list what 1.0.0 promises under `## [Unreleased]`.
    - In `.config/cutter.yml`, add the line `release-without-tag: false` after `title`.
-   - In `.config/cutter.yml`, take out the `backports` setting, which is for the versions before 1.0.0. Cutter then carries security fixes to release branches, the last 0.x version's among them until 1.1.0 is out.
    - In the files that `.config/cutter.yml` lists, write 1.0.0:
 
      ```sh
@@ -647,6 +646,8 @@ Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), since the
          File.binwrite(path, File.binread(path).gsub(Fledge::VERSION, "1.0.0"))
        end'
      ```
+
+   Leave the `backports` setting as it is: `ci.yml` and `build-cop.yml` start for pushes to `trunk` alone, so neither would run for a release branch ([#694](https://github.com/setdef/Fledge/issues/694) asks which older versions get fixes).
 
    Read the diff, since the command replaces the old version wherever it stands in those files. Commit with the subject `chore: release 1.0.0`, run the checks, and push it as the last commit of the push, with no tag. That subject gives the commit's run a concurrency group of its own, so no newer push replaces the run while it waits. With the setting at the tip of `trunk`, Cutter releases only what a person tags, and a run of an earlier commit releases nothing either. A `0.X.Y` whose tag Cutter has already made still goes out, and 1.0.0 can follow it.
 

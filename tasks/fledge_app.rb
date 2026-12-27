@@ -23,7 +23,7 @@ require_relative "gem_notices"
 #
 #   bundle exec ruby tasks/fledge_app.rb OUT
 #
-# builds the app and its gem into the folder OUT and prints the paths
+# builds the app and its gems into the folder OUT and prints the paths
 # fledge build prints, on the runtime fledge build finds (FLEDGE_RUNTIME_DIR, or the
 # release of the checkout's version). It runs after bundle install: it
 # fetches the crates of the Rust gems, and takes the rest of what the gems
@@ -31,7 +31,7 @@ require_relative "gem_notices"
 module FledgeApp
   # The project's fledge.kdl: the program is the gemspec's one
   # executable, the app takes the command's name, and the build writes,
-  # beside the archive, the gem that RubyGems.org serves (issue 675). The
+  # beside the archive, the gems that RubyGems.org serves (issue 675). The
   # gem's page takes what Fledge does, its license, and where its source
   # and changelog are from fledge.gemspec, and, as its homepage, where the
   # documentation is.
@@ -60,6 +60,13 @@ module FledgeApp
       spec.version = version
       spec.platform = Fledge::Packages::RubyGem.gem_platform(platform)
     end.file_name
+  end
+
+  # The name fledge build gives the gem of the app at +version+ for
+  # computers that Fledge has no build for, which every platform's build
+  # writes and a release publishes once.
+  def self.no_build_gem_file(version: Fledge::VERSION)
+    Gem::Specification.new("fledge", version).file_name
   end
 
   # Copies the gem's files of the checkout at +root+, and PROJECT, into

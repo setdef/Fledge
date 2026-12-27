@@ -132,7 +132,8 @@ jobs:
       # The release holds the files the tag's tasks/release_files.rb gathers
       # and SHA256SUMS, and no other, and each has the SHA-256 that
       # SHA256SUMS lists. Releases up to 0.30.3 also published a gem of the
-      # source, and the tags up to 0.35.0 have no gem of the app.
+      # source, under the name that the gem for computers with no build has
+      # since, and the tags up to 0.35.0 have no gem of the app.
       - name: Download every file and check it
         env:
           GH_TOKEN: ${{ github.token }}
@@ -142,6 +143,7 @@ jobs:
             platforms = Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }
             apps = platforms.map { |platform| FledgeApp.archive(platform) }
             apps += platforms.map { |platform| FledgeApp.gem_file(platform) } if FledgeApp.respond_to?(:gem_file)
+            apps << FledgeApp.no_build_gem_file if FledgeApp.respond_to?(:no_build_gem_file)
             puts "SHA256SUMS", "fledge-#{Fledge::VERSION}-licensing.md", apps, RuntimeBuilder.release_assets
           ' | LC_ALL=C sort > "$RUNNER_TEMP/expected"
           mkdir -p "$RUNNER_TEMP/release"
@@ -152,7 +154,8 @@ jobs:
           for asset in *; do
             [ "$asset" = SHA256SUMS ] || grep -q "  $asset\$" SHA256SUMS || { echo "::error::$asset is not in SHA256SUMS"; exit 1; }
           done
-          printf "%s\n" * | grep -vxF "fledge-${TAG#v}.gem" | LC_ALL=C sort | diff "$RUNNER_TEMP/expected" -
+          grep -qxF "fledge-${TAG#v}.gem" "$RUNNER_TEMP/expected" || rm -f "fledge-${TAG#v}.gem"
+          printf "%s\n" * | LC_ALL=C sort | diff "$RUNNER_TEMP/expected" -
 
   installed:
     name: Install, build, and deliver (${{ matrix.platform }})

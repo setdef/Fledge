@@ -9,7 +9,8 @@ require "yaml"
 # The files a release publishes, gathered from one CI run into the
 # artifact Cutter's release job publishes (ci.yml's release-files job):
 # the runtimes, the licensing page written from those runtimes, each
-# desktop platform's Fledge app with its gem, and no example app.
+# desktop platform's Fledge app with its gem, the gem for computers with
+# no build, and no example app.
 class ReleaseFilesTest < Minitest::Test
   VERSION = "1.2.3"
   ROOT = File.expand_path("..", __dir__)
@@ -73,6 +74,7 @@ class ReleaseFilesTest < Minitest::Test
         fledge-x64-mingw-ucrt.zip
         fledge-x86_64-linux.tar.gz
         fledge-x86_64-linux-musl.tar.gz
+        fledge-1.2.3.gem
         fledge-1.2.3-aarch64-linux-gnu.gem
         fledge-1.2.3-aarch64-linux-musl.gem
         fledge-1.2.3-aarch64-mingw-ucrt.gem
@@ -83,14 +85,14 @@ class ReleaseFilesTest < Minitest::Test
 ]
       assert_equal (RuntimeBuilder.release_assets(version: VERSION) + expected + ["fledge-#{VERSION}-licensing.md"]).sort, gathered
       assert_equal "fledge-x64-mingw-ucrt.zip", File.read(File.join(out, "fledge-x64-mingw-ucrt.zip"))
-      assert_empty Dir.children(apps)
+      assert_equal ["fledge-1.2.3.gem"], Dir.glob("*/*", base: apps).map { |path| File.basename(path) }.uniq, "only copies of what is gathered are left"
     end
   end
 
   def test_apps_that_are_not_one_for_each_desktop_platform_are_refused_and_nothing_is_gathered
     in_folders do |runtimes, page, out|
       apps = apps_beside(out)
-      File.delete(File.join(apps, "fledge-arm64-darwin.tar.gz"))
+      File.delete(File.join(apps, "fledge-app-arm64-darwin", "fledge-arm64-darwin.tar.gz"))
 
       error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, apps:, version: VERSION) }
       assert_equal "The Fledge apps are not the release's (missing: fledge-arm64-darwin.tar.gz; unexpected: )", error.message
@@ -101,10 +103,23 @@ class ReleaseFilesTest < Minitest::Test
   def test_an_app_without_its_gem_is_refused_and_nothing_is_gathered
     in_folders do |runtimes, page, out|
       apps = apps_beside(out)
-      File.delete(File.join(apps, "fledge-#{VERSION}-arm64-darwin.gem"))
+      File.delete(File.join(apps, "fledge-app-arm64-darwin", "fledge-#{VERSION}-arm64-darwin.gem"))
 
       error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, apps:, version: VERSION) }
       assert_equal "The Fledge apps are not the release's (missing: fledge-#{VERSION}-arm64-darwin.gem; unexpected: )", error.message
+      refute_path_exists out
+    end
+  end
+
+  # A person who compares the gem with SHA256SUMS has to have the file that
+  # RubyGems.org has, whichever platform's build it is from.
+  def test_a_gem_for_computers_with_no_build_that_differs_between_builds_is_refused_and_nothing_is_gathered
+    in_folders do |runtimes, page, out|
+      apps = apps_beside(out)
+      File.write(File.join(apps, "fledge-app-x64-mingw-ucrt", "fledge-#{VERSION}.gem"), "other")
+
+      error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, apps:, version: VERSION) }
+      assert_equal "fledge-#{VERSION}.gem differs between the builds of fledge-app-aarch64-linux-musl and fledge-app-x64-mingw-ucrt", error.message
       refute_path_exists out
     end
   end
@@ -181,14 +196,16 @@ class ReleaseFilesTest < Minitest::Test
     FakeRuntime.pack(File.join(runtimes, name), "top", [sbom])
   end
 
-  # A folder beside +out+ holding each desktop platform's Fledge app, as
-  # fledge build names its archive and its gem of +version+, each file
-  # holding its own name.
+  # A folder beside +out+ with a folder for each desktop platform's Fledge
+  # app, as ci.yml downloads the artifacts of its legs, each file named as
+  # fledge build names it at +version+ and holding its own name.
   private def apps_beside(out, version: VERSION)
     apps = File.join(File.dirname(out), "apps")
-    FileUtils.mkdir_p(apps)
     Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }.each do |platform|
-      [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:)].each { |file| File.write(File.join(apps, file), file) }
+      folder = File.join(apps, "fledge-app-#{platform}")
+      FileUtils.mkdir_p(folder)
+      [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:), FledgeApp.no_build_gem_file(version:)]
+        .each { |file| File.write(File.join(folder, file), file) }
     end
     apps
   end

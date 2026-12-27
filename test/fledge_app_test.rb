@@ -60,6 +60,7 @@ class FledgeAppTest < Minitest::Test
     platforms = %w[x86_64-linux aarch64-linux-musl arm64-darwin x64-mingw-ucrt].map { |name| Fledge::Platform.find(name) }
 
     names = platforms.map { |platform| FledgeApp.gem_file(platform, version: "1.2.3") }
+    assert_equal "fledge-1.2.3.gem", FledgeApp.no_build_gem_file(version: "1.2.3")
     expected = %w[x86_64-linux-gnu aarch64-linux-musl arm64-darwin x64-mingw-ucrt].map { |platform| "fledge-1.2.3-#{platform}.gem" }
 
     assert_equal expected, names

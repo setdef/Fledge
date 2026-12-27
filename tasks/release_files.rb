@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
 require_relative "../lib/fledge/default_contents"
 require_relative "../lib/fledge/mobile_platform"
@@ -15,17 +16,17 @@ require_relative "runtime_builder"
 # and the licensing page written from those runtimes
 # (tasks/licensing_page.rb), which the tagged tree's copy may not yet
 # match; and each desktop platform's Fledge app, as its archive and as
-# the gem that Cutter's job pushes to RubyGems.org. No example app is
-# among them: a developer builds an example from its source. ci.yml's
+# the gem that Cutter's job pushes to RubyGems.org, with the one gem for
+# the computers that Fledge has no build for. No example app is among them: a developer builds an example from its source. ci.yml's
 # release-files job gathers them, and uploads the folder as the artifact that Cutter's
 # release job publishes, with a SHA256SUMS that Cutter writes over all of
 # them.
 #
 #   ruby tasks/release_files.rb RUNTIMES PAGE OUT [APPS]
 #
-# With APPS, a folder of the Fledge app's archive and gem for each desktop
-# platform (tasks/fledge_app.rb), it gathers those too, as ci.yml does
-# in a run Cutter releases from (issue 513).
+# With APPS, which has a folder for each desktop platform with its Fledge
+# app's archive and gems (tasks/fledge_app.rb), it gathers those too, as
+# ci.yml does in a run Cutter releases from (issue 513).
 #
 # Nothing is gathered unless the run's files are exactly the ones a release
 # publishes (RuntimeBuilder.release_assets), each kit among them, and the
@@ -43,29 +44,43 @@ module ReleaseFiles
   # into the folder +to+, copies the licensing page +page+ there under the
   # name the release gives it, and returns their names, sorted. Given the
   # folder +apps+, it moves each desktop platform's Fledge app there too,
-  # as its archive (FledgeApp.archive) and its gem (FledgeApp.gem_file). Raises Mismatch, and moves nothing, unless each
-  # runtime and app is exactly what the release publishes, and OptInOnly
-  # when a default runtime holds what an app may only with the opt-in.
+  # as its archive (FledgeApp.archive) and its gem (FledgeApp.gem_file),
+  # and one copy of the gem that every platform's build writes
+  # (FledgeApp.no_build_gem_file). Raises Mismatch, and moves nothing,
+  # unless each runtime and app is exactly what the release publishes, and
+  # OptInOnly when a default runtime holds what an app may only with the
+  # opt-in.
   def self.gather(runtimes:, page:, to:, apps: nil, version: Fledge::VERSION)
     assets = RuntimeBuilder.release_assets(version:)
     exactly("runtimes", Dir.children(runtimes), assets + RuntimeBuilder.runtimes(version:))
     check_default(runtimes, version)
 
-    app_files = apps ? app_files(version) : [] # : Array[String]
-    exactly("Fledge apps", Dir.children(apps), app_files) if apps
+    app_files = apps ? built_apps(apps, version) : [] # : Array[String]
     FileUtils.mkdir_p(to)
     assets.each { |name| FileUtils.mv(File.join(runtimes, name), File.join(to, name)) }
-    app_files.each { |name| FileUtils.mv(File.join(apps, name), to) }
+    app_files.each { |path| FileUtils.mv(path, to) }
     FileUtils.cp(page, File.join(to, "fledge-#{version}-licensing.md"))
     Dir.children(to).sort
   end
 
-  # The names of each desktop platform's Fledge app in a release of
-  # +version+.
+  # The names of the files of Fledge's apps in a release of +version+.
   def self.app_files(version)
-    Fledge::Platform.names.flat_map do |name|
-      platform = Fledge::Platform.find(name)
-      [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:)]
+    platforms = Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }
+    [*platforms.flat_map { |platform| [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:)] }, FledgeApp.no_build_gem_file(version:)]
+  end
+
+  # The path of each file of a release of +version+ in the folders of
+  # +apps+. Raises Mismatch unless they are the release's, and when two
+  # platforms' builds wrote one file with other bytes.
+  def self.built_apps(apps, version)
+    built = Dir.glob("*/*", base: apps).sort.group_by { |path| File.basename(path) }
+    exactly("Fledge apps", built.keys, app_files(version))
+    built.map do |name, paths|
+      copies = paths.map { |path| File.join(apps, path) }
+      differing = copies.uniq { |path| Digest::SHA256.file(path).hexdigest }
+      raise Mismatch, "#{name} differs between the builds of #{differing.map { |path| File.basename(File.dirname(path)) }.join(' and ')}" if differing.size > 1
+
+      copies.fetch(0)
     end
   end
 

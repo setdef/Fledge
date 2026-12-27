@@ -1,0 +1,20 @@
+module Fledge
+  class Packages
+    class NoBuildGem
+      SCRIPT: String
+      STOP: String
+
+      @page: GemPage
+
+      def initialize: (GemPage page) -> void
+
+      def file_name: () -> String
+
+      def write: (to: String, work: String) -> String
+
+      private def specification: () -> Gem::Specification
+
+      private def extconf: () -> String
+    end
+  end
+end

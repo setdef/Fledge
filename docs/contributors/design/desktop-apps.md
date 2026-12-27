@@ -19,6 +19,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `WindowsResources` | a Windows program's version resources and icon ([Windows resources](#windows-resources)) |
 | `Installers` | which installers an app gets on a platform, their file names, and what each needs from the app |
 | `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Npm`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
+| `Packages::NoBuildGem`, `Packages::GemPage`, `Packages::RepeatableGem` | the gem for computers that the app has no build for, what both of an app's gems say of it, and a gem's file that is the same bytes on every system ([A gem for computers with no build](#a-gem-for-computers-with-no-build)) |
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage` | one installer each, written with that system's tool |
@@ -176,6 +177,30 @@ The wheel is written by rubyzip, since Ruby's standard library writes no ZIP, wi
 - **On Windows, the app is in a Python package, and each command is an entry point,** since pip writes the `.exe` a person runs for an entry point alone, and the package's folder is the one place its function can find from any install.
 
 npm's packages are tarballs that Fledge writes with RubyGems' tar header and Ruby's gzip, so that the main package is the same bytes from every platform's build: the gzip header's time is fixed and its system byte is unknown. The options that lost: `npm pack`, which leaves out what a gem's `.gitignore` lists, and would make a build need Node; RubyGems' tar writer, which stamps each entry with the time of the build; and a command that merges the platforms' builds into one main package, one more step to learn and run.
+
+### A gem for computers with no build
+
+Bundler locks a platform only when every gem of the project has a version for it, so an app with gems for platforms alone couldn't be in a project that locks `ruby`, as a phone's does. `NoBuildGem` writes the gem for `ruby`, whose `extconf.rb` says what to do and fails. RubyGems runs a gem's `extconf.rb` before it writes the gem's commands, so a stopped install leaves none.
+
+Traps:
+
+- **It can't say which platforms have a build, or whether this computer's does.** Every platform's build writes the same file, and no build can tell what the developer publishes. Bundler also takes the gem where a build exists, for a lockfile that has `ruby` and lacks the computer's platform. So the message has a command that answers it, and what to do in either case.
+- **It runs on the Ruby of whoever installs it,** which can be old and lack what an extension needs. Debian and AlmaLinux package `mkmf` apart, so the script never requires it.
+- **RubyInstaller stops first where MSYS2 isn't installed.** It looks for MSYS2 before RubyGems installs any gem with an extension, and only an extension runs code of the gem's while it is installed.
+- **Its bytes are held to be the same in two places.** `RepeatableGem` takes the writer's system out of the gzip headers, which is where Ruby on Windows differs, and `ReleaseFiles` refuses a release whose legs wrote different files.
+
+Options that lost for stopping the install:
+
+- **A version of Ruby or RubyGems that nobody has, as the gem's requirement.** Bundler then refuses to lock `ruby`, which is what the gem is for.
+- **A dependency on a gem that doesn't exist.** The same.
+- **A command that says it.** The install succeeds, and leaves the command.
+
+Options that lost for the platforms:
+
+- **`extconf.rb` asking the gem server.** People don't expect a request from a gem whose install fails, and it can't answer offline, or for a server that only a `Gemfile` lists.
+- **Every platform that Fledge builds for, or that `Gemfile.lock` lists.** Neither is what the developer published.
+- **The gems that are in the output folder already.** The file would differ with the computer and the order of the builds.
+- **A list in `fledge.kdl`,** as npm's `platforms` is. npm needs its list to choose a package, and this would be a second one, for a line of text, that goes wrong when a platform is published later.
 
 ## Archives
 

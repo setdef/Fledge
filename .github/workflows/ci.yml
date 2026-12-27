@@ -973,7 +973,7 @@ jobs:
       # commit writes. On glibc Linux both run in the manylinux image of
       # the runtime (linux-runtime.sh PLATFORM app), so that the gems the
       # build compiles need no newer glibc than the runtime does (issue
-      # 547). The app's archive and gem are the artifact
+      # 547). The app's archive and gems are the artifact
       # fledge-app-PLATFORM, which the release-files job takes in a run
       # Cutter releases from (issue 513).
       - name: Build Fledge as an app, and build hello with it (${{ matrix.platform }})
@@ -1000,7 +1000,7 @@ jobs:
             ${{ runner.temp }}/fledge-app/${{ matrix.platform }}/fledge-${{ matrix.platform }}.zip
             ${{ runner.temp }}/fledge-app/${{ matrix.platform }}/fledge-*.gem
           if-no-files-found: error
-          # The archive and the gem are compressed already.
+          # The archive and the gems are compressed already.
           compression-level: 0
           retention-days: 3
 
@@ -1873,7 +1873,7 @@ jobs:
   # artifact Cutter's release job takes: exactly the runtimes this
   # commit's Fledge downloads, the licensing page written from those
   # runtimes, and, in a run Cutter releases from, each desktop platform's
-  # Fledge app and its gem, which every leg builds there
+  # Fledge app and its gems, which every leg builds there
   # (tasks/release_files.rb).
   # First, the Actions cache entries no step restores any more, which
   # the legs just made older entries of, are deleted, so that GitHub's
@@ -1930,11 +1930,13 @@ jobs:
           path: ${{ runner.temp }}/runtimes
 
       - if: needs.plan.outputs.release == 'true'
+        # Each in a folder of its own, since every platform's build writes
+        # the gem for the computers with no build, whose copies have to be
+        # the same file.
         name: Take each desktop platform's Fledge app
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: fledge-app-*
-          merge-multiple: true
           path: ${{ runner.temp }}/apps
 
       # The licensing record and page, from the runtimes the release

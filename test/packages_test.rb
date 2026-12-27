@@ -58,13 +58,13 @@ class PackagesTest < Minitest::Test
     end
   end
 
-  def test_a_project_that_asks_for_rubygems_gets_a_gem_of_the_platform_beside_the_archive
+  def test_a_project_that_asks_for_rubygems_gets_a_gem_of_the_platform_and_one_for_computers_with_no_build_beside_the_archive
     unix!
     Dir.mktmpdir do |dir|
       paths = built(dir, project(dir, KDL))
 
       gem = File.join(dir, "dist", "alibi-2.0.0.pre.beta.1-x86_64-linux-gnu.gem")
-      assert_equal [gem], paths
+      assert_equal [gem, File.join(dir, "dist", "alibi-2.0.0.pre.beta.1.gem")], paths
       spec = Gem::Package.new(gem).spec
       assert_equal ["alibi", "2.0.0.pre.beta.1", "x86_64-linux-gnu"], [spec.name, spec.version.to_s, spec.platform.to_s]
       assert_equal ["Checks alibis", ["Example, Inc."], "https://example.com", %w[MIT Apache-2.0]],
@@ -81,21 +81,21 @@ class PackagesTest < Minitest::Test
       assert_includes held, "libexec/Alibi"
       assert_includes held, "libexec/fledge.cfg"
       assert_includes held, "libexec/app/main.rb"
-      assert_equal ["Alibi-x86_64-linux", "Alibi-x86_64-linux.tar.gz", File.basename(gem)], left_in(dir).sort, "no work folder is left"
+      assert_equal ["Alibi-x86_64-linux", "Alibi-x86_64-linux.tar.gz", *paths.map { |path| File.basename(path) }], left_in(dir).sort, "no work folder is left"
     end
   end
 
   def test_a_gem_for_musl_is_for_musl_alone
     unix!
     Dir.mktmpdir do |dir|
-      assert_equal ["alibi-2.0.0.pre.beta.1-x86_64-linux-musl.gem"], built(dir, project(dir, KDL), platform: MUSL).map { |path| File.basename(path) }
+      assert_equal %w[alibi-2.0.0.pre.beta.1-x86_64-linux-musl.gem alibi-2.0.0.pre.beta.1.gem], built(dir, project(dir, KDL), platform: MUSL).map { |path| File.basename(path) }
     end
   end
 
   def test_a_gem_for_a_mac_is_named_as_rubygems_names_the_platform
     unix!
     Dir.mktmpdir do |dir|
-      assert_equal ["alibi-2.0.0.pre.beta.1-arm64-darwin.gem"], built(dir, project(dir, KDL), platform: MACOS).map { |path| File.basename(path) }
+      assert_equal %w[alibi-2.0.0.pre.beta.1-arm64-darwin.gem alibi-2.0.0.pre.beta.1.gem], built(dir, project(dir, KDL), platform: MACOS).map { |path| File.basename(path) }
     end
   end
 
@@ -140,7 +140,7 @@ class PackagesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       app = Fledge::App.at(project(dir, KDL))
       names = [LINUX, MUSL, MACOS, WINDOWS, Fledge::Platform.find("aarch64-linux-musl"), Fledge::Platform.find("aarch64-mingw-ucrt")]
-        .flat_map { |platform| Fledge::Packages.for(app, platform).file_patterns }
+        .map { |platform| Fledge::Packages.for(app, platform).file_patterns.first }
 
       assert_equal %w[x86_64-linux-gnu x86_64-linux-musl arm64-darwin x64-mingw-ucrt aarch64-linux-musl aarch64-mingw-ucrt].map { |platform| "alibi-2.0.0.pre.beta.1-#{platform}.gem" }, names
     end

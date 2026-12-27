@@ -31,6 +31,8 @@ $ fledge bundle lock --add-platform ruby
 ```
 <!-- SPDX-SnippetEnd -->
 
+Lock the platform of each computer that you develop on too, such as `fledge bundle lock --add-platform arm64-darwin x86_64-linux-gnu x64-mingw-ucrt`. Once a lockfile has `ruby`, Bundler installs a gem's `ruby` build on a computer whose platform the lockfile lacks. A tool that has a build for each platform, such as [an app that Fledge packaged as a gem](packages.md#on-a-platform-without-a-build), then stops `bundle install` there.
+
 Each phone's project is written on a computer whose tools build it:
 
 | Phone | Write the project on | And have |

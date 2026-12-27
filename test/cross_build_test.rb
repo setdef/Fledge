@@ -276,7 +276,7 @@ class CrossBuildTest < Minitest::Test
     out, err, status = cross(root)
 
     assert_equal 0, status, err
-    assert_equal %w[.zip .gem], out.lines.map { |line| File.extname(line.chomp) }
+    assert_equal %w[.zip .gem .gem], out.lines.map { |line| File.extname(line.chomp) }
   end
 
   def test_a_target_that_is_this_computers_platform_is_a_plain_build

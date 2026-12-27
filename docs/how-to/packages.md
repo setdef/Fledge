@@ -63,6 +63,7 @@ The second build prints the paths of the archive and the packages for x86-64 Lin
 ```text
 /Users/you/alibi/dist/Alibi-x86_64-linux.tar.gz
 /Users/you/alibi/dist/alibi-1.2.3-x86_64-linux-gnu.gem
+/Users/you/alibi/dist/alibi-1.2.3.gem
 /Users/you/alibi/dist/alibi-linux-x64-1.2.3.tgz
 /Users/you/alibi/dist/alibi-1.2.3.tgz
 /Users/you/alibi/dist/alibi-1.2.3-py3-none-manylinux_2_28_x86_64.whl
@@ -118,7 +119,7 @@ Each package holds your app's gems, and what they compile in, and the licenses o
 
 ## Publish to RubyGems.org
 
-Push each platform's gem with [`gem push`](https://guides.rubygems.org/publishing/):
+Each build writes its platform's gem and `alibi-1.2.3.gem`, which is the same file from each, and which people get on a platform that you have no build for. Push every platform's gem with [`gem push`](https://guides.rubygems.org/publishing/), and then that one, once:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -126,13 +127,61 @@ Push each platform's gem with [`gem push`](https://guides.rubygems.org/publishin
   SPDX-License-Identifier: MIT-0
 -->
 ```console
+$ gem push dist/alibi-1.2.3-arm64-darwin.gem
 $ gem push dist/alibi-1.2.3-x86_64-linux-gnu.gem
+$ gem push dist/alibi-1.2.3-x64-mingw-ucrt.gem
+$ gem push dist/alibi-1.2.3.gem
 ```
 <!-- SPDX-SnippetEnd -->
 
-A person then installs it with `gem install alibi`, and gets the gem of their platform. On a platform you didn't push a gem for, the install fails. RubyGems.org takes a gem of up to 500 MB.
+> [!WARNING]
+> Push `alibi-1.2.3.gem` last. Until a platform's gem is on RubyGems.org, a person on that platform gets this one, and their install fails.
 
-On Linux with glibc, a person needs no newer RubyGems than the one their distribution comes with. On Linux with musl, such as Alpine, they need RubyGems 3.3.21 or later, which Alpine 3.20 and later come with. Somebody on musl with an older one gets an app that can't start, or an earlier version of yours. Tell them to update RubyGems and install again:
+A person then installs your app with `gem install alibi`, or with `gem "alibi"` in a `Gemfile`, and gets the gem of their platform. A project that locks other platforms too can have it, such as [a phone app's](phones.md#before-you-start), which locks `ruby`. RubyGems.org takes a gem of up to 500 MB.
+
+### On a platform without a build
+
+`gem install` and `bundle install` stop, and install no command. Among what RubyGems prints of a failed install, a person reads:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```text
+alibi 1.2.3 wasn't installed. This gem is for computers that alibi has no build for, and has no app in it.
+
+This computer's platform is aarch64-linux-gnu. To list the platforms that alibi has builds for, run this ("ruby" in the list is this gem):
+
+    gem list --remote --exact alibi
+
+If aarch64-linux-gnu is in the list, run these in your project, whose Gemfile.lock lacks it:
+
+    bundle lock --add-platform aarch64-linux-gnu
+    bundle install
+
+If it isn't, alibi can't be installed on this computer.
+```
+<!-- SPDX-SnippetEnd -->
+
+On Windows, a person whose Ruby is RubyInstaller's and who has no MSYS2 reads `MSYS2 could not be found. Please run 'ridk install'` instead, since RubyInstaller stops the install first. MSYS2 doesn't help them: your app has no build for their Windows.
+
+### With an older RubyGems on Linux
+
+On Linux with glibc, `gem install` works with the RubyGems that a person's distribution comes with. In a project, `bundle install` needs RubyGems 3.3.21 or later, and the Bundler that comes with it, once `Gemfile.lock` lists your gem. Ubuntu 22.04, Debian 12, and AlmaLinux 9 come with an older one, and Bundler says there that your gem's version `can no longer be found in that source`. A newer Bundler alone doesn't help. `gem update --system` doesn't work with those distributions' RubyGems, so tell such a person to update both this way:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo gem install rubygems-update --version 3.3.21
+$ sudo update_rubygems
+```
+<!-- SPDX-SnippetEnd -->
+
+On Linux with musl, such as Alpine, they need RubyGems 3.3.21 or later, which Alpine 3.20 and later come with. Somebody on musl with an older one gets an app that can't start, or an earlier version of yours. Tell them to update RubyGems and install again:
 
 <!-- SPDX-SnippetBegin -->
 <!--

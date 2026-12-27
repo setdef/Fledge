@@ -1,0 +1,9 @@
+module Fledge
+  class Packages
+    class RepeatableGem < Gem::Package
+      def self.write: (Gem::Specification spec, String staging, to: String) -> String
+
+      def gzip_to: (StringIO | IO io) { (Zlib::GzipWriter gz_io) -> void } -> void
+    end
+  end
+end

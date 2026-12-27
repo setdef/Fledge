@@ -4,7 +4,9 @@ require "fileutils"
 require "rubygems"
 require "rubygems/package"
 require_relative "gem_page"
+require_relative "no_build_gem"
 require_relative "package"
+require_relative "repeatable_gem"
 require_relative "ruby_starter"
 
 module Fledge
@@ -12,7 +14,8 @@ module Fledge
     # A gem of one platform that holds the app folder, with a command for
     # each program. <tt>gem install</tt> and Bundler run each command as
     # Ruby, so it is a Ruby script that starts the program with the words
-    # it was given.
+    # it was given. Beside it goes the gem for the computers that the app
+    # has no build for (Fledge::Packages::NoBuildGem).
     class RubyGem < Package
       # The folder of the gem that holds the app's folder: neither bin nor
       # lib, which RubyGems reads as a gem's commands and Ruby.
@@ -48,14 +51,15 @@ module Fledge
         check_with_rubygems
       end
 
-      # A glob that matches the gem an earlier build of the same platform
+      # Globs that match the gems an earlier build of the same platform
       # and version wrote.
       def file_patterns
-        [specification.file_name]
+        [specification.file_name, NoBuildGem.new(page).file_name]
       end
 
-      # Writes the gem of the built app's +folder+ beside it, working in
-      # the folder +work+, and returns its path in an Array.
+      # Writes the gem of the built app's +folder+ beside it, and the one
+      # for computers with no build, working in the folder +work+, and
+      # returns their paths.
       def write(folder, work:, **)
         staging = File.join(work, "rubygem-#{@name}")
         FileUtils.mkdir_p(staging)
@@ -63,7 +67,8 @@ module Fledge
         files = { File.join("lib", "fledge_app", "#{@name}.rb") => placeholder }
         commands.each { |command| files[File.join(BIN, command.name)] = RubyStarter.new(command.program, @platform, "../#{APP}").source }
         files.each { |path, content| write_file(File.join(staging, path), content) }
-        [build(staging, to: File.dirname(folder))]
+        out = File.dirname(folder)
+        [build(staging, to: out), NoBuildGem.new(page).write(to: out, work:)]
       end
 
       private def check_with_rubygems
@@ -98,14 +103,11 @@ module Fledge
         File.chmod(0o755, path)
       end
 
-      # Gem::Package reads each file relative to the current folder.
       private def build(staging, to:)
         spec = specification
         # RubyGems leaves the folders out as it checks the specification.
         spec.files = Dir.glob("**/*", File::FNM_DOTMATCH, base: staging)
-        built = silently { Dir.chdir(staging) { File.expand_path(Gem::Package.build(spec)) } }
-        FileUtils.mv(built, File.join(to, spec.file_name))
-        File.join(to, spec.file_name)
+        RepeatableGem.write(spec, staging, to:)
       end
 
       private def silently(&)

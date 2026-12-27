@@ -83,6 +83,8 @@ module Gem
   end
 
   class Package
+    def gzip_to: (StringIO | IO io) { (Zlib::GzipWriter gz_io) -> void } -> void
+
     def self.build: (Specification spec, ?bool skip_validation, ?bool strict_validation, ?String? file_name) -> String
 
     class Error < StandardError

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Each release has a gem of the Fledge app for each desktop platform beside its archive, and `SHA256SUMS` lists it. It runs on the Ruby that installs it, with the Ruby Fledge needs inside.
+- With `rubygems` in `fledge.kdl`, each build also writes a gem for the computers that your app has no build for, such as `alibi-1.2.3.gem`. Push it once, after every platform's gem. A project can then have your app in its `Gemfile` and lock the platform `ruby`, as a phone app does, or a platform that you have no build for. On such a computer, `gem install` and `bundle install` stop, and say how to list the platforms you have builds for ([Publish to RubyGems.org](docs/how-to/packages.md#publish-to-rubygemsorg)).
 
 ### Changed
 

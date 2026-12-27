@@ -46,6 +46,12 @@ module Fledge
     # Debian's name for each platform's processor.
     ARCHITECTURES = { "x86_64-linux" => "amd64", "aarch64-linux" => "arm64" }.freeze
 
+    # dpkg, to the script of a console app's package
+    # (LinuxPackage::Guard::Manager). dpkg runs a preinst with "upgrade" when
+    # a package of the name is installed.
+    DPKG = LinuxPackage::Guard::Manager.new(replacing: '"$1" = upgrade', publisher_of: "dpkg-query -W -f '${Maintainer}'",
+      remove: "apt remove", root: "$DPKG_ROOT")
+
     # Writes the <tt>.deb</tt> of the app whose Fledge::Identity is
     # +identity+ and whose built folder is +folder+, laid out as +layout+
     # (LinuxPackage.layout) says, for +platform+, to +to+, and returns +to+. +glibc+ is the glibc the app needs
@@ -97,7 +103,8 @@ module Fledge
         depends = ["libc6 (>= #{glibc})", *found, *typelib_packages(system_typelibs), *deb_depends].uniq
         control = LinuxPackage::Tree.new(work, time:)
         control.file("control", control_file(identity, layout, ARCHITECTURES.fetch(platform.name), data.kibibytes, depends))
-        control.file("preinst", preinst(layout), mode: 0o755) unless layout.commands.empty?
+        guard = layout.guard(DPKG)
+        control.file("preinst", guard.to_s, mode: 0o755) if guard
         write_archive(to, work, control:, data:, time:)
       end
       to
@@ -138,17 +145,6 @@ module Fledge
       Ar.write(to, { "debian-binary" => version, **tars }, time:)
     end
 
-    # The preinst script of a console app's package, which dpkg runs before
-    # it unpacks the package (Debian Policy 6.5). dpkg by itself replaces an
-    # alternative's link, a file that no package owns, and, where /usr is
-    # merged, a file a package lists in /bin, without a word. It sets
-    # DPKG_ROOT for a script that it runs outside the system it installs
-    # into.
-    private_class_method def self.preinst(layout) # :nodoc:
-      LinuxPackage::Guard.new(package: layout.package, commands: layout.commands.map(&:name),
-        replacing: '"$1" = upgrade', remove: "apt remove", root: "$DPKG_ROOT").to_s
-    end
-
     # Puts <tt>/usr/share/doc/PACKAGE</tt> into +tree+: +license+, the app's
     # license text, as +copyright+, uncompressed, as Debian Policy 12.5 asks
     # of that file, and the file at +changelog+ as <tt>changelog.gz</tt>, the
@@ -187,15 +183,15 @@ module Fledge
         "Package: #{layout.package}",
         "Version: #{LinuxPackage.version(identity.version)}",
         "Architecture: #{architecture}",
-        "Maintainer: #{line(identity.publisher || identity.name)}",
+        "Maintainer: #{LinuxPackage.line(identity.publisher || identity.name)}",
         "Installed-Size: #{size}",
         "Depends: #{depends.join(', ')}",
         "Section: misc",
         "Priority: optional",
       ]
       fields << "Homepage: #{homepage}" if homepage
-      fields << "License: #{line(license)}" if license && !layout.commands.empty?
-      fields << "Description: #{line(identity.description || identity.name)}"
+      fields << "License: #{LinuxPackage.line(license)}" if license && !layout.commands.empty?
+      fields << "Description: #{LinuxPackage.line(identity.description || identity.name)}"
       "#{fields.join("\n")}\n#{extended(identity.long_description)}"
     end
 
@@ -242,11 +238,6 @@ module Fledge
     #++
     def self.typelib_packages(typelibs)
       typelibs.map { |typelib| "gir1.2-#{typelib.downcase.tr('_', '-')}" }.uniq
-    end
-
-    # +text+ on one line, as a control field holds it.
-    private_class_method def self.line(text)
-      text.gsub(/\s+/, " ").strip
     end
   end
 end

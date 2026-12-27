@@ -13,6 +13,8 @@ module Fledge
 
       def add: (Tree tree) -> void
 
+      def guard: (Guard::Manager manager) -> nil
+
       private def entry_name: () -> String
     end
   end

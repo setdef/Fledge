@@ -25,7 +25,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `InstallScripts`, `InstallScripts::Repository` | the two scripts that install a console app from its releases, and the repository on GitHub that has them ([Install scripts](#install-scripts)) |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage` | one installer each, written with that system's tool |
 | `Msix`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its file ([Writing an MSIX package](#writing-an-msix-package)) |
-| `LinuxPackage`, `LinuxPackage::Desktop`, `LinuxPackage::Shell`, `LinuxPackage::Guard`, `LinuxPackage::Tree` | what an app is as a Linux package of any format: its name and version, where its files go, how a person reaches it, and the script that keeps it from taking another's place |
+| `LinuxPackage`, `LinuxPackage::Desktop`, `LinuxPackage::Shell`, `LinuxPackage::Guard`, `LinuxPackage::Origin`, `LinuxPackage::Tree` | what an app is as a Linux package of any format: its name and version, where its files go, how a person reaches it, and the script that keeps it from taking another's place |
 | `Deb`, `Deb::SystemLibraries`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
 | `Rpm`, `Rpm::Metadata`, `Rpm::Needs`, `Rpm::Typelibs`, `Rpm::Relation`, `Rpm::Header`, `Rpm::Payload`, `Rpm::Cpio` | the `.rpm`, which Fledge writes itself ([Writing an `.rpm`](#writing-an-rpm)) |
 | `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
@@ -140,12 +140,18 @@ A windowed app is reached from its desktop, so `LinuxPackage::Desktop` names the
 
 The cost of the command's name is that another program can have it, and `dpkg` by itself refuses only a path that another package lists as the same string. It replaces, without a word, an alternative's link such as `/usr/bin/awk`, a file that no package owns, and, on Debian 12 and Ubuntu 22.04, `/bin/grep`, since `/bin` is `/usr/bin` there; and to `apt` a distribution's `hello` with a lower version is one to upgrade (all read by installing probe packages in containers). So the package has a `preinst` (`LinuxPackage::Guard`), which `dpkg` runs before it unpacks, and which refuses in those cases. It can't know of a distribution's package that isn't installed, since a build has no index of any distribution's packages and a maintainer script has no business asking `apt` for one; the reference warns of it.
 
+Since a distribution's package, another developer's app, and an older version of this one all look alike to `dpkg` and rpm, `LinuxPackage::Origin` says which installed package of the name is this app. It takes the publisher from the package manager's record (`Maintainer`, `Vendor`), which a package that Fledge didn't write has too, and the script needs it to say whose that package is. Neither format has a field for an identifier that both package managers answer for, so the package keeps its app's in `/usr/share/PACKAGE/identifiers`, outside the app's folder, which `fledge build --from` copies. Every program's identifier is in it, since which program is the main one can change between versions.
+
+The other package's publisher is somebody else's text in a script that runs as root, so no shell reads it as anything but the value of a variable, and the script prints it with `printf`, less the characters that a terminal acts on.
+
 The package needs a description and a publisher, as `Packages::RubyGem` does, and no more, since Debian asks for no license field or homepage. `apt show` prints every field of the control file, so `License`, which Debian Policy doesn't define, is one when the project gives a license. A windowed app's package has neither the script nor the field.
 
 Options that lost:
 
 - **Naming the package for the identifier,** as a windowed app's: nobody would guess `com.example.greet` when they type `greet`, and a console app has no identifier.
 - **A prefix, such as `fledge-greet`,** to keep clear of distributions' names: the same.
+- **A `fledge.cfg` in the installed folder** as the mark of this app: every Fledge app has one, so it takes another developer's app for this one.
+- **The identifier in a field of `control`** and in an rpm `Provides`: two mechanisms, and a second name for the package among rpm's.
 - **`Conflicts`** on the names: a package can't conflict with its own name, and a command says nothing of which package has it.
 - **The app's folder on `PATH`,** from a file in `/etc/profile.d`: it applies to new login shells alone, and puts what the folder holds beside the commands.
 - **A shell script in `/usr/bin`** that runs the program: one more process, and the person's `PATH` decides its shell.
@@ -183,7 +189,7 @@ Every computer writes a setup program (`CrossBuild::ANYWHERE`). A setup program 
 
 From the same files, every makensis writes the same bytes, so what installs from Windows' build installs from the others. CI holds them to that ([Project tools](project-tools.md#setup-programs)). One order differs: a file name with a character past U+FFFF, such as an emoji, sorts before U+FF21 on Windows and after it elsewhere, so an app with both gets other bytes, and installs the same files.
 
-The script has makensis leave file times out of the setup program (`SetDateSave off`). makensis would otherwise record when the build wrote each file, and it doesn't read `SOURCE_DATE_EPOCH`. An installed file is therefore dated when the setup program installs it. A `.deb` and an MSIX package record the build's one time because their formats have a time for each file.
+The script has makensis leave file times out of the setup program (`SetDateSave off`). makensis would otherwise record when the build wrote each file, and it doesn't read `SOURCE_DATE_EPOCH`. An installed file is therefore dated when the setup program installs it. A `.deb`, an `.rpm`, and an MSIX package record the build's one time because their formats have a time for each file.
 
 Options that lost:
 

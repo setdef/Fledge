@@ -79,7 +79,7 @@ config {
     prop "installer.time" type="int" help="The time, in seconds since 1970, that installers record" {
         env "SOURCE_DATE_EPOCH"
         long_help """
-            A .deb records this time. When SOURCE_DATE_EPOCH is unset, it records October 26, 1985, so that the same app gives the same bytes whenever it is built.
+            A .deb, an .rpm, and an MSIX package record this time. When SOURCE_DATE_EPOCH is unset, they record October 26, 1985, so that the same app gives the same bytes whenever it is built.
 
             fledge leaves an AppImage's times to mksquashfs, which reads the variable itself. When it is unset, fledge gives the AppImage's file system a creation time of 0, and the files keep the times they have in the app's folder.
             """

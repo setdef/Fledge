@@ -95,33 +95,129 @@ class DebDpkgTest < Minitest::Test
     need_dpkg
     Dir.mktmpdir do |dir|
       root = empty_root(dir)
-      theirs = File.join(dir, "theirs")
-      FileUtils.mkdir_p([File.join(theirs, "DEBIAN"), File.join(theirs, "usr/share")])
-      File.write(File.join(theirs, "DEBIAN/control"), "Package: greet\nVersion: 0.1\nArchitecture: all\nMaintainer: x\nDescription: x\n")
-      File.write(File.join(theirs, "usr/share/greet"), "theirs")
-      out, status = Open3.capture2e("dpkg-deb", "--root-owner-group", "--build", theirs, "#{theirs}.deb")
-      assert_predicate status, :success?, out
-      dpkg(dir, root, "--install", "#{theirs}.deb")
+      install_theirs(dir, root, maintainer: "Them")
 
       out = refused(dir, root, console_deb(dir, "1.0.0"))
 
-      assert_includes out, "greet: not installing: another package named greet is installed"
-      assert_equal "theirs", File.read(File.join(root, "usr/share/greet"))
+      assert_includes out, "greet: not installing: another package named greet is installed, published by Them, " \
+        "which this app would replace. To install the app, first run: apt remove greet"
+      assert_equal "theirs", File.read(File.join(root, "usr/share/greet-theirs"))
     end
   end
 
-  # The .deb of version +version+ of the console app greet, in +dir+.
-  private def console_deb(dir, version)
-    project = File.join(dir, version, "greet")
+  # Another publisher's app of the same name is not this app either.
+  def test_the_console_apps_package_refuses_to_replace_another_publishers_app_of_its_name
+    need_dpkg
+    Dir.mktmpdir do |dir|
+      root = empty_root(dir)
+      dpkg(dir, root, "--install", console_deb(dir, "1.0.0", publisher: "Alice", identifier: "com.example.alice"))
+
+      [console_deb(dir, "2.0.0", publisher: "Bob"), console_deb(dir, "2.0.0", publisher: "Bob", identifier: "com.example.bob")].each do |deb|
+        out = refused(dir, root, deb)
+
+        assert_includes out, "greet: not installing: another package named greet is installed, published by Alice,"
+      end
+      assert_includes dpkg(dir, root, "--status", "greet"), "Version: 1.0.0\n"
+    end
+  end
+
+  def test_a_new_version_upgrades_the_app_though_its_commands_changed
+    need_dpkg
+    Dir.mktmpdir do |dir|
+      root = empty_root(dir)
+      dpkg(dir, root, "--install", console_deb(dir, "1.0.0", commands: %w[alibi server]))
+
+      dpkg(dir, root, "--install", console_deb(dir, "1.1.0", commands: %w[watch alibi]))
+
+      assert_equal "../lib/greet/watch", File.readlink(File.join(root, "usr/bin/watch"))
+      refute File.symlink?(File.join(root, "usr/bin/server"))
+    end
+  end
+
+  # An identifier of any of its programs spares people who have the app when
+  # its developer changes the publisher.
+  def test_a_new_publisher_upgrades_the_app_whose_identifier_it_has
+    need_dpkg
+    Dir.mktmpdir do |dir|
+      root = empty_root(dir)
+      dpkg(dir, root, "--install", console_deb(dir, "1.0.0", publisher: "Alice", identifier: "com.example.Greet"))
+
+      dpkg(dir, root, "--install", console_deb(dir, "1.1.0", publisher: "Alice, Inc.", identifier: "com.example.greet"))
+
+      assert_includes dpkg(dir, root, "--status", "greet"), "Version: 1.1.0\n"
+    end
+  end
+
+  # The script runs as root and holds the publisher's text, so no shell may
+  # read any of it as more than text.
+  def test_a_publisher_of_shell_syntax_is_only_text
+    need_dpkg
+    Dir.mktmpdir do |dir|
+      root = empty_root(dir)
+      publisher = "O'Brien $(exit 3) `exit 3` \"A\\nd\" 100% Café;"
+      dpkg(dir, root, "--install", console_deb(dir, "1.0.0", publisher:))
+
+      dpkg(dir, root, "--install", console_deb(dir, "1.1.0", publisher:))
+      out = refused(dir, root, console_deb(dir, "1.2.0", publisher: "Bob"))
+
+      assert_includes out.force_encoding(Encoding::UTF_8), "published by #{publisher}, which"
+    end
+  end
+
+  # The other package's publisher is somebody else's text, and reaches the
+  # terminal of whoever installs, so nothing in it that acts on a terminal
+  # may.
+  def test_the_refusal_prints_no_control_character_of_the_other_publisher
+    need_dpkg
+    Dir.mktmpdir do |dir|
+      root = empty_root(dir)
+      install_theirs(dir, root, maintainer: "Ev\e[31m\u009b2Ji\u202el \\033 Ren\u00e9")
+
+      out = refused(dir, root, console_deb(dir, "1.0.0")).dup.force_encoding(Encoding::UTF_8)
+
+      assert_includes out, "published by Ev[31m2Jil \\033 René,"
+    end
+  end
+
+  # The .deb of version +version+ of the console app greet, in +dir+, by
+  # +publisher+, with the commands +commands+, the first of which has
+  # +identifier+.
+  private def console_deb(dir, version, publisher: "x", identifier: nil, commands: ["greet"])
+    build = File.join(dir, "#{version}-#{@builds = @builds.to_i + 1}")
+    project = File.join(build, "greet")
     FileUtils.mkdir_p(project)
-    File.write(File.join(project, "main.rb"), "")
-    File.write(File.join(project, "fledge.kdl"), "name \"greet\"\nversion \"#{version}\"\ninstallers deb\n" \
-      "description \"x\"\npublisher \"x\"\nlicense \"MIT\"\nhomepage \"https://example.com\"\n")
-    folder = File.join(dir, version, "greet-#{HOST}")
-    entries = [Fledge::Entry.file("greet", "launcher", mode: 0o755), Fledge::Entry.file("fledge.cfg", "entry = main.rb\n")]
+    commands.each { |command| File.write(File.join(project, "#{command}.rb"), "") }
+    File.write(File.join(project, "fledge.kdl"), console_kdl(version, publisher:, identifier:, commands:))
+    folder = File.join(build, "greet-#{HOST}")
+    entries = [*commands.map { |command| Fledge::Entry.file(command, "launcher", mode: 0o755) }, Fledge::Entry.file("fledge.cfg", "entry = main.rb\n")]
     entries.each { |entry| entry.write_into(folder) }
     Fledge::Installers.write("deb", app: Fledge::App.at(project), folder:, platform: HOST, tools: nil, glibc: "2.28", timestamped: false,
       known: entries.to_h { |entry| [entry.path, entry] })
+  end
+
+  private def console_kdl(version, publisher:, identifier:, commands:)
+    programs = commands.map { |command| "program \"#{command}.rb\" name=\"#{command}\"" }
+    programs[0] += " identifier=\"#{identifier}\"" if identifier
+    "name \"greet\"\nversion \"#{version}\"\ninstallers deb\ndescription \"x\"\npublisher #{kdl_string(publisher)}\n#{programs.join("\n")}\n"
+  end
+
+  # +text+ as a KDL string, with its quotes, backslashes, and control
+  # characters escaped.
+  private def kdl_string(text)
+    escaped = text.gsub(/["\\]/) { |found| "\\#{found}" }.gsub(/[[:cntrl:]]/) { |found| format("\\u{%x}", found.ord) }
+    "\"#{escaped}\""
+  end
+
+  # A package named greet that Fledge didn't write, installed into +root+,
+  # by +maintainer+.
+  private def install_theirs(dir, root, maintainer:)
+    theirs = File.join(dir, "theirs")
+    FileUtils.mkdir_p([File.join(theirs, "DEBIAN"), File.join(theirs, "usr/share")])
+    File.write(File.join(theirs, "DEBIAN/control"), "Package: greet\nVersion: 0.1\nArchitecture: all\nMaintainer: #{maintainer}\nDescription: x\n")
+    File.write(File.join(theirs, "usr/share/greet-theirs"), "theirs")
+    out, status = Open3.capture2e("dpkg-deb", "--root-owner-group", "--build", theirs, "#{theirs}.deb")
+    assert_predicate status, :success?, out
+    dpkg(dir, root, "--install", "#{theirs}.deb")
   end
 
   # What dpkg says when it refuses to install +deb+ into +root+.

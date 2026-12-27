@@ -36,7 +36,7 @@ Hello, Ada!
 ```
 <!-- SPDX-SnippetEnd -->
 
-Keep the `./`: without it, `apt` looks for a package of that name in its sources. On a system whose glibc is older than the app needs, `apt` refuses the package and names the `libc6` it lacks. It also refuses one whose command or package name [another program has](../reference/fledge-kdl.md#a-deb-of-a-console-app).
+Keep the `./`: without it, `apt` looks for a package of that name in its sources. On a system whose glibc is older than the app needs, `apt` refuses the package and names the `libc6` it lacks. It also refuses one whose command [another program has](../reference/fledge-kdl.md#a-deb-of-a-console-app), or whose package name another app has.
 
 To upgrade, install the newer version's `.deb` the same way. To remove the app, give `apt` the package's name:
 
@@ -78,7 +78,7 @@ Hello, Ada!
 ```
 <!-- SPDX-SnippetEnd -->
 
-Keep the `./` here too. On a system whose glibc is older than the app needs, `dnf` refuses the package, with a line such as `nothing provides glibc >= 2.39`. On ARM64, that is Red Hat Enterprise Linux 8 and 9, unless the app is built on [the opt-in runtime](../reference/platforms.md#the-oldest-linux-an-app-runs-on). `dnf` also fails to install a package whose command or package name [another program has](../reference/fledge-kdl.md#the-rpm).
+Keep the `./` here too. On a system whose glibc is older than the app needs, `dnf` refuses the package, with a line such as `nothing provides glibc >= 2.39`. On ARM64, that is Red Hat Enterprise Linux 8 and 9, unless the app is built on [the opt-in runtime](../reference/platforms.md#the-oldest-linux-an-app-runs-on). `dnf` also fails to install a package whose command [another program has](../reference/fledge-kdl.md#the-rpm), or whose package name another app has.
 
 To upgrade, install the newer version's `.rpm` the same way. To remove the app, give `dnf` the package's name:
 

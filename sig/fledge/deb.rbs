@@ -2,11 +2,11 @@ module Fledge
   module Deb
     ARCHITECTURES: Hash[String, String]
 
+    DPKG: LinuxPackage::Guard::Manager
+
     def self.write: (identity: Identity, folder: String, platform: Platform, to: String, glibc: String, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?deb_depends: Array[String], ?license: String?, ?changelog: String?, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool, ?time: Integer, ?layout: LinuxPackage::layout) -> String
 
     def self.typelib_packages: (Array[String] typelibs) -> Array[String]
-
-    private def self.preinst: (LinuxPackage::layout layout) -> String
 
     private def self.documents: (LinuxPackage::Tree tree, String package, license: String?, changelog: String?) -> void
 
@@ -21,7 +21,5 @@ module Fledge
     def self.extended: (String? text) -> String
 
     private def self.control_file: (Identity identity, LinuxPackage::layout layout, String architecture, Integer size, Array[String] depends) -> String
-
-    private def self.line: (String text) -> String
   end
 end

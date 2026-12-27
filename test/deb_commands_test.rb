@@ -134,6 +134,24 @@ class DebCommandsTest < Minitest::Test
     end
   end
 
+  # The script of a later package of the name compares these with its own,
+  # so that a change of publisher doesn't make it another app.
+  def test_the_package_records_the_identifiers_of_the_apps_programs_in_lower_case
+    Dir.mktmpdir do |dir|
+      several = app(dir, "name \"Alibi Tools\"\nprogram \"bin/alibi\" identifier=\"com.example.Alibi\"\nprogram \"bin/server\"\n",
+        files: { "bin/alibi" => "", "bin/server" => "" })
+      package = deb(dir, several)
+
+      assert_equal "com.example.alibi\n", installed(package, "./usr/share/alibi-tools/identifiers").content
+    end
+  end
+
+  def test_a_package_of_an_app_with_no_identifier_records_none
+    Dir.mktmpdir do |dir|
+      refute_includes names(deb(dir, app(dir, "name \"greet\"\n"))), "./usr/share/greet/identifiers"
+    end
+  end
+
   # apt show prints every field of the control file.
   def test_the_package_tells_what_apt_show_prints
     Dir.mktmpdir do |dir|

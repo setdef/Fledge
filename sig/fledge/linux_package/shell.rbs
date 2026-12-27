@@ -6,8 +6,9 @@ module Fledge
 
       attr_reader package: String
       attr_reader commands: Array[Packages::Command]
+      attr_reader origin: Origin
 
-      def self.new: (package: String, commands: Array[Packages::Command]) -> instance
+      def self.new: (package: String, commands: Array[Packages::Command], origin: Origin) -> instance
 
       def self.of: (App app) -> Shell
 
@@ -20,6 +21,8 @@ module Fledge
       def place: (String path) -> String
 
       def add: (Tree tree) -> void
+
+      def guard: (Guard::Manager manager) -> Guard
     end
   end
 end

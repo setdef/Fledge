@@ -6,6 +6,7 @@ module Fledge
       LICENSE: Integer
       ROOT: String
       LICENSES: String
+      RPM: LinuxPackage::Guard::Manager
 
       attr_reader identity: Identity
       attr_reader layout: LinuxPackage::layout
@@ -40,8 +41,6 @@ module Fledge
       private def paths: (Header header, Array[[String, String]] paths) -> void
 
       private def license?: (Archive::Members::Member file) -> bool
-
-      private def line: (String text) -> String
     end
   end
 end

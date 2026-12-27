@@ -32,7 +32,8 @@ class RpmCommandsTest < Minitest::Test
       assert_equal ["my-tool", "Says hello", "Example, Inc.", "MIT"], %i[NAME SUMMARY VENDOR LICENSE].map { |name| tag(rpm, name) }
       assert_equal [0o120777, "../lib/my-tool/my_tool"], [installed_file(rpm, "/usr/bin/my_tool").mode, installed_file(rpm, "/usr/bin/my_tool").link]
       assert_equal 0o100755, installed_file(rpm, "/usr/lib/my-tool/my_tool").mode
-      assert_equal ["/usr/bin/my_tool"], installed_files(rpm).map(&:path).reject { |path| path.start_with?("/usr/lib/my-tool") }
+      assert_equal ["/usr/bin/my_tool", "/usr/share/my-tool", "/usr/share/my-tool/identifiers"],
+        installed_files(rpm).map(&:path).reject { |path| path.start_with?("/usr/lib/my-tool") }
     end
   end
 
@@ -56,9 +57,19 @@ class RpmCommandsTest < Minitest::Test
       assert_equal "/bin/sh", tag(rpm, :PREINPROG)
       assert_includes requires(rpm), "/bin/sh"
       assert_equal 0x300, tag(rpm, :REQUIREFLAGS).fetch(tag(rpm, :REQUIRENAME).index("/bin/sh"))
-      assert_includes script, "if [ \"$1\" -gt 1 ] && [ ! -e \"/usr/lib/greet/fledge.cfg\" ]; then\n"
+      assert_includes script, "if [ \"$1\" -gt 1 ]; then\n  publisher=$(rpm -q --qf '%|VENDOR?{%{VENDOR}}:{}|' greet 2>/dev/null) || publisher=\n"
+      assert_includes script, "if [ \"$publisher\" != 'Example, Inc.' ]; then\n"
       assert_includes script, "first run: dnf remove greet\"\n"
       refute_includes script, "DPKG_ROOT"
+    end
+  end
+
+  def test_the_package_records_its_identifiers_and_its_script_reads_them
+    Dir.mktmpdir do |dir|
+      rpm = rpm(dir, "name \"greet\"\nidentifier \"com.example.Greet\"\n")
+
+      assert_equal "com.example.greet\n", installed_file(rpm, "/usr/share/greet/identifiers").content
+      assert_includes tag(rpm, :PREIN), "! grep -qsxF -e 'com.example.greet' \"/usr/share/greet/identifiers\""
     end
   end
 end

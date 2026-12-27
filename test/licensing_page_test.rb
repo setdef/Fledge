@@ -327,7 +327,7 @@ class LicensingPageTest < Minitest::Test
   # platform (RuntimeBuilder.release_assets), as the source bundle's name
   # says, which the LGPL's libraries' bundles share.
   def test_the_page_names_every_bundle_that_holds_nsiss_source_and_says_nsis_is_not_lgpl
-    installers = section(page.text, "On every platform")[/\*\*A windowed app's installers\*\*.*?(?=^\*\*)/m].to_s
+    installers = section(page.text, "On every platform")[/\*\*An app's installers\*\*.*?(?=^\*\*)/m].to_s
     bundles = %w[x64-mingw-ucrt aarch64-mingw-ucrt].product(["", "-optin"]).map { |platform, optin| "`fledge-runtime-VERSION-#{platform}#{optin}-lgpl-sources.tar.gz`" }
 
     bundles.each { |bundle| assert_includes installers, bundle }

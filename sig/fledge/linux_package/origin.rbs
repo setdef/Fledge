@@ -1,0 +1,18 @@
+module Fledge
+  module LinuxPackage
+    class Origin < Data
+      attr_reader publisher: String
+      attr_reader identifiers: Array[String]
+
+      def self.new: (publisher: String, identifiers: Array[String]) -> instance
+
+      def self.of: (App app) -> Origin
+
+      def add: (Tree tree, String package) -> void
+
+      def another: (String package, root: String) -> String
+
+      private def record: (String package) -> String
+    end
+  end
+end

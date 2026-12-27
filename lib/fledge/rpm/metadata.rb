@@ -18,6 +18,12 @@ module Fledge
       SHA256 = 8
       LICENSE = 1 << 7
 
+      # rpm, to the script of a console app's package
+      # (LinuxPackage::Guard::Manager). rpm gives a %pre the number of
+      # packages of the name that there will be.
+      RPM = LinuxPackage::Guard::Manager.new(replacing: '"$1" -gt 1', publisher_of: "rpm -q --qf '%|VENDOR?{%{VENDOR}}:{}|'",
+        remove: "dnf remove", root: "")
+
       # The user and group that own the package's files.
       ROOT = "root"
 
@@ -54,7 +60,7 @@ module Fledge
 
       # What rpm and dnf tell a person of the package.
       private def about(header)
-        summary = line(identity.description || identity.name)
+        summary = LinuxPackage.line(identity.description || identity.name)
         header.strings(100, ["C"])
         header.string(1000, layout.package)
         header.string(1001, LinuxPackage.version(identity.version))
@@ -63,7 +69,7 @@ module Fledge
         header.translated(1005, identity.long_description&.strip || summary)
         header.integers(1006, [time])
         { 1011 => identity.publisher, 1014 => identity.license, 1020 => identity.homepage }.each do |tag, text|
-          header.string(tag, line(text)) if text
+          header.string(tag, LinuxPackage.line(text)) if text
         end
         header.string(1021, "linux")
         header.string(1022, architecture)
@@ -105,9 +111,9 @@ module Fledge
       # unpacks the package. rpm by itself refuses only a file that another
       # package has, and replaces one that no package has without a word.
       private def guard(header)
-        return if layout.commands.empty?
+        script = layout.guard(RPM)
+        return unless script
 
-        script = LinuxPackage::Guard.new(package: layout.package, commands: layout.commands.map(&:name), replacing: '"$1" -gt 1', remove: "dnf remove")
         header.string(1023, script.to_s)
         header.string(1085, LinuxPackage::Guard::SHELL)
       end
@@ -151,10 +157,6 @@ module Fledge
 
       private def license?(file)
         file.type == :file && file.name.start_with?("./#{LICENSES}/")
-      end
-
-      private def line(text)
-        text.gsub(/\s+/, " ").strip
       end
     end
   end

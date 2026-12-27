@@ -317,7 +317,7 @@ installers dmg nsis appimage deb rpm
 | `dmg` | macOS | `NAME-PLATFORM.dmg` | a disk image of the app's bundle beside a link to Applications |
 | `nsis` | Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
 | `appimage` | Linux, in a project that [opts in](#opt-in-components) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
-| `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the package's name. A windowed app's package is named for the identifier in lower case, such as `com.example.coolapp`, and installs a desktop entry and icons; a [console app's](#a-deb-of-a-console-app) is named for its command, and installs its commands. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
+| `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the package's name. A windowed app's package is named for the identifier in lower case, such as `com.example.coolapp`, and installs a desktop entry and icons; a [console app's](#a-deb-of-a-console-app) is named for its command, or for the app when it has several, and installs its commands. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 | `rpm` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.rpm` | a package for Fedora, Red Hat Enterprise Linux, and the systems built from them, from which `dnf` installs what the `.deb` installs, under the same name (see [The .rpm](#the-rpm)). fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 | `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer. fledge writes it itself, so the same app makes the same bytes on every computer, and each entry is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 
@@ -346,9 +346,31 @@ After `sudo apt install ./alibi-x86_64-linux.deb`, a person runs `alibi` from th
 - An app of one command has the command's name: the command `my_tool` is in the package `my-tool`.
 - An app of several commands has the app's [`name`](#identity): `Greeting Tools` is `greeting-tools`. With no `name`, that is the one made from the gemspec or the folder, so the folder `my_tools` gives `mytools`.
 
-An `identifier` doesn't change the package's name. A newer `version` with the same package name upgrades the installed one. An app of several commands keeps its package's name, so it can reorder, add, rename, and remove commands as long as two or more remain. When an app of one command renames it, the package is renamed too.
+An `identifier` doesn't change the package's name. An app of several commands keeps its package's name, so it can reorder, add, rename, and remove commands as long as two or more remain. When an app of one command renames it, the package is renamed too.
 
 A new package name is a new package: people who have the old one remove it first. So rename with care, and set `name` before you add a second command, or the package takes a new name unless the app's name is the first command's.
+
+**The same app.** A newer `version` upgrades the installed package when the two have the same package name, and either:
+
+- the same `publisher`, or
+- an [`identifier`](#identity) that a program of each has, compared without case.
+
+Any other package of that name is another app, made with fledge or not. Installing yours over it stops, leaves it as it was, and says whose it is and how to remove it:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```text
+greet: not installing: another package named greet is installed, published by Alice, which this app would replace. To install the app, first run: apt remove greet
+```
+<!-- SPDX-SnippetEnd -->
+
+> [!WARNING]
+> When you change the `publisher`, which is the gemspec's authors when `fledge.kdl` gives none, people who have your app read that message, and can't upgrade until they remove it. To spare them, give the app an `identifier`, and publish a version that has it before the version with the new publisher. An `identifier` helps only when the installed package has it too.
+
+To go back to an older version, `apt` asks for `--allow-downgrades`. Without it, `apt` stops before it reads your package's script, so it says nothing of the publisher.
 
 fledge refuses, before it compiles anything, what a package can't take, and says what to write:
 
@@ -361,7 +383,7 @@ fledge refuses, before it compiles anything, what a package can't take, and says
 **Names that are taken.** `apt` fails to install the package, and says why, on a computer where:
 
 - a command of the app's name is in `/usr/bin`, `/usr/sbin`, `/usr/games`, `/bin`, or `/sbin`, and isn't this app's
-- a package of the same name is installed and isn't this app, whatever its version
+- a package of the same name is installed and is [another app](#a-deb-of-a-console-app)
 
 The person removes what has the name, or you rename the app. A command in `/usr/local` doesn't stop the install, and the person's shell goes on finding it first.
 
@@ -385,14 +407,14 @@ $ sudo dnf remove alibi
 
 **What `dnf info` and `rpm -qi` tell.** `description`, `long-description`, `license`, and `homepage` are the package's `Summary`, `Description`, `License`, and `URL`, and `publisher` is its `Vendor`, which `rpm -qi` prints. A [`license-file`](#identity) is installed as `/usr/share/licenses/PACKAGE/LICENSE`. The package has no changelog in it: [`deb-changelog`](#linux) is for the `.deb` alone.
 
-**What it asks of the system.** `dnf` refuses the package where it can't have one of these, and names it, such as `nothing provides glibc >= 2.39`. It installs what it can:
+**What it asks of the system.** The package requires each of these. `dnf` installs those that it can find, and where it can't find one, refuses the package and names it, such as `nothing provides glibc >= 2.39`:
 
 - the newest glibc and libstdc++ that a file of the app's needs
 - each library in [`system-libraries`](#linux), by its soname, which `dnf` looks up, whichever computer wrote the package
 - the package that has each typelib in [`system-typelibs`](#linux), when fledge knows it. When fledge doesn't, it says so on standard error, and you name the package in `rpm-depends`
 - each package in [`rpm-depends`](#linux)
 
-**Names that are taken.** As with the [`.deb` of a console app](#a-deb-of-a-console-app), `dnf` fails to install the package of a console app, and says why, on a computer where another program has a command of its name, or another package its name. The same warning holds: don't take the name of a package that Fedora has, since `dnf upgrade` replaces your app with theirs when theirs has the greater version.
+**Names that are taken.** As with the [`.deb` of a console app](#a-deb-of-a-console-app), `dnf` fails to install the package of a console app, and says why, on a computer where another program has a command of its name, or [another app](#a-deb-of-a-console-app) has its package's name. The same warning holds: don't take the name of a package that Fedora has, since `dnf upgrade` replaces your app with theirs when theirs has the greater version.
 
 **Signatures.** fledge doesn't sign the package. [Install an unsigned .rpm](../how-to/install-a-console-app.md#an-rpm-that-nobody-signed) says what a person then sees.
 
@@ -504,7 +526,7 @@ What each system does with them:
 | macOS | The bundle lists each entry as a document type, ranked Alternate, so macOS offers the app in Open With and never makes it the default. |
 | Windows, setup program | The setup program adds the app to Open with for each extension, without taking the default, and adds "Open with NAME" to every folder's menu for a `folders=#true` entry. The uninstaller removes both. |
 | Windows, MSIX | The package declares a file type association for each extension. |
-| Linux | The desktop entry lists the MIME types, and `inode/directory` for folders. For a `defines-type=#true` entry, the app carries the type's definition, which `dpkg` installs from the `.deb` where shared-mime-info finds it, so a desktop recognizes such a file by its name. |
+| Linux | The desktop entry lists the MIME types, and `inode/directory` for folders. For a `defines-type=#true` entry, the app carries the type's definition, which `dpkg` installs from the `.deb`, and `dnf` from the `.rpm`, where shared-mime-info finds it, so a desktop recognizes such a file by its name. |
 
 The program gets the paths of the files and folders it is opened with, or that a person drops on it, in `ARGV`, on every system. On macOS, the launcher takes them from the Apple event Launch Services starts the app with, and waits up to 15 seconds for it.
 

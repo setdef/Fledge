@@ -6,6 +6,8 @@ module Fledge
 
     def self.version: (String version) -> String
 
+    def self.line: (String text) -> String
+
     def self.compiled_files: (String folder, cpu: String) -> Hash[String, Binary]
 
     private def self.elf?: (String path) -> bool

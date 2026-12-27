@@ -20,6 +20,12 @@ module Fledge
         []
       end
 
+      # A windowed app's package has no script (Guard), since its name is its
+      # identifier.
+      def guard(_manager)
+        nil
+      end
+
       # Where the file at +path+ in the app's folder is installed, or +nil+
       # for one the package installs another way. The +share+ folder goes
       # into /usr/share.

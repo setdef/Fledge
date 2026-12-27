@@ -32,6 +32,11 @@ module Fledge
       Gem::Version.new(spelled).to_s.sub(/\.(?=[A-Za-z])/, "~")
     end
 
+    # +text+ on one line, as a field of a package's holds it.
+    def self.line(text)
+      text.gsub(/\s+/, " ").strip
+    end
+
     # The compiled files in the app's folder +folder+ that the app can load
     # on the processor +cpu+, each a Fledge::Binary by its path. A gem for
     # every platform carries files for other processors, and Mach-O and PE

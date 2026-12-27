@@ -20,6 +20,13 @@ module Fledge
       # The folder of the gem that holds its commands.
       BIN = "exe"
 
+      # RubyGems matches x86_64-linux on musl as well as on glibc, so a
+      # glibc app's gem says gnu. No other platform can: RubyGems keeps the
+      # name as written, as original_platform, beside the one it reads.
+      def self.gem_platform(platform)
+        (platform.os == "linux" && !platform.musl?) ? "#{platform}-gnu" : platform.to_s
+      end
+
       # Raises Fledge::Error unless RubyGems can take the gem, saying what to write.
       def check
         unless identity.description
@@ -62,7 +69,7 @@ module Fledge
         Gem::Specification.new do |spec|
           spec.name = @name
           spec.version = identity.version
-          spec.platform = gem_platform
+          spec.platform = self.class.gem_platform(@platform)
           spec.summary = identity.description
           spec.description = identity.long_description || identity.description
           spec.author = identity.publisher
@@ -73,13 +80,6 @@ module Fledge
           spec.executables = commands.map(&:name)
           spec.require_paths = ["lib"]
         end
-      end
-
-      # RubyGems matches x86_64-linux on musl as well as on glibc, so a
-      # glibc app's gem says gnu. No other platform can: RubyGems keeps the
-      # name as written, as original_platform, beside the one it reads.
-      private def gem_platform
-        (@platform.os == "linux" && !@platform.musl?) ? "#{@platform}-gnu" : @platform.to_s
       end
 
       # A gem's licenses are alternatives, so an expression that is one of

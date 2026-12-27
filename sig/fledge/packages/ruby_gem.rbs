@@ -4,6 +4,22 @@ module Fledge
       APP: String
       BIN: String
 
+      # The platform that the gem of an app for +platform+ is for, as
+      # RubyGems writes it.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   Fledge::Packages::RubyGem.gem_platform(Fledge::Platform.find("x86_64-linux")) # => "x86_64-linux-gnu"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def self.gem_platform: (Platform platform) -> String
+
       def check: () -> void
 
       def file_patterns: () -> Array[String]
@@ -13,8 +29,6 @@ module Fledge
       private def check_with_rubygems: () -> void
 
       private def specification: () -> Gem::Specification
-
-      private def gem_platform: () -> String
 
       private def licenses: () -> Array[String]
 

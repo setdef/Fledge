@@ -5,7 +5,7 @@ require_relative "../tasks/fledge_app"
 
 # The project Fledge is built from as a Fledge app (tasks/fledge_app.rb):
 # the gem's files, the gemspec, Gemfile, and Gemfile.lock, and a
-# fledge.kdl whose name is the command's.
+# fledge.kdl whose name is the command's and which asks for the app's gem.
 # test/integration/fledge_app_test.rb builds it.
 class FledgeAppTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
@@ -36,11 +36,20 @@ class FledgeAppTest < Minitest::Test
     assert_equal %w[fledge-x86_64-linux-musl.tar.gz fledge-aarch64-mingw-ucrt.zip], [FledgeApp.archive(linux), FledgeApp.archive(windows)]
   end
 
-  def test_the_app_is_named_for_the_command
+  def test_the_app_is_named_for_the_command_and_its_build_writes_the_gem_named_fledge
     Dir.mktmpdir do |dir|
-      project = FledgeApp.stage(root: ROOT, to: dir)
+      config = Fledge::Config.load(FledgeApp.stage(root: ROOT, to: dir))
 
-      assert_equal %(name "fledge"\n), File.read(File.join(project, "fledge.kdl"))
+      assert_equal ["fledge", "fledge"], [config.name, config.packages&.rubygems]
     end
+  end
+
+  def test_the_gem_is_named_as_fledge_build_names_it
+    platforms = %w[x86_64-linux aarch64-linux-musl arm64-darwin x64-mingw-ucrt].map { |name| Fledge::Platform.find(name) }
+
+    names = platforms.map { |platform| FledgeApp.gem_file(platform, version: "1.2.3") }
+
+    assert_equal %w[fledge-1.2.3-x86_64-linux-gnu.gem fledge-1.2.3-aarch64-linux-musl.gem fledge-1.2.3-arm64-darwin.gem
+      fledge-1.2.3-x64-mingw-ucrt.gem], names
   end
 end

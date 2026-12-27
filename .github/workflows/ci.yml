@@ -974,7 +974,7 @@ jobs:
       # commit writes. On glibc Linux both run in the manylinux image of
       # the runtime (linux-runtime.sh PLATFORM app), so that the gems the
       # build compiles need no newer glibc than the runtime does (issue
-      # 547). The app's archive is the artifact
+      # 547). The app's archive and gem are the artifact
       # fledge-app-PLATFORM, which the release-files job takes in a run
       # Cutter releases from (issue 513).
       - name: Build Fledge as an app, and build hello with it (${{ matrix.platform }})
@@ -999,8 +999,9 @@ jobs:
           path: |
             ${{ runner.temp }}/fledge-app/${{ matrix.platform }}/fledge-${{ matrix.platform }}.tar.gz
             ${{ runner.temp }}/fledge-app/${{ matrix.platform }}/fledge-${{ matrix.platform }}.zip
+            ${{ runner.temp }}/fledge-app/${{ matrix.platform }}/fledge-*.gem
           if-no-files-found: error
-          # The archive is compressed already.
+          # The archive and the gem are compressed already.
           compression-level: 0
           retention-days: 3
 
@@ -1032,7 +1033,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fledge-app-${{ matrix.musl }}
-          path: ${{ runner.temp }}/fledge-app/${{ matrix.musl }}/fledge-${{ matrix.musl }}.tar.gz
+          path: |
+            ${{ runner.temp }}/fledge-app/${{ matrix.musl }}/fledge-${{ matrix.musl }}.tar.gz
+            ${{ runner.temp }}/fledge-app/${{ matrix.musl }}/fledge-*.gem
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -1871,7 +1874,8 @@ jobs:
   # artifact Cutter's release job takes: exactly the runtimes this
   # commit's Fledge downloads, the licensing page written from those
   # runtimes, and, in a run Cutter releases from, each desktop platform's
-  # Fledge app, which every leg builds there (tasks/release_files.rb).
+  # Fledge app and its gem, which every leg builds there
+  # (tasks/release_files.rb).
   # First, the Actions cache entries no step restores any more, which
   # the legs just made older entries of, are deleted, so that GitHub's
   # 10 GiB evicts no live one (tasks/stale_caches.rb): here, since its

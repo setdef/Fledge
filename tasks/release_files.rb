@@ -14,17 +14,16 @@ require_relative "runtime_builder"
 # commit it releases into one folder: every runtime asset that run built,
 # and the licensing page written from those runtimes
 # (tasks/licensing_page.rb), which the tagged tree's copy may not yet
-# match; and each desktop platform's Fledge app. No gem is among them,
-# since Fledge is installed as its app, as setdef's other apps built with
-# Fledge are, and no example app: a developer builds an example from its
-# source. ci.yml's
+# match; and each desktop platform's Fledge app, as its archive and as
+# the gem that Cutter's job pushes to RubyGems.org. No example app is
+# among them: a developer builds an example from its source. ci.yml's
 # release-files job gathers them, and uploads the folder as the artifact that Cutter's
 # release job publishes, with a SHA256SUMS that Cutter writes over all of
 # them.
 #
 #   ruby tasks/release_files.rb RUNTIMES PAGE OUT [APPS]
 #
-# With APPS, a folder of the Fledge app's archive for each desktop
+# With APPS, a folder of the Fledge app's archive and gem for each desktop
 # platform (tasks/fledge_app.rb), it gathers those too, as ci.yml does
 # in a run Cutter releases from (issue 513).
 #
@@ -43,8 +42,8 @@ module ReleaseFiles
   # Moves the files of a release of +version+ from the folder +runtimes+
   # into the folder +to+, copies the licensing page +page+ there under the
   # name the release gives it, and returns their names, sorted. Given the
-  # folder +apps+, it moves each desktop platform's Fledge app there too
-  # (FledgeApp.archive). Raises Mismatch, and moves nothing, unless each
+  # folder +apps+, it moves each desktop platform's Fledge app there too,
+  # as its archive (FledgeApp.archive) and its gem (FledgeApp.gem_file). Raises Mismatch, and moves nothing, unless each
   # runtime and app is exactly what the release publishes, and OptInOnly
   # when a default runtime holds what an app may only with the opt-in.
   def self.gather(runtimes:, page:, to:, apps: nil, version: Fledge::VERSION)
@@ -52,13 +51,22 @@ module ReleaseFiles
     exactly("runtimes", Dir.children(runtimes), assets + RuntimeBuilder.runtimes(version:))
     check_default(runtimes, version)
 
-    platforms = apps ? Fledge::Platform.names.map { |name| Fledge::Platform.find(name) } : []
-    exactly("Fledge apps", Dir.children(apps), platforms.map { |platform| FledgeApp.archive(platform) }) if apps
+    app_files = apps ? app_files(version) : [] # : Array[String]
+    exactly("Fledge apps", Dir.children(apps), app_files) if apps
     FileUtils.mkdir_p(to)
     assets.each { |name| FileUtils.mv(File.join(runtimes, name), File.join(to, name)) }
-    platforms.each { |platform| FileUtils.mv(File.join(apps, FledgeApp.archive(platform)), to) }
+    app_files.each { |name| FileUtils.mv(File.join(apps, name), to) }
     FileUtils.cp(page, File.join(to, "fledge-#{version}-licensing.md"))
     Dir.children(to).sort
+  end
+
+  # The names of each desktop platform's Fledge app in a release of
+  # +version+.
+  def self.app_files(version)
+    Fledge::Platform.names.flat_map do |name|
+      platform = Fledge::Platform.find(name)
+      [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:)]
+    end
   end
 
   # Raises OptInOnly when a default runtime in the folder +runtimes+ holds

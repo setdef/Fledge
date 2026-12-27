@@ -8,8 +8,8 @@ require "yaml"
 
 # The files a release publishes, gathered from one CI run into the
 # artifact Cutter's release job publishes (ci.yml's release-files job):
-# the runtimes and the licensing page written from those runtimes, and
-# no gem and no example app: Fledge is installed as its app.
+# the runtimes, the licensing page written from those runtimes, each
+# desktop platform's Fledge app with its gem, and no example app.
 class ReleaseFilesTest < Minitest::Test
   VERSION = "1.2.3"
   ROOT = File.expand_path("..", __dir__)
@@ -59,7 +59,7 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
-  def test_given_the_fledge_apps_each_desktop_platforms_is_gathered_under_its_archives_name
+  def test_given_the_fledge_apps_each_desktop_platforms_archive_and_gem_are_gathered
     in_folders do |runtimes, page, out|
       apps = apps_beside(out)
 
@@ -73,6 +73,13 @@ class ReleaseFilesTest < Minitest::Test
         fledge-x64-mingw-ucrt.zip
         fledge-x86_64-linux.tar.gz
         fledge-x86_64-linux-musl.tar.gz
+        fledge-1.2.3-aarch64-linux-gnu.gem
+        fledge-1.2.3-aarch64-linux-musl.gem
+        fledge-1.2.3-aarch64-mingw-ucrt.gem
+        fledge-1.2.3-arm64-darwin.gem
+        fledge-1.2.3-x64-mingw-ucrt.gem
+        fledge-1.2.3-x86_64-linux-gnu.gem
+        fledge-1.2.3-x86_64-linux-musl.gem
 ]
       assert_equal (RuntimeBuilder.release_assets(version: VERSION) + expected + ["fledge-#{VERSION}-licensing.md"]).sort, gathered
       assert_equal "fledge-x64-mingw-ucrt.zip", File.read(File.join(out, "fledge-x64-mingw-ucrt.zip"))
@@ -87,6 +94,17 @@ class ReleaseFilesTest < Minitest::Test
 
       error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, apps:, version: VERSION) }
       assert_equal "The Fledge apps are not the release's (missing: fledge-arm64-darwin.tar.gz; unexpected: )", error.message
+      refute_path_exists out
+    end
+  end
+
+  def test_an_app_without_its_gem_is_refused_and_nothing_is_gathered
+    in_folders do |runtimes, page, out|
+      apps = apps_beside(out)
+      File.delete(File.join(apps, "fledge-#{VERSION}-arm64-darwin.gem"))
+
+      error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, apps:, version: VERSION) }
+      assert_equal "The Fledge apps are not the release's (missing: fledge-#{VERSION}-arm64-darwin.gem; unexpected: )", error.message
       refute_path_exists out
     end
   end
@@ -144,7 +162,7 @@ class ReleaseFilesTest < Minitest::Test
     program = steps.filter_map { |step| step["run"] }.last[%r{ruby -r \./tasks/release_files -e '([^']*)'}, 1]
 
     in_folders(version: Fledge::VERSION) do |runtimes, page, out|
-      gathered = ReleaseFiles.gather(runtimes:, page:, to: out, apps: apps_beside(out))
+      gathered = ReleaseFiles.gather(runtimes:, page:, to: out, apps: apps_beside(out, version: Fledge::VERSION))
 
       expected, status = Open3.capture2(unbundled, RbConfig.ruby, "-r", "./tasks/release_files", "-e", program, chdir: ROOT)
 
@@ -164,11 +182,14 @@ class ReleaseFilesTest < Minitest::Test
   end
 
   # A folder beside +out+ holding each desktop platform's Fledge app, as
-  # fledge build names its archive, each file holding its own name.
-  private def apps_beside(out)
+  # fledge build names its archive and its gem of +version+, each file
+  # holding its own name.
+  private def apps_beside(out, version: VERSION)
     apps = File.join(File.dirname(out), "apps")
     FileUtils.mkdir_p(apps)
-    Fledge::Platform.names.each { |name| File.write(File.join(apps, FledgeApp.archive(Fledge::Platform.find(name))), FledgeApp.archive(Fledge::Platform.find(name))) }
+    Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }.each do |platform|
+      [FledgeApp.archive(platform), FledgeApp.gem_file(platform, version:)].each { |file| File.write(File.join(apps, file), file) }
+    end
     apps
   end
 

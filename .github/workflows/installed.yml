@@ -131,14 +131,17 @@ jobs:
 
       # The release holds the files the tag's tasks/release_files.rb gathers
       # and SHA256SUMS, and no other, and each has the SHA-256 that
-      # SHA256SUMS lists. Releases up to 0.30.3 also published the gem.
+      # SHA256SUMS lists. Releases up to 0.30.3 also published a gem of the
+      # source, and the tags up to 0.35.0 have no gem of the app.
       - name: Download every file and check it
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           ruby -r ./tasks/release_files -e '
-            apps = Fledge::Platform.names.map { |name| FledgeApp.archive(Fledge::Platform.find(name)) }
+            platforms = Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }
+            apps = platforms.map { |platform| FledgeApp.archive(platform) }
+            apps += platforms.map { |platform| FledgeApp.gem_file(platform) } if FledgeApp.respond_to?(:gem_file)
             puts "SHA256SUMS", "fledge-#{Fledge::VERSION}-licensing.md", apps, RuntimeBuilder.release_assets
           ' | LC_ALL=C sort > "$RUNNER_TEMP/expected"
           mkdir -p "$RUNNER_TEMP/release"

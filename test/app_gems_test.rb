@@ -38,9 +38,12 @@ class AppGemsTest < Minitest::Test
     def notes = []
   end
   # A compiler for gems with no extension, which hands them back as they are.
+  # Its computer is x86_64 Linux whichever one runs the test, since what a
+  # phone's project compiles depends on it, and the Android NDK has no
+  # compilers for ARM64 Windows.
   Nothing = Object.new
   def Nothing.call(packages, build_args:) = packages
-  def Nothing.platform = Fledge::Platform.local
+  def Nothing.platform = LINUX
 
   # A Fledge::NativeBuild whose build wrote +built+ (entries, by path in
   # the gem's folder) into each gem.

@@ -20,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `fledge build` refuses an app that would ship a gem named `fledge` from a gem server, since the app would carry a second Ruby and all of Fledge. It says which change keeps the gem out, such as moving it to the `development` group. The line about the gem groups that an app leaves out never offers a group that holds Fledge or a gem that depends on it.
 - squashfuse 0.6.6, from 0.6.5.
 
 ### Fixed

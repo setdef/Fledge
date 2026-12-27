@@ -19,7 +19,6 @@ module Fledge
     @groups: Groups
     @reached: Array[String]
     @lacking: Array[Symbol]
-    @unshippable: Array[Symbol]
     @sources: Sources?
     @shipped_lockfile: String?
     @gemspec_loads: _GemspecLoads

@@ -119,7 +119,6 @@ module Fledge
       @build_args = {} # : Hash[String, Array[String]]
       @reached = [] # : Array[String]
       @lacking = [] # : Array[Symbol]
-      @unshippable = [] # : Array[Symbol]
       @shipped_lockfile = nil # : String?
       @gemfile = gemfile
       @gemspec_loads = gemspec_loads
@@ -249,7 +248,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def notes
-      [@groups.note(@lacking, unshippable: @unshippable)].compact
+      [@groups.note(@lacking)].compact
     end
 
     # The gems from a gem server or from git that +platform+'s app ships:
@@ -308,10 +307,9 @@ module Fledge
       # Bundler's settings (a mirror, a login) are read from the project's
       # own folder, so the sources ask for them there.
       Evaluation.at_project(@gemfile) do
-        selection = Selection.new(@definition, gemfile: @gemfile, lockfile:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:)
+        selection = Selection.new(@definition, lockfile:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:)
         specs = selection.specs
         @lacking = selection.lacking(@groups.left_out, specs)
-        @unshippable = selection.unshippable
         @reached = specs.map(&:name)
         specs.filter_map { |spec| sources.gem_for(spec, platform) }.sort_by(&:name)
       end
@@ -326,7 +324,7 @@ module Fledge
       target = Gem::Platform.new(platform.name)
       check_locked(platform, target)
       Evaluation.at_project(@gemfile) do
-        Selection.new(@definition, gemfile: @gemfile, lockfile:, platform:, ruby_version: RUBY_VERSION, target:, groups: @groups.shipped,
+        Selection.new(@definition, lockfile:, platform:, ruby_version: RUBY_VERSION, target:, groups: @groups.shipped,
           runs: -> (_) { true }).specs
       end
     end

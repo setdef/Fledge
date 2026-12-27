@@ -13,11 +13,9 @@ module Fledge
 
       def settings: () -> String
 
-      def note: (Array[Symbol] lacking, ?unshippable: Array[Symbol]) -> String?
+      def note: (Array[Symbol] lacking) -> String?
 
-      private def advice: (Array[Symbol] lacking, Array[Symbol] unshippable) -> String
-
-      private def move: (Array[Symbol] groups) -> String
+      private def advice: (Array[Symbol] lacking) -> String
 
       private def needed: (Array[Symbol] offered, Array[Symbol] lacking) -> String
 

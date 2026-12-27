@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/gems"
 require_relative "../support/shared_builds"
 require_relative "../../tasks/computer_folders"
 require_relative "../../tasks/fledge_app"
@@ -144,8 +145,7 @@ class FledgeAppBuildTest < Minitest::Test
   end
 
   # The line gem "fledge" in a group that doesn't ship gives bundle exec
-  # fledge to the project that fledge is building, and one in a group that
-  # ships is refused.
+  # fledge to the project that fledge is building.
   def test_a_project_that_locks_the_gem_builds_with_bundle_exec_and_ships_nothing_of_fledge
     Dir.mktmpdir do |dir|
       home = install_the_gem(dir)
@@ -159,11 +159,33 @@ class FledgeAppBuildTest < Minitest::Test
       assert_empty Dir.glob("**/{fledge-[0-9]*,lib/fledge.rb}", base: app)
       said, ran = Open3.capture2e(bare, File.join(app, @platform.executable("Greet")), unsetenv_others: true)
       assert_equal [0, "hello\n"], [ran.exitstatus, said.delete("\r")]
+    end
+  end
 
-      File.write(File.join(project, "Gemfile"), File.read(File.join(project, "Gemfile")).sub(/group.*end\n/m, %(gem "fledge"\n)))
+  # A framework depends on Fledge's gem, to build the apps made with it, so
+  # an app made with one gets the gem, whose fledge runs on the app's Ruby.
+  def test_an_app_whose_gem_depends_on_fledge_builds_and_holds_its_fledge
+    Dir.mktmpdir do |dir|
+      home = install_the_gem(dir)
+      framework = FakeGem.build(dir, "framework", dependencies: { "fledge" => ">= 0" })
+      out, status = developers(home, Gem.ruby, "-S", "gem", "install", "--local", "--no-document", framework.path)
+      assert_equal 0, status.exitstatus, out
+      project = locked_project(home, File.join(dir, "greet"), %(gem "framework"\n),
+        program: %(exit system(Gem.ruby, Gem.loaded_specs.fetch("fledge").bin_file("fledge"), "--version")\n))
+      add_the_checksum(File.join(project, "Gemfile.lock"), framework.path)
+      FileUtils.mkdir_p(File.join(project, "vendor", "cache"))
+      FileUtils.cp([the_gem, framework.path], File.join(project, "vendor", "cache"))
+      env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1", "XDG_CACHE_HOME" => File.join(dir, "cache") }
+
       out, status = developers(home, Gem.ruby, "-S", "bundle", "exec", "fledge", "build", "--out", "dist", env:, chdir: project)
-      assert_equal 1, status.exitstatus, out
-      assert_includes out, "Gemfile lists fledge in a group the app ships (default)"
+      assert_equal 0, status.exitstatus, out
+
+      app = File.join(project, "dist", "Greet-#{@platform}")
+      held = Dir.glob("**/gems/#{File.basename(the_gem, '.gem')}", base: app)
+      assert_equal 1, held.size, held.inspect
+      assert_equal tree(built).map(&:first), tree(File.join(app, held.first, "libexec")).map(&:first)
+      said, ran = Open3.capture2e(bare, File.join(app, @platform.executable("Greet")), unsetenv_others: true)
+      assert_equal [0, "fledge #{Fledge::VERSION}\n"], [ran.exitstatus, said.delete("\r")]
     end
   end
 
@@ -201,23 +223,24 @@ class FledgeAppBuildTest < Minitest::Test
 
   # A project at +root+ whose Gemfile holds +lines+, locked from the gems
   # installed in +home+, so that no command needs the network.
-  private def locked_project(home, root, lines)
+  private def locked_project(home, root, lines, program: "puts \"hello\"\n")
     FileUtils.mkdir_p(root)
     File.write(File.join(root, "Gemfile"), "source \"https://gems.fledge.invalid\"\n#{lines}")
-    File.write(File.join(root, "main.rb"), "puts \"hello\"\n")
+    File.write(File.join(root, "main.rb"), program)
     out, status = developers(home, Gem.ruby, "-S", "bundle", "install", "--local", chdir: root)
     assert_equal 0, status.exitstatus, out
-    add_the_gems_checksum(File.join(root, "Gemfile.lock"))
+    add_the_checksum(File.join(root, "Gemfile.lock"), the_gem)
     root
   end
 
   # Bundler leaves a gem's checksum empty when no server listed it, and
-  # RubyGems.org lists one, so this writes it into +lockfile+ as a lock
-  # from RubyGems.org has it.
-  private def add_the_gems_checksum(lockfile)
-    name = File.basename(the_gem, ".gem").delete_prefix("fledge-")
-    entry = "  fledge (#{name})"
-    File.write(lockfile, File.read(lockfile).sub(/^#{Regexp.escape(entry)}$/, "#{entry} sha256=#{Digest::SHA256.file(the_gem).hexdigest}"))
+  # RubyGems.org lists one, so this writes the one of the gem at +path+ into
+  # +lockfile+ as a lock from RubyGems.org has it, where the lockfile locks
+  # that gem.
+  private def add_the_checksum(lockfile, path)
+    name, version = File.basename(path, ".gem").split("-", 2)
+    entry = "  #{name} (#{version})"
+    File.write(lockfile, File.read(lockfile).sub(/^#{Regexp.escape(entry)}$/, "#{entry} sha256=#{Digest::SHA256.file(path).hexdigest}"))
   end
 
   # Runs +command+ as a developer with a Ruby does, whose gems go to

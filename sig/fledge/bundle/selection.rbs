@@ -1,11 +1,7 @@
 module Fledge
   class Bundle
     class Selection
-      # The gem on RubyGems.org that holds the Fledge app.
-      FLEDGE: String
-
       @definition: Bundler::Definition
-      @gemfile: String
       @lockfile: String
       @platform: target
       @ruby_version: String
@@ -13,23 +9,11 @@ module Fledge
       @groups: Array[Symbol]
       @runs: ^(Bundler::LazySpecification spec) -> bool
 
-      def initialize: (Bundler::Definition definition, gemfile: String, lockfile: String, platform: target, ruby_version: String, target: Gem::Platform, groups: Array[Symbol], runs: ^(Bundler::LazySpecification spec) -> bool) -> void
+      def initialize: (Bundler::Definition definition, lockfile: String, platform: target, ruby_version: String, target: Gem::Platform, groups: Array[Symbol], runs: ^(Bundler::LazySpecification spec) -> bool) -> void
 
       def specs: () -> Array[Bundler::LazySpecification]
 
       def lacking: (Array[Symbol] left_out, Array[Bundler::LazySpecification] specs) -> Array[Symbol]
-
-      def unshippable: () -> Array[Symbol]
-
-      private def bringing_fledge: () -> Array[Bundler::Dependency]
-
-      private def brings_fledge?: (Hash[String, Array[Bundler::LazySpecification]] lookup, String name) -> bool
-
-      private def from_a_gem_server?: (Array[Bundler::LazySpecification]? candidates) -> bool
-
-      private def refuse_fledge: (Array[Symbol] groups, String? parent) -> bot
-
-      private def keep_out: (Array[Symbol] groups) -> String
 
       private def best: (Hash[String, Array[Bundler::LazySpecification]] lookup, String name, bool force_ruby, Array[Symbol] groups) -> Bundler::LazySpecification?
 

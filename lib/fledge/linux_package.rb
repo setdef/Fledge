@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rubygems"
+require_relative "binary"
 require_relative "linux_package/desktop"
 require_relative "linux_package/guard"
 require_relative "linux_package/shell"
@@ -29,6 +30,19 @@ module Fledge
       release, pre = version.split("-", 2)
       spelled = pre&.match?(/\A[A-Za-z]/) ? "#{release}.#{pre.tr('-', '.')}" : version
       Gem::Version.new(spelled).to_s.sub(/\.(?=[A-Za-z])/, "~")
+    end
+
+    # The compiled files in the app's folder +folder+ that the app can load
+    # on the processor +cpu+, each a Fledge::Binary by its path. A gem for
+    # every platform carries files for other processors, and Mach-O and PE
+    # files, which Linux never loads.
+    def self.compiled_files(folder, cpu:)
+      paths = Dir.glob("**/*", base: folder).map { |path| File.join(folder, path) }.select { |path| elf?(path) }
+      Binary.read(paths).select { |_, binary| binary.for?(cpu) }
+    end
+
+    private_class_method def self.elf?(path)
+      File.file?(path) && !File.symlink?(path) && Binary.format_of(File.binread(path, 8).to_s) == :elf
     end
   end
 end

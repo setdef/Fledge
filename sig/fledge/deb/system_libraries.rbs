@@ -21,8 +21,6 @@ module Fledge
 
       private def binaries: () -> Hash[String, Binary]
 
-      private def elf?: (String path) -> bool
-
       private def lay_out: (String work) -> String
 
       private def shipped: () -> String

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require_relative "../binary"
 require_relative "../command"
+require_relative "../linux_package"
 
 module Fledge
   module Deb
@@ -61,15 +61,7 @@ module Fledge
       end
 
       private def binaries
-        @binaries ||= Binary.read(Dir.glob("**/*", base: @folder).map { |path| File.join(@folder, path) }.select { |path| elf?(path) })
-          .select { |_, binary| binary.for?(@cpu) }
-      end
-
-      # Whether the file at +path+ is an ELF file, which alone Linux loads:
-      # a gem for every platform carries its Mach-O and PE files too, and
-      # this computer may have nothing that reads a Mach-O file.
-      private def elf?(path)
-        File.file?(path) && !File.symlink?(path) && Binary.format_of(File.binread(path, 8).to_s) == :elf
+        @binaries ||= LinuxPackage.compiled_files(@folder, cpu: @cpu)
       end
 
       # The app under +work+ as a package holds it, which dpkg-shlibdeps

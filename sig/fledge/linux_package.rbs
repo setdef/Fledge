@@ -5,5 +5,9 @@ module Fledge
     def self.layout: (App app) -> layout
 
     def self.version: (String version) -> String
+
+    def self.compiled_files: (String folder, cpu: String) -> Hash[String, Binary]
+
+    private def self.elf?: (String path) -> bool
   end
 end

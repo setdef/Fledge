@@ -146,11 +146,14 @@ module Fledge
       end
 
       # Where the files of the gem +spec+ are: its folder, the folders of
-      # its libraries, and its other files that it reads when it runs.
+      # its libraries, and its other files that it reads when it runs. A gem
+      # that Bundler takes from a folder has its compiled files in lib alone,
+      # though RubyGems gives an extensions folder for it too.
       private def source(spec)
-        return [spec.full_gem_path, spec.full_require_paths, spec.executables.map { |name| "#{spec.bindir}/#{name}" }] unless spec.name == NAME
+        return [@root, [], OWN] if spec.name == NAME
 
-        [@root, [], OWN]
+        libraries = spec.full_require_paths.select { |path| File.directory?(path) }
+        [spec.full_gem_path, libraries, spec.executables.map { |name| "#{spec.bindir}/#{name}" }]
       end
 
       # The entries at +path+, a file or a folder, put at +to+ in the

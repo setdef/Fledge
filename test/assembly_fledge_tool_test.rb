@@ -93,8 +93,9 @@ class AssemblyFledgeToolTest < Minitest::Test
   end
 
   # A gem as RubyGems activates it, in the folder +name+ of @dir, holding a
-  # library, +files+, and +executables+ in bin, which alone can run.
-  def gem_in(name, version, files: [], executables: [], dependencies: {})
+  # library, +files+, and +executables+ in bin, which alone can run, and
+  # listing +extensions+.
+  def gem_in(name, version, files: [], executables: [], extensions: [], dependencies: {})
     root = File.join(@dir, name)
     programs = executables.map { |program| "bin/#{program}" }
     ["lib/#{name}.rb", *files, *programs].each do |file|
@@ -112,6 +113,7 @@ class AssemblyFledgeToolTest < Minitest::Test
       gem.licenses = ["MIT"]
       gem.bindir = "bin"
       gem.executables = executables
+      gem.extensions = extensions
       dependencies.each { |dependency, requirement| gem.add_dependency(dependency, requirement) }
     end
     spec.full_gem_path = root
@@ -119,14 +121,14 @@ class AssemblyFledgeToolTest < Minitest::Test
   end
 
   # Fledge from a folder with its notices, depending on the gem +helper+,
-  # which has +files+ and +executables+.
-  def fledge_with(files: [], executables: [], helper_dependencies: {})
+  # which has +files+ and +executables+ and lists +extensions+.
+  def fledge_with(files: [], executables: [], extensions: [], helper_dependencies: {})
     root = File.join(@dir, "source")
     %w[NOTICES.txt exe/fledge lib/fledge.rb docs/reference/fledge.usage.kdl].each do |file|
       FileUtils.mkdir_p(File.dirname(File.join(root, file)))
       File.write(File.join(root, file), "#{file}\n")
     end
-    helper = gem_in("helper", "2.0.1", files:, executables:, dependencies: helper_dependencies)
+    helper = gem_in("helper", "2.0.1", files:, executables:, extensions:, dependencies: helper_dependencies)
     fledge = gem_in("fledge", Fledge::VERSION, dependencies: { "helper" => "~> 2.0" })
     Fledge::Assembly::FledgeTool.new(root, specs: { "fledge" => fledge, "helper" => helper })
   end
@@ -207,6 +209,13 @@ class AssemblyFledgeToolTest < Minitest::Test
     tool = fledge_with(files: ["lib/helper.bundle.dSYM/Contents/Info.plist", "lib/mkmf.log", "lib/helper/dSYM.rb"])
 
     assert_equal ["lib/helper", "lib/helper.rb", "lib/helper/dSYM.rb"], helper_paths(tool)
+  end
+
+  # As one is that Fledge's app takes from a folder.
+  def test_a_compiled_gem_without_an_extensions_folder_is_copied
+    tool = fledge_with(files: ["lib/helper/helper.so"], extensions: ["ext/extconf.rb"])
+
+    assert_equal ["lib/helper", "lib/helper.rb", "lib/helper/helper.so"], helper_paths(tool)
   end
 
   def test_only_a_file_a_computer_can_run_can_be_run_in_the_copy

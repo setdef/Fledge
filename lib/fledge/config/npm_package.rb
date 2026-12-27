@@ -42,6 +42,24 @@ module Fledge
       # What to write, in a message about the node.
       EXAMPLE = "npm \"alibi\" {\n    platforms arm64-darwin x86_64-linux\n}"
 
+      # The name less its scope, which the command of an app with no name
+      # of its own takes.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   Fledge::Config::NpmPackage.new(name: "@example/alibi", platforms: []).unscoped_name # => "alibi"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def unscoped_name
+        name.split("/").last.to_s
+      end
+
       # The NpmPackage that the +npm+ +node+ says, or +nil+ with no node.
       def self.from(node)
         return nil if node.nil?

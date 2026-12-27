@@ -1,0 +1,29 @@
+module Fledge
+  module Deb
+    class Shell < Data
+      PACKAGE: Regexp
+      RUBYS: Array[String]
+
+      attr_reader package: String
+      attr_reader commands: Array[Packages::Command]
+
+      def self.new: (package: String, commands: Array[Packages::Command]) -> instance
+
+      def self.of: (App app) -> Shell
+
+      private def self.command: (App app, App::Program program) -> Packages::Command
+
+      private def self.unnamed: (App app, App::Program program) -> String
+
+      private def self.check: (Packages::Command command, App app) -> void
+
+      private def self.package_of: (Packages::Command command, App app) -> String
+
+      private def self.refuse: (App app, String why) -> bot
+
+      def place: (String path) -> String
+
+      def add: (Tree tree) -> void
+    end
+  end
+end

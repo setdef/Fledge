@@ -30,6 +30,11 @@ module Fledge
         put(path, Archive::Members::Member.new(name: path, type: :file, mode:, link: "", source:, size: content.bytesize, time: 0))
       end
 
+      # Puts a symbolic link to +target+ at +path+.
+      def link(path, target)
+        put(path, Archive::Members::Member.new(name: path, type: :symlink, mode: 0o777, link: target, source: "", size: 0, time: 0))
+      end
+
       # The members, each folder before what it holds, in the order of
       # their paths.
       def members

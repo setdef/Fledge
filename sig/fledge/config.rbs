@@ -5,6 +5,7 @@ module Fledge
     REFERENCE: String
     NODES: Array[String]
     KINDS: Array[String]
+    CONSOLE_INSTALLERS: Array[String]
     INSTALLERS: Array[String]
 
     DEFAULT_INSTALLERS: Array[String]
@@ -92,6 +93,8 @@ module Fledge
     def self.url: (String value, Config::Node node, String example) -> String
 
     private def self.license: (String value, Config::Node node) -> String
+
+    private def self.refuse_for_console: (Config::Node node, Array[String] value) -> void
 
     private def self.installers: (Config::Nodes nodes, bool windowed, Config::Windows? windows) -> Array[String]?
 

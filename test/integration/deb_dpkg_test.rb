@@ -26,9 +26,7 @@ class DebDpkgTest < Minitest::Test
     Dir.mktmpdir do |dir|
       shipped = [Fledge::Entry.file(long, "x"), Fledge::Entry.symlink("long", target), Fledge::Entry.directory("empty")]
       deb = build(dir, platform: HOST, shipped:)
-      root = File.join(dir, "root")
-      %w[info updates].each { |folder| FileUtils.mkdir_p(File.join(root, "var/lib/dpkg", folder)) }
-      File.write(File.join(root, "var/lib/dpkg/status"), "")
+      root = empty_root(dir)
 
       dpkg(dir, root, "--install", deb)
 
@@ -43,6 +41,43 @@ class DebDpkgTest < Minitest::Test
 
       refute_path_exists app
     end
+  end
+
+  # A console app's command is a link in /usr/bin that leads to the
+  # program in its folder, and removing the package takes it away.
+  def test_dpkg_installs_and_removes_a_console_apps_command
+    need_dpkg
+    Dir.mktmpdir do |dir|
+      project = File.join(dir, "greet")
+      FileUtils.mkdir_p(project)
+      File.write(File.join(project, "main.rb"), "")
+      File.write(File.join(project, "fledge.kdl"), "name \"greet\"\ninstallers deb\n")
+      folder = File.join(dir, "greet-#{HOST}")
+      entry = Fledge::Entry.file("greet", "launcher", mode: 0o755)
+      entry.write_into(folder)
+      deb = Fledge::Installers.write("deb", app: Fledge::App.at(project), folder:, platform: HOST, tools: nil, glibc: "2.28", timestamped: false,
+        known: { "greet" => entry })
+      root = empty_root(dir)
+
+      dpkg(dir, root, "--install", deb)
+
+      command = File.join(root, "usr/bin/greet")
+      assert_equal "../lib/greet/greet", File.readlink(command)
+      assert_equal "launcher", File.read(command)
+
+      dpkg(dir, root, "--remove", "greet")
+
+      refute File.symlink?(command)
+      refute_path_exists File.join(root, "usr/lib/greet")
+    end
+  end
+
+  # An empty root for dpkg to install into, in +dir+.
+  private def empty_root(dir)
+    root = File.join(dir, "root")
+    %w[info updates].each { |folder| FileUtils.mkdir_p(File.join(root, "var/lib/dpkg", folder)) }
+    File.write(File.join(root, "var/lib/dpkg/status"), "")
+    root
   end
 
   private def need_dpkg

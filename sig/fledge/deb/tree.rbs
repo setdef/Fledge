@@ -11,6 +11,8 @@ module Fledge
 
       def file: (String path, String content, ?mode: Integer) -> void
 
+      def link: (String path, String target) -> void
+
       def members: () -> Array[Archive::Members::Member]
 
       def kibibytes: () -> Integer

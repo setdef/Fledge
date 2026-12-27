@@ -169,6 +169,33 @@ class InstallersTest < Minitest::Test
     end
   end
 
+  # A console app has a .deb when it asks for one, for glibc Linux, and no
+  # other installer anywhere.
+  def test_a_console_app_that_asks_gets_a_deb_alone
+    Dir.mktmpdir do |dir|
+      asked = app(dir, "installers deb\n")
+      musl = Fledge::Platform.new(name: "x86_64-linux-musl")
+
+      assert_equal [[], ["deb"], [], []], [MACOS, LINUX, WINDOWS, musl].map { |platform| Fledge::Installers.formats(asked, platform) }
+    end
+    Dir.mktmpdir { |dir| assert_empty Fledge::Installers.formats(app(dir, ""), LINUX) }
+  end
+
+  # A project's windowed program asks for its installers in the list its
+  # console programs share, so one built alone gets the .deb among them
+  # and none of the rest.
+  def test_a_console_program_built_alone_gets_only_the_deb_among_the_installers
+    Dir.mktmpdir do |dir|
+      root = FakeApp.write(dir)
+      FileUtils.mkdir_p(File.join(root, "bin"))
+      File.write(File.join(root, "bin/cli"), "")
+      File.write(File.join(root, "fledge.kdl"), "installers dmg nsis deb\n" \
+        "program \"main.rb\" name=Game kind=windowed identifier=\"com.example.Game\"\nprogram \"bin/cli\" name=\"game-cli\"\n")
+
+      assert_equal ["deb"], Fledge::Installers.formats(Fledge::App.at(File.join(root, "bin/cli")), LINUX)
+    end
+  end
+
   def test_each_is_named_after_the_archive
     assert_equal ["A-arm64-darwin.dmg", "A-x64-mingw-ucrt-setup.exe", "A-aarch64-linux.AppImage", "A-aarch64-linux.deb", "A-x64-mingw-ucrt.msix"],
       [["dmg", MACOS], ["nsis", WINDOWS], ["appimage", LINUX], ["deb", LINUX], ["msix", WINDOWS]].map { |format, platform| Fledge::Installers.file_name(format, "A-#{platform}") }

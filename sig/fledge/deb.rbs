@@ -2,7 +2,9 @@ module Fledge
   module Deb
     ARCHITECTURES: Hash[String, String]
 
-    def self.write: (identity: Identity, folder: String, platform: Platform, to: String, glibc: String, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?deb_depends: Array[String], ?license: String?, ?changelog: String?, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool, ?time: Integer) -> String
+    def self.write: (identity: Identity, folder: String, platform: Platform, to: String, glibc: String, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?deb_depends: Array[String], ?license: String?, ?changelog: String?, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool, ?time: Integer, ?layout: Desktop | Shell) -> String
+
+    def self.layout: (App app) -> (Desktop | Shell)
 
     def self.typelib_packages: (Array[String] typelibs) -> Array[String]
 
@@ -20,7 +22,7 @@ module Fledge
 
     def self.version: (String version) -> String
 
-    private def self.lay_out: (Tree tree, String folder, Hash[String, Entry]? known, Identity identity, String package) -> void
+    private def self.lay_out: (Tree tree, String folder, Hash[String, Entry]? known, (Desktop | Shell) layout) -> void
 
     def self.extended: (String? text) -> String
 

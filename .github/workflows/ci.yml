@@ -1370,8 +1370,11 @@ jobs:
       # database need, which runtime/sources.yml pins for each image and
       # the runner downloads first (.github/scripts/deb-packages.rb, issue
       # 343). They only read the scripts, the package, and the download
-      # cache, so they leave nothing of root's in the checkout.
-      - name: Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (${{ matrix.platform }})
+      # cache, so they leave nothing of root's in the checkout. Then, in
+      # fresh ones, the .deb of test/fixtures/commands, a console app, is
+      # installed, upgraded to the .deb of a newer version, and removed
+      # (.github/scripts/deliver-console-deb.sh).
+      - name: Install the .debs with apt in Debian and Ubuntu, run them, and remove them (${{ matrix.platform }})
         if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
@@ -1393,9 +1396,19 @@ jobs:
           }
           install_deb "$DEBIAN_TRIXIE_SLIM" debian-trixie-desktop-tools
           install_deb "$UBUNTU_NOBLE" ubuntu-noble-desktop-tools
+          cp -R test/fixtures/commands "$RUNNER_TEMP/commands-newer"
+          sed -i 's/^version "1.0.0"$/version "1.1.0"/' "$RUNNER_TEMP/commands-newer/fledge.kdl"
+          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/console-deb/older" test/fixtures/commands
+          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/console-deb/newer" "$RUNNER_TEMP/commands-newer"
+          for image in "$DEBIAN_TRIXIE_SLIM" "$UBUNTU_NOBLE"; do
+            echo "::group::$image"
+            docker run --rm --network none -v "$GITHUB_WORKSPACE/.github/scripts:/scripts:ro" -v "$RUNNER_TEMP/console-deb:/delivered:ro" \
+              -w / "$image" /scripts/deliver-console-deb.sh "delivered/older/Greeting Tools-$PLATFORM.deb" "delivered/newer/Greeting Tools-$PLATFORM.deb"
+            echo "::endgroup::"
+          done
 
       - if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'
-        name: Record that windowed_app's .deb installed with apt (${{ matrix.platform }})
+        name: Record that the .debs installed with apt (${{ matrix.platform }})
         uses: ./.github/actions/passed
         with:
           marker: ${{ steps.plan.outputs[format('deb-install-{0}-marker', matrix.platform)] }}

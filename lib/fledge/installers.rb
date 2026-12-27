@@ -22,9 +22,11 @@ module Fledge
   # asks for that, since it needs a publisher only the developer can name,
   # unless <tt>fledge.kdl</tt>
   # lists the ones it wants under +installers+, or none
-  # (<tt>installers: []</tt>). A console app gets none: a terminal
-  # tool is installed by putting its program on a +PATH+, which a disk
-  # image's drag, a Start menu shortcut, and an AppImage all leave undone.
+  # (<tt>installers: []</tt>). A console app gets only the <tt>.deb</tt>,
+  # when it asks: a terminal tool is installed by putting its program on a
+  # +PATH+, which a disk image's drag, a Start menu shortcut, and an
+  # AppImage all leave undone, and which a package's link in
+  # <tt>/usr/bin</tt> does.
   #
   # This module chooses each target's installers and writes each one
   # from the built app's folder (Fledge::Dmg, Fledge::Nsis,
@@ -58,7 +60,9 @@ module Fledge
     # The installers +app+ gets for +platform+: those its
     # <tt>fledge.kdl</tt> lists, or Config::DEFAULT_INSTALLERS, with
     # Config::OPT_IN_INSTALLERS when the build is on an opt-in runtime,
-    # for a windowed app, that are for the platform's operating system. A
+    # for a windowed app, and for a console app those of
+    # Config::CONSOLE_INSTALLERS it lists, that are for the platform's
+    # operating system. A
     # +deb+ is for Debian and Ubuntu, which have glibc, so a musl platform
     # gets none, as a Mac gets no setup program from the same list.
     #
@@ -74,9 +78,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.formats(app, platform)
-      return [] unless app.identity.windowed?
-
-      (app.config.installers || defaults(app.config, platform)).select do |format|
+      asked(app, platform).select do |format|
         OS.fetch(format) == platform.os && (format != "deb" || Deb::ARCHITECTURES.key?(platform.name))
       end
     end
@@ -84,8 +86,9 @@ module Fledge
     # Raises Fledge::Error unless +app+'s build for +platform+ can write
     # every installer its <tt>fledge.kdl</tt> lists for the platform:
     # one of Config::OPT_IN_INSTALLERS needs the opt-in runtime, so the
-    # error says which line opts in. It is for a build to ask before it
-    # writes anything.
+    # error says which line opts in, and a console app's <tt>.deb</tt>
+    # needs commands a package can have (Deb.layout). It is for a build to
+    # ask before it writes anything.
     #
     # === Example
     #
@@ -100,15 +103,29 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.check(app, platform)
-      return if app.config.opt_in_components?
+      formats = formats(app, platform)
+      Deb.layout(app) if formats.include?("deb")
+      check_opt_in(app, formats)
+    end
 
-      needing = formats(app, platform) & Config::OPT_IN_INSTALLERS
-      return if needing.empty?
+    private_class_method def self.check_opt_in(app, formats) # :nodoc:
+      needing = formats & Config::OPT_IN_INSTALLERS
+      return if app.config.opt_in_components? || needing.empty?
 
       raise Error, "#{File.join(app.root, Config::FILE)}: installers has #{needing.join(', ')}, which only a build on the opt-in runtime writes, " \
         "since AppImage's runtime links libfuse, which is under the LGPL-2.1.\n" \
         "To build on the opt-in runtime, write #{Config::AdditionalLicenseObligations::EXAMPLE} at the top level of fledge.kdl. " \
         "Otherwise, take #{needing.join(', ')} out of installers."
+    end
+
+    # The installers +app+ asks for: for a windowed app those it lists, or
+    # else the defaults for +platform+; for a console app only those it
+    # lists that it can have.
+    private_class_method def self.asked(app, platform) # :nodoc:
+      listed = app.config.installers
+      return (listed || []) & Config::CONSOLE_INSTALLERS unless app.identity.windowed?
+
+      listed || defaults(app.config, platform)
     end
 
     # The installers a windowed app gets for +platform+ when its
@@ -200,7 +217,7 @@ module Fledge
     # Writes +app+'s <tt>.deb</tt>, with its license text and changelog.
     private_class_method def self.deb(app, folder:, platform:, to:, glibc:, known:, log:, cross:, time:)
       changelog = app.config.linux&.deb_changelog
-      Deb.write(identity: app.identity, folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.os),
+      Deb.write(identity: app.identity, layout: Deb.layout(app), folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.os),
         system_typelibs: app.config.system_typelibs(platform.os), deb_depends: app.config.deb_depends(platform.os), license: license(app), changelog: changelog && project_file(app, changelog, "linux: deb-changelog"),
         known:, log:, cross:, time:)
     end

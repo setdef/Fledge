@@ -3,6 +3,8 @@ module Fledge
     class Npm < Package
       NAME_LIMIT: Integer
 
+      @unscoped_name: String
+
       @platforms: Array[String]
       @log: CLI::_Output?
 

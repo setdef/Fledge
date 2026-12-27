@@ -28,7 +28,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 - [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md): put your app's archives in a release, and write the file or the line with which each package manager installs them.
 - [Sign and notarize an app](signing.md): sign with a Developer ID or a Windows certificate, have Apple notarize, or sign with your own command.
 - [Build for iPhone and Android](phones.md): write an Xcode or Gradle project, run a program on the Simulator or an emulator, and change the native host.
-- [Install a console app by hand](install-a-console-app.md): unpack an app's archive and put its program on `PATH`, on macOS, Linux, and Windows.
+- [Install a console app by hand](install-a-console-app.md): unpack an app's archive and put its program on `PATH`, on macOS, Linux, and Windows, or install its `.deb`.
 - [Build without reaching GitHub](runtimes.md): fill the runtime cache ahead of time, keep runtimes in a folder, or mirror Fledge's release.
 - [Build an app from another app](build-from-an-app.md): build a new app with an old one's runtime and gems, even on a computer with no Ruby.
 - [Build apps from your own tool](build-apps-from-your-own-tool.md): have a tool that developers install as a gem download a release's `fledge`, check it, and run it.

@@ -101,8 +101,9 @@ class StepInputs
     .github/scripts/replace-libcrypt.sh
   ].freeze
 
-  # What writes test/fixtures/windowed_app's .deb, and what installs it
-  # with apt, runs it, and removes it. The runtime is left out: the tests
+  # What writes the .debs of test/fixtures/windowed_app and
+  # test/fixtures/commands, and what installs them with apt, runs them,
+  # and removes them. The runtime is left out: the tests
   # run the app it makes, and this check is of the package around the
   # app, its files under /usr and what dpkg reads of it.
   DEB_INSTALL = %w[
@@ -119,8 +120,11 @@ class StepInputs
     lib/fledge/identity.rb
     lib/fledge/config/linux.rb
     lib/fledge/config/file_association.rb
+    lib/fledge/packages/command.rb
     test/fixtures/windowed_app/**/*
+    test/fixtures/commands/**/*
     .github/scripts/deliver-deb.sh
+    .github/scripts/deliver-console-deb.sh
     .github/scripts/app-ruby.sh
     .github/scripts/deb-packages.rb
     tasks/download_cache.rb

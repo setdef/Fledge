@@ -659,6 +659,30 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
     assert_equal [1_700_000_000], entries(File.join(@dir, "dist/MyApp-x86_64-linux.deb")).map(&:time).uniq
   end
 
+  # A console app's .deb, with its command in /usr/bin, is the same bytes
+  # from a Linux computer, a Mac, and Windows, whose disk keeps no link.
+  def test_a_console_apps_deb_has_the_same_bytes_on_every_computer
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "name \"my-app\"\ninstallers \"deb\"\n")
+    # Git's index is where a Windows checkout keeps the executable bit.
+    FakeRepo.git(root, "init", "--quiet")
+    FakeRepo.git(root, "add", ".")
+    FakeRepo.git(root, "update-index", "--chmod=+x", "exe/my_app")
+
+    built = ["x86_64-linux", "arm64-darwin-25", WINDOWS].map do |computer|
+      out, err, status = cross(root, "x86_64-linux", host: computer)
+
+      assert_equal 0, status, "#{computer}: #{err}"
+      deb = File.join(@dir, "dist/my-app-x86_64-linux.deb")
+      assert_equal absolute("dist/my-app-x86_64-linux.deb"), out.lines.last.chomp
+      assert_equal ["2", "../lib/my-app/my-app"], [installed(deb, "./usr/bin/my-app").type, installed(deb, "./usr/bin/my-app").link]
+      assert_equal 0o755, installed(deb, "./usr/lib/my-app/my-app").mode
+      File.binread(deb)
+    end
+
+    assert_equal 1, built.uniq.size
+  end
+
   # A Windows disk keeps no executable bit and no link, so the package takes
   # the runtime's from the runtime, and the project's from git.
   def test_a_deb_made_on_windows_keeps_executable_files_and_links

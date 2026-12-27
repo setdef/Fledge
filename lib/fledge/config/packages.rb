@@ -50,6 +50,25 @@ module Fledge
       # What to write, in a message about the node.
       EXAMPLE = 'packages { rubygems "alibi" }'
 
+      # The words that the command of an app of one program with no name of
+      # its own takes in these packages: each package's name, npm's less
+      # its scope, once each.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   Fledge::Config::Packages.new(rubygems: "alibi", npm: nil, pypi: "alibi").command_names # => ["alibi"]
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def command_names
+        [rubygems, npm&.unscoped_name, pypi].compact.uniq
+      end
+
       # The Packages that the +packages+ +node+ says, or +nil+ with no node.
       def self.from(node)
         return nil if node.nil?

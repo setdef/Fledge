@@ -2,7 +2,51 @@
 
 A console app installs in two steps: unpack its archive where it is to live, and put its program on `PATH`. On macOS and Linux you link the program into a folder on `PATH`; on Windows you put the app's folder itself on `PATH`. This guide shows both, for the people who install an app and for the developer who tells them how.
 
-The examples install `greet`, the app the [tutorial](../tutorial.md) builds, from the archive `greet-x86_64-linux.tar.gz`. On a Mac the archive is `greet-arm64-darwin.tar.gz`, and the app's folder `greet-arm64-darwin`; on Windows, `greet-x64-mingw-ucrt.zip` and `greet-x64-mingw-ucrt`. A windowed app comes with installers instead: see [Make a windowed app](windowed-app.md). To have a package manager do these steps for your users, see [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md).
+The examples install `greet`, the app the [tutorial](../tutorial.md) builds, from the archive `greet-x86_64-linux.tar.gz`. On a Mac the archive is `greet-arm64-darwin.tar.gz`, and the app's folder `greet-arm64-darwin`; on Windows, `greet-x64-mingw-ucrt.zip` and `greet-x64-mingw-ucrt`. A windowed app comes with installers instead: see [Make a windowed app](windowed-app.md). On Debian and Ubuntu, a console app can come as a [package that `apt` installs](#install-a-deb-on-debian-or-ubuntu), which does both steps. To have a package manager do these steps for your users, see [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md).
+
+## Install a .deb on Debian or Ubuntu
+
+A `.deb` puts the app under `/usr/lib` and its command in `/usr/bin`, for everyone on the computer. The developer asks for it in `fledge.kdl`, and [names the command](../reference/fledge-kdl.md#a-deb-of-a-console-app), which also names the package:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+name "greet"
+version "1.0.0"
+installers deb
+```
+<!-- SPDX-SnippetEnd -->
+
+`fledge build` then writes `dist/greet-x86_64-linux.deb` beside the archive. The person who has the file installs it, and runs `greet`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo apt install ./greet-x86_64-linux.deb
+$ greet Ada
+Hello, Ada!
+```
+<!-- SPDX-SnippetEnd -->
+
+Keep the `./`: without it, `apt` looks for a package of that name in its sources. On a system whose glibc is older than the app needs, `apt` refuses the package and names the `libc6` it lacks.
+
+To upgrade, install the newer version's `.deb` the same way. To remove the app, give `apt` the package's name:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo apt remove greet
+```
+<!-- SPDX-SnippetEnd -->
 
 ## Unpack the app and link its program
 

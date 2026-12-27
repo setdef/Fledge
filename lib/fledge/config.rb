@@ -250,6 +250,10 @@ module Fledge
     # node of its own (Config::Phone).
     PHONES = %w[ios android].freeze
 
+    # The installers a console app may have: a <tt>.deb</tt>, which puts
+    # its commands on PATH, as none of the others does.
+    CONSOLE_INSTALLERS = %w[deb].freeze
+
     # The installers a windowed app may have: a disk image for macOS, an
     # NSIS setup program for Windows, an AppImage for Linux, a
     # <tt>.deb</tt> for Debian and Ubuntu, and an MSIX package for
@@ -617,7 +621,7 @@ module Fledge
     end
 
     # The installers to build: a list of INSTALLERS, which may be empty,
-    # and only for a +windowed+ app, since a console app gets none; and
+    # and for an app with no windowed program only CONSOLE_INSTALLERS; and
     # +msix+ only with a publisher in +windows+.
     private_class_method def self.installers(nodes, windowed, windows) # :nodoc:
       value = nodes.strings("installers", "installers dmg nsis appimage deb")
@@ -626,13 +630,23 @@ module Fledge
       node = nodes.every("installers").fetch(0)
       unknown = value - INSTALLERS
       node.refuse("has #{unknown.join(', ')}, which Fledge does not build. It builds #{INSTALLERS.join(', ')}.") unless unknown.empty?
-      node.refuse("are for a windowed app only; a console app ships as its archive, so leave them out") if !value.empty? && !windowed
+      refuse_for_console(node, value) unless windowed
       if value.include?("msix") && !windows&.msix_publisher
         node.refuse("has msix, which needs the package's publisher, as windows { msix publisher=\"CN=Example\" }: Partner Center's " \
           "Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with")
       end
 
       value.uniq
+    end
+
+    # Refuses at +node+ each installer of +value+ that only a windowed app
+    # gets.
+    private_class_method def self.refuse_for_console(node, value) # :nodoc:
+      windowed_only = (value - CONSOLE_INSTALLERS).uniq.join(", ")
+      return if windowed_only.empty?
+
+      node.refuse("has #{windowed_only}, which only a windowed app gets; a console app can ask for " \
+        "#{CONSOLE_INSTALLERS.join(', ')} alone, so take out #{windowed_only}")
     end
 
     # The files and folders the app opens (Config::FileAssociation), only

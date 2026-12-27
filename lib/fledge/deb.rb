@@ -5,11 +5,12 @@ require "tmpdir"
 require "zlib"
 require_relative "archive/members"
 require_relative "command"
-require_relative "desktop_entry"
 require_relative "error"
 require_relative "platform"
 require_relative "repeatable_tar_gz"
 require_relative "deb/ar"
+require_relative "deb/desktop"
+require_relative "deb/shell"
 require_relative "deb/system_libraries"
 require_relative "deb/tar"
 require_relative "deb/tree"
@@ -23,11 +24,13 @@ module Fledge
   # writes it, and the same app makes the same bytes on each. It holds the
   # built app's folder in <tt>/usr/lib/PACKAGE</tt> (Debian Policy 9.1.1
   # lets a package keep a mixture of files in a subdirectory of +/usr/lib+),
-  # its desktop entry, with the program's installed path as its +Exec+, in
+  # what a person reaches the app by, and a +control+ file from what
+  # <tt>fledge.kdl</tt> says. A windowed app has its desktop entry, with
+  # the program's installed path as its +Exec+, in
   # <tt>/usr/share/applications</tt>, and its icons in
-  # <tt>/usr/share/icons</tt>, where desktops look; and a +control+ file
-  # from what <tt>fledge.kdl</tt> says. Removing the package removes exactly
-  # those files.
+  # <tt>/usr/share/icons</tt>, where desktops look; a console app has a
+  # link for each of its commands in <tt>/usr/bin</tt>. Removing the
+  # package removes exactly those files.
   #
   # Use it through Fledge::Installers.
   #
@@ -47,9 +50,28 @@ module Fledge
     # Debian's name for each platform's processor.
     ARCHITECTURES = { "x86_64-linux" => "amd64", "aarch64-linux" => "arm64" }.freeze
 
+    # The layout of +app+'s package: Deb::Desktop for a windowed app, and
+    # Deb::Shell for a console app, which raises Fledge::Error when no
+    # package can have its commands.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Deb.layout(Fledge::App.at("examples/libui_app")).package # => "com.setdef.fledge.libuiapp"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.layout(app)
+      app.identity.windowed? ? Desktop.new(identity: app.identity) : Shell.of(app)
+    end
+
     # Writes the <tt>.deb</tt> of the app whose Fledge::Identity is
-    # +identity+ and whose built folder is +folder+, for +platform+, to
-    # +to+, and returns +to+. +glibc+ is the glibc the app needs
+    # +identity+ and whose built folder is +folder+, laid out as +layout+
+    # (Deb.layout) says, for +platform+, to +to+, and returns +to+. +glibc+ is the glibc the app needs
     # (NativeBuild::Floors.glibc), which the build read from its files
     # and recorded, so that a <tt>.deb</tt> made where no tool reads
     # them, by <tt>fledge build --from</tt>, says the same; the package
@@ -86,12 +108,12 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.write(identity:, folder:, platform:, to:, glibc:, system_libraries: [], system_typelibs: [], deb_depends: [], license: nil, changelog: nil, known: nil,
-      log: nil, cross: false, time: RepeatableTarGz::TIME
+      log: nil, cross: false, time: RepeatableTarGz::TIME, layout: Desktop.new(identity:)
     )
-      package = package_name(identity)
+      package = layout.package
       Dir.mktmpdir("fledge-deb") do |work|
         data = Tree.new(work, time:)
-        lay_out(data, folder, known, identity, package)
+        lay_out(data, folder, known, layout)
         documents(data, package, license:, changelog:)
         libraries = SystemLibraries.new(folder:, package:, cpu: platform.cpu, listed: system_libraries)
         found = packages_of(libraries, File.join(work, "libraries"), log, cross:)
@@ -182,21 +204,15 @@ module Fledge
       Gem::Version.new(spelled).to_s.sub(/\.(?=[A-Za-z])/, "~")
     end
 
-    # Puts the app's folder +folder+ into +tree+: its files in
-    # <tt>/usr/lib/PACKAGE</tt>, but its desktop entry, which runs the
-    # installed program from <tt>/usr/share/applications</tt>, and its
-    # +share+ folder, which goes into <tt>/usr/share</tt>.
-    private_class_method def self.lay_out(tree, folder, known, identity, package)
+    # Puts the app's folder +folder+ into +tree+, each file where +layout+
+    # places it, and then what a person reaches the app by.
+    private_class_method def self.lay_out(tree, folder, known, layout) # :nodoc:
       top = File.basename(folder).dup.force_encoding(Encoding::UTF_8)
-      desktop = "#{identity.identifier}.desktop"
       Archive::Members.new(folder, known:).to_a.each do |member|
-        path = (member.name == top) ? "" : member.name.delete_prefix("#{top}/")
-        next if path == desktop || path == "share"
-
-        tree.put(path.start_with?("share/") ? "usr/#{path}" : File.join("usr/lib", package, path).delete_suffix("/"), member)
+        path = layout.place((member.name == top) ? "" : member.name.delete_prefix("#{top}/"))
+        tree.put(path, member) if path
       end
-      entry = DesktopEntry.new(identity).text(program: File.join("/usr/lib", package, identity.name))
-      tree.file("usr/share/applications/#{desktop}", entry)
+      layout.add(tree)
     end
 
     # Puts <tt>/usr/share/doc/PACKAGE</tt> into +tree+: +license+, the app's

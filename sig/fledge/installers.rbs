@@ -7,6 +7,10 @@ module Fledge
 
     def self.check: (App app, Platform platform) -> void
 
+    private def self.check_opt_in: (App app, Array[String] formats) -> void
+
+    private def self.asked: (App app, Platform platform) -> Array[String]
+
     private def self.defaults: (Config config, Platform platform) -> Array[String]
 
     def self.file_name: (String format, String base) -> String

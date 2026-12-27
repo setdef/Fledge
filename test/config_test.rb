@@ -195,6 +195,14 @@ class ConfigTest < Minitest::Test
     assert_nil load("kind windowed\n").installers
   end
 
+  # A console app can have a .deb, which puts its commands on PATH, and
+  # no other installer.
+  def test_reads_the_deb_a_console_app_wants
+    assert_equal %w[deb], load("installers deb deb\n").installers
+    assert_equal %w[deb], load("kind console\ninstallers deb\n").installers
+    assert_equal %w[deb], load("installers deb\nprogram a\nprogram b\n").installers
+  end
+
   # An MSIX package's name and publisher are Partner Center's for the
   # Store, or the signing certificate's subject; msix asks for the
   # publisher, and the name defaults to the identifier.
@@ -294,7 +302,8 @@ class ConfigTest < Minitest::Test
       "homepage \"https://example.com/a b\"\n" => /: homepage must be an http or https URL/,
       "kind windowed\ninstallers 3\n" => /\Afledge\.kdl: installers takes strings, such as installers dmg nsis appimage deb, not 3\z/,
       "kind windowed\ninstallers msi\n" => /\Afledge\.kdl: installers has msi, which Fledge does not build\. It builds dmg, nsis, appimage, deb, msix\.\z/,
-      "installers dmg\n" => /\Afledge\.kdl: installers are for a windowed app only; a console app ships as its archive, so leave them out\z/,
+      "installers dmg\n" => /\Afledge\.kdl: installers has dmg, which only a windowed app gets; a console app can ask for deb alone, so take out dmg\z/,
+      "installers dmg deb nsis appimage msix\n" => /\Afledge\.kdl: installers has dmg, nsis, appimage, msix, which only a windowed app gets; a console app can ask for deb alone, so take out dmg, nsis, appimage, msix\z/,
       "kind windowed\ninstallers msix\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "kind windowed\ninstallers msix\nwindows {\n}\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "windows \"CN=Example\"\n" => /\Afledge\.kdl: windows takes no value; write its nodes in braces, such as windows \{ visual-c-runtime central \}\z/,
@@ -450,7 +459,7 @@ class ConfigTest < Minitest::Test
       "program a\nkind windowed\n" => /\Afledge\.kdl: kind belongs to each program, since the project has program nodes; write it as kind= on the program it describes\z/,
       "identifier \"com.example.A\"\nprogram a\n" => /\Afledge\.kdl: identifier belongs to each program, since the project has program nodes; write it as identifier= on the program it describes\z/,
       "icon art\nprogram a\n" => /\Afledge\.kdl: icon belongs to each program, since the project has program nodes; write it as icon= on the program it describes\z/,
-      "installers dmg\nprogram a\n" => /\Afledge\.kdl: installers are for a windowed app only; a console app ships as its archive, so leave them out\z/,
+      "installers dmg\nprogram a\n" => /\Afledge\.kdl: installers has dmg, which only a windowed app gets; a console app can ask for deb alone, so take out dmg\z/,
     )
   end
 

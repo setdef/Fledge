@@ -10,7 +10,7 @@ This page describes the app `fledge build` writes: its files, the `fledge.cfg` i
 | - | - |
 | `NAME-PLATFORM/` | the app folder |
 | `NAME-PLATFORM.tar.gz`, or `.zip` on Windows | the app folder, packed |
-| `NAME-PLATFORM.dmg`, `-setup.exe`, `.AppImage`, `.deb`, `.msix` | each installer a windowed app gets |
+| `NAME-PLATFORM.dmg`, `-setup.exe`, `.AppImage`, `.deb`, `.msix` | each installer the app gets |
 | `NAME-VERSION-PLATFORM.gem` | the gem [`packages`](fledge-kdl.md#packages) asks for |
 | `NAME-OS-CPU-VERSION.tgz`, `NAME-VERSION.tgz` | the npm packages `packages` asks for: the platform's and the main one |
 | `NAME-VERSION-py3-none-PLATFORM.whl` | the wheel `packages` asks for |

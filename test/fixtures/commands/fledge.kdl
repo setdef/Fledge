@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+// SPDX-License-Identifier: MIT-0
+
+// A console app of two commands whose .deb CI installs with apt
+// (.github/scripts/deliver-console-deb.sh): the package is named for the
+// first, and puts both in /usr/bin.
+name "Greeting Tools"
+version "1.0.0"
+publisher setdef
+installers deb
+program "bin/greet"
+program "bin/greet-server"

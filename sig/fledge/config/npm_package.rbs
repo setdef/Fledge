@@ -12,6 +12,8 @@ module Fledge
 
       def self.from: (Config::Node? node) -> NpmPackage?
 
+      def unscoped_name: () -> String
+
       private def self.name_of: (Config::Node node) -> String
     end
   end

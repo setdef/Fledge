@@ -4,8 +4,8 @@
 // It gives the shape of each node fledge build reads: the nodes each level
 // holds, how many of each, their values and properties, and the text each
 // value takes. fledge-kdl.md describes the same file for people, with the
-// rules between nodes that a schema can't state, such as that installers
-// are for a windowed app.
+// rules between nodes that a schema can't state, such as that only a deb
+// is for a console app.
 //
 // How to read it:
 // - A node, value, or property the schema doesn't list is refused: a node
@@ -264,7 +264,7 @@ document {
             pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
         }
     }
-    node installers description="The installers a windowed app gets; writing the node again adds to the list" {
+    node installers description="The installers an app gets; writing the node again adds to the list" {
         tag { pattern "(?!)"; }
         value {
             type string

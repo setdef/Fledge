@@ -34,7 +34,7 @@ arg_required_else_help #true
 // names none is a mistake, never a PATH.
 unknown_flags "error"
 
-example "fledge build" header="Build the app in this folder" help="Writes the app's archive, and a windowed app's installers, into dist."
+example "fledge build" header="Build the app in this folder" help="Writes the app's archive, and its installers, into dist."
 example "fledge build bin/greet" header="Build one program of a project"
 example "fledge ios project" header="Write the iOS app's Xcode project"
 example "fledge android run test/phone.rb" header="Run a program on an Android emulator" help="Exits with the program's status, so a test suite can gate a release."
@@ -97,7 +97,7 @@ config {
 
 cmd "build" effect="write" help="Build the app for this computer, or another platform" {
     long_help """
-        Builds the app for this computer, or for the platform --target gives: its folder, an archive, a windowed app's installers, and the packages fledge.kdl asks for, each with a .sha256 file, and prints their paths.
+        Builds the app for this computer, or for the platform --target gives: its folder, an archive, its installers, and the packages fledge.kdl asks for, each with a .sha256 file, and prints their paths.
 
         A Gemfile.lock must lock ruby or the app's platform, with checksums.
         """

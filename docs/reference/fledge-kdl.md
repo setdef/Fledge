@@ -10,7 +10,7 @@ This page is the complete list of nodes. For a walk through the common ones, see
 - **Format:** [KDL 2](https://kdl.dev). Each line is a node: a name, then its values. A value is a string in double quotes (`"Cool App"`), a bare word where KDL allows one (`windowed`), or `#true` or `#false`. A property is written `key=value` after the node's name. Children go in braces.
 - **Strictness:** fledge refuses a node or property it does not know, a value of the wrong type, and a node given twice where it takes one value, and names the node and what it expected: the nodes whose braces hold it, then the node, as in `fledge.kdl: windows: visual-c-runtime must be local ... or central`. Where a name comes more than once, as `program`, `file-association`, and `dependency` do, the message adds the node's first value: `fledge.kdl: program "bin/cli" takes no property paht=`. A node of these with no value is "a `program` node with no entry". A typo fails the build instead of being ignored.
 - **Lists:** a node that takes several values takes them all on one line (`installers dmg nsis`). Writing the node again adds its values to the list.
-- **Schema:** [`fledge-kdl.schema.kdl`](fledge-kdl.schema.kdl) gives the shape of each node in [KDL Schema 1.0.0](https://github.com/kdl-org/kdl/blob/main/SCHEMA-SPEC.md), for a tool that checks a `fledge.kdl`: the nodes each level holds, how many of each, and the values and properties each takes. Its header says how to read what KDL Schema leaves open. fledge refuses everything the schema refuses, and also breaks of the rules between nodes that this page gives and a schema can't state, such as `installers` for a console app, and a `program` or a `ship-ignored` path that the project lacks.
+- **Schema:** [`fledge-kdl.schema.kdl`](fledge-kdl.schema.kdl) gives the shape of each node in [KDL Schema 1.0.0](https://github.com/kdl-org/kdl/blob/main/SCHEMA-SPEC.md), for a tool that checks a `fledge.kdl`: the nodes each level holds, how many of each, and the values and properties each takes. Its header says how to read what KDL Schema leaves open. fledge refuses everything the schema refuses, and also breaks of the rules between nodes that this page gives and a schema can't state, such as `installers dmg` for a console app, and a `program` or a `ship-ignored` path that the project lacks.
 - **A `fledge.yml`:** the YAML file of the same settings that Fledge 0.17.0 and earlier read. fledge refuses a project whose root holds one, so that its settings are not quietly ignored: write each key as the node of its name on this page, with hyphens for underscores, and delete the file.
 
 The examples on this page describe one app, Cool App, a notes app made by Example, Inc.
@@ -266,7 +266,7 @@ fledge refuses, before it compiles anything, what PyPI can't take, and says what
 
 ## installers
 
-The installers a windowed app gets, besides its archive.
+The installers an app gets, besides its archive. A windowed app can have any of them; a console app, only [`deb`](#a-deb-of-a-console-app).
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -283,18 +283,37 @@ installers dmg nsis appimage deb
 | `dmg` | macOS | `NAME-PLATFORM.dmg` | a disk image of the app's bundle beside a link to Applications |
 | `nsis` | Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
 | `appimage` | Linux, in a project that [opts in](#opt-in-components) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
-| `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
+| `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the package's name. A windowed app's package is named for the identifier in lower case, such as `com.example.coolapp`, and installs a desktop entry and icons; a [console app's](#a-deb-of-a-console-app) is named for its command, and installs its commands. fledge writes it itself, compressed with gzip, so the same app makes the same bytes on every computer, and each installed file is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 | `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer. fledge writes it itself, so the same app makes the same bytes on every computer, and each entry is dated by `SOURCE_DATE_EPOCH`, or October 26, 1985 when that is unset |
 
-- **Default:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
+- **Default for a windowed app:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
+- **Default for a console app:** none.
 - **None:** write `installers` with no values.
 - The setup program installs silently with `/S`. With a [`license-file`](#identity), it shows the license first, for the person to accept. Its Start menu shortcut carries the `identifier` as its AppUserModelID, which Windows needs before it shows the app's notifications. File times are left out of it, so building the same app again makes the same unsigned setup program, byte for byte, and each installed file is dated when it is installed.
 - `apt install ./FILE` installs a `.deb`, and `apt remove` removes it. The package depends on `libc6` at the newest glibc that a file of the app's needs.
 - An MSIX package holds the app as a full-trust desktop app for Windows 11 and later.
 - Each build makes only the installers for the app's system, so one `installers` line serves every platform. [What each installer and signature takes](platforms.md#what-each-installer-and-signature-takes) says which computers can write each. A build that can't write an installer that `installers` lists stops before it starts, and one that can't write a default installer leaves it out and says so.
-- A console app gets no installers; fledge refuses `installers` with values for one.
+- A console app can have `deb` alone; fledge refuses `installers` with any other value for one, and names it. A project with a windowed program lists its installers for that program, and `fledge build` of one of its console programs alone writes only the `.deb`, when `installers` lists it.
 - A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A build of a Mac or Windows app ignores `appimage`.
 - `msix` needs `windows` to give the package's publisher (see [windows](#windows)).
+
+### A .deb of a console app
+
+After `sudo apt install ./alibi-x86_64-linux.deb`, a person runs `alibi` from their shell. The package holds the app folder in `/usr/lib/` and the package's name, and a link to each program in `/usr/bin`. Nothing else of the app is on `PATH`, so the person's `ruby`, `gem`, and `bundle` stay the ones they had. `apt remove alibi` removes what the package installed.
+
+**Commands.** Each program is a command, named as [the gem's](#the-gem) is. An app of one program with no `name` and no gemspec executable takes the name that `packages` gives it, and npm's less its scope; with no `packages` either, it takes the program's file name, which is the app's, such as `Greet` for a folder `greet`. To choose, write `name "greet"`.
+
+**The package's name** is the command in lower case, with `-` for each `_`: the command `my_tool` is in the package `my-tool`. An app of several programs takes it from the first one `fledge.kdl` lists. An `identifier` doesn't change it. A newer `version` of a package with the same name upgrades the installed one.
+
+fledge refuses, before it compiles anything, what a `.deb` can't take, and says what to write:
+
+- a command that isn't one word, such as `Kitchen Timer`
+- a command that can't name a package: one character, a letter outside ASCII, or a first character that isn't a letter or digit
+- a command named `ruby`, `gem`, or `bundle`, in any case
+- `packages` that give an app with no name of its own different names
+
+> [!WARNING]
+> Don't give a command the name of a package that Debian or Ubuntu has, such as `hello`. To `apt`, your package and theirs are one: `apt upgrade` replaces your app with theirs when theirs has the greater version. Where another package has a file of your command's name, such as `/usr/bin/convert`, `apt` can't install both.
 
 ### AppImage and FUSE
 

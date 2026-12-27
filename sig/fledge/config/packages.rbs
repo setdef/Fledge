@@ -14,6 +14,8 @@ module Fledge
 
       def self.from: (Config::Node? node) -> Packages?
 
+      def command_names: () -> Array[String]
+
       private def self.gem_name: (Config::Node? node) -> String?
 
       private def self.pypi_name: (Config::Node? node) -> String?

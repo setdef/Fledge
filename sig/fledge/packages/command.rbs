@@ -10,7 +10,7 @@ module Fledge
 
       def self.all: (App app, String package) -> Array[Command]
 
-      def check: (App app) -> void
+      def check: (App app, ?asked_by: String) -> void
     end
   end
 end

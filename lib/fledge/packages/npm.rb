@@ -23,6 +23,7 @@ module Fledge
       # +log+.
       def initialize(app, platform, asked, log:)
         super(app, platform, asked.name)
+        @unscoped_name = asked.unscoped_name
         @platforms = Fledge::Platform::NAMES.intersection(asked.platforms)
         @log = log
       end
@@ -59,7 +60,7 @@ module Fledge
 
       # A scoped package's command is its name without the scope.
       private def commands
-        Command.all(@app, @name.split("/").last.to_s)
+        Command.all(@app, @unscoped_name)
       end
 
       private def check_platforms

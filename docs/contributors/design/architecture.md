@@ -103,7 +103,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 - Make the app a single file that unpacks itself or mounts a file system to start (ADR 001). The app is a folder that runs as it is. An AppImage wraps that folder for people who want one file, and AppImage's runtime, not Fledge's launcher, mounts it.
 - Judge an app's gems by their licenses.
 - Sign Linux apps, sign phone apps, or publish to any store.
-- Give a console app installers.
+- Give a console app an installer but a `.deb`: a disk image's drag, a Start menu shortcut, and an AppImage put nothing on `PATH`.
 
 ## Architecture decision records
 

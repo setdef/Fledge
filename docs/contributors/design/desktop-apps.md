@@ -24,7 +24,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage` | one installer each, written with that system's tool |
 | `Msix`, `Msix::Package`, `Msix::ZipRecords` | the MSIX package: its manifest and contents, and its file ([Writing an MSIX package](#writing-an-msix-package)) |
-| `Deb`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
+| `Deb`, `Deb::Desktop`, `Deb::Shell`, `Deb::SystemLibraries`, `Deb::Tree`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
 | `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
 | `Assembly::Record` | the mode and link the build knows of each file it puts in the app |
@@ -77,12 +77,12 @@ Options that lost:
 
 ## Installers
 
-`Installers.formats` picks, from `fledge.kdl`'s list or the default, those whose system is the platform's (a `.deb` also needs a glibc platform with a Debian architecture). Each installer takes the finished app folder and writes one file beside it, named `BASE` plus its suffix:
+`Installers.formats` picks, from `fledge.kdl`'s list or the default, those whose system is the platform's (a `.deb` also needs a glibc platform with a Debian architecture), and for a console app only the `.deb`, when the list has it. Each installer takes the finished app folder and writes one file beside it, named `BASE` plus its suffix:
 
 - **`Dmg`** stages the bundle and a link to `/Applications`, and runs `hdiutil create`, retrying while the volume is busy.
 - **`Nsis`** writes a script for NSIS's Modern UI and compiles it with the `makensis` in the runtime's tools, or on macOS and Linux with [Fledge's build of it](#a-setup-program-written-on-macos-or-linux), with bzip2's compression module, or LZMA's for a build on an opt-in runtime (`Nsis::COMPRESSOR`, `Nsis::OPT_IN_COMPRESSOR`; the runtime holds the stub of the one its builds use): a per-user install under `%LOCALAPPDATA%\Programs`, with no elevation, an uninstaller registered under `HKCU`, shortcuts carrying the AppUserModelID, Open with registrations that take no default, and, for a `central` Visual C++ runtime, a section that downloads and runs Microsoft's Redistributable when a DLL is missing. A new version runs the old uninstaller first.
 - **`AppImage`** copies the folder to an AppDir with `AppRun` and the icon, runs `mksquashfs` with the opt-in runtime's AppImage runtime as the image's head, and honors `SOURCE_DATE_EPOCH`. It leaves out extended attributes, which are the building computer's. `Installers.check` refuses it in a Linux build whose project hasn't opted in, before the build looks for a runtime, since the default runtime has no AppImage runtime.
-- **`Deb`** lays the app out under `/usr/lib/` and the identifier in lower case, the package's name, moves its `share` into `/usr/share`, adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
+- **`Deb`** lays the app out under `/usr/lib/` and the package's name, as `Deb.layout` says ([A console app's `.deb`](#a-console-apps-deb)), adds its documents and control file, and writes the package. Its `Depends` is the glibc the build recorded, what `dpkg-shlibdeps` finds for the listed system libraries, the typelibs' `gir1.2-` packages, and `deb-depends`.
 - **`Msix`** writes the package manifest, and gives it, the logos, and the folder's files to `Msix::Package`, which dates every entry by `SOURCE_DATE_EPOCH`, or else `RepeatableTarGz::TIME`. An unsigned package gets the OID Windows requires of one, unless `fledge.kdl` turns it off.
 
 ### An AppImage away from its system
@@ -129,6 +129,20 @@ Options that lost:
 - **[fpm](https://github.com/jordansissel/fpm),** which writes a `.deb` by running `tar` and `ar`, so its bytes are the computer's, and reads modes from the disk.
 - **xz or zstd,** which make a smaller package than gzip: Ruby's standard library writes neither.
 - **Writing a `.deb` through `dpkg-deb` on Linux and Fledge's writer elsewhere,** two writers whose packages differ.
+
+### A console app's `.deb`
+
+A windowed app is reached from its desktop, so `Deb::Desktop` names the package for the identifier, which no distribution's package shares by chance, and moves the app's `share` into `/usr/share`. A console app is reached by typing, and needs no identifier, so `Deb::Shell` names the package for the command, which is the name a person would give `apt`, and links each command from `/usr/bin`. The launcher finds its folder through `/proc/self/exe`, so a link is all it takes, and the link is relative, as Debian Policy 10.5 asks within `/usr`. The commands are the ones `Packages::Command` gives the other packages, so a person types one word however they installed the app.
+
+The cost of the command's name is that it can be a distribution's package's too, and then `apt` takes the two for one package. The reference warns of it; nothing can check it, since a build has no index of any distribution's packages.
+
+Options that lost:
+
+- **Naming the package for the identifier,** as a windowed app's: nobody would guess `com.example.greet` when they type `greet`, and a console app has no identifier.
+- **A prefix, such as `fledge-greet`,** to keep clear of distributions' names: the same.
+- **The app's folder on `PATH`,** from a file in `/etc/profile.d`: it applies to new login shells alone, and puts what the folder holds beside the commands.
+- **A shell script in `/usr/bin`** that runs the program: one more process, and the person's `PATH` decides its shell.
+- **Links in `/usr/local/bin`:** Debian Policy 9.1.2 keeps it for the administrator.
 
 ### A setup program written on macOS or Linux
 
@@ -260,6 +274,6 @@ Options that lost:
 
 ## What this part doesn't do
 
-- Give a console app installers, or a Linux app a signature.
+- Give a console app an installer but a `.deb`, or a Linux app a signature.
 - Change the runtime's files. An app is the runtime's files as released, plus what the build adds beside them.
 - Make an app update itself.

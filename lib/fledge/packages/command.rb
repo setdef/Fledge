@@ -26,11 +26,12 @@ module Fledge
         app.programs.map { |program| new(name: program.command || package, program:) }
       end
 
-      # Raises Fledge::Error unless a person can type the command as one word.
-      def check(app)
+      # Raises Fledge::Error unless a person can type the command as one
+      # word, saying which node of fledge.kdl, +asked_by+, asks for it.
+      def check(app, asked_by: "packages")
         return if name.match?(WORD)
 
-        raise Error, "#{File.join(app.root, Config::FILE)}: packages: #{name.inspect} can't be a command, since a person can't type it " \
+        raise Error, "#{File.join(app.root, Config::FILE)}: #{asked_by}: #{name.inspect} can't be a command, since a person can't type it " \
           "as one word on every system. Give the app a name without spaces, such as name \"#{name.downcase.scan(/\p{Alnum}+/).join('-')}\"" \
           "#{', as name= on its program node' if app.programs.size > 1}."
       end

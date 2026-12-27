@@ -121,6 +121,7 @@ Look hardest at a gem that was compiled on another computer: it can [do somethin
 
 ## Hand the apps out
 
+- [Include the notices of your app's gems](gem-notices.md), before the first release.
 - [Publish your app to package registries](packages.md), such as RubyGems.org, npm, and PyPI.
 - [Publish your app through Homebrew, Scoop, WinGet, or mise](package-managers.md), from the archives.
 - [Sign and notarize an app](signing.md), so that macOS and Windows open it without a warning.

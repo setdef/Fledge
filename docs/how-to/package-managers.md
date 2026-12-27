@@ -37,6 +37,8 @@ Leave out the platforms you don't publish for. Fledge can't build an app for an 
 > [!WARNING]
 > Keep the npm packages that `fledge build` writes out of the release. On Linux and Windows, mise picks one, such as `alibi-linux-x64-1.2.3.tgz`, over the archive. `mise install` succeeds, and `alibi` isn't found.
 
+The archives hold your app's gems, whose licenses are yours to comply with. Before the first release, [include the notices of your app's gems](gem-notices.md).
+
 An app runs only from its whole folder, which also holds a `ruby`, a `gem`, and a `bundle`. On `PATH`, those would run ahead of the ones your users have. With the files and the line in this guide, each package manager installs the whole folder, and the only command it gives your users is `alibi`.
 
 ## mise

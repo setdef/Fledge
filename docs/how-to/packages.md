@@ -112,6 +112,10 @@ $ alibi --help
 ```
 <!-- SPDX-SnippetEnd -->
 
+## Check the notices of your gems
+
+Each package holds your app's gems, and what they compile in, and the licenses of all of them are yours to comply with. Before you publish the first version, [include the notices of your app's gems](gem-notices.md). fledge writes none for them: [Your app's own gems](../reference/licensing.md#your-apps-own-gems) says what it does with a gem.
+
 ## Publish to RubyGems.org
 
 Push each platform's gem with [`gem push`](https://guides.rubygems.org/publishing/):

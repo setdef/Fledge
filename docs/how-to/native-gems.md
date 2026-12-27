@@ -383,4 +383,4 @@ A phone's app takes every gem's source build. fledge compiles the extensions an 
 
 ## What fledge doesn't judge
 
-fledge checks whether each compiled file can load where the app goes, and nothing about a gem's license: the gems your app depends on are yours to choose, and their licenses yours to comply with.
+fledge checks whether each compiled file can load where the app goes, and nothing about a gem's license: the gems your app depends on are yours to choose, and their licenses yours to comply with. A compiled extension can contain libraries under licenses other than the gem's: see [Include the notices of your app's gems](gem-notices.md).

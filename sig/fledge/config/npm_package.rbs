@@ -2,7 +2,6 @@ module Fledge
   class Config
     class NpmPackage < Data
       NAME: Regexp
-      PLATFORM: Regexp
       EXAMPLE: String
 
       attr_reader name: String

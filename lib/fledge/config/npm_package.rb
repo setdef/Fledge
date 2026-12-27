@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../error"
-require_relative "../platform"
+require_relative "published_platforms"
 
 module Fledge
   class Config
@@ -36,9 +36,6 @@ module Fledge
       # digit first, and a scope before it or not.
       NAME = %r{\A(?!(?:node_modules|favicon\.ico)\z)(?:@[a-z0-9-][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*\z}
 
-      # A platform Fledge has runtimes for.
-      PLATFORM = /\A(?:#{Fledge::Platform::NAMES.join('|')})\z/
-
       # What to write, in a message about the node.
       EXAMPLE = "npm \"alibi\" {\n    platforms arm64-darwin x86_64-linux\n}"
 
@@ -65,10 +62,7 @@ module Fledge
         return nil if node.nil?
 
         name = name_of(node)
-        platforms = node.children.matching("platforms", PLATFORM, "platforms arm64-darwin x86_64-linux", "a platform: #{Fledge::Platform::NAMES.join(', ')}")
-        node.refuse("lists no platforms; list every platform you publish, such as #{EXAMPLE}") if platforms.nil? || platforms.empty?
-
-        new(name:, platforms:)
+        new(name:, platforms: PublishedPlatforms.from(node, EXAMPLE))
       end
 
       private_class_method def self.name_of(node) # :nodoc:

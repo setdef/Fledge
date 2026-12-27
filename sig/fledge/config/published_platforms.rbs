@@ -1,0 +1,9 @@
+module Fledge
+  class Config
+    module PublishedPlatforms
+      NAME: Regexp
+
+      def self.from: (Config::Node node, String example) -> Array[String]
+    end
+  end
+end

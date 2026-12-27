@@ -203,9 +203,41 @@ $ mise use --global ruby@3.4
 ```
 <!-- SPDX-SnippetEnd -->
 
+With RubyGems 3.3.21 on Ruby 3.0 or 3.1, run `bundle update --bundler=2.5.23`, not `bundle update --bundler`. Without a version, it installs a Bundler that needs a newer Ruby, and fails. That Bundler makes the command with a version fail too, until you remove it. For Bundler 4.1.4:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ sudo gem uninstall bundler --version 4.1.4 --executables --install-dir "$(gem env gemdir)"
+```
+<!-- SPDX-SnippetEnd -->
+
 #### Repair `Gemfile.lock`
 
-An older RubyGems has rewritten `Gemfile.lock` when it lists your gem as `alibi (1.2.3-x86_64-linux)`, without `-gnu`. First update RubyGems on every computer that runs Bundler in the project. Then edit `Gemfile.lock`: change each `alibi (1.2.3-x86_64-linux)` to `alibi (1.2.3-x86_64-linux-gnu)`, and run `bundle install`. On ARM64, the names are `aarch64-linux` and `aarch64-linux-gnu`. `bundle update alibi` doesn't repair it everywhere.
+An older RubyGems has rewritten `Gemfile.lock` when it lists your gem as `alibi (1.2.3-x86_64-linux)`, without `-gnu`. A computer that ran Bundler in the project with that RubyGems also has your gem installed under this name, and Bundler can write the name back for as long as that copy is there. To repair both:
+
+1. [Update RubyGems](#update-rubygems-on-glibc) on every Linux computer with glibc that runs Bundler in the project. If a CI service caches installed gems, clear that cache.
+2. On one computer, change each `alibi (1.2.3-x86_64-linux)` in `Gemfile.lock` to `alibi (1.2.3-x86_64-linux-gnu)`, or on ARM64 each `aarch64-linux` to `aarch64-linux-gnu`. Run `bundle install`, [delete the old copy](#delete-the-old-copy), and commit `Gemfile.lock`.
+3. On each of the other computers from step 1, get that `Gemfile.lock`, run `bundle install`, and [delete the old copy](#delete-the-old-copy).
+
+##### Delete the old copy
+
+In the project's folder, after `bundle install`, run:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ folder=$(bundle info alibi --path)
+$ dir=${folder%/gems/*}
+$ sudo rm -rf "$dir"/gems/alibi-[0-9]*-linux "$dir"/specifications/alibi-[0-9]*-linux.gemspec
+```
+<!-- SPDX-SnippetEnd -->
 
 #### With musl
 

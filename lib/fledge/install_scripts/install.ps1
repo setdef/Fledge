@@ -183,7 +183,7 @@ function Expand-App([string]$File, [string]$Folder) {
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   try { [IO.Compression.ZipFile]::ExtractToDirectory($File, $Folder) } catch {
     Stop-Script "The script couldn't unpack the app in ${root}: $($_.Exception.GetBaseException().Message)",
-      'If a path is too long, give the script a folder with a shorter one, such as -InstallDir C:\' + $name
+      ('If a path is too long, give the script a folder with a shorter one, such as -InstallDir C:\' + $name)
   }
   foreach ($command in $programs) {
     $word, $program = $command -split '='
@@ -268,9 +268,11 @@ function Assert-NotRunning([string]$App) {
   }
 }
 
-# New-Item takes a bracket in -Value, and not in -Path, for a wildcard's.
+# Windows PowerShell's New-Item takes a bracket in -Value, and not in -Path,
+# for a wildcard's. PowerShell 7's takes -Value as it is written.
 function New-Junction([string]$Path, [string]$To) {
-  New-Item -ItemType Junction -Path $Path -Value ([Management.Automation.WildcardPattern]::Escape($To)) | Out-Null
+  if ($PSVersionTable.PSVersion.Major -lt 6) { $To = [Management.Automation.WildcardPattern]::Escape($To) }
+  New-Item -ItemType Junction -Path $Path -Value $To | Out-Null
 }
 
 # Has the folder on the Path lead to $App. The junction is made under another
@@ -365,7 +367,9 @@ function Install-App {
     if ((Get-Target $current) -ne "$folder\$archives-$platform") {
       Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Ignore
       if ($fresh) { Remove-Item -LiteralPath $uninstaller -Force -ErrorAction Ignore }
-      if ($made) { Remove-Item -LiteralPath $root -Force -ErrorAction Ignore }
+      # Remove-Item asks before it removes a folder that still has something,
+      # as when a file in it is held open.
+      if ($made) { try { [IO.Directory]::Delete($root) } catch { Write-Verbose "$root stays" } }
     }
   }
   if ($previous) { Remove-Item -LiteralPath (Split-Path $previous) -Recurse -Force -ErrorAction Ignore }

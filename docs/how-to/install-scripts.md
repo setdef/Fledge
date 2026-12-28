@@ -198,7 +198,7 @@ A script takes these steps, and says what it downloads, from where, and which fo
 
 The checksum comes from the same release as the archive. It shows that the archive arrived whole, and can't show that the release is its developer's.
 
-`install.sh` needs `tar`, `gzip`, and `curl` or `wget`. macOS has them. A Linux that lacks one, as many container images do, has it in its package manager, and the script says which is missing. `install.ps1` runs on the PowerShell that comes with Windows.
+`install.sh` needs `tar`, `gzip`, and `curl` or `wget`. macOS has them. A Linux that lacks one, as many container images do, has it in its package manager, and the script says which is missing. `install.ps1` runs on the PowerShell that comes with Windows, and on PowerShell 7.
 
 ## Remove the app
 

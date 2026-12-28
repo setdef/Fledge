@@ -7,12 +7,16 @@ require_relative "../support/release_server"
 require_relative "../support/stand_in_program"
 require "fledge/install_scripts"
 
-# install.ps1, run by this computer's PowerShell, with a folder of its own for
+# install.ps1, run by Windows PowerShell, and by InstallPwshTest by
+# PowerShell 7, with a folder of its own for
 # LOCALAPPDATA and a registry key of its own in place of the one that has the
 # person's Path, on releases that a server on this computer has.
 class InstallPs1Test < Minitest::Test
   LOCAL = Fledge::Platform.local
-  POWERSHELL = %w[powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command].freeze
+  OPTIONS = %w[-NoProfile -NonInteractive -ExecutionPolicy Bypass].freeze
+
+  # The PowerShell that runs the script.
+  def shell = "powershell"
 
   def setup
     skip "install.ps1 is for Windows" unless Gem.win_platform?
@@ -45,9 +49,11 @@ class InstallPs1Test < Minitest::Test
 "RUBYOPT" => nil,
 "RUBYLIB" => nil,
 "BUNDLE_GEMFILE" => nil,
+# Each PowerShell finds its own modules.
+"PSModulePath" => nil,
 **others.transform_keys(&:to_s),
 }
-    out, err, status = Open3.capture3(environment, *POWERSHELL, "[Console]::OutputEncoding = [Text.Encoding]::UTF8; #{command}", chdir: @dir)
+    out, err, status = Open3.capture3(environment, shell, *OPTIONS, "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; #{command}", chdir: @dir)
     [out.force_encoding(Encoding::UTF_8).gsub("\r\n", "\n"), err.force_encoding(Encoding::UTF_8).scrub.gsub("\r\n", "\n"), status.exitstatus]
   end
 
@@ -312,7 +318,7 @@ class InstallPs1Test < Minitest::Test
     file = File.join(@dir, "install.ps1")
     File.binwrite(file, text)
     install
-    assert_match(/Installed greet 1\.2\.3\./, powershell("powershell -NoProfile -ExecutionPolicy Bypass -File '#{windows(file)}' -Version 1.2.3"))
+    assert_match(/Installed greet 1\.2\.3\./, powershell("& '#{shell}' -NoProfile -ExecutionPolicy Bypass -File '#{windows(file)}' -Version 1.2.3"))
   end
 
   def test_a_person_can_ask_for_another_folder
@@ -372,11 +378,71 @@ class InstallPs1Test < Minitest::Test
     assert_equal [], files
   end
 
+  def test_a_failed_run_of_the_file_ends_with_a_failure_status
+    file = File.join(@dir, "install.ps1")
+    File.binwrite(file, text)
+
+    out, err, = capture("& '#{shell}' -NoProfile -ExecutionPolicy Bypass -File '#{windows(file)}'; \"status $LASTEXITCODE\"")
+
+    assert_includes out, "status 1", err
+  end
+
+  def test_iex_in_a_function_that_has_arguments_installs
+    publish("1.2.3")
+
+    powershell("function f { irm #{script} | iex }; f setup *> $null")
+
+    assert_equal "greet 1.2.3\n", in_a_new_terminal("greet")
+  end
+
+  def test_a_zip_that_does_not_unpack_gets_advice_to_take_a_shorter_folder
+    name = "greet-#{LOCAL}.zip"
+    @server.file("v1.0.0", name, "not a zip")
+    @server.file("v1.0.0", "#{name}.sha256", "#{Digest::SHA256.hexdigest('not a zip')}  #{name}\n")
+    @server.newest("v1.0.0")
+
+    assert_includes refusal, "such as -InstallDir C:\\greet\n"
+  end
+
+  # A virus scanner, say, can hold a file of the version that didn't start.
+  def test_it_asks_nothing_when_a_file_of_a_failed_version_is_held_open
+    ready, go = %w[ready go].map { |name| File.join(@dir, name) }
+    publish("1.2.3", ruby: "File.write(#{ready.dump}, __dir__); sleep 0.05 until File.exist?(#{go.dump}); warn 'no such DLL'; exit 3")
+    running = Thread.new { refusal }
+    sleep 0.05 until File.exist?(ready) || !running.alive?
+    holding = File.open(File.join(File.read(ready), "held"), "w")
+    File.write(go, "")
+
+    out = running.value
+
+    assert_match(/greet doesn't start on this computer: .*no such DLL.*greet wasn't installed\./m, out)
+    refute_match(/NonInteractive/, out)
+  ensure
+    holding&.close
+  end
+
   def test_it_explains_itself_and_refuses_what_it_does_not_know
     out = install("-Help")
     assert_match(/\AInstalls greet, or upgrades it, from \S+\n\nUsage: install\.ps1 \[-Version VERSION\] \[-InstallDir FOLDER\]\n/, out)
     assert_operator out.lines.reject { |line| line.include?("://") }.map { |line| line.chomp.size }.max, :<=, 80
     assert_match(/Verison/, refusal("-Verison 1.2.3"))
     assert_equal [[], []], [files, @server.requests.grep(/latest/)]
+  end
+end
+
+# The same, by PowerShell 7, where the computer has it: mise.toml pins it on
+# Windows.
+class InstallPwshTest < InstallPs1Test
+  PWSH = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { |path| File.join(path.tr("\\", "/"), "pwsh.exe") }.find { |file| File.file?(file) }
+
+  def setup
+    skip "this computer has no PowerShell 7" if Gem.win_platform? && !PWSH
+    super
+  end
+
+  def shell = PWSH.tr("/", "\\")
+
+  def test_the_shell_is_powershell_7
+    assert_equal "7\n", powershell("$PSVersionTable.PSVersion.Major")
   end
 end

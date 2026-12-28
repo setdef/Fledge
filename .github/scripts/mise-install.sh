@@ -49,7 +49,10 @@ here() {
     configured=$(mise ls --current --no-header | awk '{ print $1 }')
     listed=true
   fi
-  printf '%s\n' "$configured" | grep -qxF -- "$1"
+  # No pipe here: a reader that stops at its first match, such as grep
+  # -q, can end before the writer of the list has, and under pipefail the
+  # writer's failure reads as no match.
+  [[ $'\n'$configured$'\n' == *$'\n'"$1"$'\n'* ]]
 }
 
 queue=()

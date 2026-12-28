@@ -102,6 +102,21 @@ class MiseInstallTest < Minitest::Test
     assert_includes output, "mise.toml gives this system no Ruby"
   end
 
+  # A search that stops at its first match can end before the writer of
+  # the list has, which fails the writer under pipefail. That happens by
+  # chance to a short list, and every time to one longer than a pipe holds.
+  def test_it_finds_a_tool_at_the_head_of_a_list_longer_than_a_pipe_holds
+    toml = <<~TOML
+      [tools."http:outfit-ruby"]
+      version = "0.3.2"
+      os = ["#{HERE}"]
+    TOML
+    installed, output, status = install(toml, "ruby", also_listed: 20_000)
+
+    assert_predicate status, :success?, output
+    assert_equal %w[http:outfit-ruby], installed
+  end
+
   def test_with_no_tool_named_it_installs_every_tool
     installed, output, status = install(%([tools]\nruby = "3.4.1"\n))
 
@@ -120,27 +135,31 @@ class MiseInstallTest < Minitest::Test
   # Runs the script in a new folder whose mise.toml is +toml+ (none when
   # nil), with mise's data, cache, state, and config folders inside it,
   # and no other config, and answers the tools mise install was given
-  # (nil when it was not run), the output, and the status.
-  private def install(toml, *tools)
+  # (nil when it was not run), the output, and the status. mise ls lists
+  # +also_listed+ more tools after those of +toml+.
+  private def install(toml, *tools, also_listed: 0)
     Dir.mktmpdir do |dir|
       work = File.join(dir, "work")
       bin = File.join(dir, "bin")
       FileUtils.mkdir_p([work, bin])
       File.write(File.join(work, "mise.toml"), toml) if toml
       log = File.join(dir, "log")
-      stand_in(bin, log)
+      stand_in(bin, log, also_listed)
       output, status = Open3.capture2e(environment(dir, work, bin), "bash", SCRIPT, *tools, chdir: work)
       [File.exist?(log) ? File.read(log).split : nil, output, status]
     end
   end
 
-  # A mise that logs the tools of mise install and runs the real mise for
-  # everything else.
-  private def stand_in(bin, log)
+  # A mise that logs the tools of mise install, adds +also_listed+ tools
+  # to the list of mise ls, and runs the real mise for everything else.
+  private def stand_in(bin, log, also_listed)
+    more = File.join(bin, "more")
+    File.binwrite(more, Array.new(also_listed) { |i| "conda:more-#{i}  1.0\n" }.join)
     path = File.join(bin, "mise")
     File.write(path, <<~SH)
       #!/usr/bin/env bash
       if [ "$1" = install ]; then shift; echo "$*" > '#{log}'; exit 0; fi
+      if [ "$1" = ls ]; then '#{mise}' "$@" && cat '#{more}'; exit; fi
       exec '#{mise}' "$@"
     SH
     File.chmod(0o755, path)

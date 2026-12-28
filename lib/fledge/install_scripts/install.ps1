@@ -228,7 +228,7 @@ function Expand-App([string]$File, [string]$Folder) {
 }
 
 # What stops the Ruby of the app in $App from starting, or nothing. The person's
-# settings for a Ruby of their own don't reach it.
+# RUBYOPT and RUBYLIB, for a Ruby of their own, don't reach it.
 function Get-Trouble([string]$App) {
   $ruby = "$App\ruby\bin\ruby.exe"
   if (-not (Test-Path -LiteralPath $ruby)) { return }

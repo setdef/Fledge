@@ -571,7 +571,8 @@ check_app() {
 }
 
 # Whether the Ruby in the app's folder starts, with what it says if not in
-# trouble. The person's settings for a Ruby of their own don't reach it.
+# trouble. The person's RUBYOPT and RUBYLIB, for a Ruby of their own, don't
+# reach it.
 starts() {
   [ -e "$app/bin/ruby" ] || return 0
   trouble=$(RUBYOPT='' RUBYLIB='' "$app/bin/ruby" -e 0 2>&1 </dev/null)

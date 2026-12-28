@@ -3,7 +3,6 @@
 require_relative "test_helper"
 require_relative "support/loopback_server"
 require_relative "../tasks/runnerless_runs"
-require_relative "../tasks/passed_steps"
 require "json"
 require "yaml"
 
@@ -15,120 +14,9 @@ require "yaml"
 class RunnerlessRunsTest < Minitest::Test
   FIXTURES = File.expand_path("fixtures/runnerless", __dir__)
 
-  # The message of a commit that is no release's.
-  ORDINARY = { "head_commit" => { "message" => "docs: say what 0.14.0 left open" } }.freeze
-
-  # Run 49288449369's arm64 macOS leg never got a runner, and its x86_64
-  # Linux leg, which waits for that leg's runtime, failed as soon as the
-  # macOS leg had ended without it (PassedSteps#wait). Here the run is as
-  # attempt 1 of it was before a person cancelled it, with the two legs'
-  # ends as the wait now leaves them: the macOS leg's the recorded one.
-  def test_runs_again_a_run_whose_red_jobs_are_a_job_no_runner_took_and_the_one_that_waited_for_it
-    with_waiting_case do |server, runs|
-      verdict = runs.call(49_288_449_369, 1)
-      assert_equal :rerun, verdict.action
-      assert_equal "Check (arm64 macOS) never got a runner, and Check (x86_64 Linux) waited for it", verdict.reason
-      assert_equal ["POST /repos/setdef/Fledge/actions/runs/49288449369/rerun-failed-jobs"], posts(server)
-    end
-  end
-
-  # A job that waited for a job that ran a step and failed is red for a
-  # real failure beside it, and the run stays as it is.
-  def test_leaves_a_run_whose_waited_for_job_ran_a_step
-    with_waiting_case(macos: { "steps" => [{ "name" => "Set up job" }], "runner_name" => "GitHub Actions 1", "conclusion" => "failure" }) do |server, runs|
-      verdict = runs.call(49_288_449_369, 1)
-      assert_equal :leave, verdict.action
-      assert_includes verdict.reason, "Check (x86_64 Linux), Check (arm64 macOS)"
-      assert_empty posts(server)
-    end
-  end
-
-  # A job that waited for a job no runner took, with a job beside it that
-  # failed for itself, leaves the run as it is.
-  def test_leaves_a_run_with_a_real_failure_beside_a_job_that_waited
-    with_waiting_case(windows: { "conclusion" => "failure" }) do |server, runs|
-      verdict = runs.call(49_288_449_369, 1)
-      assert_equal :leave, verdict.action
-      assert_equal "Check (x64 Windows) ran or was cancelled for another reason", verdict.reason
-      assert_empty posts(server)
-    end
-  end
-
-  # With fail-fast on, GitHub cancels the legs still running when the
-  # waiting leg fails. Each of them ran steps on a runner, and its
-  # annotation says which leg's failure cancelled it. The failed leg is
-  # judged on its own, so the legs it cancelled add nothing: here run
-  # 49288449369 with its x64 Windows leg cancelled that way.
-  def test_runs_again_a_run_whose_legs_fail_fast_cancelled_beside_the_jobs_it_runs_again_for
-    with_waiting_case(windows: { "conclusion" => "cancelled" }, annotations: { "151659096696" => fail_fast_annotations }) do |server, runs|
-      verdict = runs.call(49_288_449_369, 1)
-      assert_equal :rerun, verdict.action
-      assert_equal "Check (arm64 macOS) never got a runner, and Check (x86_64 Linux) waited for it; fail-fast cancelled Check (x64 Windows)", verdict.reason
-      assert_equal ["POST /repos/setdef/Fledge/actions/runs/49288449369/rerun-failed-jobs"], posts(server)
-    end
-  end
-
-  # A leg that was cancelled for another reason, such as the run's
-  # cancellation or its time limit, keeps the run as it is.
-  def test_leaves_a_run_with_a_leg_cancelled_for_a_reason_other_than_fail_fast
-    with_waiting_case(windows: { "conclusion" => "cancelled" }, annotations: { "151659096696" => [annotation("The operation was canceled.")] }) do |server, runs|
-      verdict = runs.call(49_288_449_369, 1)
-      assert_equal :leave, verdict.action
-      assert_equal "Check (x64 Windows) ran or was cancelled for another reason", verdict.reason
-      assert_empty posts(server)
-    end
-  end
-
-  # A leg that failed for itself and the legs it cancelled, as in run
-  # 49303627272, where the x64 Windows leg failed a step: the run stays
-  # as it is, and only the leg that failed is named.
-  def test_leaves_a_run_whose_failed_leg_fail_fast_cancelled_the_others
-    with_case("49303627272-1") do |server, runs|
-      verdict = runs.call(49_303_627_272, 1)
-      assert_equal :leave, verdict.action
-      assert_equal "Check (x64 Windows) ran or was cancelled for another reason", verdict.reason
-      assert_empty posts(server)
-    end
-  end
-
-  # Legs that fail-fast cancelled are no reason to run a run again when
-  # the leg that cancelled them is not red: here run 49303627272 with
-  # its x64 Windows leg as if it had passed.
-  def test_leaves_a_run_whose_only_red_jobs_are_legs_fail_fast_cancelled
-    with_case("49303627272-1", job: { 151_732_696_533 => { "conclusion" => "success" } }) do |server, runs|
-      verdict = runs.call(49_303_627_272, 1)
-      assert_equal :leave, verdict.action
-      assert_includes verdict.reason, "fail-fast"
-      assert_empty posts(server)
-    end
-  end
-
-  # A job whose wait named a job that passed was not waiting for a job no
-  # runner took, and a job that failed with the message of a wait that ran
-  # out of time, as it did before the wait read the job it waits for, has
-  # nothing to say of one.
-  def test_leaves_a_job_whose_message_names_no_job_no_runner_took
-    named_passed = "#{PassedSteps.ended_prefix('Check (x64 Windows)')} success, and run 49288449369 lists no runtime-x64-mingw-ucrt"
-    timed_out = "no artifact runtime-arm64-darwin in run 49288449369 after 7200 seconds"
-    [named_passed, timed_out, "Process completed with exit code 1."].each do |message|
-      with_waiting_case(message:) do |server, runs|
-        verdict = runs.call(49_288_449_369, 1)
-        assert_equal :leave, verdict.action, message
-        assert_equal "Check (x86_64 Linux) ran or was cancelled for another reason", verdict.reason
-        assert_empty posts(server)
-      end
-    end
-  end
-
-  # A job's message of a wait says the job it waited for is one that a
-  # runner took here, and the run stays as it is: the macOS leg of the
-  # waiting case has a runner.
-  def test_leaves_a_job_that_waited_for_a_job_that_got_a_runner
-    with_waiting_case(macos: { "runner_name" => "GitHub Actions 1" }) do |server, runs|
-      assert_equal :leave, runs.call(49_288_449_369, 1).action
-      assert_empty posts(server)
-    end
-  end
+  # The workflow that each case is a run of, unless a test says otherwise:
+  # most were recorded of ci.yml, whose runs Cutter's build cop looks after.
+  RUBY_SPEC = ".github/workflows/ruby-spec.yml"
 
   # Run 44536045262, attempt 1: Runtime (arm64-darwin) waited 24 minutes
   # for a macOS runner and was cancelled with no steps; the jobs that
@@ -140,9 +28,8 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
-  # Run 44513751573, attempt 1, a release commit's run: Delivery
-  # (arm64-darwin) never got a runner.
-  def test_runs_again_a_release_commits_run_whose_delivery_never_got_a_runner
+  # Run 44513751573, attempt 1: Delivery (arm64-darwin) never got a runner.
+  def test_runs_again_a_run_whose_delivery_never_got_a_runner
     with_case("44513751573-1") do |server, runs|
       verdict = runs.call(44_513_751_573, 1)
       assert_equal :rerun, verdict.action
@@ -327,17 +214,14 @@ class RunnerlessRunsTest < Minitest::Test
   end
 
   # A newer run of trunk checks what an older one would, and a rerun would
-  # compete with it for the runner that was missing: here recorded release
-  # run 44513751573 as if its message were an ordinary one, beside a newer
-  # run (NEWER) in each state a run that has not ended has, and as if both
-  # were runs of another followed workflow.
+  # compete with it for the runner that was missing: here recorded run
+  # 44513751573 beside a newer run (newer) in each state a run that has not
+  # ended has.
   def test_leaves_a_run_while_a_newer_run_of_its_workflow_goes_or_waits
-    %w[ci.yml ruby-spec.yml].product(%w[requested queued pending waiting in_progress]).each do |file, status|
-      path = ".github/workflows/#{file}"
-      other = newer.merge("status" => status, "path" => path)
-      with_case("44513751573-1", run: ORDINARY.merge("path" => path), beside: [other]) do |server, runs|
+    %w[requested queued pending waiting in_progress].each do |status|
+      with_case("44513751573-1", beside: [newer.merge("status" => status)]) do |server, runs|
         verdict = runs.call(44_513_751_573, 1)
-        assert_equal :leave, verdict.action, "#{file}, #{status}"
+        assert_equal :leave, verdict.action, status
         assert_equal "newer run #{newer.fetch('id')} goes or waits, which checks what it would", verdict.reason
         assert_empty posts(server)
       end
@@ -353,16 +237,7 @@ class RunnerlessRunsTest < Minitest::Test
       newer.merge("event" => "pull_request"),
       recorded_run("43687329712-1").merge("status" => "in_progress"),
     ]
-    with_case("44513751573-1", run: ORDINARY, beside: others) do |server, runs|
-      assert_equal :rerun, runs.call(44_513_751_573, 1).action
-      assert_equal 1, posts(server).size
-    end
-  end
-
-  # A release commit's run checks everything since the last release, and a
-  # later commit's less: here release run 44513751573 as recorded.
-  def test_runs_again_a_release_commits_run_beside_a_newer_run_of_another_commit
-    with_case("44513751573-1", beside: [newer]) do |server, runs|
+    with_case("44513751573-1", beside: others) do |server, runs|
       assert_equal :rerun, runs.call(44_513_751_573, 1).action
       assert_equal 1, posts(server).size
     end
@@ -371,46 +246,41 @@ class RunnerlessRunsTest < Minitest::Test
   # The lint of a run of fast.yml is its commit's only verdict.
   def test_runs_again_a_fast_run_beside_a_newer_run_of_another_commit
     path = ".github/workflows/fast.yml"
-    with_case("44513751573-1", run: ORDINARY.merge("path" => path), beside: [newer.merge("path" => path)]) do |server, runs|
+    with_case("44513751573-1", run: { "path" => path }, beside: [newer.merge("path" => path)]) do |server, runs|
       assert_equal :rerun, runs.call(44_513_751_573, 1).action
       assert_equal 1, posts(server).size
     end
   end
 
-  # A newer run of the same commit does check what these would.
-  def test_leaves_a_fast_or_release_commits_run_beside_a_newer_run_of_its_commit
+  # A newer run of the same commit does check what it would.
+  def test_leaves_a_fast_run_beside_a_newer_run_of_its_commit
     same = newer.merge("head_sha" => recorded_run("44513751573-1").fetch("head_sha"))
-    [{}, ORDINARY.merge("path" => ".github/workflows/fast.yml")].each do |change|
-      with_case("44513751573-1", run: change, beside: [same]) do |server, runs|
-        assert_equal :leave, runs.call(44_513_751_573, 1).action, change
-        assert_empty posts(server)
-      end
-    end
-  end
-
-  # What a workflow this does not follow checks is unknown, so its run is
-  # left: here run 44536045262, as if it were a run of a workflow added
-  # later.
-  def test_leaves_a_run_of_a_workflow_it_does_not_know
-    with_case("44536045262-1", run: { "path" => ".github/workflows/nightly.yml" }) do |server, runs|
-      verdict = runs.call(44_536_045_262, 1)
-      assert_equal :leave, verdict.action
-      assert_includes verdict.reason, "nightly.yml"
+    with_case("44513751573-1", run: { "path" => ".github/workflows/fast.yml" }, beside: [same]) do |server, runs|
+      assert_equal :leave, runs.call(44_513_751_573, 1).action
       assert_empty posts(server)
     end
   end
 
-  # RunnerlessRuns knows each workflow that runnerless.yml follows, and
-  # tells a release commit's run as ci.yml does.
-  def test_it_knows_every_workflow_it_follows_and_a_release_commit_as_ci_does
+  # Cutter's build cop runs the jobs of ci.yml again, so a person who gives
+  # this such a run doesn't have both do it: here run 44536045262, as it was
+  # recorded.
+  def test_leaves_a_run_of_ci_to_the_build_cop
+    with_case("44536045262-1", run: { "path" => ".github/workflows/ci.yml" }) do |server, runs|
+      verdict = runs.call(44_536_045_262, 1)
+      assert_equal :leave, verdict.action
+      assert_includes verdict.reason, "ci.yml"
+      assert_empty posts(server)
+    end
+  end
+
+  # RunnerlessRuns knows each workflow that runnerless.yml follows.
+  def test_it_knows_every_workflow_it_follows
     folder = File.expand_path("../.github/workflows", __dir__)
     named = Dir[File.join(folder, "*.yml")].to_h { |file| [YAML.load_file(file, aliases: true).fetch("name"), ".github/workflows/#{File.basename(file)}"] }
     # YAML 1.1, which Psych reads, takes the key "on" for true.
     followed = YAML.load_file(File.join(folder, "runnerless.yml"), aliases: true).fetch(true).fetch("workflow_run").fetch("workflows")
 
     followed.each { |name| assert_match RunnerlessRuns::FOLLOWED, named.fetch(name) }
-    ci = File.read(File.join(folder, "ci.yml"))
-    assert_includes ci, "startsWith(github.event.head_commit.message, '#{RunnerlessRuns::RELEASE}')"
   end
 
   # With dry_run, it says what it would do and asks GitHub for nothing
@@ -429,7 +299,7 @@ class RunnerlessRunsTest < Minitest::Test
   private def with_case(name, attempt: nil, conclusion: nil, run: {}, beside: [], dry_run: false, annotations: {}, job: {})
     recorded = JSON.parse(File.read(File.join(FIXTURES, "#{name}.json")))
     recorded["annotations"] = recorded.fetch("annotations").merge(annotations)
-    run = recorded.fetch("run").merge(run)
+    run = recorded.fetch("run").merge("path" => RUBY_SPEC).merge(run)
     run = run.merge("run_attempt" => attempt) if attempt
     run = run.merge("conclusion" => conclusion) if conclusion
     id = run.fetch("id")
@@ -451,37 +321,11 @@ class RunnerlessRunsTest < Minitest::Test
     server&.stop
   end
 
-  # Run 49288449369 as a run on trunk that has failed, with its x86_64
-  # Linux leg failed on the message PassedSteps#wait gives when the arm64
-  # macOS leg, which no runner took, has ended: the other jobs are as
-  # recorded, except that the jobs the hand cancellation skipped are
-  # skipped as a failed run skips them. Changed only as the keywords say:
-  # the +message+ of the Linux leg's annotation, the +annotations+ of any
-  # leg, and fields of the +macos+ and +windows+ legs.
-  private def with_waiting_case(message: nil, macos: {}, windows: {}, annotations: {}, &)
-    message ||= "#{PassedSteps.ended_prefix('Check (arm64 macOS)')} cancelled, and run 49288449369 lists no runtime-arm64-darwin"
-    linux = { "conclusion" => "failure" }
-    skipped = { "conclusion" => "skipped" }
-    with_case("49288449369-1", conclusion: "failure", attempt: 1, run: { "status" => "completed" },
-      annotations: { "151659096709" => [annotation(message)], "151659096696" => [annotation("Process completed with exit code 1.")] }.merge(annotations),
-      job: { 151_659_096_709 => linux, 151_659_096_779 => macos, 151_659_096_696 => windows, 151_685_512_479 => skipped }, &)
-  end
-
-  # What GitHub says of a leg that fail-fast cancelled, as recorded for
-  # run 49303627272, KEY and all.
-  private def fail_fast_annotations
-    [annotation('The strategy configuration was canceled because "check.windows-x64_x64_Windows_w" failed'), annotation("The operation was canceled.")]
-  end
-
-  private def annotation(message)
-    { "annotation_level" => "failure", "message" => message }
-  end
-
   private def recorded_run(name)
     JSON.parse(File.read(File.join(FIXTURES, "#{name}.json"))).fetch("run")
   end
 
-  # A newer run of CI beside release run 44513751573 (NEWER below): recorded
+  # A newer run beside run 44513751573: recorded
   # run 44527956502, pushed after it, with only its status and conclusion
   # changed to a waiting run's.
   private def newer

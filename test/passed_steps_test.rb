@@ -92,7 +92,7 @@ class PassedStepsTest < Minitest::Test
     error = assert_raises(RuntimeError) { passed.wait("runtime-arm64-darwin", job: MACOS, limit: 7200) }
 
     assert_empty naps
-    assert_equal "#{PassedSteps.ended_prefix(MACOS)} cancelled, and run 5 lists no runtime-arm64-darwin", error.message
+    assert_equal "A job this one waits for ended without its artifact: #{MACOS} ended as cancelled, and run 5 lists no runtime-arm64-darwin", error.message
   end
 
   def test_takes_the_artifact_of_a_job_that_ended_after_uploading_it

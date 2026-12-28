@@ -24,10 +24,6 @@ class PassedSteps
   # The branch whose runs count.
   TRUNK = "trunk"
 
-  # What a message starts with when the job a leg waits for has ended
-  # without the artifact.
-  ENDED = "A job this one waits for ended without its artifact"
-
   # The artifact's name for +check+ passed on files whose digest is
   # +digest+.
   def self.marker(check, digest)
@@ -66,17 +62,12 @@ class PassedSteps
     loop do
       ended = conclusion_of(job)
       return if listed?(name)
-      raise "#{self.class.ended_prefix(job)} #{ended}, and run #{@run} lists no #{name}" if ended
+      raise "A job this one waits for ended without its artifact: #{job} ended as #{ended}, and run #{@run} lists no #{name}" if ended
       raise "no artifact #{name} in run #{@run} after #{limit} seconds" if @clock.call >= deadline
 
       @nap.call(every)
     end
   end
-
-  # How the message begins that says a job ended without the artifact
-  # another job waited for. It is the sign by which RunnerlessRuns knows a
-  # job that failed for waiting on a job no runner took.
-  def self.ended_prefix(job) = "#{ENDED}: #{job} ended as"
 
   # How the job named +job+ in this run ended (its conclusion), or nil
   # while it has not. It is read before the artifact is, since a job that

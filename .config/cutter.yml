@@ -12,6 +12,10 @@
 # isn't declared: a version may hold either character, so no texts around
 # it would tell it apart.
 title: Fledge
+# Holds each release until the workflows call Cutter 3 (issue 725), since a
+# version that Cutter 2 has under way would be made again by Cutter 3. The
+# commit that moves them takes this out, and Cutter 3 has no such setting.
+release-without-tag: false
 # Cutter proposes each release to Microsoft under this identifier, from a
 # fork of microsoft/winget-pkgs that this account owns, one that can't
 # write to this repository.

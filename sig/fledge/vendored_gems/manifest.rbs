@@ -1,0 +1,43 @@
+module Fledge
+  class VendoredGems
+    # Where an app has the compiled files of one of its gems, and what they
+    # were compiled from.
+    class Manifest < Data
+      attr_reader origin: Origin
+
+      # The gem's folder in the app.
+      attr_reader folder: String
+
+      # The app's gem folder.
+      attr_reader gem_dir: String
+
+      # The gem's extensions folder, relative to the gem folder.
+      attr_reader extension_dir: String
+
+      # The paths in the gem's folder of what its build left there.
+      attr_reader built: Array[String]
+
+      # The paths in the gem's extensions folder.
+      attr_reader extensions: Array[String]
+
+      def self.new: (origin: Origin, folder: String, gem_dir: String, extension_dir: String, built: Array[String], extensions: Array[String]) -> instance
+
+      # The Manifest of +compiled+ in an app that has files at +paths+.
+      def self.of: (CompiledGem compiled, origin: Origin, gem_dir: String, paths: Set[String]) -> Manifest
+
+      # The Manifest that +text+ holds. Raises Record::Unusable.
+      def self.read: (String text) -> Manifest
+
+      private def self.path: ((String | Integer | Array[String] | nil) said) -> String
+
+      # The text that ::read reads.
+      def to_s: () -> String
+
+      # The Record of the gem, with the bytes that the app at +app+ has. Raises
+      # Record::Unusable.
+      def record: (String app) -> Record
+
+      private def held: (String app, String folder, Array[String] paths) -> Array[Entry]
+    end
+  end
+end

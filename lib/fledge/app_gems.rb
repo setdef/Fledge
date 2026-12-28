@@ -115,6 +115,8 @@ module Fledge
       @libraries = {} # : Hash[locked_gem, Array[String]]
       @packages = {} # : Hash[locked_gem, uncompiled]
       @run_paths = RunPaths.new(os: Platform.local.os)
+      @manifests = nil # : VendoredGems::Manifests?
+      @beside = {} # : Hash[locked_gem, package]
     end
 
     # What the app's +app+ folder holds in place of the project's own
@@ -223,7 +225,19 @@ module Fledge
 
       held = @project_entries.to_set(&:path)
       @project_entries, entries = (shipping ? shipping.entries(@app.name) : shipped).partition { |entry| held.include?(entry.path) }
+      @manifests = manifests_of(packages, platform, runtime, [*entries, *@project_entries].map(&:path)) unless platform.is_a?(MobilePlatform)
       entries
+    end
+
+    # What says where the app has the files that #for compiled, for a Fledge
+    # in the app (VendoredGems::Manifests): +nil+ before #for, and for a phone.
+    attr_reader :manifests
+
+    # The manifests of the compiled gems among +packages+, whose app has files
+    # at +paths+.
+    private def manifests_of(packages, platform, runtime, paths)
+      args = packages.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] }
+      VendoredGems::Manifests.new(packages, beside: @beside, args:, platform:, gem_dir: runtime.gem_dir, paths:)
     end
 
     # Every gem #for took from the lockfile for the platform: empty before
@@ -684,7 +698,8 @@ module Fledge
     # The packages, with each one that has an extension compiled.
     private def compile(packages)
       uncompiled = packages.select { |_, package| package.extensions? }
-      @compiler.call({ **packages, **needed_in_project(packages) }, build_args: uncompiled.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })
+      @beside = { **packages, **needed_in_project(packages) }
+      @compiler.call(@beside, build_args: uncompiled.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })
         .slice(*packages.keys)
     end
 

@@ -109,5 +109,6 @@ end
 require_relative "vendored_gems/compiler"
 require_relative "vendored_gems/desktop"
 require_relative "vendored_gems/folder"
+require_relative "vendored_gems/manifests"
 require_relative "vendored_gems/phone"
 require_relative "vendored_gems/phone_extensions"

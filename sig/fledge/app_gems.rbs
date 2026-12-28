@@ -11,6 +11,7 @@ module Fledge
     @checkouts: GitCheckout
     @compiler: compiler
     @kept: VendoredGems::_Phone
+    @beside: Hash[locked_gem, package]
     @project_entries: Array[Entry]
     @desktop: bool
     @replacing: Set[String]
@@ -55,6 +56,11 @@ module Fledge
     attr_reader needs: Array[String]
 
     def notes: () -> Array[String]
+
+    # What says where the app has the files that #for compiled, or +nil+.
+    attr_reader manifests: VendoredGems::Manifests?
+
+    private def manifests_of: (Hash[locked_gem, package] packages, Platform platform, RuntimeContents runtime, Array[String] paths) -> VendoredGems::Manifests
 
     attr_reader shipped_dlls: Hash[String, String]
 

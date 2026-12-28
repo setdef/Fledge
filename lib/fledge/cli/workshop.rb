@@ -130,8 +130,13 @@ module Fledge
       # +platform+, for the Ruby of the runtime that +runtimes+ gives and whose
       # RuntimeContents are +contents+.
       def vendored(source, platform, runtimes, contents)
-        ruby = VendoredGems::Origin::Ruby.new(version: contents.ruby_version, archive: runtimes.ruby(platform).sha256)
-        VendoredGems.new(source:, platform:, ruby:)
+        VendoredGems.new(source:, platform:, ruby: ruby(platform, runtimes, contents))
+      end
+
+      # The Ruby that gems for +platform+ compile for: that of the runtime that
+      # +runtimes+ gives and whose RuntimeContents are +contents+.
+      def ruby(platform, runtimes, contents)
+        VendoredGems::Origin::Ruby.new(version: contents.ruby_version, archive: runtimes.ruby(platform).sha256)
       end
 
       # What gives +phone+'s project the extensions of +gems+, the gems of

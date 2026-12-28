@@ -237,6 +237,7 @@ module Fledge
           kept = store ? VendoredGems::Desktop.new(store, platform) : VendoredGems::Desktop::None.new
           gems = gems_for(app, project, runtimes, work, @cross.compiler(@workshop.compiler(app, runtimes, work, platform:), kept:))
           files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
+          files += manifests(app, gems, platform, runtimes, contents)
           gems&.notes&.each { |note| @err.puts note }
           store&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
@@ -248,6 +249,13 @@ module Fledge
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.installers, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
             seal: @cross.seal(app, runtimes:, work:), ruby:, project_keys: @project_keys), out_dir, app, signed: !signing.nil?)
         end
+      end
+
+      # What says, in an +app+ that sets build-tools, where it has the compiled
+      # files of +gems+, for the Fledge in it.
+      private def manifests(app, gems, platform, runtimes, contents)
+        found = gems&.manifests if app.config.build_tools
+        found ? found.entries(@workshop.ruby(platform, runtimes, contents)) : []
       end
 
       # Builds +app+ from the built app +from+: with its runtime

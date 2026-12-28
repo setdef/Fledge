@@ -1,0 +1,25 @@
+module Fledge
+  class VendoredGems
+    # The Manifest of each gem that a build compiled for an app.
+    class Manifests
+      # The folder of an app that has them.
+      FOLDER: String
+
+      @compiled: Hash[locked_gem, CompiledGem]
+      @beside: Hash[locked_gem, package]
+      @args: Hash[String, Array[String]]
+      @platform: Platform
+      @gem_dir: String
+      @paths: Set[String]
+
+      # The path in an app of the Manifest of the gem named +name+.
+      def self.path: (String name) -> String
+
+      # For the compiled gems among +gems+ of an app that has files at +paths+.
+      def initialize: (Hash[locked_gem, package] gems, beside: Hash[locked_gem, package], args: Hash[String, Array[String]], platform: Platform, gem_dir: String, paths: Array[String]) -> void
+
+      # The entry of each Manifest, for gems that were compiled for +ruby+.
+      def entries: (Origin::Ruby ruby) -> Array[Entry]
+    end
+  end
+end

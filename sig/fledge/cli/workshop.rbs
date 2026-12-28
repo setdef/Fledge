@@ -50,6 +50,9 @@ module Fledge
       # The compiled gems that +source+ has for +platform+.
       def vendored: (VendoredGems::_Source source, target platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems
 
+      # The Ruby that gems for +platform+ compile for.
+      def ruby: (target platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems::Origin::Ruby
+
       # What gives +phone+'s project the gems' extensions, or +nil+.
       def extensions: (App app, AppGems gems, MobilePlatform phone, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names, ?kept: VendoredGems::_Phone) -> (MobileExtensions | VendoredGems::PhoneExtensions)?
 

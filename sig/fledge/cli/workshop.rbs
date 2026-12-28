@@ -47,8 +47,8 @@ module Fledge
       # computer's).
       def compiler: (App app, Runtimes runtimes, String work, ?platform: Platform) -> NativeBuild
 
-      # The gems that the project of +app+ keeps compiled for +platform+.
-      def vendored: (App app, target platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems
+      # The compiled gems that +source+ has for +platform+.
+      def vendored: (VendoredGems::_Source source, target platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems
 
       # What gives +phone+'s project the gems' extensions, or +nil+.
       def extensions: (App app, AppGems gems, MobilePlatform phone, Runtimes runtimes, String work, RuntimeContents contents, MobileExtensions::SpacelessNames names, ?kept: VendoredGems::_Phone) -> (MobileExtensions | VendoredGems::PhoneExtensions)?

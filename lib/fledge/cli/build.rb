@@ -358,7 +358,7 @@ module Fledge
         return unless app.gemfile
 
         mac = platform.to_s == "arm64-darwin" && app.config.shipped_libraries("darwin").empty?
-        @workshop.vendored(app, platform, runtimes, contents) if mac || platform.to_s == "ios"
+        @workshop.vendored(VendoredGems::Folder.new(app.root, platform), platform, runtimes, contents) if mac || platform.to_s == "ios"
       end
     end
   end

@@ -25,7 +25,7 @@ module Fledge
 
       @store: VendoredGems
 
-      # Reads and writes +store+.
+      # Turns the gems of +store+ into builds.
       def initialize: (VendoredGems store) -> void
 
       # The Record of each of +packages+ whose extensions are kept.
@@ -39,7 +39,7 @@ module Fledge
       def builds: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], into: String) -> Hash[locked_gem, builds]
 
       # Keeps +builds+, the GemBuild of +gem+ for each slice.
-      def keep: (locked_gem gem, builds builds, hidden: HiddenFolders) -> void
+      def keep: (locked_gem gem, builds builds, into: Folder, hidden: HiddenFolders) -> void
 
       private def refuse_clashing: (Hash[locked_gem, Record] records) -> void
 

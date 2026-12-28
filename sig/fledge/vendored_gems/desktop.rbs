@@ -19,7 +19,7 @@ module Fledge
       @store: VendoredGems
       @platform: Platform
 
-      # Reads and writes +store+, the VendoredGems of +platform+.
+      # Turns the gems of +store+, the VendoredGems of +platform+, into compiled gems.
       def initialize: (VendoredGems store, Platform platform) -> void
 
       # The CompiledGem of each of +packages+ whose extension is kept.
@@ -31,7 +31,7 @@ module Fledge
       def reason: (locked_gem gem) -> String?
 
       # Keeps +compiled+, the CompiledGem of +gem+.
-      def keep: (locked_gem gem, CompiledGem compiled, hidden: HiddenFolders) -> void
+      def keep: (locked_gem gem, CompiledGem compiled, into: Folder, hidden: HiddenFolders) -> void
     end
   end
 end

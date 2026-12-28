@@ -95,7 +95,7 @@ module Fledge
         return if computer == MAC
 
         raise Error, "Apple's tools, which compile a gem for #{@phone ? 'iOS' : 'macOS'}, run only on a Mac, and this computer is #{computer}. " \
-          "Run #{@name} on a Mac, such as a CI service's, and bring its #{VendoredGems::FOLDER} folder here."
+          "Run #{@name} on a Mac, such as a CI service's, and bring its #{VendoredGems::Folder::NAME} folder here."
       end
 
       # Refuses an app whose files no computer but this kind could use.
@@ -113,25 +113,26 @@ module Fledge
         @workshop.folders do |work, names|
           contents = @workshop.contents(runtimes.archive(platform), platform, under: @phone ? MobileProject::IOS.ruby_under : "")
           @workshop.say_ruby(runtimes, platform)
-          store = @workshop.vendored(app, platform, runtimes, contents)
-          store.check_folder
-          if (phone = @phone) then keep_for_phone(app, project, phone, runtimes, contents, store, work, names)
-          else keep_for_mac(app, project, runtimes, contents, store, work)
+          folder = VendoredGems::Folder.new(app.root, platform)
+          folder.check
+          store = @workshop.vendored(folder, platform, runtimes, contents)
+          if (phone = @phone) then keep_for_phone(app, project, phone, runtimes, contents, store, folder, work, names)
+          else keep_for_mac(app, project, runtimes, contents, store, folder, work)
           end
-          report(app, store, options)
+          report(app, store, folder, options)
         end
       end
 
-      private def keep_for_mac(app, project, runtimes, contents, store, work)
+      private def keep_for_mac(app, project, runtimes, contents, store, folder, work)
         kept = VendoredGems::Desktop.new(store, @mac)
         compiler = VendoredGems::Compiler.new(kept, @workshop.compiler(app, runtimes, work, platform: @mac))
         gems = @workshop.gems(app, project:, runtimes:, work:, compiler:, disk: Disk.new)
         @workshop.advising(contents, gems) { gems.for(@mac, runtime: contents) }
         [*gems.notes, *gems.warnings.map { |warning| "#{@name}: warning: #{warning}" }].each { |line| @err.puts line }
-        compiler.fresh.each { |gem, compiled| kept.keep(gem, compiled, hidden: @workshop.hidden(app, work)) }
+        compiler.fresh.each { |gem, compiled| kept.keep(gem, compiled, into: folder, hidden: @workshop.hidden(app, work)) }
       end
 
-      private def keep_for_phone(app, project, phone, runtimes, contents, store, work, names)
+      private def keep_for_phone(app, project, phone, runtimes, contents, store, folder, work, names)
         kept = VendoredGems::Phone.new(store)
         gems = @workshop.gems(app, project:, runtimes:, work:, compiler: @workshop.compiler(app, runtimes, work), disk: Disk.new, kept:)
         @workshop.advising(contents, gems) do
@@ -142,17 +143,17 @@ module Fledge
 
           tree = Archive.unpack(contents.path, into: File.join(work, "runtime"))
           extensions.builds(File.join(tree, Dir.children(tree).first.to_s))
-          extensions.fresh.each { |gem, builds| kept.keep(gem, builds, hidden: @workshop.hidden(app, work)) }
+          extensions.fresh.each { |gem, builds| kept.keep(gem, builds, into: folder, hidden: @workshop.hidden(app, work)) }
         end
       end
 
       # Prints the path of each gem's file, and says what else the developer
       # has to know of the folder.
-      private def report(app, store, options)
-        say_nothing_to_compile(app) if store.files.empty?
-        store.files.each { |file| @out.puts file }
-        remove(store, options)
-        ignored = store.ignored or return
+      private def report(app, store, folder, options)
+        say_nothing_to_compile(app) if store.kept.empty?
+        store.kept.map { |gem| folder.path(gem) }.sort.each { |file| @out.puts file }
+        remove(store, folder, options)
+        ignored = folder.ignored(store.kept) or return
         @err.puts "#{@name}: warning: git ignores #{ignored}, so a commit leaves these files out. Take the pattern that matches it out of " \
           ".gitignore, or hand the files on another way."
       end
@@ -163,12 +164,12 @@ module Fledge
       end
 
       # Says which files nothing uses, and deletes them if +options+ ask.
-      private def remove(store, options)
-        unused = store.unused
+      private def remove(store, folder, options)
+        unused = folder.unused(store.asked)
         return if unused.empty?
         return @err.puts("#{@name}: Nothing uses #{unused.join(', ')} any longer. To delete such files, run #{@name} --prune.") unless options.prune
 
-        @err.puts "#{@name}: Deleted #{store.prune.join(', ')}, which nothing used."
+        @err.puts "#{@name}: Deleted #{folder.prune(store.asked).join(', ')}, which nothing used."
       end
     end
   end

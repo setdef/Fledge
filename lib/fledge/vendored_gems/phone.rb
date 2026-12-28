@@ -29,7 +29,7 @@ module Fledge
         end
       end
 
-      # Reads and writes +store+, a VendoredGems.
+      # Turns the gems of +store+, a VendoredGems, into builds.
       def initialize(store)
         @store = store
       end
@@ -57,11 +57,12 @@ module Fledge
         end
       end
 
-      # Keeps +builds+, the GemBuild of +gem+ for each slice, by its name.
-      def keep(gem, builds, hidden:)
+      # Keeps +builds+, the GemBuild of +gem+ for each slice, by its name, in
+      # the Folder +into+.
+      def keep(gem, builds, into:, hidden:)
         libraries = builds.transform_values { |build| Layout::LIBRARIES.to_h { |kind| [kind, build.public_send(kind).map { |library| said(library) }] } }
         entries = builds.flat_map { |slice, build| entries(slice, build) }.to_h
-        @store.keep(gem, libraries:, entries:, hidden:)
+        @store.keep(gem, into:, libraries:, entries:, hidden:)
       end
 
       # Passes over the file of each of +records+, by gem, that has a library

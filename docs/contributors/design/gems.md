@@ -24,7 +24,8 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild::CrossRuby`, `::TargetRuby`, `::CrossTools`, `::Sought` | the same script on the same Ruby, for another platform: the environment it runs in, what each Ruby loads first, the compilers, and what is said of the libraries a gem looked for ([Compiling for another platform](#compiling-for-another-platform)) |
 | `LlvmMingw`, `LinuxSystemFiles` | download and unpack llvm-mingw, and the files of a Linux that a gem compiles against, once for a cache |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
-| `VendoredGems` | the compiled gems a project keeps in `vendor/fledge`, a file for each ([Compiled gems kept in a project](#compiled-gems-kept-in-a-project)) |
+| `VendoredGems` | finds, among gems compiled earlier, those that do for a build, and says why it passes over another ([Compiled gems kept in a project](#compiled-gems-kept-in-a-project)) |
+| `VendoredGems::Folder` | the compiled gems a project keeps in `vendor/fledge`, a file for each |
 | `VendoredGems::Origin`, `VendoredGems::Record` | what a gem was compiled from and for, and one gem's file |
 | `VendoredGems::Layout` | whether such a file holds what a build leaves for its platform, and nothing else |
 | `VendoredGems::Desktop`, `VendoredGems::Compiler` | a Mac app's kept gems as `CompiledGem`s, and what stands in for `NativeBuild` on a Mac |

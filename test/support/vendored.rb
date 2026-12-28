@@ -10,7 +10,7 @@ module Vendored
   # fake runtimes in +runtimes+.
   def self.store(root, platform, runtimes, ruby: "4.1.0")
     archive = Digest::SHA256.file(File.join(runtimes, FakeRuntime::OUTFIT)).hexdigest
-    Fledge::VendoredGems.new(root:, platform:, ruby: Fledge::VendoredGems::Origin::Ruby.new(version: ruby, archive:))
+    Fledge::VendoredGems.new(source: Fledge::VendoredGems::Folder.new(root, platform), platform:, ruby: Fledge::VendoredGems::Origin::Ruby.new(version: ruby, archive:))
   end
 
   # The gem and package of the FakeGem::Built +built+, as a lockfile locks
@@ -38,7 +38,7 @@ module Vendored
 ]
       compiled = Fledge::NativeBuild.compiled(gem, package, built:, extensions:, extension_dir: "extensions/arm64-darwin-25/4.1.0+5/#{package.spec.full_name}",
         build_args: [], platform: mac, floor: nil)
-      Fledge::VendoredGems::Desktop.new(store, mac).keep(gem, compiled, hidden: Fledge::HiddenFolders.new([root]))
+      Fledge::VendoredGems::Desktop.new(store, mac).keep(gem, compiled, into: Fledge::VendoredGems::Folder.new(root, mac), hidden: Fledge::HiddenFolders.new([root]))
     end
     store
   end

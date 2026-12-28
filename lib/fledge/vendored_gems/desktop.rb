@@ -23,8 +23,8 @@ module Fledge
         end
       end
 
-      # Reads and writes +store+, the VendoredGems of the Fledge::Platform
-      # +platform+.
+      # Turns the gems of +store+, the VendoredGems of the Fledge::Platform
+      # +platform+, into compiled gems.
       def initialize(store, platform)
         @store = store
         @platform = platform
@@ -51,11 +51,11 @@ module Fledge
       end
 
       # Keeps +compiled+, a Fledge::CompiledGem of +gem+, with only the run
-      # paths relative to each file, as an app ships it.
-      def keep(gem, compiled, hidden:)
+      # paths relative to each file, as an app ships it, in the Folder +into+.
+      def keep(gem, compiled, into:, hidden:)
         run_paths = RunPaths.new(os: @platform.os)
         entries = { "built" => compiled.built, "extensions" => compiled.extensions }.transform_values { |files| run_paths.relative(files) }
-        @store.keep(gem, entries: { Layout::FOLDER => [Entry.directory(compiled.extension_dir)], **entries }, hidden:)
+        @store.keep(gem, into:, entries: { Layout::FOLDER => [Entry.directory(compiled.extension_dir)], **entries }, hidden:)
       end
     end
   end

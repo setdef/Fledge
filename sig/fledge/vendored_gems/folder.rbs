@@ -1,0 +1,48 @@
+module Fledge
+  class VendoredGems
+    # The compiled gems a project keeps for one platform.
+    class Folder
+      # The project's folder of compiled gems.
+      NAME: String
+
+      @root: String
+      @platform: target
+
+      # The files for +platform+ in the project at +root+.
+      def initialize: (String root, target platform) -> void
+
+      # The folder, relative to the project.
+      def to_s: () -> String
+
+      # The path of the file of +gem+ in the project.
+      def name: (locked_gem gem) -> String
+
+      # What a developer can do about a file that a build passed over.
+      def advice: () -> String
+
+      # Whether a file for +gem+ is there.
+      def has?: (locked_gem gem) -> bool
+
+      # The Record in the file of +gem+. Raises Record::Unusable.
+      def read: (locked_gem gem) -> Record
+
+      # Writes +record+ as the file of +gem+.
+      def write: (locked_gem gem, Record record) -> void
+
+      # The absolute path of the file of +gem+.
+      def path: (locked_gem gem) -> String
+
+      # The files that are for none of +gems+.
+      def unused: (Array[locked_gem] gems) -> Array[String]
+
+      # Deletes the files that are for none of +gems+, and returns their paths.
+      def prune: (Array[locked_gem] gems) -> Array[String]
+
+      # What of the files of +gems+ git ignores, or +nil+.
+      def ignored: (Array[locked_gem] gems) -> String?
+
+      # Raises Fledge::Error when a link is on the way to the files.
+      def check: () -> void
+    end
+  end
+end

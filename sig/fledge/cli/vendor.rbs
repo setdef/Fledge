@@ -37,15 +37,15 @@ module Fledge
 
       private def vendor: (App app, Options options) -> void
 
-      private def keep_for_mac: (App app, ProjectFiles project, Runtimes runtimes, RuntimeContents contents, VendoredGems store, String work) -> void
+      private def keep_for_mac: (App app, ProjectFiles project, Runtimes runtimes, RuntimeContents contents, VendoredGems store, VendoredGems::Folder folder, String work) -> void
 
-      private def keep_for_phone: (App app, ProjectFiles project, MobilePlatform phone, Runtimes runtimes, RuntimeContents contents, VendoredGems store, String work, MobileExtensions::SpacelessNames names) -> void
+      private def keep_for_phone: (App app, ProjectFiles project, MobilePlatform phone, Runtimes runtimes, RuntimeContents contents, VendoredGems store, VendoredGems::Folder folder, String work, MobileExtensions::SpacelessNames names) -> void
 
-      private def report: (App app, VendoredGems store, Options options) -> void
+      private def report: (App app, VendoredGems store, VendoredGems::Folder folder, Options options) -> void
 
       private def say_nothing_to_compile: (App app) -> void
 
-      private def remove: (VendoredGems store, Options options) -> void
+      private def remove: (VendoredGems store, VendoredGems::Folder folder, Options options) -> void
     end
   end
 end

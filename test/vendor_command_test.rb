@@ -251,7 +251,7 @@ class VendorCommandTest < Minitest::Test
     kept = Fledge::VendoredGems::Phone.new(Vendored.store(root, IOS, @runtimes))
     packages = gems.reduce({}) { |all, gem| all.merge(Vendored.package(gem)) }
     kept.records(packages, build_args: {})
-    packages.each_key { |gem| kept.keep(gem, Vendored.phone_builds(gem.name, File.join(@dir, "built")), hidden: Fledge::HiddenFolders.new([])) }
+    packages.each_key { |gem| kept.keep(gem, Vendored.phone_builds(gem.name, File.join(@dir, "built")), into: Fledge::VendoredGems::Folder.new(root, IOS), hidden: Fledge::HiddenFolders.new([])) }
   end
 
   def test_an_ios_project_is_written_from_the_files_on_every_system

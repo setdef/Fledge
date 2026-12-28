@@ -30,6 +30,7 @@ class VendoredGemsTest < Minitest::Test
 
   def bundle = Binaries.macho(needed: [LIBSYSTEM])
   def file = File.join(@root, PATH)
+  def folder(platform = MAC) = Fledge::VendoredGems::Folder.new(@root, platform)
 
   def keep(*gems, **) = Vendored.keep_for_mac(@root, @dir, gems, content: bundle, **)
 
@@ -95,7 +96,7 @@ class VendoredGemsTest < Minitest::Test
     store = Vendored.store(@root, needing, @dir)
     packages = Vendored.package(gem)
     store.records(packages, build_args: { "greet" => [] })
-    store.keep(packages.keys.fetch(0), entries: {}, hidden: Fledge::HiddenFolders.new([@root]))
+    store.keep(packages.keys.fetch(0), into: folder(needing), entries: {}, hidden: Fledge::HiddenFolders.new([@root]))
 
     assert_equal "27.0", JSON.parse(manifest).dig("origin", "macos")
   end
@@ -276,8 +277,8 @@ class VendoredGemsTest < Minitest::Test
     store = Vendored.store(@root, MAC, @dir)
     store.records(Vendored.package(gem), build_args: {})
 
-    assert_equal ["vendor/fledge/arm64-darwin/old-1.0.0.tar.gz"], store.unused
-    assert_equal [File.join(@root, PATH)], store.files
+    assert_equal ["vendor/fledge/arm64-darwin/old-1.0.0.tar.gz"], folder.unused(store.asked)
+    assert_equal [File.join(@root, PATH)], store.kept.map { |gem| folder.path(gem) }
   end
 
   def test_a_build_says_which_gems_it_took_and_which_files_it_passed_over
@@ -294,11 +295,11 @@ class VendoredGemsTest < Minitest::Test
 
   def test_what_git_ignores_of_the_files_is_named
     store = keep(gem)
-    assert_nil store.ignored
+    assert_nil folder.ignored(store.kept)
 
     FakeRepo.git(@root, "init", "--quiet")
     File.write(File.join(@root, ".gitignore"), "vendor/\n")
-    assert_equal "vendor", store.ignored
+    assert_equal "vendor", folder.ignored(store.kept)
   end
 
   # A path gem's origin has to be the same on a Mac and in a checkout on
@@ -351,7 +352,7 @@ class VendoredGemsTest < Minitest::Test
   def keep_for_phone(packages, foreign: {})
     kept = phone
     kept.records(packages, build_args: {})
-    packages.each_key { |gem| kept.keep(gem, Vendored.phone_builds(gem.name, File.join(@dir, "built"), foreign: foreign.fetch(gem.name, {})), hidden: Fledge::HiddenFolders.new([])) }
+    packages.each_key { |gem| kept.keep(gem, Vendored.phone_builds(gem.name, File.join(@dir, "built"), foreign: foreign.fetch(gem.name, {})), into: folder(IOS), hidden: Fledge::HiddenFolders.new([])) }
   end
 
   def described(build)

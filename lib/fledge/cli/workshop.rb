@@ -126,12 +126,12 @@ module Fledge
           hidden: (computer.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
       end
 
-      # The gems that the project of +app+ keeps compiled for +platform+,
-      # for the Ruby of the runtime that +runtimes+ gives and whose
+      # The compiled gems that +source+ (VendoredGems::Folder) has for
+      # +platform+, for the Ruby of the runtime that +runtimes+ gives and whose
       # RuntimeContents are +contents+.
-      def vendored(app, platform, runtimes, contents)
+      def vendored(source, platform, runtimes, contents)
         ruby = VendoredGems::Origin::Ruby.new(version: contents.ruby_version, archive: runtimes.ruby(platform).sha256)
-        VendoredGems.new(root: app.root, platform:, ruby:)
+        VendoredGems.new(source:, platform:, ruby:)
       end
 
       # What gives +phone+'s project the extensions of +gems+, the gems of

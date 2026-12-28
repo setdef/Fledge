@@ -1,0 +1,42 @@
+# Answers Microsoft's Contributor License Agreement, once, in the request
+# that proposes Fledge to WinGet. Microsoft takes the answer only from the
+# account that opened the request, and only a job in the environment release
+# has that account's token, which Cutter's WinGet job uses. A person starts
+# it, and the file goes away once Microsoft has the answer.
+
+name: WinGet agreement
+
+on:
+  workflow_dispatch:
+    inputs:
+      company:
+        description: The company that the account submits for
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  agree:
+    name: Agree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release
+    steps:
+      - name: Answer in the request, as the account that opened it
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          COMPANY: ${{ inputs.company }}
+          REQUEST: repos/microsoft/winget-pkgs/issues/519406
+        run: |
+          case "$COMPANY" in
+            "" | *[!A-Za-z0-9.,\ -]*) echo "::error::The company's name has a character that the answer can't hold"; exit 1 ;;
+          esac
+          account=$(gh api user --jq .login)
+          author=$(gh api "$REQUEST" --jq .user.login)
+          if [ "$account" != setdef-bot ] || [ "$author" != "$account" ]; then
+            echo "::error::The token is $account's, and $author opened the request"
+            exit 1
+          fi
+          echo "Answering Microsoft's agreement in $REQUEST as $account" >&2
+          gh api "$REQUEST/comments" -f body="@microsoft-github-policy-service agree company=\"$COMPANY\"" --jq .html_url

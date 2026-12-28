@@ -77,7 +77,8 @@ class InstallShTest < Minitest::Test
   # +version+, with +ruby+ for its Ruby's source.
   def archive(version, app: self.app, platform: "x86_64-linux", ruby: "exit 0", config: {}, programs: app.programs.map(&:name))
     folder = File.join(Dir.mktmpdir("archive", @dir), "#{app.name}-#{platform}")
-    FileUtils.mkdir_p(File.join(folder, "bin"))
+    %w[app bin].each { |name| FileUtils.mkdir_p(File.join(folder, name)) }
+    File.write(File.join(folder, "app/main.rb"), "")
     programs.each { |name| File.write(File.join(folder, name), "#!/bin/sh\necho #{name} #{version} \"$@\"\n", perm: 0o755) }
     %w[ruby gem bundle].each { |name| File.write(File.join(folder, "bin", name), "#!/bin/sh\n#{ruby}\n", perm: 0o755) }
     File.write(File.join(folder, "fledge.cfg"), Fledge::Assembly.launch_config(app, **config))
@@ -119,12 +120,106 @@ class InstallShTest < Minitest::Test
 
   def command(name = "greet") = File.join(@home, ".local/bin", name)
 
-  def opt = File.join(@home, ".local/opt/greet")
+  def opt(name = "greet") = File.join(@home, ".local/opt", name)
+
+  def versions(folder = opt) = Dir.glob("*/", base: folder).map { |name| name.delete_suffix("/") } - ["bin"]
+
+  def bin = File.join(@home, ".local/bin")
+
+  # What a command of the app's prints.
+  def says(name = "greet") = IO.popen([command(name)], &:read)
+
+  # The app of +programs+, each a command, listed in that order.
+  def several(*programs, name: "alibi")
+    paths = programs.to_h { |program| [program, "bin/#{program}"] }
+    app("name #{name.inspect}\n#{paths.map { |program, path| "program #{path.inspect} name=#{program.inspect}\n" }.join}", programs: paths.values)
+  end
+
+  # Publishes +version+ of +app+, and returns its script.
+  def release(version, app, **)
+    publish(version, app:, **)
+    script(app)
+  end
 
   # The line that the output +out+ gives after the line +heading+.
   def line_after(heading, out)
     lines = out.lines(chomp: true)
     lines.fetch(lines.index { |line| line.match?(heading) } + 1).strip
+  end
+
+  def test_an_app_of_one_command_is_installed_under_its_name_and_of_several_under_the_apps
+    install(text: release("1.0.0", several("greet")))
+    assert_equal ["greet"], Dir.children(File.join(@home, ".local/opt"))
+    system("sh", File.join(opt, "uninstall.sh"), out: File::NULL)
+
+    install(text: release("1.0.0", several("greet", "greet-check")))
+
+    assert_equal ["alibi"], Dir.children(File.join(@home, ".local/opt"))
+  end
+
+  def test_listing_the_programs_in_another_order_still_upgrades
+    install(text: release("1.0.0", several("greet", "greet-check")))
+
+    install(text: release("2.0.0", several("greet-check", "greet")))
+
+    assert_equal ["greet 2.0.0\n", "greet-check 2.0.0\n"], [says, says("greet-check")]
+    assert_equal [1, ["alibi"]], [versions(opt("alibi")).size, Dir.children(File.join(@home, ".local/opt"))]
+  end
+
+  # The app's folder changes its name with the number of its commands, and
+  # with the name of an app's one command.
+  def test_a_change_of_the_commands_still_upgrades
+    [several("greet"), several("greet", "greet-check"), several("greet"), several("hello"), several("hello", "greet")].each.with_index(1) do |app, number|
+      names = app.programs.map(&:name)
+
+      install(text: release("#{number}.0.0", app))
+
+      name = names.one? ? names.first : "alibi"
+      assert_equal names.sort, Dir.children(bin).sort
+      names.each { |command| assert_equal "#{command} #{number}.0.0\n", says(command) }
+      assert_equal [[name], 1], [Dir.children(File.join(@home, ".local/opt")), versions(opt(name)).size], names
+    end
+  end
+
+  # A person can keep a copy in a folder of their choosing.
+  def test_it_leaves_a_copy_of_the_app_in_a_folder_that_a_person_named
+    publish("1.0.0")
+    install("--install-dir", opt("older"))
+
+    install
+
+    assert_equal "greet 1.0.0\n", IO.popen([File.join(opt("older"), "bin/greet")], &:read)
+  end
+
+  def test_a_change_of_capitals_in_the_repositorys_address_still_upgrades
+    publish("1.0.0")
+    install
+    publish("1.1.0")
+    capitals = script.sub("releases='#{@server.releases}'", "releases='#{@server.releases.sub('example/greet', 'Example/Greet')}'")
+
+    install(text: capitals)
+
+    assert_equal ["greet 1.1.0\n", 1], [says, versions.size]
+  end
+
+  def test_it_says_that_an_app_came_from_the_address_that_the_repository_had
+    publish("1.0.0")
+    install
+    before = files
+    moved = script.gsub("/example/greet/", "/other/greet/")
+    had, has = [@server.releases, @server.releases.sub("example", "other")].map { |address| Regexp.escape(address) }
+    line = "sh #{opt}/uninstall.sh"
+    message = /\A#{opt} has an app that came from #{had}, and not from #{has}\.\nTo remove that one, run: #{line}\n/
+
+    assert_match message, refusal(text: moved)
+    assert_equal before, files
+    renamed = release("2.0.0", several("hello")).gsub("/example/greet/", "/other/greet/").sub("name='hello'", "name='hi'")
+    FileUtils.ln_s(File.readlink(command), command("hello"))
+    assert_match message, refusal(text: renamed)
+
+    FileUtils.rm(command("hello"))
+    system(line, out: File::NULL)
+    assert_empty files
   end
 
   def test_it_installs_the_newest_release_and_the_command_then_works
@@ -174,12 +269,32 @@ class InstallShTest < Minitest::Test
 
     out = install
 
-    assert_equal "rm -rf #{opt} #{command}", line_after(/\ATo remove greet, run:\z/, out)
+    assert_equal "sh #{opt}/uninstall.sh", line_after(/\ATo remove greet, run:\z/, out)
     assert_equal line_after(/\ATo remove greet, run:\z/, out), out.lines.last.strip
-    assert_includes File.read(File.join(opt, "INSTALLED.txt")), out.lines.last
-    system(out.lines.last)
+    assert_includes File.read(File.join(opt, "uninstall.sh")), "which install.sh installed from #{@server.releases}\n"
+    assert_equal "Removed greet.\n", IO.popen(["sh", "-c", out.lines.last], &:read)
     assert_equal [".local/bin/other"], files
     refute_path_exists opt
+  end
+
+  # A person can add to a folder of their choosing, and put another program's
+  # command where the app's was.
+  def test_the_line_that_removes_it_deletes_nothing_that_the_script_did_not_put_there
+    publish("1.0.0")
+    folder = File.join(@dir, "place")
+    FileUtils.mkdir_p(folder)
+    out = install("--install-dir", folder)
+    mine = ["notes", "bin/mine", "data-0123456789ab/notes", "1.0.0/greet-x86_64-linux/notes"]
+    mine.each do |path|
+      FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
+      File.write(File.join(folder, path), "mine")
+    end
+    FileUtils.ln_sf("/opt/other/greet", File.join(folder, "bin/greet"))
+
+    system(line_after(/\ATo remove greet, run:\z/, out), out: File::NULL)
+
+    left = Dir.glob("**/*", base: folder).reject { |path| File.directory?(File.join(folder, path)) }
+    assert_equal [*mine, "bin/greet"].sort, left.sort
   end
 
   def test_only_the_commands_go_where_a_shell_looks
@@ -236,7 +351,7 @@ class InstallShTest < Minitest::Test
   end
 
   def test_running_it_again_upgrades_the_app
-    app = self.app("program \"main.rb\" name=greet\nprogram \"bin/check\" name=\"greet-check\"\n", programs: ["bin/check"])
+    app = self.app("name \"greet\"\nprogram \"main.rb\" name=greet\nprogram \"bin/check\" name=\"greet-check\"\n", programs: ["bin/check"])
     publish("1.2.3", app:)
     install(text: script(app))
     publish("1.3.0")
@@ -246,6 +361,35 @@ class InstallShTest < Minitest::Test
     assert_equal "greet 1.3.0\n", IO.popen([command], &:read)
     assert_equal ["greet"], Dir.children(File.join(@home, ".local/bin")), "the command that 1.3.0 lacks is gone"
     assert_equal 1, Dir.glob("*/", base: opt).size
+  end
+
+  # An app of one command has its `name` for the command, so this is how one
+  # renames it.
+  def test_an_upgrade_that_renames_the_app_and_its_command_takes_the_old_one_away
+    install(text: release("1.0.0", app("name \"greet\"\n")))
+
+    install(text: release("2.0.0", app("name \"hello\"\n")))
+
+    assert_equal ["hello"], Dir.children(bin)
+    assert_equal ["hello"], Dir.children(File.join(@home, ".local/opt"))
+  end
+
+  # A command that a person deleted no longer says which version was there.
+  def test_a_version_that_no_command_starts_is_gone_after_the_next_run
+    publish("1.0.0")
+    install
+    FileUtils.rm(command)
+    publish("2.0.0")
+    install
+    assert_equal 1, versions.size
+
+    # What a run that was killed leaves.
+    FileUtils.mkdir_p(File.join(opt, "0.9.0-0123456789ab/greet-x86_64-linux"))
+    FileUtils.mkdir_p(File.join(opt, "0.8.0-0123456789ab-2"))
+    File.write(File.join(opt, "0.8.0-0123456789ab-2/.installing"), "999999999\n")
+    install
+
+    assert_equal 1, versions.size
   end
 
   def test_running_it_again_on_the_newest_downloads_no_archive
@@ -269,11 +413,23 @@ class InstallShTest < Minitest::Test
 
     assert_includes File.read(Dir.glob(File.join(opt, "*/greet-x86_64-linux/bin/ruby")).fetch(0)), "again"
 
-    FileUtils.rm(Dir.glob(File.join(opt, "*/greet-x86_64-linux/greet")))
+    assert_equal "greet 1.2.3\n", says
+    assert_equal 1, versions.size
+  end
+
+  def test_running_it_again_repairs_an_app_that_lacks_a_program_or_a_folder
+    publish("1.2.3")
     install
 
-    assert_equal "greet 1.2.3\n", IO.popen([command], &:read)
-    assert_equal 1, Dir.glob("*/", base: opt).size
+    ["*/greet-x86_64-linux/greet", "*/greet-x86_64-linux/app", "*/greet-x86_64-linux/bin", "*"].each do |lacking|
+      FileUtils.rm_rf(Dir.glob(File.join(opt, lacking)).select { |path| File.basename(path).match?(/greet\z|app|bin|\d/) })
+      install
+
+      assert_equal "greet 1.2.3\n", says, lacking
+      assert_path_exists File.join(File.dirname(File.readlink(command)), "app/main.rb"), lacking
+      assert_path_exists File.join(File.dirname(File.readlink(command)), "bin/ruby"), lacking
+      assert_equal 1, versions.size, lacking
+    end
   end
 
   # Each way that a release can be wrong, with what the script says of it.
@@ -331,6 +487,7 @@ class InstallShTest < Minitest::Test
     publish("1.2.3")
     install
     before = files
+    said = File.read(File.join(opt, "uninstall.sh"))
 
     broken_releases.each do |what, (message, publish)|
       @server.withdraw("v2.0.0")
@@ -338,8 +495,56 @@ class InstallShTest < Minitest::Test
 
       assert_match(/#{message.source}.*\nThe greet that you had is still installed\.\n\z/m, refusal, what)
       assert_equal before, files, what
+      assert_equal said, File.read(File.join(opt, "uninstall.sh")), what
       assert_equal "greet 1.2.3\n", IO.popen([command], &:read), what
     end
+  end
+
+  # An upgrade to other commands, which would have the app's folder under
+  # another name.
+  def test_a_failed_upgrade_to_other_commands_leaves_the_line_that_removes_what_is_there
+    install(text: release("1.0.0", several("greet")))
+    before = files
+    records = File.read(File.join(opt, "uninstall.sh"))
+
+    assert_match(/\nThe alibi that you had is still installed\.\n\z/, refusal(text: release("2.0.0", several("greet", "greet-check"), ruby: "exit 1")))
+
+    assert_equal before, files
+    assert_equal records, File.read(File.join(opt, "uninstall.sh"))
+    refute_path_exists opt("alibi")
+  end
+
+  def test_it_says_that_the_app_is_installed_when_a_later_step_fails
+    install(text: release("1.0.0", several("greet", "greet-check")))
+    text = release("2.0.0", several("greet", "greet-check"))
+    mv = File.readlink(File.join(@tools, "mv"))
+    FileUtils.rm(File.join(@tools, "mv"))
+    tool("mv", "case $* in */greet-check) echo 'mv: not permitted' >&2; exit 1 ;; esac\nexec #{mv} \"$@\"")
+
+    out, err, status = run_script(text:)
+
+    assert_equal 1, status, out
+    assert_match(/^mv: not permitted\nThe script can't write in #{bin}\.\nalibi 2\.0\.0 is installed, in #{opt('alibi')}\n\z/, err)
+    assert_equal "greet 2.0.0\n", says
+  end
+
+  # Each run waits for this file before the Ruby of the app it unpacked has
+  # started, when its environment has GATE.
+  GATED = '[ -z "${GATE-}" ] || { : >"$GATE.ready"; while [ ! -e "$GATE.go" ]; do sleep 0.1; done; }'
+
+  def test_a_run_leaves_the_version_that_another_run_is_unpacking
+    publish("1.2.3", ruby: GATED)
+    gate = File.join(@dir, "gate")
+    first = Thread.new { run_script(GATE: gate) }
+    sleep 0.05 until File.exist?("#{gate}.ready") || !first.alive?
+
+    install
+    File.write("#{gate}.go", "")
+    out, _, status = first.value
+
+    assert_equal 0, status, out
+    assert_equal ["greet 1.2.3\n", 1], [says, versions.size]
+    assert_path_exists File.join(opt, "uninstall.sh")
   end
 
   def test_a_person_who_stops_it_keeps_what_was_there
@@ -412,7 +617,7 @@ class InstallShTest < Minitest::Test
       line = line_after(/\AYour shell doesn't look for greet/, out)
       assert_equal "greet 1.2.3\n", Open3.capture2e(environment, "sh", "-c", "#{line}; greet", unsetenv_others: true).first, line
       install("--install-dir", folder)
-      system(line_after(/\ATo remove greet, run:\z/, out))
+      system(line_after(/\ATo remove greet, run:\z/, out), out: File::NULL)
       refute_path_exists place
       refute_path_exists opt
     end
@@ -434,7 +639,7 @@ class InstallShTest < Minitest::Test
     FileUtils.mkdir_p(place)
     install("--install-dir", place)
     other = script.gsub("/example/greet/", "/other/greet/")
-    assert_match(%r{\A#{place} has another program in it: greet, which install\.sh installed from \S+/example/greet/releases\n}, refusal("--install-dir", place, text: other))
+    assert_match(%r{\A#{place} has an app that came from \S+/example/greet/releases, and not from}, refusal("--install-dir", place, text: other))
   end
 
   def test_it_says_when_another_installer_has_a_command_of_the_name

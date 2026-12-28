@@ -10,6 +10,8 @@
 # it, so a script that arrives in part does nothing.
 {
 
+# The name it is installed under: its command's, or for an app of several
+# commands the app's.
 name='@name@'
 releases='@releases@'
 # What each archive's name begins with. The platform follows it.
@@ -28,15 +30,54 @@ oldest_glibc_aarch64='@glibc_aarch64@'
 set -u
 [ -z "${ZSH_VERSION-}" ] || emulate sh
 
-# The first line of the file that marks a folder as this script's.
-origin="$name, which install.sh installed from $releases"
+# The first line of the uninstall.sh that marks a folder as this script's.
+mark=', which install.sh installed from '
+origin="$name$mark$releases"
+
+# Whether the folder $1 is a version that the script unpacked, as this script
+# and uninstall.sh both tell it: its name ends as a build's does, and it has an
+# app's folder, under any name that the app has had, or the file of a run that
+# is unpacking it.
+# shellcheck disable=SC2016 # It is expanded where it runs.
+rules='is_version() {
+  [ -d "$1" ] && [ ! -h "$1" ] || return 1
+  hex="[0-9a-f]"
+  hex=$hex$hex$hex$hex
+  hex=$hex$hex$hex
+  case ${1##*/} in
+    *-$hex | *-$hex-[0-9]*) ;;
+    *) return 1 ;;
+  esac
+  for part in "$1"/*-darwin "$1"/*-linux "$1"/*-linux-musl "$1/.installing"; do
+    [ ! -e "$part" ] || return 0
+  done
+  return 1
+}'
+eval "$rules"
+
+# What uninstall.sh does with dir, bin, commands, and is_version.
+# shellcheck disable=SC2016 # It is expanded where it runs.
+removing='for command in $commands; do
+  case $(readlink "$bin/$command") in
+    "${dir:?}"/*) rm -f "${bin:?}/$command" ;;
+  esac
+done
+for version in "${dir:?}"/*; do
+  ! is_version "$version" || rm -rf "${version:?}"
+done
+rm -f "${dir:?}/uninstall.sh"
+rmdir "${dir:?}/bin" "${dir:?}" 2>/dev/null
+echo "Removed $name."'
 
 # What to take away again if the script stops: the folder it downloads into,
 # the version it has unpacked, unless a command starts it by then, and "yes" for
-# an app's folder and its receipt that weren't there before.
-downloads='' unpacked='' made_folder='' made_receipt=''
-# The names of the folders of the versions that the commands start now.
-previous=''
+# an app's folder and its uninstall.sh that weren't there before.
+downloads='' unpacked='' made_folder='' made_uninstaller=''
+# "yes" when a command started the app before this run, and the folders under
+# ~/.local/opt, by name, that have it under a name of an earlier release.
+previous='' homes=''
+# "yes" from when a command starts the app that this run installs.
+switched=''
 
 usage() {
   cat <<END
@@ -67,7 +108,9 @@ say() {
 # Says why it stops, one line for each word, and ends the script.
 stop() {
   say "$@" >&2
-  if [ -n "$previous" ]; then
+  if [ -n "$switched" ]; then
+    say "$name $release is installed, in $dir" >&2
+  elif [ -n "$previous" ]; then
     say "The $name that you had is still installed." >&2
   else
     say "$name wasn't installed." >&2
@@ -82,21 +125,21 @@ misused() {
 
 # shellcheck disable=SC2329 # The trap in main runs it.
 clean_up() {
-  [ -z "$downloads" ] || rm -rf "$downloads"
+  [ -z "$downloads" ] || rm -rf "${downloads:?}"
   # The links that a stopped run had yet to rename.
   for command in $programs; do
     rm -f "${bin:?}/.${command%%=*}.$$"
   done
   if [ -n "$unpacked" ]; then
-    ! is_used "$unpacked" || return 0
-    rm -rf "$unpacked"
+    rm -f "${unpacked:?}/.installing"
+    is_used "$unpacked" || rm -rf "${unpacked:?}"
   fi
-  [ -z "$made_receipt" ] || rm -f "$receipt"
-  [ -z "$made_folder" ] || rmdir "$dir" 2>/dev/null
+  # Another run can have installed the app meanwhile.
+  [ -z "$made_uninstaller" ] || has_version "$dir" || rm -f "${dir:?}/uninstall.sh"
+  [ -z "$made_folder" ] || rmdir "${dir:?}" 2>/dev/null
 }
 
 # Whether a command starts a program in the folder $1.
-# shellcheck disable=SC2329 # clean_up calls it.
 is_used() {
   for command in $programs; do
     case $(readlink "$bin/${command%%=*}") in
@@ -104,6 +147,44 @@ is_used() {
     esac
   done
   return 1
+}
+
+has_version() {
+  for version in "$1"/*; do
+    ! is_version "$version" || return 0
+  done
+  return 1
+}
+
+# Whether another run, which still goes on, is unpacking the version in $1.
+is_unpacking() {
+  pid=''
+  [ ! -f "$1/.installing" ] || read -r pid <"$1/.installing"
+  [ -n "$pid" ] && [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null
+}
+
+lower() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+# Sets named to the name that the script installed in the folder $1, and source
+# to the address it installed it from, or fails for a folder of anybody else's.
+read_receipt() {
+  first='' named='' source=''
+  [ ! -f "$1/uninstall.sh" ] || read -r first <"$1/uninstall.sh"
+  case $first in
+    "# "*"$mark"?*)
+      named=${first#"# "}
+      named=${named%%"$mark"*} source=${first##*"$mark"}
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+# Whether the address $1 is that of these releases, which GitHub takes in any
+# capitals.
+from_here() {
+  [ "$(lower "$1")" = "$(lower "$releases")" ]
 }
 
 # $1 as one word of a line that a person pastes into a shell.
@@ -232,30 +313,64 @@ settle_folder() {
   [ "$custom" = no ] || bin=$dir/bin
 }
 
+# The real path of the folder of an app that an earlier release named $1.
+home_folder() {
+  (cd "$HOME/.local/opt/$1" && pwd -P)
+}
+
+# Sets homes. A folder that a person chose with --install-dir isn't named for
+# what is in it, so none of those is one.
+find_homes() {
+  [ "$custom" = no ] || return 0
+  for home in "$HOME"/.local/opt/*; do
+    if read_receipt "$home" && [ "$named" = "${home##*/}" ] && from_here "$source" &&
+      [ "$(home_folder "$named")" != "$dir" ] && has_version "$home"; then
+      homes="$homes $named"
+    fi
+  done
+}
+
+# Whether $1 leads into the app's folder, or into one that had it before.
+is_ours() {
+  case $1 in
+    "$dir"/*) return 0 ;;
+  esac
+  for home in $homes; do
+    case $1 in
+      "$(home_folder "$home")"/*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# Stops for the folder $1, whose app came from another address, source.
+stop_for_another() {
+  stop "$1 has an app that came from $source, and not from $releases." "To remove that one, run: $(removal "$1")" \
+    "Then run this script again, or to keep that one, give this one another folder with --install-dir."
+}
+
 # Stops where the script would take the place of what it didn't put there, and
-# sets previous.
+# sets previous and homes.
 check_folders() {
-  receipt=$dir/INSTALLED.txt first=''
-  [ ! -f "$receipt" ] || read -r first <"$receipt"
-  if [ -n "$first" ] && [ "$first" != "$origin" ]; then
-    stop "$dir has another program in it: $first" "$receipt says how to remove it." \
-      "To keep it, give the script another folder with --install-dir."
-  fi
-  if [ -z "$first" ] && { [ -e "$dir" ] || [ -h "$dir" ]; }; then
+  if read_receipt "$dir"; then
+    from_here "$source" || stop_for_another "$dir"
+  elif [ -e "$dir" ] || [ -h "$dir" ]; then
     [ -d "$dir" ] && [ -z "$(ls -A "$dir")" ] || stop "$dir is there already, and this script didn't put it there." \
       "Give the script another folder with --install-dir."
   fi
+  find_homes
   for command in $programs; do
     link=$bin/${command%%=*}
     [ -e "$link" ] || [ -h "$link" ] || continue
     target=$(readlink "$link")
-    case $target in
-      "$dir"/*) target=${target#"$dir"/} previous="$previous ${target%%/*}" ;;
-      *)
-        stop "$link is there already, and this script didn't put it there.${target:+ It leads to $target.}" \
-          "Remove it the way it was installed, or give the script another folder with --install-dir."
-        ;;
-    esac
+    if is_ours "$target"; then
+      previous=yes
+      continue
+    fi
+    # A link of the script's leads to folder/version/app/program.
+    ! read_receipt "${target%/*/*/*}" || from_here "$source" || stop_for_another "${target%/*/*/*}"
+    stop "$link is there already, and this script didn't put it there.${target:+ It leads to $target.}" \
+      "Remove it the way it was installed, or give the script another folder with --install-dir."
   done
 }
 
@@ -400,7 +515,7 @@ is_installed() {
     [ "${current:=$found}" = "$found" ] && [ -x "$target" ] || return 1
   done
   app=$current/$archives-$platform
-  starts
+  [ -d "$app/app" ] && [ -e "$app/bin/ruby" ] && starts
 }
 
 # Downloads the archive, and stops unless it is the one that the release has a
@@ -425,15 +540,19 @@ unpack() {
   [ -d "$dir" ] || made_folder=yes
   mkdir -p "$dir" || stop "The script can't make the folder $dir."
   settle_folder
-  receipt=$dir/INSTALLED.txt
-  [ -f "$receipt" ] || made_receipt=yes
-  say "$origin" "" "To remove it, run:" "  $(removal)" >"$receipt" || stop "The script can't write in $dir."
+  # A folder that has the app keeps its uninstall.sh until the new one has
+  # started.
+  if ! read_receipt "$dir"; then
+    made_uninstaller=yes
+    write_uninstaller
+  fi
   folder=$dir/$build number=1
   until mkdir "$folder" 2>/dev/null; do
     number=$((number + 1)) folder=$dir/$build-$number
     [ "$number" -lt 100 ] || stop "The script can't write in $dir."
   done
   unpacked=$folder
+  echo "$$" >"$folder/.installing" || stop "The script can't write in $dir."
   app=$folder/$archives-$platform
   tar -xzof "$downloads/$archive" -C "$folder" || stop "The script couldn't unpack the app in $dir."
 }
@@ -468,29 +587,59 @@ link_commands() {
   done
   for command in $programs; do
     mv -f "$bin/.${command%%=*}.$$" "$bin/${command%%=*}" || stop "The script can't write in $bin."
+    switched=yes
   done
 }
 
-# Takes away the version that was there, and the commands that it alone had.
-remove_previous() {
-  for old in $previous; do
-    case $old in . | ..) continue ;; esac
-    for link in "$bin"/*; do
-      case $(readlink "$link") in
-        "$dir/$old"/*) rm -f "$link" ;;
-      esac
-    done
-    rm -rf "${dir:?}/$old"
-  done
-}
-
-# The line that takes all of the app away.
-removal() {
-  printf 'rm -rf %s' "$(quoted "$dir")"
-  [ "$custom" = no ] || return 0
+# Writes uninstall.sh, which removes the app, and whose first line says that the
+# folder has it.
+write_uninstaller() {
+  words=''
   for command in $programs; do
-    printf ' %s' "$(quoted "$bin/${command%%=*}")"
+    words="$words ${command%%=*}"
   done
+  say "# $origin" "#" "# Removes $name. What install.sh didn't put here stays." "" \
+    "name='$name' commands='${words# }'" "dir=$(quoted "$dir")" "bin=$(quoted "$bin")" "" \
+    "$rules" "" "$removing" >"$dir/uninstall.sh" || stop "The script can't write in $dir."
+}
+
+# Takes away the links that lead into the folder $1.
+remove_links() {
+  for link in "$bin"/*; do
+    case $(readlink "$link") in
+      "${1:?}"/*) rm -f "$link" ;;
+    esac
+  done
+}
+
+# Takes away each version in the folder $1 that no command starts, with the
+# commands that it alone had.
+remove_versions() {
+  for version in "${1:?}"/*; do
+    if ! is_version "$version" || is_used "$version" || is_unpacking "$version"; then
+      continue
+    fi
+    remove_links "$version"
+    rm -rf "${version:?}" || stop "The script couldn't remove the version in $version."
+  done
+}
+
+# Takes away the versions before this one, and the app's folders of earlier
+# names.
+remove_previous() {
+  remove_versions "$dir"
+  for home in $homes; do
+    folder=$(home_folder "$home") || continue
+    remove_links "$folder"
+    remove_versions "$folder"
+    has_version "$folder" || rm -f "${folder:?}/uninstall.sh"
+    rmdir "${folder:?}" 2>/dev/null
+  done
+}
+
+# The line that takes all of the app in the folder $1 away.
+removal() {
+  printf 'sh %s' "$(quoted "$1/uninstall.sh")"
 }
 
 # For each command, says which other program of its name the person's shell
@@ -587,7 +736,10 @@ main() {
   build=$(printf '%s' "$release" | tr -c 'A-Za-z0-9._+-' _)-$(printf '%.12s' "$sum")
 
   if is_installed; then
+    switched=yes
     say "$name $release, the build for $system, is installed already, in $dir"
+    write_uninstaller
+    remove_previous
   else
     say "Installing $name $release for $system."
     download
@@ -598,11 +750,12 @@ main() {
       say "Putting the command ${command%%=*} in $bin"
     done
     link_commands
+    write_uninstaller
     remove_previous
     say "Installed $name $release."
   fi
   say_what_runs
-  say "" "To remove $name, run:" "  $(removal)"
+  say "" "To remove $name, run:" "  $(removal "$dir")"
 }
 
 main "$@"

@@ -16,7 +16,8 @@ module Fledge
       # Each fact by the word that stands for it in a script's source.
       def to_h
         {
-          "name" => commands.fetch(0).name,
+          # As the app's packages are named.
+          "name" => commands.one? ? commands.fetch(0).name : app.name,
           "archives" => app.name,
           "platforms" => platforms.join(" "),
           "programs" => commands.map { |command| "#{command.name}=#{command.program.name}" }.join(" "),

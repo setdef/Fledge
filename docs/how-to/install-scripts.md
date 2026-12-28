@@ -33,7 +33,7 @@ Build the app for each platform, as [Build your app for every platform](every-pl
 - `install.sh` and `install.ps1`
 - for each platform that you list, the archive and its `.sha256`, such as `alibi-x86_64-linux.tar.gz` and `alibi-x86_64-linux.tar.gz.sha256`
 
-Tag the release with the version, such as `v1.2.3` or `1.2.3`.
+Tag the release with a `v` and the version, such as `v1.2.3`, or the version alone, such as `1.2.3`. The scripts install from the release that GitHub calls the latest, and a person who gives `--version` gets the release with that tag.
 
 > [!WARNING]
 > Upload every file before you publish the release. From the moment that it is the newest, the scripts install from it, and they stop on a computer whose archive it lacks. GitHub doesn't count a draft or a prerelease as the newest, so you can fill a draft first.
@@ -144,6 +144,11 @@ With `shell: bash`, the step also fails when `curl` can't get the script, since 
 ```
 <!-- SPDX-SnippetEnd -->
 
+## Rename or move the repository
+
+> [!WARNING]
+> Think before you rename the repository on GitHub, or move it to another account. Each script installs from the address that your `fledge.kdl` had when you built it, and takes an app that came from another address for someone else's. A person who has your app and runs the new line is told where the app came from and how to remove it, and has to remove it before the script installs it again. A change of capitals alone is no change.
+
 ## What the scripts do
 
 This section is for a person who wants to know before they run one. You can link to it from your website.
@@ -179,10 +184,10 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 A script takes these steps, and says what it downloads, from where, and which folders it writes in:
 
 1. It finds out the computer's system, processor, and, on Linux, C library. When the app has no build for it, or the system is too old, the script says so and stops.
-2. It stops when something that it didn't install is where the app or its command would go.
+2. It stops when something that it didn't install is where the app or its command would go, and when the app there came from another repository's address.
 3. It downloads the archive and its checksum from the release, and stops unless the archive's SHA-256 is the one in the checksum.
 4. It unpacks the archive into a new folder, and starts the Ruby in it once, with nothing to run, to learn whether the app can run on this computer.
-5. It has the command start the new version, and then deletes the version before it.
+5. It has the command start the new version, and then deletes the versions before it.
 6. It says when another program of the command's name is on the computer, which of the two runs, and how to remove the app.
 
 | | macOS and Linux | Windows |
@@ -190,11 +195,14 @@ A script takes these steps, and says what it downloads, from where, and which fo
 | The app | `~/.local/opt/alibi` | `%LOCALAPPDATA%\Programs\alibi` |
 | What a shell finds | a link to the program, `~/.local/bin/alibi` | the folder `%LOCALAPPDATA%\Programs\alibi\current`, which the script puts first on your user `Path` |
 
+An app of one command is installed under the command's name, and an app of several commands under the app's `name`. An upgrade from a release whose commands were others moves the app, unless the person chose a folder.
+
 - **It doesn't need an administrator,** and writes nothing outside those places but a temporary folder, which it deletes.
-- **It doesn't change your shell's files.** When your shell doesn't look in `~/.local/bin`, `install.sh` prints a line that puts the folder on your `PATH`, for you to run.
+- **It doesn't change your shell's files.** When your shell doesn't look in `~/.local/bin`, `install.sh` prints a line that puts the folder on your `PATH`, for you to run. For a shell that it doesn't know, it says which folder to put there.
 - **Your `ruby`, `gem`, and `bundle` stay the ones you had.** The app has its own in its folder, which isn't on your `PATH`.
 - **A script that arrives in part does nothing,** since the shell runs none of it before it has read the end.
-- **When it fails, the version you had still works.** It stays whole until the new one has started. On Windows, the script doesn't upgrade an app while it runs. Close the app first.
+- **When it fails, the version you had still works.** It stays whole until the new one has started. When a step after that fails, the script says that the new version is installed, and what went wrong.
+- **Close the app before you upgrade it.** On macOS and Linux, an upgrade deletes the version that a running program uses. On Windows, the script doesn't upgrade an app while it runs.
 
 The checksum comes from the same release as the archive. It shows that the archive arrived whole, and can't show that the release is its developer's.
 
@@ -202,7 +210,7 @@ The checksum comes from the same release as the archive. It shows that the archi
 
 ## Remove the app
 
-Each script ends with the line that removes the app, and leaves it in the app's folder: in `INSTALLED.txt` on macOS and Linux, and as `uninstall.ps1` on Windows. For `alibi`, on macOS and Linux:
+Each script leaves what removes the app in the app's folder, `uninstall.sh` on macOS and Linux and `uninstall.ps1` on Windows, and ends with the line that runs it. It removes what the script put there: files that you added to the folder stay. For `alibi`, on macOS and Linux:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -210,7 +218,7 @@ Each script ends with the line that removes the app, and leaves it in the app's 
   SPDX-License-Identifier: MIT-0
 -->
 ```sh
-rm -rf ~/.local/opt/alibi ~/.local/bin/alibi
+sh ~/.local/opt/alibi/uninstall.sh
 ```
 <!-- SPDX-SnippetEnd -->
 

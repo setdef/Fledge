@@ -63,10 +63,10 @@ class InstallPs1Test < Minitest::Test
     out
   end
 
-  def app(kdl = "name \"greet\"\n")
+  def app(kdl = "name \"greet\"\n", programs: [])
     root = File.join(@dir, "project")
-    FileUtils.mkdir_p(root)
-    File.write(File.join(root, "main.rb"), "")
+    FileUtils.mkdir_p(File.join(root, "bin"))
+    ["main.rb", *programs].each { |path| File.write(File.join(root, path), "") }
     File.write(File.join(root, "fledge.kdl"), kdl)
     Fledge::App.at(root)
   end
@@ -101,8 +101,10 @@ class InstallPs1Test < Minitest::Test
 
   # An archive whose programs say their names and +version+, with +ruby+ for
   # its Ruby's source.
-  def archive(version, app: self.app, ruby: "", programs: { app.name => "puts [#{app.name.inspect}, #{version.inspect}, *ARGV].join(' ')" })
+  def archive(version, app: self.app, ruby: "", programs: app.programs.to_h { |program| [program.name, "puts [#{program.name.inspect}, #{version.inspect}, *ARGV].join(' ')"] })
     folder = File.join(Dir.mktmpdir("archive", @dir), "#{app.name}-#{LOCAL}")
+    FileUtils.mkdir_p(File.join(folder, "app"))
+    File.write(File.join(folder, "app/main.rb"), "")
     programs.each { |name, source| StandInProgram.write(File.join(folder, "#{name}.exe"), source) }
     StandInProgram.write(File.join(folder, "ruby/bin/ruby.exe"), ruby)
     File.write(File.join(folder, "fledge.cfg"), Fledge::Assembly.launch_config(app))
@@ -111,9 +113,28 @@ class InstallPs1Test < Minitest::Test
 
   def publish(version, **) = @server.publish("v#{version}", archive(version, **))
 
-  def root = File.join(@local, "Programs/greet")
+  def root(name = "greet") = File.join(@local, "Programs", name)
 
-  def current = windows(File.join(root, "current"))
+  def current(name = "greet") = windows(File.join(root(name), "current"))
+
+  # The names of the folders that the script installed into.
+  def installed = Dir.children(File.join(@local, "Programs")).sort
+
+  def versions(folder = root) = Dir.glob("*/", base: folder).map { |name| name.delete_suffix("/") } - ["current"]
+
+  def records(folder = root) = File.binread(File.join(folder, "uninstall.ps1"))
+
+  # The app of +programs+, each a command, listed in that order.
+  def several(*programs, name: "alibi")
+    paths = programs.to_h { |program| [program, "bin/#{program}"] }
+    app("name #{name.inspect}\n#{paths.map { |program, path| "program #{path.inspect} name=#{program.inspect}\n" }.join}", programs: paths.values)
+  end
+
+  # Publishes +version+ of +app+, and serves its script.
+  def release(version, app, **)
+    publish(version, app:, **)
+    serve(text(app))
+  end
 
   # The Path in the registry key, as it is written there, with its kind.
   def registered
@@ -128,6 +149,218 @@ class InstallPs1Test < Minitest::Test
   def line_after(heading, out)
     lines = out.lines(chomp: true)
     lines.fetch(lines.index { |line| line.match?(heading) } + 1).strip
+  end
+
+  def test_an_app_of_one_command_is_installed_under_its_name_and_of_several_under_the_apps
+    release("1.0.0", several("greet"))
+    out = install
+    assert_equal ["greet"], installed
+    powershell(out.lines.last)
+
+    release("1.0.0", several("greet", "greet-check"))
+    install
+
+    assert_equal ["alibi"], installed
+  end
+
+  def test_listing_the_programs_in_another_order_still_upgrades
+    release("1.0.0", several("greet", "greet-check"))
+    install
+    release("2.0.0", several("greet-check", "greet"))
+
+    install
+
+    assert_equal "greet 2.0.0\ngreet-check 2.0.0\n", powershell("greet; greet-check", path: [registered.first])
+    assert_equal [["alibi"], 1], [installed, versions(root("alibi")).size]
+  end
+
+  # The app's folder changes its name with the number of its commands, and
+  # with the name of an app's one command.
+  def test_a_change_of_the_commands_still_upgrades
+    apps = [several("greet"), several("greet", "greet-check"), several("greet"), several("hello"), app("name \"howdy\"\n")]
+    apps.each.with_index(1) do |app, number|
+      release("#{number}.0.0", app)
+
+      install
+
+      names = app.programs.map(&:name)
+      name = names.one? ? names.first : "alibi"
+      names.each { |command| assert_equal "#{command} #{number}.0.0\n", powershell(command, path: [registered.first]) }
+      assert_equal [[name], 1], [installed, versions(root(name)).size], names
+      assert_equal "#{current(name)};%USERPROFILE%\\bin;C:\\kept", registered.first, names
+    end
+  end
+
+  # A person can keep a copy in a folder of their choosing.
+  def test_it_leaves_a_copy_of_the_app_in_a_folder_that_a_person_named
+    publish("1.0.0")
+    install("-InstallDir '#{windows(root('greet-old'))}'")
+
+    install
+
+    assert_equal ["greet", "greet-old"], installed
+  end
+
+  def test_a_change_of_capitals_in_the_repositorys_address_still_upgrades
+    publish("1.0.0")
+    install
+    publish("1.1.0")
+    serve(text.sub("$releases = '#{@server.releases}'", "$releases = '#{@server.releases.sub('example/greet', 'Example/Greet')}'"))
+
+    install
+
+    assert_equal ["greet 1.1.0\n", 1], [in_a_new_terminal("greet"), versions.size]
+  end
+
+  def test_it_says_that_an_app_came_from_the_address_that_the_repository_had
+    publish("1.0.0")
+    install
+    before = files
+    had, has = [@server.releases, @server.releases.sub("example", "other")].map { |address| Regexp.escape(address) }
+    message = /#{Regexp.escape(windows(root))} has an app that came from #{had}, and not from #{has}\.\nTo remove that one, run:\n  iex /
+
+    serve(text.gsub("/example/greet/", "/other/greet/"))
+    assert_match message, refusal
+    # Commands that changed with the move would have the app's folder elsewhere.
+    moved = several("greet", "greet-check")
+    release("2.0.0", moved)
+    serve(text(moved).gsub("/example/greet/", "/other/greet/"))
+    out = refusal
+
+    assert_match message, out
+    assert_equal before, files
+    powershell(line_after(/\ATo remove that one, run:\z/, out))
+    assert_empty files
+  end
+
+  def test_the_line_that_removes_it_deletes_nothing_that_the_script_did_not_put_there
+    publish("1.0.0")
+    folder = File.join(@dir, "place")
+    FileUtils.mkdir_p(folder)
+    out = install("-InstallDir '#{windows(folder)}'")
+    mine = ["notes", "data-01234567/notes", "1.0.0/greet-x64-mingw-ucrt/notes"]
+    mine.each do |path|
+      FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
+      File.write(File.join(folder, path), "mine")
+    end
+
+    powershell(out.lines.last)
+
+    assert_equal mine.sort, Dir.glob("**/*", base: folder).reject { |path| File.directory?(File.join(folder, path)) }.sort
+  end
+
+  # Somebody can make the folder on the Path lead elsewhere.
+  def test_an_upgrade_deletes_nothing_that_the_folder_on_the_path_was_made_to_lead_to
+    publish("1.0.0")
+    install
+    version = versions.fetch(0)
+    elsewhere = File.join(@dir, "elsewhere")
+    FileUtils.mkdir_p(elsewhere)
+    FileUtils.cp_r(File.join(root, version), elsewhere)
+    File.write(File.join(elsewhere, version, "mine.txt"), "keep")
+    to = windows(File.join(elsewhere, version, "greet-#{LOCAL}"))
+    powershell("[IO.Directory]::Delete('#{current}'); New-Item -ItemType Junction -Path '#{current}' -Value '#{to}' | Out-Null")
+    publish("2.0.0")
+
+    install
+
+    assert_path_exists File.join(elsewhere, version, "mine.txt")
+    assert_equal ["greet 2.0.0\n", 1], [in_a_new_terminal("greet"), versions.size]
+  end
+
+  def test_it_does_not_say_to_run_an_uninstaller_that_it_did_not_write
+    publish("1.0.0")
+    FileUtils.mkdir_p(root)
+    File.write(File.join(root, "uninstall.ps1"), "# Somebody else's\nWrite-Host 'theirs'\n")
+
+    out = refusal
+
+    assert_match(/is there already, and this script didn't put it there\./, out)
+    refute_includes out, "iex ("
+  end
+
+  def test_running_it_again_repairs_an_app_that_lacks_a_program_or_a_folder
+    publish("1.0.0")
+    install
+    ["current/greet.exe", "current/app", "current/ruby", "1.0.0-*"].each do |lacking|
+      paths = lacking.include?("*") ? Dir.glob(lacking, base: root) : [lacking]
+      paths.each { |path| FileUtils.rm_rf(File.join(root, path)) }
+
+      install
+
+      assert_equal "greet 1.0.0\n", in_a_new_terminal("greet"), lacking
+      %w[current/app/main.rb current/ruby/bin/ruby.exe].each { |path| assert_path_exists File.join(root, path), lacking }
+      assert_equal 1, versions.size, lacking
+    end
+  end
+
+  def test_a_version_that_no_command_starts_is_gone_after_the_next_run
+    publish("1.0.0")
+    install
+    powershell("[IO.Directory]::Delete('#{current}')")
+    publish("2.0.0")
+    install
+    assert_equal 1, versions.size
+
+    # What a run that was killed leaves.
+    FileUtils.mkdir_p(File.join(root, "0.9.0-01234567/greet-#{LOCAL}"))
+    FileUtils.mkdir_p(File.join(root, "0.8.0-01234567-2"))
+    File.write(File.join(root, "0.8.0-01234567-2/.installing"), "")
+    install
+
+    assert_equal 1, versions.size
+  end
+
+  def test_an_upgrade_to_other_commands_that_fails_leaves_what_removes_the_app
+    release("1.0.0", several("greet"))
+    install
+    before = [files, records]
+    release("2.0.0", several("greet", "greet-check"), ruby: "exit 3")
+
+    assert_match(/The alibi that you had is still installed\./, refusal)
+
+    assert_equal before, [files, records]
+    refute_path_exists root("alibi")
+  end
+
+  # A key's name can be no longer than 255 characters, so the Path can't be
+  # written.
+  def test_it_says_that_the_app_is_installed_when_a_later_step_fails
+    publish("1.0.0")
+    serve(text.sub("$environment = '#{@key}'", "$environment = '#{'a' * 300}'"))
+
+    out, err, status = run_script
+
+    assert_equal 1, status, out
+    assert_match(/greet is installed, in #{Regexp.escape(windows(root))}/, err)
+    refute_match(/wasn't installed/, err)
+  end
+
+  # What waits before a script unpacks the archive, when its environment has
+  # PAUSE.
+  PAUSE = 'if ($env:PAUSE) { [IO.File]::WriteAllText("$env:PAUSE.ready", ""); while (-not (Test-Path -LiteralPath "$env:PAUSE.go")) { Start-Sleep -Milliseconds 100 } }'
+
+  # One run has chosen its folder and not yet unpacked into it, while another
+  # unpacks and starts the app's Ruby.
+  def test_two_runs_at_once_each_unpack_into_a_folder_of_their_own
+    pause, gate = %w[pause gate].map { |name| windows(File.join(@dir, name)) }
+    publish("1.0.0", ruby: "if (gate = ENV['GATE']) then File.write(gate + '.ready', ''); sleep 0.1 until File.exist?(gate + '.go') end")
+    paused = text.sub("    Expand-App $file $folder", "    #{PAUSE}\n    Expand-App $file $folder")
+    refute_equal text, paused
+    serve(paused)
+    wait = -> (file, run) { sleep 0.05 until File.exist?(file) || !run.alive? }
+
+    first = Thread.new { run_script(PAUSE: pause) }
+    wait.call("#{pause}.ready", first)
+    second = Thread.new { run_script(GATE: gate) }
+    wait.call("#{gate}.ready", second)
+    File.write("#{pause}.go", "")
+    one = first.value
+    File.write("#{gate}.go", "")
+    other = second.value
+
+    assert_equal [0, 0], [one.last, other.last], [one, other]
+    assert_equal ["greet 1.0.0\n", 1], [in_a_new_terminal("greet"), versions.size]
   end
 
   def test_it_installs_the_newest_release_and_a_new_terminal_finds_the_command
@@ -344,7 +577,7 @@ class InstallPs1Test < Minitest::Test
     FileUtils.rm(File.join(root, "notes"))
     install
     serve(text.gsub("/example/greet/", "/other/greet/"))
-    assert_match(%r{has another program in it: greet, which install\.ps1 installed from \S+/example/greet/releases}, refusal)
+    assert_match(%r{has an app that came from \S+/example/greet/releases, and not from}, refusal)
   end
 
   def test_it_says_when_another_installer_has_a_command_of_the_name
@@ -419,6 +652,10 @@ class InstallPs1Test < Minitest::Test
     refute_match(/NonInteractive/, out)
   ensure
     holding&.close
+  end
+
+  def test_it_says_when_there_is_no_release
+    assert_match(%r{The script found no release at #{@server.releases}/latest\nIf this computer is online, greet may have no release yet\.}, refusal)
   end
 
   def test_it_explains_itself_and_refuses_what_it_does_not_know

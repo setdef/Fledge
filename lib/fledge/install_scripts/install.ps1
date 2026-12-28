@@ -17,6 +17,8 @@ $ErrorActionPreference = 'Stop'
 # Windows PowerShell spends most of a download's time on drawing its progress.
 $ProgressPreference = 'SilentlyContinue'
 
+# The name it is installed under: its command's, or for an app of several
+# commands the app's.
 $name = '@name@'
 $releases = '@releases@'
 # What each archive's name begins with. The platform follows it.
@@ -91,17 +93,46 @@ function Assert-Platform {
   }
 }
 
-# Stops where the script would take the place of what it didn't put there.
-function Assert-Folder {
-  if (-not (Test-Path -LiteralPath $root)) { return }
-
-  $first = ''
-  if (Test-Path -LiteralPath $uninstaller) { $first = [IO.File]::ReadAllLines($uninstaller)[0] }
-  if ($first -eq $origin) { return }
-  if ($first) {
-    Stop-Script "$root has another program in it: $($first.TrimStart('# '))", "To remove that one, run:", "  $(Get-Removal)",
-      'To keep it, give the script another folder with -InstallDir.'
+# The name and address that the script installed in the folder $Folder, or
+# nothing for a folder of anybody else's. The first line of its uninstaller
+# says them.
+function Get-Receipt([string]$Folder) {
+  $file = "$Folder\uninstall.ps1"
+  if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return }
+  if ([string](Get-Content -LiteralPath $file -TotalCount 1) -match '^# (.+), which install\.ps1 installed from (\S+)$') {
+    @{ Name = $Matches[1]; Releases = $Matches[2] }
   }
+}
+
+# The folders of Programs, where the script installs unless a person chooses.
+function Get-Programs {
+  if (-not $InstallDir) { Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\Programs" -Directory -ErrorAction Ignore }
+}
+
+# The folders that have this app under a name that an earlier release's
+# commands gave it. A folder that a person chose with -InstallDir isn't named
+# for what is in it, so none of those is one.
+function Get-Former {
+  foreach ($folder in Get-Programs) {
+    $receipt = Get-Receipt $folder.FullName
+    if ($receipt -and $receipt.Name -eq $folder.Name -and $receipt.Releases -eq $releases -and $folder.FullName -ne $root -and
+      (& $findVersions $folder.FullName)) { $folder.FullName }
+  }
+}
+
+# Stops where the script would take the place of what it didn't put there, and
+# where an app of these commands came from another address: the repository may
+# have been renamed or moved.
+function Assert-Folder {
+  foreach ($folder in @($root) + @(Get-Programs | ForEach-Object FullName)) {
+    $receipt = Get-Receipt $folder
+    if (-not $receipt -or $receipt.Releases -eq $releases) { continue }
+    if ($folder -ne $root -and -not ($programs | Where-Object { Test-Path -LiteralPath "$folder\current\$(($_ -split '=')[0]).exe" })) { continue }
+    Stop-Script "$folder has an app that came from $($receipt.Releases), and not from $releases.", 'To remove that one, run:',
+      "  $(Get-Removal "$folder\uninstall.ps1")",
+      'Then run this script again, or to keep that one, give this one another folder with -InstallDir.'
+  }
+  if (-not (Test-Path -LiteralPath $root) -or (Get-Receipt $root)) { return }
   if (-not (Test-Path -LiteralPath $root -PathType Container) -or (Get-ChildItem -LiteralPath $root -Force)) {
     Stop-Script "$root is there already, and this script didn't put it there.", 'Give the script another folder with -InstallDir.'
   }
@@ -215,16 +246,30 @@ function Get-Trouble([string]$App) {
   }
 }
 
+# The folders in $Folder that the script unpacked a version into, as this
+# script and uninstall.ps1 both tell them: a name that ends as a build's does,
+# with an app's folder in it, or the file of a run that is unpacking it.
+$findVersions = {
+  param([string]$Folder)
+  Get-ChildItem -LiteralPath $Folder -Directory -Force -ErrorAction Ignore | Where-Object {
+    $_.Name -match '-[0-9a-f]{8}(-\d+)?$' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+    ((Get-ChildItem -LiteralPath $_.FullName -Directory -Filter '*-mingw-ucrt') -or (Test-Path -LiteralPath "$($_.FullName)\.installing"))
+  }
+}
+
 # What removes the app, which the script leaves in the app's folder. It has
 # everything that it uses, since it runs without the rest of this script.
+# What the script didn't put in the folder stays, and the folder with it.
 $uninstall = {
-  param([string]$Name, [string]$Root, [string]$Environment)
+  param([string]$Name, [string]$Root, [string]$Environment, [scriptblock]$FindVersions, [switch]$Quiet)
   $ErrorActionPreference = 'Stop'
   $current = "$Root\current"
-  $versions = [Management.Automation.WildcardPattern]::Escape($Root) + '\*\*\*.exe'
-  foreach ($program in Get-ChildItem -Path $versions -ErrorAction Ignore) {
-    try { [IO.File]::Open($program.FullName, 'Open', 'ReadWrite', 'None').Dispose() } catch {
-      throw "$Name wasn't removed, because $($program.Name) is running. Close it, and run this again."
+  $versions = @(& $FindVersions $Root)
+  foreach ($version in $versions) {
+    foreach ($program in Get-ChildItem -LiteralPath $version.FullName -Directory | Get-ChildItem -Filter *.exe) {
+      try { [IO.File]::Open($program.FullName, 'Open', 'ReadWrite', 'None').Dispose() } catch {
+        throw "$Name wasn't removed, because $($program.Name) is running. Close it, and run this again."
+      }
     }
   }
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Environment, $true)
@@ -235,21 +280,52 @@ $uninstall = {
   }
   $env:Path = ($env:Path -split ';' | Where-Object { $_ -ne $current }) -join ';'
   # This deletes the junction, and not the folder that it leads to.
-  if (Test-Path -LiteralPath $current) { [IO.Directory]::Delete($current) }
-  Remove-Item -LiteralPath $Root -Recurse -Force
-  Write-Host "Removed $Name."
+  $junction = Get-Item -LiteralPath $current -Force -ErrorAction Ignore
+  if ($junction -and $junction.LinkType -eq 'Junction') { [IO.Directory]::Delete($current) }
+  foreach ($version in $versions) { Remove-Item -LiteralPath $version.FullName -Recurse -Force }
+  Remove-Item -LiteralPath "$Root\uninstall.ps1" -Force
+  # This deletes the folder only when nothing is left in it.
+  try { [IO.Directory]::Delete($Root) } catch { Write-Verbose "$Root stays" }
+  if (-not $Quiet) { Write-Host "Removed $Name." }
 }
 
-# The line that takes all of the app away. PowerShell has read the whole file,
-# and closed it, before iex runs what was in it.
-function Get-Removal { "iex (Get-Content -Raw -LiteralPath $(Get-Quoted $uninstaller))" }
+# The line that takes all of the app of the uninstaller $File away. PowerShell
+# has read the whole file, and closed it, before iex runs what was in it.
+function Get-Removal([string]$File) { "iex (Get-Content -Raw -LiteralPath $(Get-Quoted $File))" }
 
 # Writes the uninstaller. Windows PowerShell reads a file as UTF-8, which a
-# folder's name can need, when it begins with a byte order mark.
+# folder's name can need, when it begins with a byte order mark. Another run
+# may read it meanwhile, so it is written only when it changes.
 function Save-Uninstaller {
   $values = $name, $root, $environment | ForEach-Object { Get-Quoted $_ }
-  $text = "$origin`r`n& {$uninstall} $($values -join ' ')`r`n"
+  $text = "$origin`r`n& {$uninstall} $($values -join ' ') {$findVersions}`r`n"
+  if ((Test-Path -LiteralPath $uninstaller) -and [IO.File]::ReadAllText($uninstaller) -ceq $text) { return }
   [IO.File]::WriteAllText($uninstaller, $text, (New-Object Text.UTF8Encoding $true))
+}
+
+# Whether another run, which still goes on, is unpacking the version in
+# $Version: it holds a file there open.
+function Test-Unpacking([string]$Version) {
+  if (-not (Test-Path -LiteralPath "$Version\.installing")) { return $false }
+  try { [IO.File]::Open("$Version\.installing", 'Open', 'ReadWrite', 'None').Dispose(); $false } catch { $true }
+}
+
+# Whether a program of the version in $Version runs.
+function Test-Running([string]$Version) {
+  foreach ($program in Get-ChildItem -LiteralPath $Version -Directory | Get-ChildItem -Filter *.exe) {
+    try { [IO.File]::Open($program.FullName, 'Open', 'ReadWrite', 'None').Dispose() } catch { return $true }
+  }
+  $false
+}
+
+# Takes away each version that the folder on the Path doesn't lead to.
+function Remove-Versions {
+  $kept = Get-Target $current
+  foreach ($version in @(& $findVersions $root)) {
+    if ($kept -and $kept.StartsWith("$($version.FullName)\", 'OrdinalIgnoreCase')) { continue }
+    if ((Test-Unpacking $version.FullName) -or (Test-Running $version.FullName)) { continue }
+    Remove-Item -LiteralPath $version.FullName -Recurse -Force -ErrorAction Ignore
+  }
 }
 
 # Stops when a program of the version in $App runs, since its files would
@@ -339,46 +415,94 @@ function Show-Others {
   }
 }
 
+# Whether the version in $App is the build $Build, whole, and starts.
+function Test-Installed([string]$App, [string]$Build) {
+  if (-not $App.StartsWith("$root\", 'OrdinalIgnoreCase')) { return $false }
+  if ((Split-Path -Leaf (Split-Path $App)) -notmatch "^$([regex]::Escape($Build))(-\d+)?$") { return $false }
+  $needed = @("$App\app", "$App\ruby\bin\ruby.exe") + @($programs | ForEach-Object { $_ -split '=' } | ForEach-Object { "$App\$_.exe" })
+  foreach ($path in $needed) { if (-not (Test-Path -LiteralPath $path)) { return $false } }
+  -not (Get-Trouble $App)
+}
+
+# Makes a folder for the version $Build, which no other run has, and returns it
+# with a file in it that says, while it is open, that this run is unpacking it.
+function New-Version([string]$Build) {
+  for ($number = 1; $true; $number++) {
+    $folder = if ($number -eq 1) { "$root\$Build" } else { "$root\$Build-$number" }
+    if (Test-Path -LiteralPath $folder) { continue }
+    [void][IO.Directory]::CreateDirectory($folder)
+    # Of two runs that find no folder, one alone can make the file.
+    try { return @{ Folder = $folder; Mark = [IO.File]::Open("$folder\.installing", 'CreateNew', 'Write', 'None') } } catch {
+      if ($number -ge 100) { throw }
+    }
+  }
+}
+
 function Install-App {
   $release = Get-Release
   $version = $release.Tag -replace '^v', ''
   $build = ($version -replace '[^A-Za-z0-9._+-]', '_') + '-' + $release.Sum.Substring(0, 8)
-  $previous = Get-Target $current
-  if ($previous -and (Split-Path -Leaf (Split-Path $previous)) -match "^$([regex]::Escape($build))(-\d+)?$" -and -not (Get-Trouble $previous)) {
+  $previous = [string](Get-Target $current)
+  if ($previous -and (Test-Installed $previous $build)) {
+    $state.Switched = $true
     Say "$name $version, the build for $system, is installed already, in $root"
+    Save-Uninstaller
     return
   }
 
   Say "Installing $name $version for $system."
   $file = "$downloads\$archive"
   Save-Archive $release $file
-  if ($previous) { Assert-NotRunning $previous }
+  foreach ($app in @($previous) + @($former | ForEach-Object { Get-Target "$_\current" })) {
+    if ($app) { Assert-NotRunning $app }
+  }
   Say "Putting the app in $root"
-  $folder = "$root\$build"
-  for ($number = 2; Test-Path -LiteralPath $folder; $number++) { $folder = "$root\$build-$number" }
-  $fresh = -not (Test-Path -LiteralPath $uninstaller)
+  $new = $null
+  $fresh = -not (Get-Receipt $root)
   $made = -not (Test-Path -LiteralPath $root)
   try {
     [void][IO.Directory]::CreateDirectory($root)
-    Save-Uninstaller
+    # A folder that has the app keeps its uninstaller until the new one has
+    # started.
+    if ($fresh) { Save-Uninstaller }
+    $new = New-Version $build
+    $folder = $new.Folder
     Expand-App $file $folder
     Set-Current "$folder\$archives-$platform"
+    $state.Switched = $true
   } finally {
-    if ((Get-Target $current) -ne "$folder\$archives-$platform") {
-      Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Ignore
-      if ($fresh) { Remove-Item -LiteralPath $uninstaller -Force -ErrorAction Ignore }
+    if ($new) {
+      $new.Mark.Dispose()
+      Remove-Item -LiteralPath "$($new.Folder)\.installing" -Force -ErrorAction Ignore
+      if (-not $state.Switched) { Remove-Item -LiteralPath $new.Folder -Recurse -Force -ErrorAction Ignore }
+    }
+    if (-not $state.Switched) {
+      # Another run can have installed the app meanwhile.
+      if ($fresh -and -not (& $findVersions $root)) { Remove-Item -LiteralPath $uninstaller -Force -ErrorAction Ignore }
       # Remove-Item asks before it removes a folder that still has something,
       # as when a file in it is held open.
       if ($made) { try { [IO.Directory]::Delete($root) } catch { Write-Verbose "$root stays" } }
     }
   }
-  if ($previous) { Remove-Item -LiteralPath (Split-Path $previous) -Recurse -Force -ErrorAction Ignore }
+  Save-Uninstaller
   Say "Installed $name $version."
+}
+
+# Takes away the versions before this one, and the app's folders of earlier
+# names, with their places on the Path.
+function Remove-Previous {
+  Remove-Versions
+  foreach ($folder in $former) {
+    Say "Removing the earlier install in $folder"
+    & $uninstall $name $folder $environment $findVersions -Quiet
+  }
 }
 
 if ($Help) { Show-Help; return }
 
 $installed = $false
+# Whether the folder on the Path leads to the app that this run installs.
+$state = @{ Switched = $false }
 $downloads = $null
 try {
   if ($env:OS -ne 'Windows_NT') {
@@ -397,17 +521,21 @@ try {
   $uninstaller = "$root\uninstall.ps1"
   $origin = "# $name, which install.ps1 installed from $releases"
   Assert-Folder
-  $installed = [bool](Get-Target $current)
+  $former = @(Get-Former)
+  $installed = [bool](Get-Target $current) -or $former.Count -gt 0
 
   $downloads = Join-Path ([IO.Path]::GetTempPath()) "$name-$([guid]::NewGuid())"
   [void][IO.Directory]::CreateDirectory($downloads)
   Install-App
   Add-ToPath
+  Remove-Previous
   Show-Others
-  Say '', "To remove $name, run:", "  $(Get-Removal)"
+  Say '', "To remove $name, run:", "  $(Get-Removal $uninstaller)"
 } catch {
   $Host.UI.WriteErrorLine($_.Exception.Message)
-  throw $(if ($installed) { "The $name that you had is still installed." } else { "$name wasn't installed." })
+  throw $(if ($state.Switched) { "$name is installed, in $root" }
+    elseif ($installed) { "The $name that you had is still installed." }
+    else { "$name wasn't installed." })
 } finally {
   if ($downloads) { Remove-Item -LiteralPath $downloads -Recurse -Force -ErrorAction Ignore }
 }

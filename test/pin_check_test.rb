@@ -224,12 +224,12 @@ class PinCheckTest < Minitest::Test
   end
 
   # The problems of a move of Outfit's builder to an archive whose
-  # tasks/ruby_spec/exceptions.yml is +set+.
+  # tasks/ruby_spec/allowed.yml is +set+.
   def check_builder(set)
     Dir.mktmpdir do |dir|
       builder = File.join(dir, "build-tools")
       FileUtils.mkdir_p(File.join(builder, "tasks", "ruby_spec"))
-      File.write(File.join(builder, "tasks", "ruby_spec", "exceptions.yml"), set)
+      File.write(File.join(builder, "tasks", "ruby_spec", "allowed.yml"), set)
       Fledge::Archive.pack(builder, to: "#{builder}.tar.gz")
       texts = ["before", "#{builder}.tar.gz"].map do |url|
         { "runtime/sources.yml" => YAML.dump("outfit-build-tools" => { "url" => url, "sha256" => "ab", "revision" => "5bd945b210c2" }), "runtime/licenses.yml" => licenses("1") }
@@ -244,7 +244,7 @@ class PinCheckTest < Minitest::Test
   # which a release of the builder can change, so a move to a builder it
   # can't read stops before it reaches trunk.
   def test_a_builder_whose_set_the_ruby_spec_check_cannot_read_fails_saying_why
-    found = check_builder("exceptions: []\n")
+    found = check_builder("[]\n")
 
     assert_equal 1, found.size
     assert_includes found.first, "Outfit's set at build-tools 5bd945b210c2 can't be read"
@@ -253,7 +253,7 @@ class PinCheckTest < Minitest::Test
   def test_a_builder_whose_set_the_ruby_spec_check_reads_passes
     group = { "platforms" => %w[ios android linux-musl], "examples" => {} }
 
-    assert_empty check_builder(YAML.dump([{ "exceptions" => [group] }]))
+    assert_empty check_builder(YAML.dump("group" => { "exceptions" => [group] }))
   end
 
   # The NDK's entries name the release its pins carry beside the

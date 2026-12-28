@@ -25,7 +25,7 @@ class RubySpec
     include Pinned
 
     # The set's file in the builder's folder.
-    FILE = File.join("tasks", "ruby_spec", "exceptions.yml")
+    FILE = File.join("tasks", "ruby_spec", "allowed.yml")
 
     # The file's name for each platform it lists examples for that Fledge
     # excuses: the phones and musl Linux, where a phone's system or musl's C
@@ -55,23 +55,30 @@ class RubySpec
       raise unreadable("#{e.class}: #{e.message.slice(0, 500)}")
     end
 
-    # Each group of exceptions in +reasons+, as its platforms and the names
-    # of its examples. A group also lists the methods a ruby lacks, which
-    # are no examples. A key this doesn't know could narrow which rubies or
-    # runs a group is of, so it is refused rather than passed over.
-    private def groups(reasons)
-      reasons => [*]
-      reasons.flat_map do |reason|
-        reason => { exceptions: [*] => groups }
-        groups.map do |group|
-          group => { platforms: [*] => platforms, **kinds }
-          unknown = kinds.keys - %i[examples methods]
-          raise unreadable("a group has #{unknown.join(' and ')}, which may change what it excuses") unless unknown.empty?
-
-          kinds.fetch(:examples, {}) => Hash => examples
-          [platforms, examples.keys.map(&:to_s)]
-        end
+    # Each group of exceptions in +set+, the groups by name, as its
+    # platforms and the names of its examples. A list of platforms also
+    # gives the methods a ruby lacks, which are no examples. A group that
+    # varies fails in some runs only, so it excuses what any other does.
+    private def groups(set)
+      set => Hash
+      set.each_value.flat_map do |group|
+        group => { exceptions: [*] => lists, **rest }
+        refuse_unknown(rest.keys - %i[varies])
+        lists.map { |list| platforms_and_examples(list) }
       end
+    end
+
+    private def platforms_and_examples(list)
+      list => { platforms: [*] => platforms, **kinds }
+      refuse_unknown(kinds.keys - %i[examples methods])
+      kinds.fetch(:examples, {}) => Hash => examples
+      [platforms, examples.keys.map(&:to_s)]
+    end
+
+    # A key this doesn't know could narrow which rubies or runs a group is
+    # of, so it is refused rather than passed over.
+    private def refuse_unknown(keys)
+      raise unreadable("a group has #{keys.join(' and ')}, which may change what it excuses") unless keys.empty?
     end
 
     private def unreadable(why)

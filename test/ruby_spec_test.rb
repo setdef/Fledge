@@ -406,36 +406,47 @@ class RubySpecTest < Minitest::Test
     assert_equal YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).dig("outfit-build-tools", "url"), RubySpec::OutfitSet.for.url
   end
 
-  # One reason as the builder's file gives them, over a group of
-  # exceptions for each list of platforms in +groups+.
-  def reason(groups)
-    { "because" => "why", "evidence" => ["https://example.test"], "exceptions" => groups.map { |platforms, kinds| { "platforms" => platforms }.merge(kinds) } }
+  # The builder's file: a group for each of +groups+, under a name of its
+  # own, listing for each list of platforms what they may fail or lack.
+  def set_of(*groups)
+    groups.map.with_index do |listed, index|
+      ["group-#{index}", { "exceptions" => listed.map { |platforms, kinds| { "platforms" => platforms }.merge(kinds) } }]
+    end.to_h
   end
 
-  # An unpacked archive of the builder, whose set holds +reasons+.
-  def builder(folder, reasons)
+  # An unpacked archive of the builder, whose set is +set+.
+  def builder(folder, set)
     FileUtils.mkdir_p(File.join(folder, "tasks", "ruby_spec"))
-    File.write(File.join(folder, "tasks", "ruby_spec", "exceptions.yml"), reasons.is_a?(String) ? reasons : YAML.dump(reasons))
+    File.write(File.join(folder, "tasks", "ruby_spec", "allowed.yml"), set.is_a?(String) ? set : YAML.dump(set))
     folder
   end
 
-  def may_fail(reasons)
-    Dir.mktmpdir { |folder| RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder, reasons)) }
+  def may_fail(set)
+    Dir.mktmpdir { |folder| RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(builder(folder, set)) }
   end
 
   def test_each_platform_may_fail_the_examples_of_the_groups_that_name_it_and_no_other
-    reasons = [
-      reason(%w[ios android] => { "examples" => { "core: A#a fails" => "Fails." } }, %w[linux] => { "examples" => { "core: B#b fails" => "Fails." } }),
-      reason(%w[linux-musl ios] => { "examples" => { "library: C.c fails" => "Fails." }, "methods" => { "Process.fork" => "Needs one." } }),
-      reason(%w[linux-musl] => { "methods" => { "String#crypt" => "Needs one." } }),
-    ]
+    set = set_of(
+      { %w[ios android] => { "examples" => { "core: A#a fails" => "Fails." } }, %w[linux] => { "examples" => { "core: B#b fails" => "Fails." } } },
+      { %w[linux-musl ios] => { "examples" => { "library: C.c fails" => "Fails." }, "methods" => { "Process.fork" => "Needs one." } } },
+      { %w[linux-musl] => { "methods" => { "String#crypt" => "Needs one." } } },
+    )
     musl = ["library: C.c fails"]
 
-    assert_equal({ "ios" => ["core: A#a fails", *musl], "android" => ["core: A#a fails"], "x86_64-linux-musl" => musl, "aarch64-linux-musl" => musl }, may_fail(reasons))
+    assert_equal({ "ios" => ["core: A#a fails", *musl], "android" => ["core: A#a fails"], "x86_64-linux-musl" => musl, "aarch64-linux-musl" => musl }, may_fail(set))
+  end
+
+  # A group that varies fails on some computers or in some runs only, so
+  # any run may fail its examples.
+  def test_the_examples_of_a_group_that_varies_may_fail
+    set = set_of({ %w[ios android linux-musl] => { "examples" => { "core: A#a fails" => "Fails." } } })
+    set.fetch("group-0")["varies"] = true
+
+    assert_equal RubySpec::OutfitSet::NAMES.keys.to_h { |platform| [platform, ["core: A#a fails"]] }, may_fail(set)
   end
 
   def test_a_platform_whose_groups_list_only_methods_may_fail_nothing
-    listed = may_fail([reason(%w[ios android linux-musl] => { "methods" => { "Process.fork" => "Needs one." } })])
+    listed = may_fail(set_of({ %w[ios android linux-musl] => { "methods" => { "Process.fork" => "Needs one." } } }))
 
     assert_equal RubySpec::OutfitSet::NAMES.keys.to_h { |platform| [platform, []] }, listed
   end
@@ -444,17 +455,21 @@ class RubySpecTest < Minitest::Test
   # to change.
   def test_a_set_kept_another_way_is_an_error_that_says_what_to_change
     all = %w[ios android linux-musl]
+    group = set_of({ all => { "examples" => {} } }).fetch("group-0")
     {
-      "no group is of linux-musl, its name for x86_64-linux-musl" => [reason(%w[ios android] => { "examples" => {} })],
-      "NoMatchingPatternError" => { "ios" => ["core: A#a fails"] },
-      "platforms" => [{ "exceptions" => [{ "examples" => {} }] }],
-      "only" => [reason(all => { "examples" => {}, "only" => "4.1" })],
-      "core: A#a fails" => [reason(all => { "examples" => ["core: A#a fails"] })],
+      "no group is of linux-musl, its name for x86_64-linux-musl" => set_of({ %w[ios android] => { "examples" => {} } }),
+      "NoMatchingPatternError" => [group],
+      "deconstruct_keys" => { "ios" => ["core: A#a fails"] },
+      "exceptions" => { "group" => {} },
+      "platforms" => { "group" => { "exceptions" => [{ "examples" => {} }] } },
+      "a group has only, which may change what it excuses" => { "group" => group.merge("only" => "4.1") },
+      "a group has unless, which may change what it excuses" => set_of({ all => { "examples" => {}, "unless" => "4.1" } }),
+      "core: A#a fails" => set_of({ all => { "examples" => ["core: A#a fails"] } }),
       "did not find" => "- [",
-    }.each do |why, reasons|
-      error = assert_raises(RuntimeError, why) { may_fail(reasons) }
+    }.each do |why, set|
+      error = assert_raises(RuntimeError, why) { may_fail(set) }
 
-      assert_includes error.message, "Outfit's set at build-tools 5bd945b210c2 can't be read from tasks/ruby_spec/exceptions.yml"
+      assert_includes error.message, "Outfit's set at build-tools 5bd945b210c2 can't be read from tasks/ruby_spec/allowed.yml"
       assert_includes error.message, why
       assert_includes error.message, "change RubySpec::OutfitSet (tasks/ruby_spec/outfit_set.rb)"
     end
@@ -464,7 +479,7 @@ class RubySpecTest < Minitest::Test
     Dir.mktmpdir do |folder|
       error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).may_fail(folder) }
 
-      assert_includes error.message, "can't be read from tasks/ruby_spec/exceptions.yml"
+      assert_includes error.message, "can't be read from tasks/ruby_spec/allowed.yml"
       assert_includes error.message, "No such file or directory"
     end
   end

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Outfit's rubies 1.2.0, from 1.1.0, with YJIT and ZJIT built with Rust 1.101.0, from 1.100.1. An app's notices and SBOM list that release of Rust's standard library, and the copyright lines that it adds.
+
 ## [0.36.0] - 2026-12-28
 
 ### Added

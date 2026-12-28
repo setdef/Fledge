@@ -40,6 +40,11 @@
 #   Cutter releases from: one whose files state the release's version
 #   (issue 513).
 #
+# A run by which Cutter's build cop judges a commit does every one of these
+# on every leg, whatever passed before, since the cop takes a job that
+# passed for one that did its work: a run on a bisect/ branch, or one
+# started with workflow_dispatch on a red branch (tasks/judging_run.rb).
+#
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind
 # of runner, and a run whose changes reach no macOS check starts no Mac
@@ -105,8 +110,8 @@ permissions:
 
 # A run on a branch, a pull request's or one started by hand, cancels
 # that branch's run in progress. No run cancels a tag's, which would
-# stop a release midway, or trunk's: GitHub keeps one run going and one
-# waiting in a group, and a newer push replaces only the waiting one, so every
+# stop a release midway, one on a bisect/ branch, which Cutter's build cop
+# waits for, or trunk's: GitHub keeps one run going and one waiting in a group, and a newer push replaces only the waiting one, so every
 # run that starts finishes, and its plan covers every commit since
 # trunk's newest green run (tasks/plan_base.rb). A red run blames that batch, and a commit
 # inside a batch has no run of its own. A release commit ("chore:
@@ -125,7 +130,7 @@ concurrency:
     || (github.ref == 'refs/heads/trunk'
     && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1')))
     && format('-{0}', github.sha) || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/trunk' && github.ref_type != 'tag' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/trunk' && github.ref_type != 'tag' && !startsWith(github.ref, 'refs/heads/bisect/') }}
 
 defaults:
   run:
@@ -1490,10 +1495,11 @@ jobs:
       # input that decides them and kept in the cache, so that no build
       # asks Maven Central or Google's repository for a file: those refuse
       # GitHub's runners with 404 for files they hold and 429 for minutes
-      # at a time (issues 27 and 280). Only trunk's run and a tag's fetch a
-      # set, the tag's since GitHub may have evicted the one trunk's run of
-      # the commit saved; any other run restores what trunk saved, and
-      # fails here when the cache has none
+      # at a time (issues 27 and 280). Only trunk's run, a tag's, and one on
+      # a bisect/ branch fetch a set, since GitHub may have evicted the one
+      # that trunk's run of the commit saved, and stale_caches.rb deletes an
+      # older commit's. Any other run restores what trunk saved, and fails
+      # here when the cache has none
       # (tasks/gradle_dependencies.rb, gradle-dependencies.yml). Every
       # Gradle build below runs offline against them.
       - name: Key the Gradle dependencies (${{ matrix.platform }})
@@ -1513,7 +1519,7 @@ jobs:
           key: ${{ steps.gradle.outputs.key }}
 
       - name: Fetch the Gradle dependencies and check each against its SHA-256 (${{ matrix.platform }})
-        if: steps.gradle.outputs.key != '' && (github.ref == 'refs/heads/trunk' || github.ref_type == 'tag') && steps.gradle-cached.outputs.cache-hit != 'true'
+        if: steps.gradle.outputs.key != '' && (github.ref == 'refs/heads/trunk' || github.ref_type == 'tag' || startsWith(github.ref, 'refs/heads/bisect/')) && steps.gradle-cached.outputs.cache-hit != 'true'
         run: ruby tasks/gradle_dependencies.rb seed "$RUNNER_TEMP/gradle-dependencies"
 
       - if: steps.gradle.outputs.key != '' && github.ref == 'refs/heads/trunk' && steps.gradle-cached.outputs.cache-hit != 'true'
@@ -1530,7 +1536,7 @@ jobs:
         if: steps.gradle.outputs.key != ''
         working-directory: ${{ runner.temp }}
         run: |
-          [ -d gradle-dependencies ] || { echo "::error::The cache has no entry for ${{ steps.gradle.outputs.key }}, and only trunk's run and a tag's fetch a set"; exit 1; }
+          [ -d gradle-dependencies ] || { echo "::error::The cache has no entry for ${{ steps.gradle.outputs.key }}, and only a run for trunk, a tag, or a bisect/ branch fetches a set"; exit 1; }
           mkdir -p gradle-home
           cp -R gradle-dependencies/wrapper gradle-home/wrapper
           echo "GRADLE_USER_HOME=$RUNNER_TEMP/gradle-home" >> "$GITHUB_ENV"
@@ -1906,6 +1912,8 @@ jobs:
   # the legs just made older entries of, are deleted, so that GitHub's
   # 10 GiB evicts no live one (tasks/stale_caches.rb): here, since its
   # token may delete caches and a job of its own would hold another runner.
+  # Only trunk's run does: an older commit, as the build cop tries, may not
+  # know the entries that later ones save.
   release-files:
     name: The release's files
     needs: [plan, check]
@@ -1940,6 +1948,7 @@ jobs:
           install: false
 
       - name: Delete the Actions cache entries no step restores any more
+        if: github.ref == 'refs/heads/trunk'
         env:
           GH_TOKEN: ${{ github.token }}
         run: ruby tasks/stale_caches.rb

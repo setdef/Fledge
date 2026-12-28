@@ -458,6 +458,32 @@ class CIPlanTest < Minitest::Test
     assert_equal %w[audit-linux-arm64 audit-linux-x64 integration-arm64-darwin runtime-aarch64-linux seal], CIPlan.due(CIPlan.every_leg(**context(passed:))).sort
   end
 
+  # Cutter's build cop takes a job that passed for one that did its work, and
+  # reverts a commit by it, so nothing that any run does is left out of a run
+  # by which it judges one, whatever passed before.
+  def test_a_run_by_which_the_cop_judges_a_commit_does_every_check_on_every_leg
+    answers = CIPlan::Whole.every_leg(**context(passed: every_check_passed))
+
+    assert_empty CIPlan.idle(answers)
+    answers.each do |leg, outputs|
+      CIPlan::LEGS.fetch(leg).each { |check| assert_equal [true, ""], outputs.values_at(check, "#{check}-from"), check }
+      assert_equal [true] * 5, outputs.values_at("ruby-spec", "fledge-app", "release", "seal", "works"), leg
+      assert_equal CIPlan::BUILT_APPS.join(" "), outputs.fetch("apps")
+    end
+    assert_equal [%w[linux-x64], CIPlan::SETUP_LEGS], %w[gate setup-program].map { |name| answers.select { |_, outputs| outputs.fetch(name) }.keys }
+    assert_equal CIPlan::AUDITED.fetch("audit-linux-x64").join(" "), answers.dig("linux-x64", "audits")
+    CIPlan::CROSS_COMPILERS.each { |leg, platforms| assert_equal platforms.join(" "), answers.dig(leg, "cross-gems") }
+  end
+
+  # A third party's release could turn such a run red as it could any other,
+  # and no other run builds the example.
+  def test_a_run_by_which_the_cop_judges_a_commit_builds_no_example_that_locks_a_third_partys_gem
+    write("examples/basket/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.2.9)\n")
+    commit("apps")
+
+    assert_equal CIPlan::BUILT_APPS - %w[examples/basket], CIPlan::Whole.new(leg: "macos", **context).apps
+  end
+
   def test_an_unknown_leg_is_refused
     error = assert_raises(ArgumentError) { plan(leg: "beos") }
 

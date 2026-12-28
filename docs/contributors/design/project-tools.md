@@ -193,6 +193,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg)
 | - | - |
 | `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run whose files state the release's version; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
+| `judging_run.rb` | whether the run is one by which Cutter's build cop judges a commit, in which every leg does every check ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)) |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `sealed_app.rb` | has this computer's rcodesign seal a Mac app, and on a Mac verifies and opens what each system sealed ([Sealed Mac apps](#sealed-mac-apps)) |
@@ -222,6 +223,19 @@ A push's event holds the commit before it, and comparing with that commit loses 
 A pull request's run answers both from the commit it merges into, since it releases nothing. The run of the tag `v1.0.0`, and `trunk`'s run of a commit whose subject starts `chore: release `, answer both from the last release, so that the commit a person is about to tag has passed everything the tag's run checks before the tag exists. The commits Cutter makes for its releases have other subjects (`chore: write`, `chore: record`), and their runs repeat nothing, but for the Fledge app ([Fledge as an app](#fledge-as-an-app)). With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
 
 Rejected: comparing with the last run that started, which loses what a red run never reached; comparing everything with the last release, which would build each app changed since then in every run; and a recorded pass for each app, which needs a list of each app's files kept by hand, and can't answer for an entry in the changelog.
+
+### Runs by which the build cop judges a commit
+
+[Cutter's build cop](#keeping-trunk-green) tries a commit by starting a run on a `bisect/` branch, and takes a job that passed there for one that did its work. A plan made as for a push would leave checks out: the ones that wait for a releasing run, and the ones that passed before on the same files. A commit that breaks such a check would look good, and the cop could revert a good commit in its place. The same goes for the run that the cop starts on `trunk` once it has taken a commit back there. So in a run on a `bisect/` branch, or one that `workflow_dispatch` starts on a red branch, every leg does every check it has, whatever passed before. A run does the same when GitHub's answer doesn't show whether the branch is red.
+
+Cutter starts other runs with `workflow_dispatch`, such as the one that releases what waited for a version to come out. On a green branch, those are planned as a push's are.
+
+A run on a `bisect/` branch is planned with the code of the commit it tries. So a repair of the plan changes nothing about the runs that try commits before it.
+
+Options that lost:
+
+- **Repeating only what the failed run did.** It needs a record of each run's plan and of the code that made it, and code that finds and reads the right one, to save minutes in runs that are rare.
+- **Every check in every run that isn't a push's,** as Cutter's guide has it. The runs that release what waited would hold a runner of each kind for every check too.
 
 ### Which commits could have broken a check
 

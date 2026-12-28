@@ -4,6 +4,7 @@ require "bundler"
 require "json"
 require "open3"
 require_relative "github_api"
+require_relative "judging_run"
 require_relative "passed_steps"
 require_relative "plan_base"
 require_relative "step_inputs"
@@ -58,6 +59,9 @@ require_relative "unreleased_entries"
 #   (CROSS_COMPILERS), which each target's leg loads, when the files of
 #   that check (StepInputs::CROSS_GEMS) change, in the same way.
 #
+# A run by which Cutter's build cop judges a commit (JudgingRun) does all of
+# it on every leg, whatever passed before (CIPlan::Whole).
+#
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
 # runs on Linux instead of its own kind of runner (ADR 114): a run that
@@ -83,8 +87,8 @@ require_relative "unreleased_entries"
 # whether the leg runs the lint gate; fledge-app, whether it builds
 # Fledge as an app; and works, whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
-# GITHUB_REF_TYPE, and PROVEN, the ID of the parent's run that proves a
-# version commit, if any. It fails when it can't tell which commit to
+# GITHUB_REF_NAME, GITHUB_REF_TYPE, and PROVEN, the ID of the parent's run
+# that proves a version commit, if any. It fails when it can't tell which commit to
 # compare with, rather than plan less.
 #
 #   ruby tasks/ci_plan.rb wait ARTIFACT SECONDS JOB
@@ -243,6 +247,7 @@ class CIPlan
     @inputs = inputs
     @passed = passed
     @git = git
+    @markers = {}
   end
 
   # Every leg's answers (+outputs+), by the leg's name, for a run
@@ -318,22 +323,15 @@ class CIPlan
     new_entries.any?(&:breaking?)
   end
 
-  # The apps of BUILT_APPS whose files changed, and in a breaking release's
-  # run BREAKING_APPS, less the examples that lock a third party's gem.
-  def apps
-    paths = changed(*BUILT_APPS)
-    folders = BUILT_APPS.select { |folder| paths.any? { |path| path.start_with?("#{folder}/") } }
-    (folders + (breaking? ? BREAKING_APPS : [])).uniq.sort.reject { |folder| third_party_example?(folder) }
-  end
+  # The apps the run builds, less the examples that lock a third party's gem.
+  def apps = called_for_apps.reject { |folder| third_party_example?(folder) }
 
   # Each check of the leg: whether it runs, the run whose pass it reuses,
   # and the artifact its pass uploads.
   def checks
     @checks.to_h do |check|
-      digest = @inputs.digest(check)
-      marker = PassedSteps.marker(check, digest)
-      from = @passed.run_for(marker)
-      [check, { run: runs?(check, from), from:, marker: }]
+      from = run_to_reuse(check)
+      [check, { run: runs?(check, from), from:, marker: marker(check) }]
     end
   end
 
@@ -381,7 +379,21 @@ class CIPlan
   # Whether no run has passed +check+, one that legs besides this one have
   # a part in, on its files.
   private def due?(check)
-    runs?(check, @passed.run_for(PassedSteps.marker(check, @inputs.digest(check))))
+    runs?(check, run_to_reuse(check))
+  end
+
+  # The artifact that a pass of +check+ on the commit's files uploads.
+  private def marker(check) = @markers[check] ||= PassedSteps.marker(check, @inputs.digest(check))
+
+  # The ID of an earlier run in which +check+ passed on the same files, if any.
+  private def run_to_reuse(check) = @passed.run_for(marker(check))
+
+  # The apps of BUILT_APPS whose files changed, and in a breaking release's
+  # run BREAKING_APPS.
+  private def called_for_apps
+    paths = changed(*BUILT_APPS)
+    folders = BUILT_APPS.select { |folder| paths.any? { |path| path.start_with?("#{folder}/") } }
+    (folders + (breaking? ? BREAKING_APPS : [])).uniq.sort
   end
 
   # The platforms of CROSS_COMPILERS whose gems the leg compiles: those
@@ -446,6 +458,25 @@ class CIPlan
   private def new_entries = @new_entries ||= entries_since(@released)
 
   private def entries_since(commit) = UnreleasedEntries.new(show("HEAD")).since(UnreleasedEntries.new(show(commit)))
+
+  # The plan of a run by which Cutter's build cop judges a commit. The cop
+  # takes a job that passed for one that did its work, so each leg does every
+  # check it has, whatever changed and whatever passed before. The run that
+  # failed did no more than this.
+  class Whole < CIPlan
+    # Builds the Fledge app on every leg, and gathers them.
+    def publishes? = true
+
+    # Runs the test suites of every platform.
+    def releasing? = true
+
+    # Runs ruby/spec.
+    def ruby_spec? = true
+
+    private def run_to_reuse(_check) = nil
+
+    private def called_for_apps = BUILT_APPS
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
@@ -479,8 +510,10 @@ if $PROGRAM_NAME == __FILE__
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end
   proven = ENV.fetch("PROVEN", "")
-  answers = CIPlan.every_leg(proven: proven.empty? ? nil : proven, base: base.commit, released: released.commit, inputs: StepInputs.new, passed:, git:)
+  judging = JudgingRun.new(github:, event: ENV["GITHUB_EVENT_NAME"], branch: ENV["GITHUB_REF_NAME"]).reason if proven.empty?
+  answers = (judging ? CIPlan::Whole : CIPlan).every_leg(proven: proven.empty? ? nil : proven, base: base.commit, released: released.commit, inputs: StepInputs.new, passed:, git:)
   summary = proven.empty? ? CIPlan.summary(base, released, answers) : "Nothing to check: run #{proven} passed on the commit this one follows."
+  summary = "#{summary}\n\nEvery leg does every check, whatever passed before: #{judging}." if judging
   puts summary
   File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "#{summary}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
   answers.each do |leg, outputs|

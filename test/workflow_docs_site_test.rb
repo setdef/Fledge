@@ -47,9 +47,8 @@ class WorkflowDocsSiteTest < Minitest::Test
     assert_equal ["workflow_dispatch"], workflow("docs.yml").fetch(true).keys
   end
 
-  # A version commit's run skips its checks only when each job of its
-  # parent's run passed (tasks/version_commit.rb), and this job is skipped in
-  # a run that released nothing.
+  # ruby-spec.yml takes the runtimes of a green run (tasks/ci_runs.rb), and
+  # this job can fail in one.
   def test_the_job_is_one_that_a_green_run_does_not_count
     assert_includes CIRuns::UNCOUNTED, job.fetch("name")
   end

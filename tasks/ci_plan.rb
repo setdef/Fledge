@@ -22,9 +22,9 @@ require_relative "unreleased_entries"
 #
 # - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
 #   every push; those of aarch64 Linux, both musl Linux platforms, and
-#   ARM64 Windows only in a releasing run (one whose commit Cutter would
-#   release, since the changelog lists something new since the last
-#   release) or one that moves the Ruby Fledge releases with;
+#   ARM64 Windows only in a releasing run (one that publishes a release, or
+#   whose changelog lists something new since the last one) or one that
+#   moves the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, only
 #   for an app whose files changed, and in a breaking release's run (one
 #   whose new entries include a breaking one) hello too; never an example that
@@ -44,10 +44,8 @@ require_relative "unreleased_entries"
 #   that built it otherwise; its license checks run when it is built or
 #   when the audit's own files changed.
 # - Fledge built as an app on each of the leg's platforms, and tested,
-#   in the run of a commit that a passing run releases (a version
-#   commit, or any commit whose files state the release's version) on
-#   every leg, and in any other releasing run on a leg that does
-#   something else.
+#   in a run that publishes a release on every leg, and in any other
+#   releasing run on a leg that does something else.
 #
 # - an app sealed by rcodesign on every system that runs it, which the
 #   macOS leg verifies and opens, when the files of that check
@@ -75,7 +73,7 @@ require_relative "unreleased_entries"
 # broken it (tasks/suspects.rb), and writes three outputs to GITHUB_OUTPUT: legs, a JSON
 # object that gives each leg its answers as the NAME=VALUE lines
 # GITHUB_OUTPUT takes; idle, a JSON array of the legs that do nothing;
-# and release, whether Cutter releases from the commit's run
+# and release, whether the run builds what a release publishes
 # (#publishes?). A leg's answers are, for each
 # check it may do, CHECK (true or false), CHECK-from (the run whose pass is reused), and
 # CHECK-marker (the artifact a pass uploads); the run's kind; seal,
@@ -87,8 +85,8 @@ require_relative "unreleased_entries"
 # whether the leg runs the lint gate; fledge-app, whether it builds
 # Fledge as an app; and works, whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
-# GITHUB_REF_NAME, GITHUB_REF_TYPE, GITHUB_WORKFLOW_SHA, and PROVEN, the ID of the parent's run
-# that proves a version commit, if any. It fails when it can't tell which commit to
+# GITHUB_REF_NAME, GITHUB_REF_TYPE, GITHUB_WORKFLOW_SHA, and VERSION, the version that
+# Cutter's prepare job says the run releases, or empty. It fails when it can't tell which commit to
 # compare with, rather than plan less.
 #
 #   ruby tasks/ci_plan.rb wait ARTIFACT SECONDS JOB
@@ -228,35 +226,30 @@ class CIPlan
   # The files ruby/spec's pins and comparison are in.
   RUBY_SPEC = %w[tasks/ruby_spec.rb tasks/ruby_spec].freeze
 
-  # The file that states Fledge's version, which Cutter writes
-  # (.config/cutter.yml).
-  VERSION_FILE = "lib/fledge/version.rb"
-
-  # A commit whose run a release publishes from.
-  RELEASE_SUBJECT = /\Achore: (release |write v)/
-
   # +inputs+ is a StepInputs, +passed+ a PassedSteps, +base+ the commit
   # the run's are compared with, +released+ the commit whose changelog
-  # says what is new in the next release (both PlanBase's), and +git+
-  # answers git's output for its arguments.
-  def initialize(leg:, base:, released:, inputs:, passed:, git:)
+  # says what is new in the next release (both PlanBase's), +version+ the
+  # version that Cutter's prepare job says the run releases, or empty, and
+  # +git+ answers git's output for its arguments.
+  def initialize(leg:, base:, released:, version:, inputs:, passed:, git:)
     @leg = leg
     @checks = LEGS.fetch(leg) { raise ArgumentError, "no leg #{leg}; the legs are #{LEGS.keys.join(', ')}" }
     @base = base
     @released = released
+    @version = version
     @inputs = inputs
     @passed = passed
     @git = git
     @markers = {}
   end
 
-  # Every leg's answers (+outputs+), by the leg's name, for a run
-  # +proven+ by its parent's, if any; +context+ is what new takes but the
-  # leg. The legs ask git the same questions, so git answers each once.
-  def self.every_leg(git:, proven: nil, **context)
+  # Every leg's answers (+outputs+), by the leg's name; +context+ is what
+  # new takes but the leg. The legs ask git the same questions, so git
+  # answers each once.
+  def self.every_leg(git:, **context)
     answered = Hash.new { |answers, arguments| answers[arguments] = git.call(*arguments) }
     once = -> (*arguments) { answered[arguments] }
-    LEGS.keys.to_h { |leg| [leg, new(leg:, git: once, **context).outputs(proven:)] }
+    LEGS.keys.to_h { |leg| [leg, new(leg:, git: once, **context).outputs] }
   end
 
   # The legs among +answers+ (every_leg's) that do nothing.
@@ -284,20 +277,11 @@ class CIPlan
       "Judged by what CHANGELOG.md lists since #{released}, this run does #{checks}."
   end
 
-  # Whether the commit is a release commit, whose run Cutter releases from.
-  def release?
-    @release ||= @git.call("log", "-1", "--format=%s").strip.match?(RELEASE_SUBJECT)
-  end
-
-  # Whether a passing run of the commit publishes a release. Cutter
-  # releases the commit when it is releasing and its files state the
-  # version the release has (Cutter's docs/reference/release.md), and that
-  # is the commit that writes the version, or, when its run failed, the
-  # next commit whose run passes, whatever its subject (issue 513). A
-  # later push to trunk can still hold the release back (a revert, or
-  # release-without-tag: false), which a plan can't know.
+  # Whether the run does all that a run which publishes a release does. A
+  # commit that a person is about to tag is released from the tag's run, and
+  # its run on trunk checks the same before the tag exists.
   def publishes?
-    release? || (releasing? && states_a_new_version?)
+    !@version.empty? || @git.call("log", "-1", "--format=%s").match?(PlanBase::TAGGED_BY_HAND)
   end
 
   # Whether the push moves the Ruby Fledge releases with.
@@ -310,12 +294,13 @@ class CIPlan
     ruby_moved? || !changed(*RUBY_SPEC).empty?
   end
 
-  # Whether Cutter would release the commit, were its run to pass: the
+  # Whether the run does a release's checks: it publishes one, or the
   # changelog lists something new since the last release, whichever push
-  # added it. The run the entry came in may have been green, and what it
-  # checked changed since.
+  # added it. Cutter holds such a release back while trunk is red or an
+  # earlier version isn't out, and then a run that checked less could turn
+  # trunk green with the fault still there.
   def releasing?
-    release? || !new_entries.empty?
+    publishes? || !new_entries.empty?
   end
 
   # Whether that release would be a breaking one.
@@ -335,23 +320,17 @@ class CIPlan
     end
   end
 
-  # Every answer, as the names and values GITHUB_OUTPUT takes. A run
-  # +proven+ by its parent's, whose ID that is (tasks/version_commit.rb),
-  # checks nothing and builds only the Fledge app, and takes every runtime
-  # from that run, so that its release publishes, byte for byte, the
-  # runtimes that run built and tested: what a runtime holds names no
-  # version of Fledge's.
-  def outputs(proven: nil)
+  # Every answer, as the names and values GITHUB_OUTPUT takes.
+  def outputs
     plan = checks
-    plan = plan.to_h { |check, answer| [check, answer.merge(run: false, from: check.start_with?("runtime-") ? proven : answer.fetch(:from))] } if proven
     built = plan.filter_map { |check, answer| check.delete_prefix("runtime-") if check.start_with?("runtime-") && answer.fetch(:run) }
     kind = {
 "release" => publishes?,
 "releasing" => releasing?,
 "breaking" => breaking?,
 "ruby-moved" => ruby_moved?,
-"ruby-spec" => !proven && ruby_spec?,
-"apps" => proven ? "" : apps.join(" "),
+"ruby-spec" => ruby_spec?,
+"apps" => apps.join(" "),
 "built" => built.join(" "),
 }
     kind["audits"] = (plan.dig("audit-linux-x64", :run) ? AUDITED.fetch("audit-linux-x64") : built).join(" ") if plan.key?("audit-linux-x64")
@@ -360,19 +339,18 @@ class CIPlan
       out["#{check}-from"] = answer.fetch(:from).to_s
       out["#{check}-marker"] = answer.fetch(:marker)
     end
-    parts = parts_in_joint_checks(proven)
-    checking = !proven && works?(parts.values.any? { |part| part && part != "" } || plan.keys.any? { |check| answers.fetch(check) })
+    parts = parts_in_joint_checks
+    checking = works?(parts.values.any? { |part| part && part != "" } || plan.keys.any? { |check| answers.fetch(check) })
     app = fledge_app?(checking)
-    answers.merge(parts, "gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
+    answers.merge(parts, "gate" => @leg == GATE, "fledge-app" => app, "works" => checking || app)
   end
 
-  # What the leg does for the checks that legs besides it have a part in:
-  # nothing in a run +proven+ by its parent's.
-  private def parts_in_joint_checks(proven)
+  # What the leg does for the checks that legs besides it have a part in.
+  private def parts_in_joint_checks
     {
-      "seal" => !proven && due?(SEAL),
-      "setup-program" => !proven && SETUP_LEGS.include?(@leg) && due?(SETUP_PROGRAM),
-      "cross-gems" => proven ? "" : cross_compiled.join(" "),
+      "seal" => due?(SEAL),
+      "setup-program" => SETUP_LEGS.include?(@leg) && due?(SETUP_PROGRAM),
+      "cross-gems" => cross_compiled.join(" "),
     }
   end
 
@@ -404,18 +382,11 @@ class CIPlan
 
   # Whether the leg builds Fledge as an app for its platforms and tests it
   # (tasks/fledge_app.rb), given whether it is +checking+ anything else: in
-  # a release commit's run, whose release would publish the app, and in
-  # any other run Cutter would release, on a leg the run starts for its
-  # checks anyway. A version commit's run proves nothing else,
-  # and still builds the app on each platform's runner, since the app
-  # holds the version that commit writes (issue 513).
+  # a run that publishes the app, and in any other that does a release's
+  # checks, on a leg the run starts for its checks anyway (issue 513).
   private def fledge_app?(checking)
     publishes? || (releasing? && checking)
   end
-
-  # Whether lib/fledge/version.rb states another version than it did at
-  # the last release.
-  private def states_a_new_version? = show("HEAD", VERSION_FILE) != show(@released, VERSION_FILE)
 
   # Whether the leg does anything but hand on runtimes, given whether any
   # of its checks runs: the gate, the apps' builds, and ruby/spec run
@@ -510,10 +481,9 @@ if $PROGRAM_NAME == __FILE__
   rescue PlanBase::Error => e
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end
-  proven = ENV.fetch("PROVEN", "")
-  judging = JudgingRun.new(github:, event: ENV["GITHUB_EVENT_NAME"], branch: ENV["GITHUB_REF_NAME"]).reason if proven.empty?
-  answers = (judging ? CIPlan::Whole : CIPlan).every_leg(proven: proven.empty? ? nil : proven, base: base.commit, released: released.commit, inputs:, passed:, git:)
-  summary = proven.empty? ? CIPlan.summary(base, released, answers) : "Nothing to check: run #{proven} passed on the commit this one follows."
+  judging = JudgingRun.new(github:, event: ENV["GITHUB_EVENT_NAME"], branch: ENV["GITHUB_REF_NAME"]).reason
+  answers = (judging ? CIPlan::Whole : CIPlan).every_leg(base: base.commit, released: released.commit, version: ENV.fetch("VERSION"), inputs:, passed:, git:)
+  summary = CIPlan.summary(base, released, answers)
   summary = "#{summary}\n\nEvery leg does every check, whatever passed before: #{judging}." if judging
   puts summary
   File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "#{summary}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
@@ -535,15 +505,13 @@ if $PROGRAM_NAME == __FILE__
 
   # Last, once the plan is written, since what a person reads of the
   # commits is no reason to check nothing.
-  if proven.empty?
-    begin
-      suspects = Suspects.new(git:, github:)
-      passes = Suspects::RecordedPasses.new(github:, released: released.commit, commits: suspects.shas(released.commit))
-      report = Suspects::Report.new(suspects, passes:, inputs: StepInputs.new, checks: CIPlan.due(answers), base: base.commit).to_s
-    rescue => e
-      report = "The commits that could have broken each check can't be listed: #{e.message} (#{e.class})"
-    end
-    puts report
-    File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "\n#{report}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
+  begin
+    suspects = Suspects.new(git:, github:)
+    passes = Suspects::RecordedPasses.new(github:, released: released.commit, commits: suspects.shas(released.commit))
+    report = Suspects::Report.new(suspects, passes:, inputs:, checks: CIPlan.due(answers), base: base.commit).to_s
+  rescue => e
+    report = "The commits that could have broken each check can't be listed: #{e.message} (#{e.class})"
   end
+  puts report
+  File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "\n#{report}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
 end

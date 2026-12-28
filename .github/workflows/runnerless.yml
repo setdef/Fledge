@@ -4,25 +4,21 @@
 # Runner of type hosted even after multiple attempts", and the jobs that
 # need it are skipped. tasks/runnerless_runs.rb decides from GitHub's
 # API, and asks for nothing unless every red job of the run is such a
-# job, or a job that failed because it waited for one (PassedSteps#wait).
-# Jobs that fail-fast cancelled don't count, so a job that ran a step and
-# failed for another reason, a run a person cancelled, and a run a newer
-# push replaced stay exactly as they are. So does a run that a newer run of
-# its workflow, going or waiting, stands in for, since the two would
-# compete for the runner that was missing. A run of Fast and a release
-# commit's run check what no other commit's run does.
+# job, so a job that ran a step and failed, a run a person cancelled, and a
+# run a newer push replaced stay exactly as they are. So does a run that a
+# newer run of its workflow, going or waiting, stands in for, since the two
+# would compete for the runner that was missing. A run of Fast checks what
+# no other commit's run does.
 #
 # Only trunk's own runs, not a pull request's: on any other branch a run
 # queued again would cancel the newer run in progress there (concurrency
-# in ci.yml and fast.yml). The trigger below sends no other, and tasks/runnerless_runs.rb leaves any other it is given by
-# hand. A run is run again at most twice (RunnerlessRuns::ATTEMPTS).
+# in fast.yml). The trigger below sends no other, and
+# tasks/runnerless_runs.rb leaves any other it is given by hand. A run is
+# run again at most twice (RunnerlessRuns::ATTEMPTS).
 #
-# It follows CI only while build-cop.yml calls Cutter's build cop with
-# its revert off. With its revert on, the cop itself runs the failed
-# jobs of trunk's newest finished red run of CI again, for up to a day
-# when they got no runner, and no input of it leaves such a run out, so
-# the two would both run one run's jobs again
-# (test/workflow_build_cop_test.rb).
+# It leaves the runs of CI to Cutter's build cop, which runs such jobs
+# again for up to a day (build-cop.yml), so that no job is run again by
+# both (test/workflow_build_cop_test.rb).
 #
 # Run it by hand (workflow_dispatch) with a run and an attempt to see
 # what it would do: by default a dry run, which reads and changes
@@ -32,7 +28,7 @@ name: Runnerless jobs
 
 on:
   workflow_run:
-    workflows: [CI, Fast, ruby/spec]
+    workflows: [Fast, ruby/spec]
     types: [completed]
     branches: [trunk]
   workflow_dispatch:

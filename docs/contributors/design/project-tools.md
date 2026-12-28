@@ -191,7 +191,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg)
 
 | File | Role |
 | - | - |
-| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run whose files state the release's version; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
+| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run that publishes a release; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `judging_run.rb` | whether the run is one by which Cutter's build cop judges a commit, in which every leg does every check ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)) |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
@@ -218,9 +218,9 @@ Options that lost:
 A push's event holds the commit before it, and comparing with that commit loses changes. GitHub keeps one run of `trunk` going and one waiting, and a newer push replaces the one that waits, so a commit in between may have no run. A red run ends before it has done all it planned. The plan therefore asks two questions of two commits:
 
 - **What changed?** The apps, the move of Ruby, and the run of ruby/spec are planned from what changed since the commit of `trunk`'s newest green run that comes before this one. Each green run was compared with the green run before it, so together they leave no commit out, and no list of what is still to check has to be kept. After a red run the next run plans the same work again, until one passes.
-- **Would this commit be released?** Cutter releases from any passing run what the changelog lists since the last release, whichever push added it, unless a later push holds the release back (Cutter's `docs/reference/release.md`, "Stopping a release"). So a run does a release's checks while the last release lacks an entry, though its commits add none. The test suites and the phone tests reuse a pass on the same files. A breaking release's build of `hello` has no pass to reuse, and runs each time.
+- **Is something waiting to be released?** A run does a release's checks while the changelog lists an entry that the last release lacks, whichever push added it. Cutter releases only the commit that the run's prepare job made, and makes none while `trunk` is red or an earlier version isn't out. If a run in between checked less, it could turn `trunk` green with the fault still there, and the next release would fail on it. An entry counts under a dated heading too when the last release lacks that heading, since Cutter dates what a run releases before the run checks it. The test suites and the phone tests reuse a pass on the same files. A breaking release's build of `hello` has no pass to reuse, and runs each time.
 
-A pull request's run answers both from the commit it merges into, since it releases nothing. The run of the tag `v1.0.0`, and `trunk`'s run of a commit whose subject starts `chore: release `, answer both from the last release, so that the commit a person is about to tag has passed everything the tag's run checks before the tag exists. The commits Cutter makes for its releases have other subjects (`chore: write`, `chore: record`), and their runs repeat nothing, but for the Fledge app ([Fledge as an app](#fledge-as-an-app)). With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
+A pull request's run answers both from the commit it merges into, since it releases nothing. The run of the tag `v1.0.0`, and `trunk`'s run of a commit whose subject starts `chore: release ` and a number, answer both from the last release, so that the commit a person is about to tag has passed everything the tag's run checks before the tag exists. The subject of a commit that Cutter makes for a release has a `v` before the number. No tag's run comes after that one, so it is compared as a push is. With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
 
 Rejected: comparing with the last run that started, which loses what a red run never reached; comparing everything with the last release, which would build each app changed since then in every run; and a recorded pass for each app, which needs a list of each app's files kept by hand, and can't answer for an entry in the changelog.
 
@@ -256,7 +256,7 @@ A person who opens a red run sees the system in the job's name, and the check in
 
 ### Fledge as an app
 
-Each leg builds Fledge as a Fledge app on each of its platforms' default runtimes (`tasks/fledge_app.rb`), and has that app build `hello` with no Ruby in reach (`test/integration/fledge_app_test.rb`), when the plan's `fledge-app` output says so: on every leg in a run whose commit Cutter releases from, and on a leg that does something else in any other releasing run, so that a fault shows before a release, on runners the run starts for its checks anyway. Cutter releases a commit whose files state the release's version: the commit that writes it, and, when that commit's run fails, the next commit whose run passes, whatever its subject. The plan reads the version from `lib/fledge/version.rb`, so that every leg builds the app in such a run. Each app's archive and gems become the artifact `fledge-app-PLATFORM`, which the release-files job gathers in a run Cutter releases from, when the plan's `release` output says so. A version commit's run checks nothing its parent's run didn't, and takes every runtime from that run, but it still builds the app, on every leg's own kind of runner, since the app holds `lib/fledge/version.rb` and `Gemfile.lock`, which that commit writes: each release takes one runner of each kind for that.
+Each leg builds Fledge as a Fledge app on each of its platforms' default runtimes (`tasks/fledge_app.rb`), and has that app build `hello` with no Ruby in reach (`test/integration/fledge_app_test.rb`), when the plan's `fledge-app` output says so: on every leg in a run that publishes a release, and on a leg that does something else in any other releasing run, so that a fault shows before a release, on runners the run starts for its checks anyway. The app holds `lib/fledge/version.rb` and `Gemfile.lock`, which Cutter writes in the commit that the run checks, so each release takes one runner of each kind for it. Each app's archive and gems become the artifact `fledge-app-PLATFORM`, which the release-files job gathers when the plan's `release` output says so.
 
 A test of this app says something of Fledge only if no server's answer can change its result ([issue 614](https://github.com/setdef/Fledge/issues/614): GitHub refused one clone of Ferro, and every test that builds the app failed). A job gets each thing the build would download in a step that names it, where Bundler and cargo try a failed request again, and the build then takes all of it from the computer (`tasks/app_downloads.rb`):
 
@@ -309,11 +309,6 @@ Options that lost for the long paths:
 - **Files taken out of the built app.** The app that CI tested would be another.
 - **An archive or a setup program for WinGet alone,** a second thing to build, test, and keep, beside the app that everyone else installs.
 - **Shorter names in Ferro.** It would rename a gem's files for one app's sake, and `rake-compiler-dock` isn't Ferro's.
-
-Options that lost for the version:
-
-- **Building the app in the parent's run, with the version Cutter will write.** The app would hold files that no commit holds, and the release would publish an app that wasn't built from the released commit.
-- **Writing the version into an app the parent's run built.** It changes a built app's files after the build, which a signature would no longer cover, and `fledge.cfg` would name the version that built it.
 
 ### Sealed Mac apps
 
@@ -372,6 +367,7 @@ Options that lost:
 ### Traps
 
 - **Green means the whole run.** A run red only in its last job, such as Cutter's release, isn't compared with, though its checks passed, so the next run does that run's apps again.
+- **A run can check newer files than its workflow has.** Cutter makes the commit for a release on `trunk`'s newest commit, which can come after the push that started the run, and GitHub runs the workflow of that push. So a check's digest takes its steps from the workflow that runs, and its files from the commit checked out (`StepInputs`). When the later push changed both a step and the script it calls, the run fails for that alone.
 - **A check's files are listed by hand.** A check that reads a file its list leaves out is reused from an earlier run when only that file changed. Add the file to the check's list in `step_inputs.rb` when a check starts reading it.
 - **A check's steps are found by what they mention.** A step of the legs counts as a check's when it mentions the plan's output for that kind of check, such as `integration-`; a step that runs a check without mentioning it is left out of the check's digest, and a change to it reuses the earlier pass.
 - **Only trunk's runs count.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for trunk of this repository.
@@ -583,12 +579,19 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 
 ## Keeping trunk green
 
-`.github/workflows/build-cop.yml` calls Cutter's build cop, at the commit `ci.yml` pins Cutter at, which runs a red run's failed jobs again, bisects the batch of commits the run tested, and reverts the commit that fails them (Cutter's `docs/reference/build-cop.md`). Fledge keeps no code that bisects or reverts: it releases through Cutter already, and Cutter's cop leaves trunk alone once a newer run passes. The cop's revert is off, so each of its runs only says in its summary what it would do.
+`.github/workflows/build-cop.yml` calls Cutter's build cop, at the commit `ci.yml` pins Cutter at. When a run on `trunk` fails, the cop runs its failed jobs again, bisects the batch of commits the run tested, and reverts the commit that fails them (Cutter's `docs/reference/build-cop.md`). It first takes back the commit that Cutter made for a release, if the run had one. Fledge keeps no code that bisects or reverts, since it releases through Cutter already.
+
+The cop goes by what each job did, so what `ci.yml` does with its jobs decides what the cop can tell:
+
+- **A leg leaves work out,** and passes. The plan leaves nothing out of the runs that the cop judges a commit by ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)).
+- **A failing leg cancels the others.** Cutter's reference asks for `fail-fast: false`, and [ADR 114](../adr/114.md) has a failure let go of the run's runners. A canceled leg says nothing to the cop, which runs it again, twice at most, and then files an issue. So a commit with faults on two systems can take it longer.
+- **A leg never gets a runner.** The cop runs it again for up to 24 hours. `runnerless.yml` does the same for the workflows that the cop doesn't follow, so that no job is run again by both.
+- **A leg fails because the one it waits for never got a runner.** The cop takes that for a failure like any other, and tries the commit before. It reverts a commit for that only if a runner was missing at each of three tries of the commit, and one was free when it tried the commit before.
 
 | File | Role |
 | - | - |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
-| `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, or that failed because a job it waited for never got one, a bounded number of times. A job that fail-fast cancelled doesn't count among the red jobs, since the leg that failed is red itself. It leaves a run that a newer one of its workflow stands in for. |
+| `runnerless_runs.rb` | runs again a run of `fast.yml` or `ruby-spec.yml` whose only red jobs never got a runner, a bounded number of times. It leaves a run that a newer one of its workflow stands in for. |
 | `stale_caches.rb` | deletes the Actions cache entries no step reads any more: each whose key no step writes, and each but the newest of one step on one platform and branch, since GitHub keeps 10 GiB a repository and evicts the least recently used entry, live or not |
 
 ## The documentation site
@@ -604,7 +607,7 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 
 **CI's build.** The x86_64 Linux leg builds the site when the files of its check (`StepInputs::SITE`) change. That list is shorter than the repository, so `test/docs_site_inputs_test.rb` fails when a page links to a file that isn't in it.
 
-**Publishing.** `ci.yml`'s job "Documentation site" starts `docs.yml` once a release is published. It is skipped in every other run, and its failure leaves the run green, so `tasks/ci_runs.rb` leaves it out when it judges whether a run is green: a version commit's run would otherwise do every check again. A failure to publish shows as a failed run of `docs.yml`. Start that workflow again from the Actions tab.
+**Publishing.** `ci.yml`'s job "Documentation site" starts `docs.yml` once a release is published. It is skipped in every other run, and its failure leaves the run green, so `tasks/ci_runs.rb` leaves it out when it judges whether a run is green. A failure to publish shows as a failed run of `docs.yml`. Start that workflow again from the Actions tab.
 
 Options that lost:
 
@@ -620,9 +623,11 @@ Options that lost:
 | `rake release` | refuses: no task here publishes to RubyGems.org |
 | `release_files.rb` | gathers what a release publishes from a run's kits, the SBOMs, NOTICES, and source bundles beside them, and its licensing page, and refuses a set that isn't exactly the release's, that lacks a kit's runtime, or that has a path too long for WinGet in Fledge's app ([Fledge as an app](#fledge-as-an-app)); and, in a run Cutter releases from, each desktop platform's Fledge app, under the names `fledge build` gives its archive, `fledge-PLATFORM.tar.gz` or `.zip`, and its gem, `fledge-VERSION-PLATFORM.gem`, with one copy of the gem for computers with no build, `fledge-VERSION.gem`, which every leg writes and which has to be the same file from each. [Cutter's job pushes the gems to RubyGems.org](#the-gem-on-rubygemsorg). |
 
-Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 113](../adr/113.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
+Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 113](../adr/113.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it.
 
-`ci.yml` calls Cutter's version workflow, though its cut workflow would spare each release the run of a version commit: the cut workflow can publish a release under a wrong tag ([setdef/Cutter#312](https://github.com/setdef/Cutter/issues/312)).
+A run's first job, `prepare`, commits the next version and its dated heading to `trunk`, and every other job checks that commit out. A checkout without its `ref` has the files before it, and nothing fails to say so, so `test/workflow_release_test.rb` looks for one. After a change to `ci.yml` or `.config/cutter.yml`, run [`cutter lint`](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/cli.md#cutter-lint), from the release of Cutter that the workflows pin.
+
+When a job fails, the build cop runs it again, and if it fails again, takes Cutter's commit back, so the version stays free and the entries are under Unreleased again. When Cutter holds a release for another reason, the summary of the run says which, and an issue says what a person has to do.
 
 #### The gem on RubyGems.org
 
@@ -633,24 +638,26 @@ The gemspec's `allowed_push_host` and `rake release`'s refusal stay, since they 
 A person, the maintainer, sets RubyGems.org up, once, with `cutter connect rubygems`. It creates `fledge` there, pushes the gems of the newest release, and has RubyGems.org trust Cutter's workflow. A pushed version can't be replaced, so run it only once both of these hold:
 
 - The newest release has the gem for computers with no build ([#686](https://github.com/setdef/Fledge/issues/686)), and its musl gems require the RubyGems that tells them from glibc's ([#682](https://github.com/setdef/Fledge/issues/682)).
-- The `cutter` that runs the command is v2.11.0 or later, as the one the workflows pin is. An older one can put the gem for `ruby` on RubyGems.org while a platform's gem is missing there.
+- The `cutter` that runs the command is of the release that the workflows pin, since each release checks by its own rules.
 
-Until then, the job that pushes the gems files an issue for each release, and passes. In the run of a tag, such as `v1.0.0`, it fails instead ([Cutter's reference](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/reference/rubygems.md#what-a-run-says)), so set RubyGems.org up before that tag is pushed.
+Until then, the job that pushes the gems files an issue for each release, and passes ([Cutter's reference](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/rubygems.md#what-a-run-says)).
 
-The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-computers-with-no-build)) has to reach RubyGems.org after the platforms' gems, or somebody whose platform has a build gets it. Cutter pushes it only once RubyGems.org has each of the release's other `fledge` gems ([The gem for the platform `ruby`](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/reference/rubygems.md#the-gem-for-the-platform-ruby)). While one is missing, Cutter files an issue, and running the job again pushes what RubyGems.org lacks. Cutter waits only for the gems that the release has, so `release_files.rb` refuses a release that lacks a platform's gem.
+The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-computers-with-no-build)) has to reach RubyGems.org after the platforms' gems, or somebody whose platform has a build gets it. Cutter pushes it only once RubyGems.org has each of the release's other `fledge` gems ([Gems for several platforms](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/rubygems.md#gems-for-several-platforms)). While one is missing, Cutter files an issue, and running the job again pushes what RubyGems.org lacks. Cutter waits only for the gems that the release has, so `release_files.rb` refuses a release that lacks a platform's gem.
 
 #### 1.0.0
 
 Cutter never picks 1.0.0. A person tags a commit `v1.0.0`, and Cutter publishes it from the run of `ci.yml` that the tag's push starts. Pushing that tag takes an account that GitHub's ruleset "Release 1.0.0" lets create it. `ci.yml` runs for no other tag, so a tag of another version that a person pushes releases nothing; Cutter makes those tags itself.
 
-Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. [Cutter's guide](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/how-to/release-1.0.md) pushes the commit and the tag together instead. Then a refused push and a rebase leave the tag on a commit that isn't on `trunk`, and the first run to check the commit may be the tag's.
+Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. They are the steps of [Cutter's guide](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/how-to/release-1.0.md), with what Fledge adds to them.
 
-Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), since the tag's run fails without it.
+Before the first step, two things have to hold:
 
-1. **Push one commit that states 1.0.0.** Start from the tip of `trunk`, and change three things:
+- [RubyGems.org is set up](#the-gem-on-rubygemsorg), or 1.0.0 goes out without its gems.
+- Older versions can get fixes ([#721](https://github.com/setdef/Fledge/issues/721)). From 1.0.0 on, Cutter carries fixes to a branch for an older version by default, and `ci.yml` and `build-cop.yml` start for pushes to `trunk` alone.
 
-   - In `CHANGELOG.md`, list what 1.0.0 promises under `## [Unreleased]`.
-   - In `.config/cutter.yml`, add the line `release-without-tag: false` after `title`.
+1. **Push one commit that states and dates 1.0.0.** Start from the tip of `trunk`, once the last version that Cutter committed there is out: `git describe --tags "$(git log -1 --format=%H --grep='^chore: release v' origin/trunk)"` prints that version's tag and nothing after it. Change two things:
+
+   - In `CHANGELOG.md`, list what 1.0.0 promises, give the entries under `## [Unreleased]` the heading `## [1.0.0] - ` and today's date, and leave an empty `## [Unreleased]` above it. Add its link at the end of the file, as the other releases have one.
    - In the files that `.config/cutter.yml` lists, write 1.0.0:
 
      ```sh
@@ -661,9 +668,7 @@ Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), since the
        end'
      ```
 
-   Leave the `backports` setting as it is: `ci.yml` and `build-cop.yml` start for pushes to `trunk` alone, so neither would run for a release branch ([#694](https://github.com/setdef/Fledge/issues/694) asks which older versions get fixes).
-
-   Read the diff, since the command replaces the old version wherever it stands in those files. Commit with the subject `chore: release 1.0.0`, run the checks, and push it as the last commit of the push, with no tag. That subject gives the commit's run a concurrency group of its own, so no newer push replaces the run while it waits. With the setting at the tip of `trunk`, Cutter releases only what a person tags, and a run of an earlier commit releases nothing either. A `0.X.Y` whose tag Cutter has already made still goes out, and 1.0.0 can follow it.
+   Read the diff, since the command replaces the old version wherever it stands in those files, and run `cutter lint`. Commit with the subject `chore: release 1.0.0`, run the checks, and push it as the last commit of the push, with no tag. That subject gives the commit's run a concurrency group of its own, so no newer push replaces the run while it waits. From then on, Cutter releases nothing from `trunk` until 1.0.0 is out.
 
 2. **Wait until that commit's run passes.**
 
@@ -673,7 +678,7 @@ Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), since the
    gh run list --workflow ci.yml --branch trunk --commit "$commit"
    ```
 
-   The run has to be this commit's, since a later commit's checks less. When it fails for a cause outside the commit, run its failed jobs again. When it finds a fault, nothing is used up: push the fix, then a second commit with the same subject (`git commit --allow-empty` makes one), and wait for that commit's run.
+   The run has to be this commit's, since a later commit's checks less. When it fails for a cause outside the commit, run its failed jobs again. When it finds a fault, nothing is used up. If the build cop has reverted the commit, push the fix, and start again from step 1. If it hasn't, push the fix, then a second commit with the same subject (`git commit --allow-empty` makes one), and wait for that commit's run.
 
 3. **Tag that commit, and push the tag alone.** Check first that `git ls-remote --tags origin v1.0.0` prints nothing. The last line pushes only an annotated tag, the one kind Cutter releases, and only if it is on the commit whose run passed:
 
@@ -684,13 +689,13 @@ Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), since the
 
    When the push doesn't happen, delete the tag from your clone with `git tag -d v1.0.0` before you try again.
 
-4. **Once GitHub shows the release, let Cutter release from `trunk` again.** `gh release view v1.0.0` lists its files. Take the line `release-without-tag: false` out, commit, and push.
+4. **See that GitHub shows the release.** `gh release view v1.0.0` lists its files. Cutter then releases what has been pushed to `trunk` since, and creates the branch `stable`, which it keeps at the highest release.
 
-Leave `trunk` the default branch, though Cutter's guide ends by making `stable` the default. GitHub runs a scheduled or `workflow_run` workflow from the newest commit on the default branch, so the build cop, the pin watch, and the other scheduled workflows would run as the last release has them: a fix to one would wait for a release, and a change that touches no changelog entry may never get one. Those that check out `trunk` would run trunk's scripts under that older workflow. The `release` environment's branch rule would also have to allow `stable`, which the build cop's and the pin watch's runs would be refused without. Workflows name `trunk` in their concurrency groups, so they don't depend on which branch is the default ([#405](https://github.com/setdef/Fledge/issues/405)).
+Leave `trunk` the default branch, though Cutter's guide says how to make `stable` the default. GitHub runs a scheduled or `workflow_run` workflow from the newest commit on the default branch, so the build cop, the pin watch, and the other scheduled workflows would run as the last release has them: a fix to one would wait for a release, and a change that touches no changelog entry may never get one. Those that check out `trunk` would run trunk's scripts under that older workflow. The `release` environment's branch rule would also have to allow `stable`, which the build cop's and the pin watch's runs would be refused without. Workflows name `trunk` in their concurrency groups, so they don't depend on which branch is the default ([#405](https://github.com/setdef/Fledge/issues/405)).
 
 ##### When the tag's run publishes nothing
 
-Leave the setting in until step 4. Cutter releases nothing from `trunk` while `v1.0.0` has no published release, with the setting or without it.
+Cutter releases nothing from `trunk` while `v1.0.0` has no published release.
 
 ```sh
 gh run list --workflow ci.yml --branch v1.0.0
@@ -702,17 +707,16 @@ The first command gives the run's ID, `RUN` in the others, and the second gives 
 | What happened | What to do |
 | - | - |
 | A job failed for a cause outside the commit, such as a download or a runner that stopped | `gh run rerun RUN --failed`, which runs the failed and canceled jobs again, then the jobs that need them, Cutter's among them |
-| A job was canceled because no runner took it | The same command. `runnerless.yml` runs such jobs again for `trunk`'s runs only, never for a tag's. |
+| A job was canceled because no runner took it | The same command. The build cop runs such jobs again for a branch's runs, never for a tag's. |
 | Every job passed, and GitHub has no release | Cutter stopped, which turns no job red, so `--failed` finds nothing to run. The summary of the job `release / release` says why, and so does an issue titled "Cutter can't finish the release of `v1.0.0`". Put right what it says, then run that job again: `gh run rerun --job JOB`. Once the artifact `release-files` has expired, three days after the run, run the job "The release's files" again instead; Cutter's job follows it. |
-| GitHub has the release, and `CHANGELOG.md` on `trunk` has no heading for 1.0.0 | Nothing. The next run of `trunk` that passes records it. |
-| The same check fails again because of the commit, or Cutter's reason is in the commit or the tag | 1.0.0 is used up. Push the fix, and release it under a later version, as below. |
+| The same check fails again because of the commit, or Cutter's reason is in the commit or the tag | 1.0.0 is used up. Push the fix, and have Cutter count on from a later version, as below. |
 
-Once 1.0.0 is used up, a person has to tag the next release too: the rulesets keep anyone from deleting `v1.0.0`, and while it has no release, [Cutter releases nothing from `trunk`](https://github.com/setdef/Cutter/blob/245f05b4c758a70689a83c9ce91db830f723fba7/docs/reference/release.md#a-v100-tag-with-no-release). Tag the version that the changelog calls for after 1.0.0: 2.0.0 when an entry since the last published release is breaking, or else 1.1.0 when one is under Added, Changed, or Deprecated, or else 1.0.1. Follow steps 1 to 4 with that version in place of 1.0.0, and in step 1's commit also add its tag to `on.push.tags` in `ci.yml`, or the tag's push starts no run.
+Once 1.0.0 is used up, the rulesets keep anyone from deleting `v1.0.0`, and Cutter doesn't publish any other tag that a person pushes. It waits for the release of `v1.0.0` only while that is `trunk`'s highest tag. So once the fix's run on `trunk` has passed, push an annotated tag `v1.0.1` on its commit, as in step 3. Cutter doesn't publish it, either. The next push to `trunk` releases what waits, under the version that the changelog calls for after 1.0.1, with everything since the last published release in its notes.
 
 ## Traps
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.
-- **A pin's move is reverted as any commit is.** A move the pin watch commits is none of the commits Cutter's build cop never reverts (Cutter's `docs/reference/build-cop.md`, "What it never reverts"), so with its revert on, the cop reverts a move that turned trunk red.
+- **A pin's move is reverted as any commit is.** A move the pin watch commits is none of the commits Cutter's build cop never reverts (Cutter's `docs/reference/build-cop.md`, "What it never reverts"), so the cop reverts a move that turned trunk red.
 - **A hold lives in the history.** `pin_hold.rb` reads the holds from the reverts on `trunk` (a revert of a commit with a `Pin-moved` trailer, and the red run that Cutter's build cop links in its revert) and writes `upstreams.yml`'s list from them each day, so a hold needs no record kept anywhere else, and a revert of the move that cleared a hold brings the hold back. `pin_move.rb` refuses the release that a hold in the list gives, so a person who moves the pin there, once the reason for the revert is gone, takes that line out first. The watch doesn't write it again, since the pin has reached the release. The list is last in `upstreams.yml` because the watch writes it whole.
 - **A check reads what git tracks.** What a build writes into the working copy, such as the gems that `examples/lota_pop` unpacks under `vendor/cache`, is not Fledge's code, and no check reads it. RDoc, RuboCop, RubyCritic, and Steep take their files from `git ls-files` (`lint_files.rb`), and RuboCop still decides which of those it inspects, so its `Exclude` keeps its meaning. `reuse lint` reads the working copy, so only `.gitignore` keeps a build's output out of its report.
 - **A fixture keeps its gems' files, not a recipe for them.** Building a `.gem` again on another computer or another RubyGems can give other bytes, and a lockfile checks each gem by its SHA-256, so the fixtures keep the files `rake test:fixture_gems` built. When Bundler has to ask a server for any gem a lockfile locks, it asks every source, `gems.fledge.invalid` too, and fails; so a fixture moves all its gems at once, a gem Ruby carries among them, such as rake, which Bundler installs again into a `BUNDLE_PATH`.

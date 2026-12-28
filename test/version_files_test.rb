@@ -7,17 +7,22 @@ require "yaml"
 # Cutter releases nothing while a file lacks the line its declaration
 # describes, so a line rewrapped in an edit stops every release
 # (issue 394). cutter lint finds such a line too, but no check of Fledge's
-# runs it, so this test finds them by the rules of "Declarations" in
-# Cutter's docs/reference/release.md.
+# runs it, so this test finds them by the rules of "Files that you list" in
+# Cutter's docs/reference/version-files.md.
 class VersionFilesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   VERSION = /\d[0-9A-Za-z.+-]*/
 
-  # The texts around the version for each kind the settings file uses.
-  KINDS = { "version.rb" => { "before" => 'VERSION = "', "after" => '"' } }.freeze
+  # The lines of each kind the settings file uses, by the texts around the
+  # version.
+  KINDS = {
+    "version.rb" => [{ "before" => 'VERSION = "', "after" => '"' }],
+    "Gemfile.lock" => [{ "before" => "    fledge (", "after" => ")" }, { "below" => "CHECKSUMS", "before" => "  fledge (", "after" => ")" }],
+  }.freeze
 
   def test_every_declared_line_states_fledges_version
     declarations = YAML.safe_load_file(File.join(ROOT, ".config/cutter.yml")).fetch("version-files")
+      .flat_map { |declaration| KINDS.fetch(declaration["kind"], [{}]).map { |line| declaration.merge(line) } }
     stated = declarations.to_h { |declaration| [declaration, version(declaration)] }
 
     refute_empty stated
@@ -28,7 +33,7 @@ class VersionFilesTest < Minitest::Test
   # The version on the first line that holds it between the declared
   # texts, or nil. An empty text after it means the version ends its line.
   private def version(declaration)
-    before, after = KINDS.fetch(declaration["kind"], declaration).values_at("before", "after")
+    before, after = declaration.values_at("before", "after")
     ending = after.empty? ? /$/ : Regexp.escape(after)
     lines = File.readlines(File.join(ROOT, declaration.fetch("path")), chomp: true)
     section(lines, declaration["below"]).filter_map { |line| line[/#{Regexp.escape(before)}(#{VERSION})#{ending}/, 1] }.first

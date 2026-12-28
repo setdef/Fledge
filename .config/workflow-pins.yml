@@ -33,8 +33,8 @@ ruby/setup-ruby:
   tag: v1.349.0
   commit: d04e0ade5751d863a3a446549819cebffb0a6973
 setdef/Cutter:
-  tag: v2.11.0
-  commit: 245f05b4c758a70689a83c9ce91db830f723fba7
+  tag: v3.1.0
+  commit: ec38976c760b32d377d7d2c183455b301c24d24a
 setdef/RDoculous:
   tag: v0.10.3
   commit: e1368e36180fab653551c01126599121e3ff9511

@@ -1,10 +1,12 @@
 # The pipeline, on every push to trunk, every pull request, and the push
-# of the tag v1.0.0: a job on Linux that plans the run, then one job on
-# each of five kinds of runner, one matrix (ADR 114), then the release's
-# files and Cutter's release. The plan says which of each leg's checks
-# the run calls for (tasks/ci_plan.rb), from what changed since trunk's
-# newest green run (tasks/plan_base.rb), and the job's summary lists the
-# commits that could have broken each check (tasks/suspects.rb):
+# of the tag v1.0.0: Cutter's prepare job, which makes the commit that the
+# run releases, and gives it to every other job to check out; a job on Linux
+# that plans the run, then one job on each of five kinds of runner, one
+# matrix (ADR 114), then the release's files and Cutter's release. The plan
+# says which of each leg's checks the run calls for (tasks/ci_plan.rb), from
+# what changed since trunk's newest green run (tasks/plan_base.rb), and the
+# job's summary lists the commits that could have broken each check
+# (tasks/suspects.rb):
 #
 # - a check whose files have not changed since a run for trunk where it
 #   passed is not done again, and the plan names that run: a test suite,
@@ -19,8 +21,8 @@
 # - the lint gate, the licensing page, and the test suites of x86_64
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
 #   Linux, both musl Linux platforms, and ARM64 Windows, in a releasing
-#   run, whose commit Cutter would release, or one that moves the Ruby
-#   Fledge releases with;
+#   run, while the changelog lists something new since the last release, or
+#   one that moves the Ruby Fledge releases with;
 # - the iOS and Android integration tests, and the Android project on a
 #   macOS and a Windows host, also whatever their files when a breaking
 #   changelog entry was added since trunk's newest green run;
@@ -37,8 +39,7 @@
 #   with does.
 # - Fledge built as an app on each platform, and tested, in a releasing
 #   run on a leg that checks something else, and on every leg in a run
-#   Cutter releases from: one whose files state the release's version
-#   (issue 513).
+#   whose commit Cutter releases (issue 513).
 #
 # A run by which Cutter's build cop judges a commit does every one of these
 # on every leg, whatever passed before, since the cop takes a job that
@@ -69,19 +70,14 @@
 # before a release has it. After a release, the last job starts the workflow
 # that publishes the site (docs.yml).
 #
-# A version commit's run (Cutter's "chore: write vX.Y.Z into the version
-# files") proves nothing its parent's run did not, when that run passed
-# every job (tasks/version_commit.rb): its legs check nothing, and take
-# every runtime from that run, named for this run's version, for a
-# runtime holds no version of Fledge's. Each leg builds Fledge as an app
-# on its own kind of runner, since the app holds the version the commit
-# writes.
-#
-# The release job releases a run's commit with Cutter's release
-# workflow when every other job passed and CHANGELOG.md lists something
-# new, publishing the runtimes and Fledge apps this run made. After a
-# release, Cutter's workflows put it in setdef's Homebrew tap and Scoop
-# bucket, propose it to WinGet, and push its gems to RubyGems.org.
+# When CHANGELOG.md lists something new, Cutter's prepare job commits the
+# next version number and its dated heading to trunk, unless trunk is red or
+# an earlier version hasn't come out yet. The release job tags that commit
+# once every other job has passed, and publishes the runtimes and Fledge
+# apps this run made. When one hasn't, the build cop takes the commit back
+# (build-cop.yml). After a release, Cutter's workflows put it in setdef's
+# Homebrew tap and Scoop bucket, propose it to WinGet, and push its gems to
+# RubyGems.org.
 # Cutter never picks 1.0.0: a person pushes the tag v1.0.0 on a commit
 # whose run on trunk passed, and the tag's run releases it
 # (docs/contributors/design/project-tools.md, "1.0.0").
@@ -99,8 +95,8 @@ on:
     tags: [v1.0.0]
   pull_request:
   # The build cop starts runs on branches it makes, and one on trunk after
-  # it reverts a commit, since a push made with a workflow's token starts
-  # no run.
+  # it reverts a commit, and Cutter starts one for what waited to be
+  # released, since a push made with a workflow's token starts no run.
   workflow_dispatch:
 
 permissions:
@@ -111,13 +107,14 @@ permissions:
 # A run on a branch, a pull request's or one started by hand, cancels
 # that branch's run in progress. No run cancels a tag's, which would
 # stop a release midway, one on a bisect/ branch, which Cutter's build cop
-# waits for, or trunk's: GitHub keeps one run going and one waiting in a group, and a newer push replaces only the waiting one, so every
-# run that starts finishes, and its plan covers every commit since
-# trunk's newest green run (tasks/plan_base.rb). A red run blames that batch, and a commit
-# inside a batch has no run of its own. A release commit ("chore:
-# release X.Y.Z") gets a group of its own, named for the commit, so its
-# run starts at once and no push replaces it. So does, on trunk, a run started
-# by hand or by a workflow, and any attempt after a run's first: a
+# waits for, or trunk's: GitHub keeps one run going and one waiting in a
+# group, and a newer push replaces only the waiting one, so every run that
+# starts finishes, and its plan covers every commit since trunk's newest
+# green run (tasks/plan_base.rb). A red run blames that batch, and a commit
+# inside a batch has no run of its own. A commit that a person releases by
+# a tag ("chore: release X.Y.Z") gets a group of its own, named for the
+# commit, so its run starts at once and no push replaces it. So does, on
+# trunk, a run started by hand or by a workflow, and any attempt after a run's first: a
 # failed job run again joins its run's group anew, and in trunk's
 # shared group the next push replaced it while it waited, so a red run
 # on trunk could never be put right while agents pushed (issue 75).
@@ -141,13 +138,24 @@ env:
   BUNDLE_FROZEN: "true"
 
 jobs:
+  # Cutter's prepare workflow (its docs/reference/prepare.md). Its commit is
+  # the one it made for a release, or else the run's, and every other job
+  # checks it out: github.sha has the files before Cutter's commit. In a pull
+  # request's run it gives the run's commit, and changes nothing.
+  prepare:
+    uses: setdef/Cutter/.github/workflows/prepare.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
+    permissions:
+      contents: write
+      actions: read
+      issues: write
+
   # Every leg's plan, and the legs it calls for nothing, which run on
-  # Linux. Its time limit is the version commit's wait for its parent's
-  # run, and room to plan.
+  # Linux.
   plan:
     name: Plan each leg
+    needs: prepare
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     outputs:
       legs: ${{ steps.plan.outputs.legs }}
       idle: ${{ steps.plan.outputs.idle }}
@@ -155,13 +163,13 @@ jobs:
       # publishes the Fledge app each leg builds (the release-files job).
       release: ${{ steps.plan.outputs.release }}
     steps:
-      # The commit a pull request merges into, which its plan compares
-      # with, and the licensing records under a version commit, which
-      # tasks/version_commit.rb steps past (VersionCommit::HISTORY); the
-      # plan fetches any other commit it compares with (tasks/plan_base.rb).
+      # With the commit a pull request merges into, which its plan compares
+      # with; the plan fetches any other commit it compares with
+      # (tasks/plan_base.rb).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 10
+          ref: ${{ needs.prepare.outputs.commit }}
+          fetch-depth: 2
           persist-credentials: false
 
       # The plan's Ruby is the one mise.toml pins, Outfit's prebuilt ruby,
@@ -185,36 +193,16 @@ jobs:
           version: 2026.11.10
           install: false
 
-      # A version commit whose parent's run passed every job proves
-      # nothing new (tasks/version_commit.rb), waiting for that run, which
-      # wrote the commit in its last job; the plan then takes every runtime
-      # from that run. When it cannot be told, the run does all its work.
-      - name: Tell whether this run proves nothing its parent's run did not
-        id: proven
-        if: >-
-          ${{ github.event_name != 'pull_request' && (startsWith(github.event.head_commit.message, 'chore: write v') || github.event_name == 'workflow_dispatch') }}
-        continue-on-error: true
-        timeout-minutes: 20
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          proven=false run=
-          case "$(git log -1 --format=%s)" in
-            "chore: write v"*) if run=$(ruby tasks/version_commit.rb proven HEAD); then proven=true; echo "Proven by the parent's run $run"; else run=; fi ;;
-          esac
-          echo "proven=$proven" >> "$GITHUB_OUTPUT"
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-
       - name: Plan which checks this run calls for on each leg
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          PROVEN: ${{ steps.proven.outputs.run }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: ruby tasks/ci_plan.rb plan
 
   check:
     name: Check (${{ matrix.name }})
-    needs: plan
+    needs: [prepare, plan]
     # The leg's own kind of runner, or Linux when the plan calls for
     # nothing on it. Its steps read matrix.system, the kind of system the
     # leg checks, where runner.os is the machine's: a step's condition
@@ -309,6 +297,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         name: Check out the commit (${{ matrix.platform }})
         with:
+          ref: ${{ needs.prepare.outputs.commit }}
           persist-credentials: false
 
       # The plan job's answers for this leg, as this leg's steps read them.
@@ -973,12 +962,10 @@ jobs:
       # Fledge built as an app on this platform's default runtime
       # (tasks/fledge_app.rb), and that app's fledge building hello with no
       # Ruby in reach (test/integration/fledge_app_test.rb), when the plan
-      # says so (tasks/ci_plan.rb): in a version commit's run too, whose
-      # legs check nothing else, since the app holds the version that
-      # commit writes. On glibc Linux both run in the manylinux image of
-      # the runtime (linux-runtime.sh PLATFORM app), so that the gems the
-      # build compiles need no newer glibc than the runtime does (issue
-      # 547). The app's archive and gems are the artifact
+      # says so (tasks/ci_plan.rb). On glibc Linux both run in the manylinux
+      # image of the runtime (linux-runtime.sh PLATFORM app), so that the
+      # gems the build compiles need no newer glibc than the runtime does
+      # (issue 547). The app's archive and gems are the artifact
       # fledge-app-PLATFORM, which the release-files job takes in a run
       # Cutter releases from (issue 513).
       - name: Build Fledge as an app, and build hello with it (${{ matrix.platform }})
@@ -1878,30 +1865,6 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: downloads-${{ matrix.leg }}-files-${{ steps.downloads-key.outputs.files }}
 
-  # Releasing, with setdef/Cutter's workflows. A run for trunk whose every
-  # other job passed releases its commit when CHANGELOG.md lists something
-  # new since the last release: Cutter tags the commit, publishes the files this run
-  # built and tested, with a SHA256SUMS of them, and dates the changelog
-  # on trunk. A run whose commit doesn't state that version in the files
-  # .config/cutter.yml lists releases nothing: Cutter writes the version
-  # into them in a commit of its own, and that commit's run releases it.
-  # A pull request's run releases nothing, and Cutter's jobs do nothing
-  # for its event, so they don't run there.
-
-  # The version this run would release, which the release job checks
-  # against what it releases (Cutter's docs/reference/version.md); Cutter
-  # releases nothing from a run without it. It comes after the checks, so
-  # that a run never holds more runners at once than it has legs. The checks don't
-  # read it: Cutter releases only a commit whose files state its version
-  # already, so every leg builds with the version the tree states.
-  version:
-    needs: check
-    if: github.event_name != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/version.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
-    permissions:
-      contents: read
-      actions: write
-
   # The files a release publishes, from this run's legs, in the one
   # artifact Cutter's release job takes: exactly the runtimes this
   # commit's Fledge downloads, the licensing page written from those
@@ -1916,7 +1879,7 @@ jobs:
   # know the entries that later ones save.
   release-files:
     name: The release's files
-    needs: [plan, check]
+    needs: [prepare, plan, check]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -1926,6 +1889,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.commit }}
           persist-credentials: false
 
       # Ruby, the one mise.toml pins, and Rust, which compiles ferro-kdl
@@ -2009,11 +1973,13 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-  # Cutter's release workflow, which needs every other job: it releases
-  # nothing unless each passed (Cutter's docs/reference/release.md), and
-  # test/workflow_release_test.rb keeps this list whole. !cancelled()
-  # starts it after a job failed, so that Cutter says why it holds the
-  # release, where GitHub would skip it with no word.
+  # Cutter's release workflow, which needs every other job: it tags the
+  # commit that prepare made, and publishes the files this run built and
+  # tested, with a SHA256SUMS of them, unless a job didn't pass (Cutter's
+  # docs/reference/release.md), and test/workflow_release_test.rb keeps this
+  # list whole. !cancelled() starts it after a job failed, so that Cutter
+  # says why it holds the release, where GitHub would skip it with no word.
+  # A pull request's run releases nothing, so the job doesn't run there.
   #
   # GitHub refuses the run's token a tag at a commit with a workflow file
   # that no branch's tip has, and a run of this file takes hours, in which
@@ -2023,12 +1989,11 @@ jobs:
   # secret for an input, and its key is
   # a secret of the environment release, which only runs for trunk, a
   # release/ branch, and a version tag may use: a run for another ref (a
-  # bisect/ branch) names no environment, and Cutter previews nothing
-  # there.
+  # bisect/ branch) names no environment, and releases nothing.
   release:
-    needs: [plan, check, version, release-files]
+    needs: [prepare, plan, check, release-files]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    uses: setdef/Cutter/.github/workflows/release.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
+    uses: setdef/Cutter/.github/workflows/release.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
     permissions:
       contents: write
       actions: write
@@ -2044,37 +2009,37 @@ jobs:
   # setdef/scoop-bucket, with Cutter's workflows (its
   # docs/reference/homebrew.md and scoop.md). Until `cutter connect` has
   # set a channel up, its job warns, files an issue for the release, and
-  # succeeds. Each job takes its deploy key from the environment release,
-  # which is there already with its rules for branches and tags: GitHub
-  # would make an environment of another name with no rule, and a run of
-  # any branch could read the key. These two, the RubyGems.org job, and the
-  # documentation site's run one at a time, since a run holds at most one
-  # runner of each kind (ADR 114).
+  # succeeds. Each pushes with the token of the release App, which has to be
+  # installed on the tap and the bucket. These two, the RubyGems.org job, and
+  # the documentation site's run one at a time, since a run holds at most
+  # one runner of each kind (ADR 114).
   homebrew:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/homebrew.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
+    uses: setdef/Cutter/.github/workflows/homebrew.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
     permissions:
       contents: read
       issues: write
     with:
       releases: ${{ needs.release.outputs.releases }}
-      environment: release
+      app-id: ${{ vars.RELEASE_APP_ID }}
+      app-environment: release
     secrets:
-      tap-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   scoop:
     needs: [check, release, homebrew]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/scoop.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
+    uses: setdef/Cutter/.github/workflows/scoop.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
     permissions:
       contents: read
       issues: write
     with:
       releases: ${{ needs.release.outputs.releases }}
-      environment: release
+      app-id: ${{ vars.RELEASE_APP_ID }}
+      app-environment: release
     secrets:
-      bucket-key: ${{ secrets.SCOOP_BUCKET_KEY }}
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # Proposes what the run released to Microsoft, with Cutter's workflow
   # (its docs/reference/winget.md), as the account that .config/cutter.yml
@@ -2085,7 +2050,7 @@ jobs:
   winget:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/winget.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
+    uses: setdef/Cutter/.github/workflows/winget.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
     permissions:
       contents: read
       issues: write
@@ -2105,7 +2070,7 @@ jobs:
   rubygems:
     needs: [check, release, scoop]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: setdef/Cutter/.github/workflows/rubygems.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
+    uses: setdef/Cutter/.github/workflows/rubygems.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
     permissions:
       contents: read
       id-token: write

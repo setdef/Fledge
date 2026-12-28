@@ -152,11 +152,12 @@ class PlanBaseTest < Minitest::Test
     assert_equal bases(tag: true, **given).compared, bases(**given).compared
   end
 
-  # Cutter's commits for the releases it makes have done that work already.
-  def test_cutters_version_and_record_commits_are_compared_with_the_green_run
+  # Cutter releases the commit it makes from the run that checks it, and no
+  # tag's run comes after.
+  def test_the_commit_that_cutter_makes_for_a_release_is_compared_with_the_green_run
     release("v0.1.0")
     green = head
-    ["chore: write v0.1.1 into the version files", "chore: record v0.1.1 in the changelog"].each do |subject|
+    ["chore: release v0.1.1", "chore: record v0.1.1 in the changelog"].each do |subject|
       commit(subject, allow_empty: true)
 
       assert_equal green, bases(releases: [published("v0.1.0")], green: [passed(green)]).compared.commit, subject
@@ -243,7 +244,7 @@ class PlanBaseTest < Minitest::Test
 
   # The apps a run compared with +base+ plans.
   private def apps_since(base)
-    CIPlan.new(leg: "linux-x64", base:, released: base, inputs: nil, passed: nil, git: method(:git)).apps
+    CIPlan.new(leg: "linux-x64", base:, released: base, version: "", inputs: nil, passed: nil, git: method(:git)).apps
   end
 
   private def head = git("rev-parse", "HEAD").strip

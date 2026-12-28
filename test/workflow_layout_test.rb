@@ -7,8 +7,8 @@ require "yaml"
 # holds more than one of setdef's five macOS runners (ADR 114): the checks
 # are one matrix with a leg on each of five kinds, and fail-fast on, so
 # that the first failing step fails its leg and the run, and GitHub cancels
-# the other legs; before them, on Linux, the plan; after them, on Linux,
-# Cutter's version workflow, the release's files, and the release, and
+# the other legs; before them, on Linux, Cutter's prepare job and then the
+# plan; after them, on Linux, the release's files, and the release, and
 # then the jobs that publish the release, WinGet's on Windows.
 class WorkflowLayoutTest < Minitest::Test
   CI = YAML.load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
@@ -46,8 +46,10 @@ class WorkflowLayoutTest < Minitest::Test
     end
   end
 
-  def test_every_other_job_comes_after_the_legs_on_linux
-    (jobs.keys - %w[plan check]).each do |name|
+  def test_every_other_job_comes_before_the_legs_or_after_them_on_linux
+    assert_equal "prepare", jobs.dig("plan", "needs")
+    assert_equal %w[prepare plan], jobs.dig("check", "needs")
+    (jobs.keys - %w[prepare plan check]).each do |name|
       job = jobs.fetch(name)
 
       assert_includes Array(job["needs"]), "check", name

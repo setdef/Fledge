@@ -27,8 +27,6 @@ class CIPlanTest < Minitest::Test
     "zlib:\n  url: https://zlib.net/zlib-1.3.1.tar.gz\n"
   CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- One thing.\n\n## [0.1.0] - 2026-01-01\n\n- Old.\n"
 
-  VERSION_RB = "module Fledge\n  VERSION = \"%s\"\nend\n"
-
   def setup
     @dir = Dir.mktmpdir
     git("init", "-q")
@@ -36,7 +34,6 @@ class CIPlanTest < Minitest::Test
     git("config", "user.name", "Test")
     write("runtime/sources.yml", SOURCES)
     write("CHANGELOG.md", CHANGELOG)
-    write("lib/fledge/version.rb", format(VERSION_RB, "0.1.0"))
     write("examples/hello/main.rb", "puts 1\n")
     commit("before")
     commit("the push", allow_empty: true)
@@ -81,10 +78,23 @@ class CIPlanTest < Minitest::Test
     assert plan.breaking?
   end
 
-  def test_a_release_commit_is_releasing
-    commit("chore: release 0.2.0", allow_empty: true)
+  # Cutter dates what a run releases before the run checks it, and says in
+  # its prepare job which version that is.
+  def test_the_run_of_the_commit_that_cutter_makes_for_a_release_does_its_checks
+    write("CHANGELOG.md", CHANGELOG.sub("### Added\n\n- One thing.\n", "## [0.2.0] - 2026-02-01\n\n### Removed\n\n- One thing.\n"))
+    commit("chore: release v0.2.0")
 
-    assert plan.release?
+    assert plan(version: "0.2.0").publishes?
+    assert plan(version: "0.2.0").releasing?
+    assert plan(version: "0.2.0").breaking?
+  end
+
+  # A person tags 1.0.0's commit once its run on trunk passed, so that run
+  # does what the tag's will, though it releases nothing itself.
+  def test_the_run_of_a_commit_that_a_person_will_tag_does_what_the_tags_does
+    commit("chore: release 1.0.0", allow_empty: true)
+
+    assert plan.publishes?
     assert plan.releasing?
   end
 
@@ -200,26 +210,6 @@ class CIPlanTest < Minitest::Test
     assert_equal CIPlan::AUDITED.fetch("audit-linux-x64").join(" "), plan(passed:, leg: "linux-x64").outputs.fetch("audits")
   end
 
-  # A run its parent's proves checks and builds nothing, and takes every
-  # runtime from that run, whose runtimes the release then publishes,
-  # whatever runs built the same files.
-  def test_a_proven_run_calls_for_nothing_and_takes_every_runtime_from_the_run_that_proves_it
-    passed = { "passed-runtime-ios-d-runtime-ios" => "9" }
-
-    %w[macos linux-x64].each do |leg|
-      outputs = plan(passed:, leg:).outputs(proven: "42")
-
-      assert_equal false, outputs.fetch("works")
-      assert_equal "", outputs.fetch("apps")
-      assert_equal "", outputs.fetch("built")
-      assert_equal "", outputs.fetch("audits", "")
-      CIPlan::LEGS.fetch(leg).each do |check|
-        assert_equal false, outputs.fetch(check), check
-        assert_equal "42", outputs.fetch("#{check}-from"), check if check.start_with?("runtime-")
-      end
-    end
-  end
-
   # A leg whose every check passed on the same files has nothing to do
   # but hand on runtimes, so it runs on Linux (ADR 114);
   # the x86_64 Linux leg runs the gate on every push.
@@ -276,7 +266,6 @@ class CIPlanTest < Minitest::Test
     answers = CIPlan.every_leg(**context(passed:))
 
     assert(answers.values.all? { |outputs| outputs.fetch("seal") && outputs.fetch("works") })
-    assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("seal") })
   end
 
   # The x64 Windows leg records that every makensis writes what NSIS's own
@@ -290,7 +279,6 @@ class CIPlanTest < Minitest::Test
 
     assert_equal(%w[linux-x64 linux-arm64 macos windows-x64], answers.select { |_, outputs| outputs.fetch("setup-program") }.keys)
     assert_equal %w[windows-arm64], CIPlan.idle(answers)
-    assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.none? { |outputs| outputs.fetch("setup-program") })
   end
 
   # Each target's leg records that it loaded what another system compiled
@@ -306,7 +294,6 @@ class CIPlanTest < Minitest::Test
     assert answers.dig("windows-arm64", "cross-gems-aarch64-mingw-ucrt")
     refute answers.dig("windows-x64", "cross-gems-x64-mingw-ucrt")
     assert_equal %w[linux-arm64 macos windows-x64], CIPlan.idle(answers)
-    assert(CIPlan.every_leg(proven: "42", **context(passed:)).values.all? { |outputs| outputs.fetch("cross-gems").empty? })
   end
 
   # A platform's gems are compiled on another system than its own, and
@@ -324,25 +311,7 @@ class CIPlanTest < Minitest::Test
     end
   end
 
-  def test_in_a_proven_run_every_leg_is_idle
-    assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
-  end
-
-  # A version commit's run proves nothing its parent's didn't, but the
-  # Fledge app holds the version the commit writes, so every leg builds
-  # it on its own kind of runner, and runs no gate and no check.
-  def test_a_version_commits_run_builds_the_fledge_app_on_every_leg_and_nothing_else
-    commit("chore: write v0.2.0 into the version files", allow_empty: true)
-    answers = CIPlan.every_leg(proven: "42", **context)
-
-    assert_empty CIPlan.idle(answers)
-    answers.each do |leg, outputs|
-      assert_equal [true, true, false], outputs.values_at("fledge-app", "works", "gate"), leg
-      CIPlan::LEGS.fetch(leg).each { |check| assert_equal false, outputs.fetch(check), check }
-    end
-  end
-
-  # In a run Cutter would release, a leg that checks something builds the
+  # In a run that lists something new, a leg that checks something builds the
   # Fledge app too, and a leg that would be idle stays idle.
   def test_a_releasing_run_builds_the_fledge_app_on_the_legs_that_work
     add_entry("Another.")
@@ -354,48 +323,25 @@ class CIPlanTest < Minitest::Test
     assert_equal %w[linux-arm64 windows-x64 windows-arm64], CIPlan.idle(answers)
   end
 
-  # Cutter releases the first commit whose run passes after the commit that
-  # writes the version, whatever its subject, so that run publishes an app
-  # for every platform, and every leg builds one, on a runner of its own.
-  def test_a_run_whose_files_state_the_releases_version_builds_the_fledge_app_on_every_leg
-    released = "HEAD~3"
-    add_entry("Another.")
-    write("lib/fledge/version.rb", format(VERSION_RB, "0.1.1"))
-    commit("chore: write v0.1.1 into the version files")
-    commit("a later push", allow_empty: true)
-    passed = every_check_passed
-    answers = CIPlan.every_leg(**context(passed:, released:))
+  # The release publishes an app for every platform, each built on a runner
+  # of its own.
+  def test_a_run_that_publishes_a_release_builds_the_fledge_app_on_every_leg
+    answers = CIPlan.every_leg(**context(passed: every_check_passed, version: "0.2.0"))
 
-    refute plan(released:).release?
-    assert plan(released:).publishes?
     assert(answers.values.all? { |outputs| outputs.fetch("release") && outputs.fetch("fledge-app") && outputs.fetch("works") })
     assert_empty CIPlan.idle(answers)
   end
 
-  # Until the commit that writes the version, a run Cutter would release
-  # from only after that commit builds the app where it checks anyway.
-  def test_a_releasing_run_whose_files_state_the_last_releases_version_is_not_a_run_that_releases
+  # Cutter holds a release back while trunk is red or an earlier version
+  # isn't out, and a run in between publishes nothing.
+  def test_a_run_whose_release_cutter_holds_back_does_its_checks_and_publishes_nothing
     add_entry("Another.")
-    commit("a later push", allow_empty: true)
 
-    assert plan(released: "HEAD~2").releasing?
-    refute plan(released: "HEAD~2").publishes?
-  end
-
-  # Cutter releases only what the changelog lists as new, so a version file
-  # that differs from the last release's, with nothing new listed, starts
-  # no runner for the app.
-  def test_a_run_whose_files_state_another_version_but_lists_nothing_new_is_not_a_run_that_releases
-    write("lib/fledge/version.rb", format(VERSION_RB, "0.1.1"))
-    commit("raise the version by hand")
-    answers = CIPlan.every_leg(**context)
-
-    refute plan.releasing?
+    assert plan.releasing?
     refute plan.publishes?
-    assert(answers.values.none? { |outputs| outputs.fetch("release") || outputs.fetch("fledge-app") })
   end
 
-  def test_a_run_cutter_would_not_release_builds_no_fledge_app
+  def test_a_run_with_nothing_to_release_builds_no_fledge_app
     answers = CIPlan.every_leg(**context)
 
     assert(answers.values.none? { |outputs| outputs.fetch("fledge-app") })
@@ -407,8 +353,8 @@ class CIPlanTest < Minitest::Test
     assert_equal %w[linux-x64], answers.select { |_, outputs| outputs.fetch("gate") }.keys
   end
 
-  # The run the entry came in was green, and Cutter would still release
-  # this one, whose files may have changed since.
+  # The run the entry came in was green, and what it checked may have changed
+  # since.
   def test_a_run_that_adds_no_entry_is_releasing_while_the_last_release_lacks_one
     released = "HEAD~2"
     add_entry("Another.")
@@ -494,14 +440,14 @@ class CIPlanTest < Minitest::Test
 
   # What a plan takes but its leg: the commit before HEAD is both the one
   # compared with and the last release, unless +released+ says otherwise.
-  private def context(passed: {}, released: "HEAD~1")
+  private def context(passed: {}, released: "HEAD~1", version: "")
     git = lambda do |*arguments|
       out, status = Open3.capture2("git", "-C", @dir, *arguments)
       raise "git #{arguments.join(' ')} failed" unless status.success?
 
       out
     end
-    { base: "HEAD~1", released:, inputs: Inputs.new, passed: Passed.new(passed), git: }
+    { base: "HEAD~1", released:, version:, inputs: Inputs.new, passed: Passed.new(passed), git: }
   end
 
   private def every_check_passed

@@ -2,7 +2,6 @@
 
 require_relative "test_helper"
 require_relative "../tasks/ci_runs"
-require_relative "../lib/fledge/version"
 require "yaml"
 
 # How ci.yml calls Cutter's release workflow, which releases a run's
@@ -10,7 +9,7 @@ require "yaml"
 # artifact named in its input (Cutter's docs/reference/release.md).
 class WorkflowReleaseTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
-  CUTTER = %r{\Asetdef/Cutter/\.github/workflows/(?<workflow>version|release)\.yml@(?<commit>\h{40})\z}
+  CUTTER = %r{\Asetdef/Cutter/\.github/workflows/(?<workflow>prepare|release)\.yml@(?<commit>\h{40})\z}
 
   def jobs
     @jobs ||= YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true).fetch("jobs")
@@ -27,8 +26,7 @@ class WorkflowReleaseTest < Minitest::Test
   end
 
   # A job after the release is skipped in a run that released nothing.
-  # Unless tasks/ci_runs.rb knows that, such a run proves no version commit
-  # after it, and that commit's run does every check again.
+  # tasks/ci_runs.rb lists each, so that such a run can count as green.
   def test_tasks_ci_runs_knows_every_job_after_the_release
     after = ["release"]
     after |= jobs.select { |_, job| Array(job["needs"]).intersect?(after) }.keys while jobs.any? { |id, job| !after.include?(id) && Array(job["needs"]).intersect?(after) }
@@ -37,21 +35,27 @@ class WorkflowReleaseTest < Minitest::Test
     assert_equal (CIRuns::PUBLISHING + CIRuns::UNCOUNTED).sort, names.sort
   end
 
-  # Cutter releases nothing when the two pin different commits of it.
-  def test_the_version_and_release_jobs_pin_one_commit_of_cutter
-    pins = %w[version release].map { |name| CUTTER.match(jobs.fetch(name).fetch("uses")) }
+  # Cutter's release job tags the commit that its prepare job made, and goes
+  # by the record that the one leaves for the other.
+  def test_the_prepare_and_release_jobs_pin_one_commit_of_cutter
+    pins = %w[prepare release].map { |name| CUTTER.match(jobs.fetch(name).fetch("uses")) }
 
-    assert_equal %w[version release], pins.map { |pin| pin && pin[:workflow] }
+    assert_equal %w[prepare release], pins.map { |pin| pin && pin[:workflow] }
     assert_equal 1, pins.map { |pin| pin[:commit] }.uniq.size
   end
 
-  # Fledge has no older version to fix before 1.0.0. Without the setting,
-  # Cutter would cut a release branch for the minor version before the
-  # newest, for each security fix, and release patches from it.
-  def test_below_1_0_0_cutter_carries_no_security_fix_to_a_release_branch
-    carried = YAML.safe_load_file(File.join(ROOT, ".config/cutter.yml")).dig("backports", "security")
+  # A checkout with no ref has the files before Cutter's commit, whose
+  # version and changelog the release doesn't have, and nothing would fail.
+  def test_every_job_before_the_release_checks_out_the_commit_that_prepare_gives
+    before = jobs.select { |name, _| Array(jobs.fetch("release").fetch("needs")).include?(name) && name != "prepare" }
 
-    assert_equal [], carried if Gem::Version.new(Fledge::VERSION) < Gem::Version.new("1.0.0")
+    assert_equal %w[check plan release-files], before.keys.sort
+    before.each do |name, job|
+      checkout = job.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
+
+      assert_equal "${{ needs.prepare.outputs.commit }}", checkout.dig("with", "ref"), name
+      assert_includes Array(job.fetch("needs")), "prepare", name
+    end
   end
 
   def test_the_release_publishes_the_artifact_the_release_files_job_uploads_once_its_producers_end
@@ -66,6 +70,7 @@ class WorkflowReleaseTest < Minitest::Test
 
     assert_equal upload.dig("with", "name"), jobs.fetch("release").dig("with", "artifact")
     # The plan, too, which says whether the run gathers the Fledge apps.
-    assert_equal (producers.keys + ["plan"]).sort, Array(files.fetch("needs")).sort
+    # And prepare, which gives the commit.
+    assert_equal (producers.keys + %w[plan prepare]).sort, Array(files.fetch("needs")).sort
   end
 end

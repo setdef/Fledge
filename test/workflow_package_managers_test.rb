@@ -7,15 +7,15 @@ require "yaml"
 # Homebrew tap and Scoop bucket, propose it to WinGet, and push its gems
 # to RubyGems.org (Cutter's docs/reference/homebrew.md, scoop.md,
 # winget.md, and rubygems.md). `cutter connect` reads these jobs too: it
-# keeps a deploy key or an account's token as the secret each job passes,
-# in the environment each job names, and has RubyGems.org trust Cutter's
-# workflow in that environment, which keeps no secret.
+# keeps an account's token as the secret that WinGet's job passes, in the
+# environment the job names, and has RubyGems.org trust Cutter's workflow in
+# that environment. The tap and the bucket take the release App's token.
 class WorkflowPackageManagersTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
   CHANNELS = {
-    "homebrew" => { "tap-key" => "${{ secrets.HOMEBREW_TAP_KEY }}" },
-    "scoop" => { "bucket-key" => "${{ secrets.SCOOP_BUCKET_KEY }}" },
+    "homebrew" => { "app-private-key" => "${{ secrets.RELEASE_APP_PRIVATE_KEY }}" },
+    "scoop" => { "app-private-key" => "${{ secrets.RELEASE_APP_PRIVATE_KEY }}" },
     "winget" => { "account-token" => "${{ secrets.WINGET_TOKEN }}" },
     "rubygems" => {},
   }.freeze
@@ -47,8 +47,18 @@ class WorkflowPackageManagersTest < Minitest::Test
   # that isn't there with no such rule.
   def test_each_job_keeps_its_key_in_the_environment_of_the_release
     CHANNELS.each do |channel, secrets|
-      assert_equal "release", jobs.fetch(channel).dig("with", "environment")
+      inputs = jobs.fetch(channel).fetch("with")
+
+      assert_equal "release", inputs["environment"] || inputs["app-environment"], channel
       assert_equal secrets, jobs.fetch(channel).fetch("secrets", {}), channel
+    end
+  end
+
+  # The App that the release job tags with, by its ID, which a job that calls
+  # a workflow can't read from a secret.
+  def test_the_tap_and_the_bucket_take_the_app_of_the_release
+    %w[homebrew scoop].each do |channel|
+      assert_equal jobs.dig("release", "with", "app-id"), jobs.fetch(channel).dig("with", "app-id"), channel
     end
   end
 
@@ -70,14 +80,14 @@ class WorkflowPackageManagersTest < Minitest::Test
     assert_equal({ "package" => "setdef.Fledge", "account" => "setdef-bot" }, settings.fetch("winget"))
   end
 
-  # From v2.11.0 on, Cutter writes no first formula or manifest of an
-  # archive whose name has the version, as each runtime kit's does, and
-  # pushes the gem for computers with no build only once RubyGems.org has
-  # each platform's gem.
+  # From v3.0.0 on, Cutter pushes to the tap and the bucket as an App. It
+  # writes no first formula or manifest of an archive whose name has the
+  # version, as each runtime kit's does, and pushes the gem for computers
+  # with no build only once RubyGems.org has each platform's gem.
   def test_cutter_is_new_enough_to_publish_fledge
     pinned = YAML.safe_load_file(File.join(ROOT, ".config/workflow-pins.yml")).dig("setdef/Cutter", "tag")
 
-    assert_operator Gem::Version.new(pinned.delete_prefix("v")), :>=, Gem::Version.new("2.11.0")
+    assert_operator Gem::Version.new(pinned.delete_prefix("v")), :>=, Gem::Version.new("3.0.0")
   end
 
   # ADR 114: a run holds at most one runner of each kind at once. Each of

@@ -1,19 +1,17 @@
-# The build cop: setdef/Cutter's reusable workflow, at the commit ci.yml
-# pins Cutter at (Cutter's docs/reference/build-cop.md). Its revert is
-# off until issue 96's proof, so each run only writes in its summary what
-# it would run again, bisect, or revert, and changes nothing. Turning it
-# on means raising contents and actions to write and granting issues:
-# write, in the same change (Cutter's "Permissions"), since GitHub fixes
-# a called workflow's permissions in its caller. The job already gives
-# Cutter the release App, as ci.yml's release job does: its ID, its key,
-# and the environment that holds the key (Cutter's "GitHub App"). Until
-# the revert is on, Cutter mints no App token, and its watch job, which
-# needs the revert on, doesn't start.
+# Cutter's build cop (its docs/reference/build-cop.md), at the commit that
+# ci.yml pins Cutter at. When a run of CI on trunk fails, it runs the failed
+# jobs again, tries the commit before on a bisect/ branch, and reverts the
+# commit that broke trunk. It also takes back the commit that Cutter made
+# for a release when the run that made it doesn't release it. ci.yml's
+# plan leaves nothing out of the runs that it starts (tasks/judging_run.rb).
 #
-# It runs when a run of CI on trunk ends, and every half hour, since
-# GitHub sends no workflow_run when a run this workflow's token started
-# ends. With the revert on, Cutter's watch starts it again with
-# workflow_dispatch when such a run ends.
+# The job gives Cutter the release App, as ci.yml's release job does, for
+# the pushes that GitHub refuses the run's token because of a workflow file.
+#
+# It runs when a run of CI on trunk ends, and every half hour, since GitHub
+# starts scheduled runs late or not at all, and doesn't send a workflow_run
+# when a run that this workflow's token started ends. Cutter's watch job waits for
+# those runs, and starts this workflow again with workflow_dispatch.
 
 name: Build cop
 
@@ -32,17 +30,16 @@ jobs:
   build-cop:
     name: Build cop
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/build-cop.yml@245f05b4c758a70689a83c9ce91db830f723fba7 # v2.11.0
-    # Reading runs, jobs, commits, and a clone: all that a build cop whose
-    # revert is off asks of GitHub.
+    uses: setdef/Cutter/.github/workflows/build-cop.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
     permissions:
-      contents: read
-      actions: read
+      # Pushing reverts, and bisect/ branches.
+      contents: write
+      # Running jobs again, and starting and stopping runs.
+      actions: write
+      # Filing what a person has to act on.
+      issues: write
     with:
-      revert: false
-      watch: true
-      # ci.yml runs on pushes to no other branch.
-      branches: trunk
+      workflow: ci.yml
       app-id: ${{ vars.RELEASE_APP_ID }}
       # The key is a secret of this environment, which only runs for trunk,
       # a release/ branch, and a version tag may use. Cutter's job names

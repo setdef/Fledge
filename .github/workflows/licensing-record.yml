@@ -12,9 +12,9 @@
 # The push uses the run's own token, so it starts no workflow, and the
 # commit starts no chain of runs: the next push's run checks it with the
 # commits before it. GitHub starts no run of this workflow when a run of
-# ci.yml that a workflow's token started ends, such as the run of
-# Cutter's version commit; that run takes its runtimes from its parent's
-# run, whose end started this already.
+# ci.yml that a workflow's token started ends, such as the one that Cutter
+# starts for what waited to be released. A record that such a run leaves
+# behind is written after the next push's.
 
 name: Licensing record
 

@@ -228,7 +228,7 @@ class LicensingPage
   end
 
   # What the page writes for Fledge's version everywhere but its first
-  # sentence: Cutter's version commit rewrites that sentence alone
+  # sentence: Cutter rewrites that sentence alone in the commit it releases
   # (.config/cutter.yml), and runs no generator.
   NAMED = "VERSION"
 

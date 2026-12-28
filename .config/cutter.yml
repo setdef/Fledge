@@ -1,42 +1,26 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/245f05b4c758a70689a83c9ce91db830f723fba7/schema/cutter.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/ec38976c760b32d377d7d2c183455b301c24d24a/schema/cutter.schema.json
 #
-# Cutter's settings, which ci.yml's version and release jobs read.
+# Cutter's settings, which its jobs in ci.yml and its build cop read.
 #
-# Cutter writes a release's version into each line below, in a commit of
-# its own, before the run of that commit releases it, so that a tag's
-# tree states its version: lib/fledge/version.rb and Gemfile.lock for
-# Bundler, which refuses a lockfile that disagrees with the gemspec, and
-# docs/reference/licensing.md for ci.yml's check that the page is the
-# runtimes'. A version followed by a hyphen or a period, as in
+# Cutter writes a release's version into each line that version-files lists,
+# in the commit that the run then tests and tags: lib/fledge/version.rb,
+# Gemfile.lock, since Bundler refuses a lockfile that disagrees with the
+# gemspec, and the pages that give the version. A version followed by a hyphen or a period, as in
 # fledge-runtime-0.17.0-x86_64-linux.tar.gz or at the end of a sentence,
 # isn't declared: a version may hold either character, so no texts around
 # it would tell it apart.
-title: Fledge
-# Holds each release until the workflows call Cutter 3 (issue 725), since a
-# version that Cutter 2 has under way would be made again by Cutter 3. The
-# commit that moves them takes this out, and Cutter 3 has no such setting.
-release-without-tag: false
 # Cutter proposes each release to Microsoft under this identifier, from a
 # fork of microsoft/winget-pkgs that this account owns, one that can't
 # write to this repository.
 winget:
   package: setdef.Fledge
   account: setdef-bot
-# Before 1.0.0, Fledge fixes its newest version alone. Without this, Cutter
-# would carry each security fix onto a release branch for the minor version
-# before the newest, and release a patch from there.
-backports:
-  security: []
 version-files:
   - path: lib/fledge/version.rb
     kind: version.rb
   - path: Gemfile.lock
-    before: "    fledge ("
-    after: ")"
-  - path: Gemfile.lock
-    below: CHECKSUMS
-    before: "  fledge ("
-    after: ")"
+    kind: Gemfile.lock
+    name: fledge
   - path: docs/reference/licensing.md
     before: "This page lists, for Fledge "
     after: ", every third-party"

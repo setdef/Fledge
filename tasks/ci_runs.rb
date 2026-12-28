@@ -8,17 +8,16 @@ require "uri"
 # GitHub's REST API.
 #
 # ruby-spec.yml takes the runtimes of trunk's newest commit with a green
-# run, and tasks/version_commit.rb asks whether the run of a version
-# commit's parent passed every job.
+# run.
 #
 # A commit's run is a run of a push of it, or one started on a branch
-# whose head it was (workflow_dispatch), as the build cop starts them,
-# since both check out the very commit and ci.yml chooses its jobs from
-# the commit alone; never a pull request's, which checks out a merge of
-# it. A run counts when it has finished and the latest attempt of every
-# one of its jobs passed, or, where allowed, was skipped or neutral, so a
-# run whose failed jobs were run again counts once they pass. The jobs of
-# UNCOUNTED are left out of that, and a skipped one of PUBLISHING is too.
+# whose head it was (workflow_dispatch), as the build cop starts them;
+# never a pull request's, which checks out a merge of it. The run of a push
+# that releases checks the commit that Cutter made on it, whose runtimes
+# hold the same files. A run counts when it has finished and the latest attempt of every
+# one of its jobs passed, or was skipped or neutral, so a run whose failed
+# jobs were run again counts once they pass. The jobs of UNCOUNTED are left
+# out of that.
 #
 #   ruby tasks/ci_runs.rb green COMMIT
 #
@@ -31,9 +30,6 @@ class CIRuns
 
   # The commit has no run of the workflow that is green.
   class NotGreen < Error; end
-
-  # The newest run has not finished, so it may yet be green.
-  class Unfinished < NotGreen; end
 
   # The workflow whose runs count.
   WORKFLOW = "ci.yml"
@@ -56,23 +52,16 @@ class CIRuns
   # conclusions are success, failure, neutral, cancelled, skipped,
   # timed_out, action_required, and stale. A skipped job did not fail:
   # its own +if:+ chose not to run it, and a run is red only for a job
-  # that went wrong. A
-  # neutral one did not fail either, and tasks/runnerless_runs.rb counts
-  # it the same way. A failed, cancelled, timed-out, or stale job, or one
-  # that wants a person's action, keeps a run from counting.
+  # that went wrong. A neutral one did not fail either, and
+  # tasks/runnerless_runs.rb counts it the same way. A failed, cancelled,
+  # timed-out, or stale job, or one that wants a person's action, keeps a
+  # run from counting.
   PASSED = %w[success skipped neutral].freeze
 
   # The jobs that publish and prove nothing, whatever becomes of them:
   # ci.yml's job that starts the documentation site is skipped in a run
   # that released nothing, and its failure leaves the run green.
   UNCOUNTED = ["Documentation site"].freeze
-
-  # The other jobs of ci.yml after the release, which publish what it
-  # released. One skipped, as in a run that released nothing, keeps no run
-  # from counting, and one that ran counts as any job does. GitHub lists a
-  # skipped job that calls a workflow by its own name alone, and one that
-  # ran with the called job's name after it, as homebrew / homebrew.
-  PUBLISHING = %w[homebrew scoop winget rubygems].freeze
 
   # How many times a request is made when GitHub fails on its side (5xx).
   ATTEMPTS = 4
@@ -88,19 +77,18 @@ class CIRuns
   end
 
   # The ID of the newest run of ci.yml on a push or a dispatch of
-  # +commit+, on any branch, that finished with every job's latest attempt a success, or
-  # with +skipped+, a success or skipped. Raises NotGreen naming the
-  # newest run and what is wrong with it when no run is green.
-  def green(commit, skipped: true)
+  # +commit+, on any branch, that finished with every job's latest attempt
+  # one of PASSED. Raises NotGreen naming the newest run and what is wrong
+  # with it when no run is green.
+  def green(commit)
     runs = runs_of(commit)
     raise NotGreen, "#{commit} has no run of #{WORKFLOW} on a push or a dispatch: #{NO_RUN}" if runs.empty?
 
-    found = runs.find { |run| problems(run, skipped:).empty? }
+    found = runs.find { |run| problems(run).empty? }
     return found.fetch("id") if found
 
     newest = runs.first
-    error = (newest.fetch("status") == "completed") ? NotGreen : Unfinished
-    raise error, "CI run #{newest.fetch('html_url')} of #{commit} is not green: #{problems(newest, skipped:).join('; ')}"
+    raise NotGreen, "CI run #{newest.fetch('html_url')} of #{commit} is not green: #{problems(newest).join('; ')}"
   end
 
   # The runs of ci.yml on a push or a dispatch of +commit+, newest first.
@@ -110,12 +98,11 @@ class CIRuns
   end
 
   # What keeps +run+ from counting: that it has not finished, and each
-  # job whose latest attempt neither passed nor, with +skipped+, was
-  # skipped.
-  private def problems(run, skipped:)
-    @problems[[run.fetch("id"), skipped]] ||= if run.fetch("status") == "completed"
+  # job whose latest attempt did not pass.
+  private def problems(run)
+    @problems[run.fetch("id")] ||= if run.fetch("status") == "completed"
       jobs = all("actions/runs/#{run.fetch('id')}/jobs", "jobs", filter: "latest")
-      failed = jobs.reject { |job| uncounted?(job) || (job.fetch("status") == "completed" && passed?(job, skipped:)) }
+      failed = jobs.reject { |job| UNCOUNTED.include?(job.fetch("name")) || (job.fetch("status") == "completed" && PASSED.include?(job["conclusion"])) }
       list = failed.map { |job| "#{job.fetch('name')}: #{job['conclusion'] || job.fetch('status')}" }
       list << "the run's conclusion is #{run['conclusion']}" if list.empty? && run["conclusion"] != "success"
       list << "the run has no jobs" if jobs.empty?
@@ -123,21 +110,6 @@ class CIRuns
     else
       ["the run is #{run.fetch('status')}; wait for it to finish, then try again"]
     end
-  end
-
-  # Whether +job+ says nothing of the commit: one of UNCOUNTED, or one of
-  # PUBLISHING that was skipped.
-  private def uncounted?(job)
-    name = job.fetch("name")
-    UNCOUNTED.include?(name) || (PUBLISHING.include?(name) && job["conclusion"] == "skipped")
-  end
-
-  # Whether +job+ passed: with +skipped+, as PASSED says; without, only
-  # a success.
-  private def passed?(job, skipped:)
-    return PASSED.include?(job["conclusion"]) if skipped
-
-    job["conclusion"] == "success"
   end
 
   # Every item under +key+ on every page of the API's answer at +path+.

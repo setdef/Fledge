@@ -5,9 +5,9 @@ require_relative "support/loopback_server"
 require_relative "../tasks/ci_runs"
 require "json"
 
-# How ruby-spec.yml and tasks/version_commit.rb learn that a commit
-# passed CI: GitHub's REST API, served here by a loopback server that answers as GitHub's does, read through
-# Net::HTTP itself.
+# How ruby-spec.yml learns that a commit passed CI: GitHub's REST API,
+# served here by a loopback server that answers as GitHub's does, read
+# through Net::HTTP itself.
 class CIRunsTest < Minitest::Test
   SHA = "0123456789abcdef0123456789abcdef01234567"
 
@@ -15,17 +15,6 @@ class CIRunsTest < Minitest::Test
     with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (arm64 macOS)")] }) do |server, runs|
       assert_equal 7, runs.green(SHA)
       assert_equal ["Bearer secret"], server.authorizations.uniq
-    end
-  end
-
-  # A pin-only commit's CI skips the jobs a pin cannot change, so
-  # a skipped job counts unless every job has to have run.
-  def test_skipped_jobs_count_only_when_every_job_need_not_have_run
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (arm64 macOS)", "skipped")] }) do |_, runs|
-      assert_equal 7, runs.green(SHA)
-
-      error = assert_raises(CIRuns::NotGreen) { runs.green(SHA, skipped: false) }
-      assert_includes error.message, "Check (arm64 macOS): skipped"
     end
   end
 
@@ -46,27 +35,7 @@ class CIRunsTest < Minitest::Test
   def test_a_job_that_publishes_the_documentation_is_not_counted
     %w[skipped failure].each do |conclusion|
       with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Documentation site", conclusion)] }) do |_, runs|
-        assert_equal 7, runs.green(SHA, skipped: false), conclusion
-      end
-    end
-  end
-
-  # The jobs that publish a release are skipped in a run that released
-  # nothing, which a version commit's run has to be able to take as proof.
-  # GitHub lists a skipped job that calls a workflow by the caller's name
-  # alone, and one that ran with the called job's name after it.
-  def test_a_publishing_job_that_was_skipped_keeps_no_run_from_counting
-    jobs = CIRuns::PUBLISHING.map { |name| a_job(name, "skipped") }
-
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), *jobs] }) do |_, runs|
-      assert_equal 7, runs.green(SHA, skipped: false)
-    end
-  end
-
-  def test_a_publishing_job_that_ran_and_failed_keeps_its_run_from_counting
-    ["homebrew / homebrew", "rubygems"].each do |name|
-      with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job(name, "failure")] }) do |_, runs|
-        assert_includes assert_raises(CIRuns::NotGreen) { runs.green(SHA) }.message, "#{name}: failure"
+        assert_equal 7, runs.green(SHA), conclusion
       end
     end
   end
@@ -77,13 +46,12 @@ class CIRunsTest < Minitest::Test
       assert_includes error.message, "https://github.com/setdef/Fledge/actions/runs/7"
       assert_includes error.message, "Check (aarch64 Linux): failure"
       refute_includes error.message, "Check (x86_64 Linux)"
-      refute_kind_of CIRuns::Unfinished, error
     end
   end
 
   def test_refuses_a_run_that_has_not_finished
     with_api(runs: [a_run(7, status: "in_progress", conclusion: nil)], jobs: { 7 => [a_job("Check (x86_64 Linux)", nil, status: "in_progress")] }) do |_, runs|
-      error = assert_raises(CIRuns::Unfinished) { runs.green(SHA) }
+      error = assert_raises(CIRuns::NotGreen) { runs.green(SHA) }
       assert_includes error.message, "actions/runs/7"
       assert_includes error.message, "in_progress"
     end

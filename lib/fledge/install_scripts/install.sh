@@ -83,6 +83,10 @@ misused() {
 # shellcheck disable=SC2329 # The trap in main runs it.
 clean_up() {
   [ -z "$downloads" ] || rm -rf "$downloads"
+  # The links that a stopped run had yet to rename.
+  for command in $programs; do
+    rm -f "${bin:?}/.${command%%=*}.$$"
+  done
   if [ -n "$unpacked" ]; then
     ! is_used "$unpacked" || return 0
     rm -rf "$unpacked"
@@ -269,7 +273,13 @@ fetch() {
     fi
     [ "$code" != 404 ] || return 4
   else
-    get_with_wget -O "$2" "$1" 2>"$log" && return 0
+    get_with_wget -O "$2" "$1" 2>"$log"
+    status=$?
+    if downgraded; then
+      problem="The server sends the script on to an address that isn't HTTPS."
+      return 1
+    fi
+    [ "$status" != 0 ] || return 0
     # As GNU's wget, BusyBox's, and Wget2 say it.
     ! grep -q -e 'ERROR 404' -e 'HTTP/[0-9.]* 404' -e 'response 404' "$log" || return 4
   fi
@@ -289,11 +299,32 @@ get() {
 }
 
 # wget, as get. GNU's tries 20 times unless told otherwise, and BusyBox's once.
+# The script reads what it says, so it says it in English, with each answer's
+# headers. No wget has an option that refuses a redirect from HTTPS to HTTP, so
+# GNU's has a proxy for HTTP that nothing answers, when the releases are at
+# HTTPS. BusyBox's uses that proxy for HTTPS too, so it follows such a redirect,
+# and the script then takes nothing that came.
 get_with_wget() {
-  if wget --help 2>&1 | grep -q -e '--tries'; then
-    set -- --tries=3 "$@"
-  fi
-  wget -T 60 "$@"
+  (
+    if wget --help 2>&1 | grep -q -e '--tries'; then
+      set -- --tries=3 "$@"
+      case $releases in
+        https:*)
+          http_proxy=http://127.0.0.1:1 no_proxy=''
+          export http_proxy no_proxy
+          ;;
+      esac
+    fi
+    LC_ALL=C exec wget -S -T 60 "$@"
+  )
+}
+
+# Whether wget was sent from HTTPS releases to an address that isn't HTTPS.
+downgraded() {
+  case $releases in
+    https:*) grep -q -i -e '^ *location: *http:' "$log" ;;
+    *) return 1 ;;
+  esac
 }
 
 # Sets tag to the newest release's, which GitHub redirects to.
@@ -302,13 +333,17 @@ find_newest() {
   if has curl; then
     address=$(get -sSI -o "$downloads/newest" -w '%{url_effective}' "$releases/latest" 2>"$log")
   else
-    get_with_wget -S --spider "$releases/latest" >"$log" 2>&1
+    get_with_wget --spider "$releases/latest" >"$log" 2>&1
     address=$(tr -d '\r' <"$log" | sed -n 's/^ *[Ll]ocation: *\([^ ]*\).*/\1/p' | tail -n 1)
+    ! downgraded || address=''
   fi
   case $address in
     */releases/tag/?*) tag=${address##*/releases/tag/} ;;
     *)
-      problem=$(last_line "$log")
+      # GitHub sends a repository with no release on to its list of them,
+      # which is no failure to tell of.
+      problem=''
+      [ "${address%/releases}" != "$address" ] || problem=$(last_line "$log")
       stop "The script found no release at $releases/latest${problem:+: $problem}" \
         "If this computer is online, $name may have no release yet."
       ;;
@@ -320,7 +355,7 @@ find_newest() {
 find_release() {
   archive=$archives-$platform.tar.gz
   if [ -z "$asked" ]; then
-    say "Looking for the newest release at $releases/latest"
+    say "Looking for the newest release at $releases/latest" >&2
     find_newest
     set -- "$tag"
   else
@@ -332,7 +367,7 @@ find_release() {
     case $tag in
       *[!A-Za-z0-9._+~%/-]* | *..* | /*) stop "$tag can't be a version of $name." ;;
     esac
-    say "Downloading $releases/download/$tag/$archive.sha256"
+    say "Downloading $releases/download/$tag/$archive.sha256" >&2
     fetch "$releases/download/$tag/$archive.sha256" "$downloads/sha256"
     case $? in
       0) break ;;
@@ -371,7 +406,7 @@ is_installed() {
 # Downloads the archive, and stops unless it is the one that the release has a
 # checksum for.
 download() {
-  say "Downloading $releases/download/$tag/$archive"
+  say "Downloading $releases/download/$tag/$archive" >&2
   fetch "$releases/download/$tag/$archive" "$downloads/$archive" progress ||
     stop "The download failed${problem:+: $problem}" "To try again, run the script again."
   if has sha256sum; then
@@ -423,15 +458,16 @@ starts() {
   trouble=$(RUBYOPT='' RUBYLIB='' "$app/bin/ruby" -e 0 2>&1 </dev/null)
 }
 
-# Has each command start the unpacked app. A link takes the place of the one
-# before it in one step, so at every moment a command starts one or the other.
+# Has each command start the unpacked app. A link is made beside the one
+# before it and renamed over it, so at every moment a command starts one or
+# the other. A rename from another file system would be two steps.
 link_commands() {
   mkdir -p "$bin" || stop "The script can't make the folder $bin."
   for command in $programs; do
-    ln -s "$app/${command#*=}" "$folder/${command%%=*}.link" || stop "The script can't write in $dir."
+    ln -s "$app/${command#*=}" "$bin/.${command%%=*}.$$" || stop "The script can't write in $bin."
   done
   for command in $programs; do
-    mv -f "$folder/${command%%=*}.link" "$bin/${command%%=*}" || stop "The script can't write in $bin."
+    mv -f "$bin/.${command%%=*}.$$" "$bin/${command%%=*}" || stop "The script can't write in $bin."
   done
 }
 

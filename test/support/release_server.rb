@@ -4,17 +4,26 @@ require "digest"
 require_relative "loopback_server"
 
 # A stand-in for the releases of a repository on GitHub, on the loopback
-# interface: the newest one's address redirects to its tag, and each file's to
-# where the file is, as GitHub's do. +server+ is the LoopbackServer, whose
-# +requests+ tell what was asked of it.
+# interface: the newest one's address redirects to its tag, and to the list
+# of releases while there is none, and each file's to where the file is, as
+# GitHub's do. The repository's name can be in any capitals, as there.
+# +server+ is the LoopbackServer, whose +requests+ tell what was asked of it.
 class ReleaseServer
   attr_reader :server
 
   REPOSITORY = "/example/greet/releases"
 
-  def initialize
-    @routes = {}
-    @server = LoopbackServer.new(@routes)
+  # The routes of a LoopbackServer, whose repository's name is one in any
+  # capitals.
+  class Routes < Hash
+    def fetch(path, &) = super(path.sub(/\A#{REPOSITORY}/i, REPOSITORY), &)
+  end
+
+  def initialize(tls: nil)
+    @routes = Routes.new
+    @server = LoopbackServer.new(@routes, tls:)
+    @routes[REPOSITORY] = [200, {}, "<html></html>"]
+    @routes["#{REPOSITORY}/latest"] = [302, { "Location" => releases }, ""]
   end
 
   def stop = @server.stop

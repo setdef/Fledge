@@ -4,6 +4,7 @@ require "open3"
 require "shellwords"
 require_relative "../test_helper"
 require_relative "../support/release_server"
+require_relative "../support/test_authority"
 require "fledge/install_scripts"
 
 # install.sh, run by this computer's shells with a home folder of its own, on
@@ -95,9 +96,13 @@ class InstallShTest < Minitest::Test
     [out, err, status.exitstatus]
   end
 
+  # What the script says on standard error before it asks a server for
+  # anything.
+  ANNOUNCED = /^(?:Looking for the newest release at|Downloading) .*\n/
+
   def install(*, **)
     out, err, status = run_script(*, **)
-    assert_equal ["", 0], [err, status], out
+    assert_equal ["", 0], [err.gsub(ANNOUNCED, ""), status], out
     out
   end
 
@@ -106,7 +111,7 @@ class InstallShTest < Minitest::Test
     out, err, status = run_script(*, **)
     assert_equal code, status, out + err
     assert_empty Dir.children(File.join(@dir, "tmp"))
-    err
+    err.gsub(ANNOUNCED, "")
   end
 
   # Every file under the home folder.
@@ -125,10 +130,12 @@ class InstallShTest < Minitest::Test
   def test_it_installs_the_newest_release_and_the_command_then_works
     publish("1.2.3")
 
-    out = install(path: [File.join(@home, ".local/bin")])
+    out, err, status = run_script(path: [File.join(@home, ".local/bin")])
 
+    assert_equal 0, status, err
     assert_equal "greet 1.2.3 Ada\n", IO.popen([command, "Ada"], &:read)
-    assert_includes out, "Downloading #{@server.releases}/download/v1.2.3/greet-x86_64-linux.tar.gz\n"
+    files = "#{@server.releases}/download/v1.2.3/greet-x86_64-linux.tar.gz"
+    assert_equal "Looking for the newest release at #{@server.releases}/latest\nDownloading #{files}.sha256\nDownloading #{files}\n", err
     assert_includes out, "Putting the app in #{opt}\nPutting the command greet in #{@home}/.local/bin\nInstalled greet 1.2.3.\n"
     assert_empty Dir.children(File.join(@dir, "tmp"))
   end
@@ -508,8 +515,79 @@ class InstallShTest < Minitest::Test
     assert_match(/\Agreet has no release 9\.9/, refusal("--version", "9.9"))
   end
 
+  def test_wget_tells_a_missing_file_from_another_failure_in_any_language
+    @tools = tools([*TOOLS, "wget"])
+    real = File.join(@tools, "wget")
+    skip "this computer has no wget" unless File.exist?(real)
+    real = File.readlink(real)
+    system_is("Linux", "x86_64", glibc: "2.39")
+    # As GNU's wget says these in German, unless the locale is C.
+    tool("wget", "[ \"${LC_ALL-}\" != C ] || exec #{real} \"$@\"\n" \
+      "said=$(#{real} \"$@\" 2>&1); status=$?\n" \
+      "printf '%s\\n' \"$said\" | sed 's/ERROR 404/FEHLER 404/; s/awaiting response\\.\\.\\./Antwort.../' >&2\nexit $status")
+    publish("1.2.3")
+
+    assert_match(/\Agreet has no release 9\.9/, refusal("--version", "9.9", LANG: "de_DE.UTF-8"))
+    install("--version", "1.2.3", LANG: "de_DE.UTF-8")
+  end
+
+  # A server, or somebody between it and the person, can send a request for an
+  # HTTPS address to an HTTP one, whose answer anybody on the way can change.
+  # BusyBox's wget can't be told not to follow, so it takes nothing that came.
+  def test_it_follows_no_redirect_from_https_to_http
+    authority = TestAuthority.new
+    certificate = File.join(@dir, "authority.pem")
+    File.write(certificate, authority.pem)
+    File.write(File.join(@dir, "wgetrc"), "ca_certificate = #{certificate}\n")
+    trust = { CURL_CA_BUNDLE: certificate, SSL_CERT_FILE: certificate, WGETRC: File.join(@dir, "wgetrc") }
+    plain = LoopbackServer.new
+    @server.stop
+    @server = ReleaseServer.new(tls: authority.server_context)
+    publish("1.2.3")
+    text = script
+    clients = %w[curl wget].select { |name| ENV.fetch("PATH").split(":").any? { |path| File.executable?(File.join(path, name)) } }
+
+    clients.each do |client|
+      # BusyBox's wget runs ssl_client for HTTPS.
+      @tools = tools([*TOOLS, client, "ssl_client"])
+      system_is("Linux", "x86_64", glibc: "2.39")
+      install(text:, **trust)
+      FileUtils.rm_rf(File.join(@home, ".local"))
+
+      @server.file("v1.2.3", "greet-x86_64-linux.tar.gz.sha256", answer: [302, { "Location" => plain.url("/sum") }, ""])
+      said = refusal(text:, **trust)
+      @server.newest("v1.2.3")
+      publish("1.2.3")
+
+      assert_match(/\AThe script couldn't download \S+\.sha256: .*\ngreet wasn't installed\.\n\z/m, said, client)
+      follows = client == "wget" && !IO.popen(%w[wget --help], err: %i[child out], &:read).include?("--tries")
+      assert_empty plain.requests, client unless follows
+      plain.requests.clear
+    end
+  ensure
+    plain&.stop
+  end
+
+  # ~/.local/bin can be on another file system than the app, and a file is
+  # moved there in two steps, with none of its name between them.
+  def test_a_command_is_replaced_in_one_step
+    moves = File.join(@dir, "moves")
+    mv = File.readlink(File.join(@tools, "mv"))
+    FileUtils.rm(File.join(@tools, "mv"))
+    tool("mv", "printf '%s\\n' \"$*\" >>'#{moves}'\nexec #{mv} \"$@\"")
+    publish("1.2.3")
+
+    install
+
+    File.readlines(moves, chomp: true).each do |words|
+      from, to = words.split.last(2)
+      assert_equal File.dirname(to), File.dirname(from), words
+    end
+    assert_equal ["greet"], Dir.children(File.dirname(command))
+  end
+
   def test_it_says_when_there_is_no_release_or_no_network
-    assert_match(%r{\AThe script found no release at #{@server.releases}/latest: .*404.*\nIf this computer is online, greet may have no release yet\.\n}, refusal)
+    assert_match(%r{\AThe script found no release at #{@server.releases}/latest\nIf this computer is online, greet may have no release yet\.\n}, refusal)
     text = script
     @server.stop
     assert_match(%r{\AThe script found no release at \S+/latest: \S.*\nIf}, refusal(text:))

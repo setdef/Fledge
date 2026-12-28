@@ -57,5 +57,21 @@ class UnreleasedEntriesTest < Minitest::Test
     assert_equal ["Update dependencies."], later.since(earlier).map(&:line)
   end
 
+  # A run that releases tests the commit in which Cutter dated what it
+  # lists, where nothing is left under Unreleased.
+  def test_what_a_release_dated_since_lists_is_new
+    later = entries("", dated: "## [0.2.0] - 2026-02-01\n\n### Removed\n\n- Two.\n\n#{DATED}")
+
+    assert_equal [["Two.", true]], later.since(entries("")).map { |entry| [entry.line, entry.breaking?] }
+    assert_empty later.since(entries("### Removed\n\n- Two.\n"))
+    assert_empty later.since(later)
+  end
+
+  def test_the_mark_of_a_yanked_release_makes_none_of_its_entries_new
+    yanked = entries("", dated: DATED.sub("2026-01-01", "2026-01-01 [YANKED]"))
+
+    assert_empty yanked.since(entries(""))
+  end
+
   private def entries(unreleased, dated: DATED) = UnreleasedEntries.new("# Changelog\n\n## [Unreleased]\n\n#{unreleased}\n#{dated}")
 end

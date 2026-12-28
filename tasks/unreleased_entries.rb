@@ -1,20 +1,23 @@
 # frozen_string_literal: true
 
-# The entries a changelog lists under Unreleased, and which of them are
-# new since an earlier commit, judged as Cutter judges what it would release
-# (docs/explanation/versions.md of Cutter, "The release before it").
+# The entries a changelog lists under Unreleased, and which of its entries
+# are new since an earlier commit, judged as Cutter judges what it would
+# release (docs/explanation/versions.md of Cutter, "The release before it").
+#
+# An entry can be under a release's heading and be new: a run that
+# releases tests the commit in which Cutter dated what it lists.
 #
 # Where Cutter can tell an entry reworded since the release from a new
 # one, this counts it as new, so a plan made from it errs on the side of
 # a release's checks. Cutter also counts an entry that a commit with code
-# added under a dated section, which this doesn't read: the check before
-# a push refuses a change there (tasks/released_notes.rb).
+# added under a section dated before, which this doesn't read: the check
+# before a push refuses a change there (tasks/released_notes.rb).
 class UnreleasedEntries
-  # The section, up to the next release's heading.
-  SECTION = /^## \[Unreleased\]\n(.*?)(?=^## |\z)/m
+  # The name of the section whose entries no release has.
+  UNRELEASED = "Unreleased"
 
-  # The heading of a dated release.
-  RELEASE = /^## \[\d.*$/
+  # A section's heading, with its name: UNRELEASED or a version.
+  SECTION = /\A## \[([^\]]+)\]/
 
   # An entry: the +heading+ it is under, such as Removed, or nil before
   # the first one, and its first line.
@@ -30,29 +33,32 @@ class UnreleasedEntries
   end
 
   # Every entry under Unreleased, in order.
-  def to_a
+  def to_a = sections.fetch(UNRELEASED, [])
+
+  # The entries under Unreleased, and under each release dated since
+  # +earlier+, the UnreleasedEntries of an earlier commit, less those that
+  # +earlier+ lists under Unreleased. An entry listed twice where +earlier+
+  # lists it once is new once.
+  def since(earlier)
+    listed = sections.except(*(earlier.sections.keys - [UNRELEASED])).values.flatten
+    earlier.to_a.each_with_object(listed) do |entry, left|
+      at = left.index(entry)
+      left.delete_at(at) if at
+    end
+  end
+
+  # The entries of each section, by its name.
+  protected def sections
+    @sections ||= @changelog.split(/^(?=## )/).filter_map { |text| (name = text[SECTION, 1]) && [name, entries(text)] }.to_h
+  end
+
+  private def entries(section)
     heading = nil
-    (@changelog[SECTION, 1] || "").lines(chomp: true).filter_map do |line|
+    section.lines(chomp: true).filter_map do |line|
       case line
       when /\A### (.+)/ then (heading = $1.strip) && nil
       when /\A[-*+]\s+(\S.*)/ then Entry.new(heading:, line: $1)
       end
     end
   end
-
-  # The entries that +earlier+, the UnreleasedEntries of an earlier
-  # commit, lacks. An entry listed twice where +earlier+ lists it once is
-  # new once. When a release was dated since, what was listed then went
-  # under its heading, and every entry is new, whatever it says.
-  def since(earlier)
-    return to_a unless (releases - earlier.releases).empty?
-
-    earlier.to_a.each_with_object(to_a) do |entry, left|
-      at = left.index(entry)
-      left.delete_at(at) if at
-    end
-  end
-
-  # The headings of the releases dated so far.
-  protected def releases = @changelog.scan(RELEASE)
 end

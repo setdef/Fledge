@@ -188,6 +188,23 @@ class PlanBaseTest < Minitest::Test
     assert_equal "#{released}, the last release, v0.1.0", bases(releases:).released.to_s
   end
 
+  # The run has the workflow of the push that started it, which may not be in
+  # the checkout's history.
+  def test_the_commit_whose_workflow_runs_is_fetched_when_it_is_not_the_one_checked_out
+    asked = []
+    git = lambda do |*arguments|
+      asked << arguments.first
+      git(*arguments)
+    end
+    bases = PlanBase.new(git:, github: GitHub.new(dir: @dir), event: "push")
+
+    assert_equal head, bases.workflow_of(head)
+    refute_includes asked, "fetch"
+    assert_equal parent, bases.workflow_of(parent)
+    assert_includes asked, "fetch"
+    assert_raises(PlanBase::Error) { bases.workflow_of("f" * 40) }
+  end
+
   # Planned from anything nearer instead, less would be checked, and
   # nothing would say so.
   def test_an_answer_that_cannot_be_read_fails_the_plan

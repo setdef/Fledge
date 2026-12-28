@@ -87,7 +87,7 @@ require_relative "unreleased_entries"
 # whether the leg runs the lint gate; fledge-app, whether it builds
 # Fledge as an app; and works, whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
-# GITHUB_REF_NAME, GITHUB_REF_TYPE, and PROVEN, the ID of the parent's run
+# GITHUB_REF_NAME, GITHUB_REF_TYPE, GITHUB_WORKFLOW_SHA, and PROVEN, the ID of the parent's run
 # that proves a version commit, if any. It fails when it can't tell which commit to
 # compare with, rather than plan less.
 #
@@ -506,12 +506,13 @@ if $PROGRAM_NAME == __FILE__
     bases = PlanBase.new(git:, github:, event: ENV["GITHUB_EVENT_NAME"], tag: ENV["GITHUB_REF_TYPE"] == "tag")
     base = bases.compared
     released = bases.released
+    inputs = StepInputs.new(workflow_of: bases.workflow_of(ENV.fetch("GITHUB_WORKFLOW_SHA")))
   rescue PlanBase::Error => e
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end
   proven = ENV.fetch("PROVEN", "")
   judging = JudgingRun.new(github:, event: ENV["GITHUB_EVENT_NAME"], branch: ENV["GITHUB_REF_NAME"]).reason if proven.empty?
-  answers = (judging ? CIPlan::Whole : CIPlan).every_leg(proven: proven.empty? ? nil : proven, base: base.commit, released: released.commit, inputs: StepInputs.new, passed:, git:)
+  answers = (judging ? CIPlan::Whole : CIPlan).every_leg(proven: proven.empty? ? nil : proven, base: base.commit, released: released.commit, inputs:, passed:, git:)
   summary = proven.empty? ? CIPlan.summary(base, released, answers) : "Nothing to check: run #{proven} passed on the commit this one follows."
   summary = "#{summary}\n\nEvery leg does every check, whatever passed before: #{judging}." if judging
   puts summary

@@ -304,9 +304,14 @@ class StepInputs
       raise ArgumentError, "no check of ci.yml is named #{check}; the kinds are #{KINDS.keys.join(', ')}"
   end
 
-  # +root+ is a git checkout.
-  def initialize(root: ".")
+  # +root+ is a git checkout, and +workflow_of+ the commit whose WORKFLOW
+  # runs the checks, when that isn't the one checked out: the commit that
+  # Cutter makes for a release, which a run checks, can come after a push
+  # that changed the steps, and the run has those of the push that started
+  # it.
+  def initialize(root: ".", workflow_of: nil)
     @root = root
+    @workflow_of = workflow_of
   end
 
   # What git's commands take after "--" to name every file whose change can
@@ -330,11 +335,11 @@ class StepInputs
     end.sort.uniq
   end
 
-  # The steps of the legs in WORKFLOW, as git's index holds it, that
-  # +check+ runs, each as JSON: what a step runs is as much the check's
+  # The steps of the legs in WORKFLOW, as the commit that runs it has it, or
+  # else git's index, that +check+ runs, each as JSON: what a step runs is as much the check's
   # input as the scripts it calls.
   def steps(check)
-    out, status = Open3.capture2("git", "-C", @root, "show", ":#{WORKFLOW}", err: File::NULL)
+    out, status = Open3.capture2("git", "-C", @root, "show", "#{@workflow_of}:#{WORKFLOW}", err: File::NULL)
     return [] unless status.success?
 
     needle = STEPS.fetch(self.class.kind(check))

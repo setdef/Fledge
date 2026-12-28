@@ -78,6 +78,15 @@ class PlanBase
   # Raises Error as #compared does.
   def released = told { pull_request? ? merged_into : last_release }
 
+  # +commit+, whose workflow the run has, fetched from origin when it isn't
+  # HEAD (StepInputs reads its steps). Raises Error as #compared does.
+  def workflow_of(commit)
+    told do
+      fetch(commit) unless commit == head
+      commit
+    end
+  end
+
   private def told
     yield
   rescue => e

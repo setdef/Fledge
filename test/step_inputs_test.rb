@@ -127,6 +127,21 @@ class StepInputsTest < Minitest::Test
     refute_equal before, inputs.digest("integration-x86_64-linux")
   end
 
+  # A run checks the commit that Cutter makes for a release, on the newest
+  # push, with the steps of the push that started it. Were a pass recorded
+  # for the newer steps, no run would do them.
+  def test_the_digest_reads_the_steps_of_the_commit_whose_workflow_runs
+    write(StepInputs::WORKFLOW, workflow("bundle exec rake test", "make audit"))
+    sh("git", "add", "-A")
+    sh("git", "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "-m", "the push that started the run")
+    ran = inputs.digest("integration-x86_64-linux")
+    write(StepInputs::WORKFLOW, workflow("bundle exec rake test TESTOPTS=-v", "make audit"))
+    sh("git", "add", "-A")
+
+    refute_equal ran, inputs.digest("integration-x86_64-linux")
+    assert_equal ran, StepInputs.new(root: @dir, workflow_of: "HEAD").digest("integration-x86_64-linux")
+  end
+
   # git's pathspecs know no braces, and several of the lists' globs hold them.
   def test_a_glob_with_braces_reads_each_file_it_names
     files = %w[lib/fledge/rcodesign.rb lib/fledge/nsis/host.rb lib/fledge/llvm_mingw.yml]

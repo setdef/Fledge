@@ -22,6 +22,8 @@ module Fledge
       private def ships?: (Bundler::Dependency dependency) -> bool
 
       private def set_up?: (Bundler::Dependency dependency) -> bool
+
+      private def on_platform?: (String name) -> bool
     end
   end
 end

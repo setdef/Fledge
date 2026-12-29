@@ -1,9 +1,0 @@
-module Fledge
-  class Bundle
-    module GemfilePlatforms
-      def self.allow?: (Bundler::Dependency dependency, windows: bool, ruby_version: String) -> bool
-
-      private def self.hold?: (String name, windows: bool, ruby_version: String) -> bool
-    end
-  end
-end

@@ -46,20 +46,20 @@ class PassedStepsTest < Minitest::Test
     found = [artifact(5), artifact(6, branch: "bisect/x"), artifact(7, head: 2), artifact(8, expired: true), artifact(9)]
     github = GitHub.new("actions/artifacts" => [{ "artifacts" => found }])
 
-    assert_equal "9", PassedSteps.new(github:, run: 5).run_for("passed-x")
+    assert_equal "9", PassedSteps.new(github:, run: 5, branches: %w[trunk]).run_for("passed-x")
     assert_equal ["actions/artifacts", { name: "passed-x", per_page: 30 }], github.asked.first
   end
 
   def test_no_run_when_none_counts
     github = GitHub.new("actions/artifacts" => [{ "artifacts" => [artifact(6, branch: "pr")] }])
 
-    assert_nil PassedSteps.new(github:, run: 5).run_for("passed-x")
+    assert_nil PassedSteps.new(github:, run: 5, branches: %w[trunk]).run_for("passed-x")
   end
 
   # Several legs' plans share a check, and ask GitHub for it once.
   def test_asks_github_once_for_each_name
     github = GitHub.new("actions/artifacts" => [{ "artifacts" => [] }])
-    passed = PassedSteps.new(github:, run: 5)
+    passed = PassedSteps.new(github:, run: 5, branches: %w[trunk])
 
     2.times { assert_nil passed.run_for("passed-x") }
     assert_equal 1, github.asked.size
@@ -68,7 +68,7 @@ class PassedStepsTest < Minitest::Test
   def test_waits_until_this_run_lists_the_artifact
     github = GitHub.new("actions/runs/5/jobs" => [jobs(RUNNING)], "actions/runs/5/artifacts" => [{ "artifacts" => [] }, { "artifacts" => [{ "expired" => false }] }])
     naps = []
-    PassedSteps.new(github:, run: 5, clock: -> { 0 }, nap: -> (seconds) { naps << seconds }).wait("runtime-ios", job: MACOS, limit: 60)
+    PassedSteps.new(github:, run: 5, branches: %w[trunk], clock: -> { 0 }, nap: -> (seconds) { naps << seconds }).wait("runtime-ios", job: MACOS, limit: 60)
 
     assert_equal [10], naps
     assert_equal ["actions/runs/5/artifacts", { name: "runtime-ios" }], github.asked.last
@@ -77,7 +77,7 @@ class PassedStepsTest < Minitest::Test
   def test_gives_up_after_its_limit_naming_the_artifact
     github = GitHub.new("actions/runs/5/jobs" => [jobs(RUNNING)], "actions/runs/5/artifacts" => [{ "artifacts" => [] }])
     time = 0
-    passed = PassedSteps.new(github:, run: 5, clock: -> { time }, nap: -> (seconds) { time += seconds })
+    passed = PassedSteps.new(github:, run: 5, branches: %w[trunk], clock: -> { time }, nap: -> (seconds) { time += seconds })
     error = assert_raises(RuntimeError) { passed.wait("runtime-ios", job: MACOS, limit: 30) }
 
     assert_includes error.message, "no artifact runtime-ios in run 5 after 30 seconds"
@@ -88,7 +88,7 @@ class PassedStepsTest < Minitest::Test
   def test_fails_at_once_when_the_job_that_uploads_the_artifact_ended_without_it
     github = GitHub.new("actions/runs/5/jobs" => [jobs(NOT_ACQUIRED)], "actions/runs/5/artifacts" => [{ "artifacts" => [] }])
     naps = []
-    passed = PassedSteps.new(github:, run: 5, clock: -> { 0 }, nap: -> (seconds) { naps << seconds })
+    passed = PassedSteps.new(github:, run: 5, branches: %w[trunk], clock: -> { 0 }, nap: -> (seconds) { naps << seconds })
     error = assert_raises(RuntimeError) { passed.wait("runtime-arm64-darwin", job: MACOS, limit: 7200) }
 
     assert_empty naps
@@ -98,7 +98,7 @@ class PassedStepsTest < Minitest::Test
   def test_takes_the_artifact_of_a_job_that_ended_after_uploading_it
     github = GitHub.new("actions/runs/5/jobs" => [jobs("status" => "completed", "conclusion" => "success")], "actions/runs/5/artifacts" => [{ "artifacts" => [{ "expired" => false }] }])
 
-    PassedSteps.new(github:, run: 5, clock: -> { 0 }, nap: -> (_) { flunk }).wait("runtime-arm64-darwin", job: MACOS, limit: 60)
+    PassedSteps.new(github:, run: 5, branches: %w[trunk], clock: -> { 0 }, nap: -> (_) { flunk }).wait("runtime-arm64-darwin", job: MACOS, limit: 60)
   end
 
   # The job is read before the artifact, so an artifact it uploaded as it
@@ -106,7 +106,7 @@ class PassedStepsTest < Minitest::Test
   # the artifact appears when it is.
   def test_reads_the_job_before_the_artifact
     github = GitHub.new("actions/runs/5/jobs" => [jobs(NOT_ACQUIRED)], "actions/runs/5/artifacts" => [{ "artifacts" => [{ "expired" => false }] }])
-    PassedSteps.new(github:, run: 5, clock: -> { 0 }).wait("runtime-arm64-darwin", job: MACOS, limit: 60)
+    PassedSteps.new(github:, run: 5, branches: %w[trunk], clock: -> { 0 }).wait("runtime-arm64-darwin", job: MACOS, limit: 60)
 
     assert_equal %w[actions/runs/5/jobs actions/runs/5/artifacts], github.asked.map(&:first)
   end
@@ -114,7 +114,7 @@ class PassedStepsTest < Minitest::Test
   # A job named wrongly would otherwise be waited for until the limit.
   def test_fails_at_once_when_the_run_has_no_such_job
     github = GitHub.new("actions/runs/5/jobs" => [jobs(RUNNING)])
-    error = assert_raises(RuntimeError) { PassedSteps.new(github:, run: 5, clock: -> { 0 }).wait("runtime-ios", job: "Check (Atari)", limit: 60) }
+    error = assert_raises(RuntimeError) { PassedSteps.new(github:, run: 5, branches: %w[trunk], clock: -> { 0 }).wait("runtime-ios", job: "Check (Atari)", limit: 60) }
 
     assert_equal "run 5 has no job named Check (Atari)", error.message
   end
@@ -122,7 +122,7 @@ class PassedStepsTest < Minitest::Test
   # A run that was run again lists its jobs of every attempt unless asked for the latest.
   def test_asks_for_the_jobs_of_the_latest_attempt
     github = GitHub.new("actions/runs/5/jobs" => [jobs(RUNNING)], "actions/runs/5/artifacts" => [{ "artifacts" => [{ "expired" => false }] }])
-    PassedSteps.new(github:, run: 5, clock: -> { 0 }).wait("runtime-ios", job: MACOS, limit: 60)
+    PassedSteps.new(github:, run: 5, branches: %w[trunk], clock: -> { 0 }).wait("runtime-ios", job: MACOS, limit: 60)
 
     assert_equal ["actions/runs/5/jobs", { filter: "latest" }], github.asked.first
   end

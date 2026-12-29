@@ -25,9 +25,6 @@ class PlanBase
     def to_s = "#{commit}, #{what}"
   end
 
-  # The branch whose green runs count.
-  TRUNK = "trunk"
-
   # The events whose runs of ci.yml check trunk's own commits. A pull
   # request from a fork's branch named trunk is listed as trunk's too.
   EVENTS = %w[push workflow_dispatch].freeze
@@ -37,7 +34,7 @@ class PlanBase
   # commit that Cutter makes for a release has a v before the version.
   TAGGED_BY_HAND = /\Achore: release \d/
 
-  # How many of trunk's green runs, and of the releases, are asked for, the
+  # How many of a branch's green runs, and of the releases, are asked for, the
   # newest first.
   ASKED = 50
 
@@ -45,12 +42,14 @@ class PlanBase
   # status of GitHub's comparison of the two.
   BEFORE = { "ahead" => true, "identical" => false, "behind" => false, "diverged" => false }.freeze
 
+  # +branches+ are those whose green runs count (ProvingBranches.of);
   # +event+ is the event that started the run, and +tag+ whether a tag's
   # push did; +git+ answers git's output for its arguments, and raises when
   # git fails; +github+ is a GitHubAPI for the repository.
-  def initialize(git:, github:, event:, tag: false)
+  def initialize(git:, github:, branches:, event:, tag: false)
     @git = git
     @github = github
+    @branches = branches
     @event = event
     @tag = tag
   end
@@ -68,7 +67,7 @@ class PlanBase
       next merged_into if pull_request?
       next last_release if @tag || tagged_by_hand?
 
-      newest_green || last_release.with(what: "#{last_release.what}, since none of trunk's newest green runs is of a commit before this one")
+      newest_green || last_release.with(what: "#{last_release.what}, since none of #{@branches.join("'s or ")}'s newest green runs is of a commit before this one")
     end
   end
 
@@ -102,15 +101,15 @@ class PlanBase
   # A run of HEAD's own commit is passed over, so that a second run of it
   # checks what the first did.
   private def newest_green
-    run = green_runs.find { |green| before?(green.fetch("head_sha")) } or return
+    run = @branches.lazy.flat_map { |branch| green_runs(branch) }.find { |green| before?(green.fetch("head_sha")) } or return
 
     commit = run.fetch("head_sha")
     fetch(commit)
-    Base.new(commit:, what: "the commit of trunk's newest green run before it, #{run.fetch('html_url')}")
+    Base.new(commit:, what: "the commit of #{run.fetch('head_branch')}'s newest green run before it, #{run.fetch('html_url')}")
   end
 
-  private def green_runs
-    @github.get("actions/workflows/ci.yml/runs", branch: TRUNK, status: "success", per_page: ASKED).fetch("workflow_runs")
+  private def green_runs(branch)
+    @github.get("actions/workflows/ci.yml/runs", branch:, status: "success", per_page: ASKED).fetch("workflow_runs")
       .select { |run| EVENTS.include?(run.fetch("event")) }
   end
 

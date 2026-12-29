@@ -2,7 +2,7 @@
 
 require_relative "../passed_steps"
 
-# Where each check of ci.yml last passed on trunk, by the artifact that
+# Where each check of ci.yml last passed, by the artifact that
 # records a pass (.github/actions/passed). A leg does several checks, and a
 # check that passed in a leg that failed later left its artifact too, so a
 # red run counts here. A check that a green run reused has had no change to
@@ -24,11 +24,13 @@ class Suspects
     # which ends with the digest of what the check read (StepInputs#digest).
     MARKER = /\Apassed-(?<check>.+)-\h{24}\z/
 
-    # +github+ is a GitHubAPI for the repository, +released+ the commit of
-    # the last release (PlanBase#released), and +commits+ the SHAs of the
-    # commits since, newest first.
-    def initialize(github:, released:, commits:)
+    # +github+ is a GitHubAPI for the repository, +branches+ those whose
+    # runs count (ProvingBranches.of), +released+ the commit of the last
+    # release (PlanBase#released), and +commits+ the SHAs of the commits
+    # since, newest first.
+    def initialize(github:, branches:, released:, commits:)
       @github = github
+      @branches = branches
       @released = released
       @commits = commits
     end
@@ -45,10 +47,10 @@ class Suspects
       end
     end
 
-    # Trunk's finished runs of the commits since the last release, those of
+    # The branches' finished runs of the commits since the last release, those of
     # the newest commits first.
     private def runs
-      CONCLUSIONS.flat_map { |status| @github.get("actions/workflows/ci.yml/runs", branch: PassedSteps::TRUNK, status:, per_page: ASKED).fetch("workflow_runs") }
+      @branches.product(CONCLUSIONS).flat_map { |branch, status| @github.get("actions/workflows/ci.yml/runs", branch:, status:, per_page: ASKED).fetch("workflow_runs") }
         .select { |run| run.fetch("event") != "pull_request" && @commits.include?(run.fetch("head_sha")) }
         .sort_by { |run| @commits.index(run.fetch("head_sha")) }
     end

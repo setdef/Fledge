@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../passed_steps"
+require_relative "../proving_branches"
 
 # Where each job of a workflow last passed on trunk before a commit: in a
 # workflow whose jobs each do one check, GitHub's list of a run's jobs says
@@ -25,7 +25,7 @@ class Suspects
     end
 
     private def runs
-      @github.get("actions/workflows/#{@workflow}/runs", branch: PassedSteps::TRUNK, status: "completed", per_page: ASKED)
+      @github.get("actions/workflows/#{@workflow}/runs", branch: ProvingBranches::TRUNK, status: "completed", per_page: ASKED)
         .fetch("workflow_runs").reject { |run| run.fetch("event") == "pull_request" }
     end
 

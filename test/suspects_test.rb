@@ -134,7 +134,7 @@ class SuspectsTest < Minitest::Test
     capture("git", "clone", "-q", "--depth=1", "file://#{'/' unless @origin.start_with?('/')}#{@origin}", clone)
     github = GitHub.new(runs, @origin)
     suspects = Suspects.new(git: -> (*arguments) { capture("git", "-C", clone, *arguments) }, github:)
-    [suspects, Suspects::RecordedPasses.new(github:, released: @released, commits: suspects.shas(@released))]
+    [suspects, Suspects::RecordedPasses.new(github:, branches: %w[trunk], released: @released, commits: suspects.shas(@released))]
   end
 
   private def ran(id, commit, conclusion, passed, event: "push") = { "id" => id, "head_sha" => commit, "conclusion" => conclusion, "event" => event, "passed" => passed }

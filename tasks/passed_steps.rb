@@ -10,8 +10,8 @@ require_relative "github_api"
 # run for trunk only. Another run whose check reads the same files finds
 # that artifact by its name (GitHub lists a repository's artifacts by
 # name) and does not do the check again; its log names the run. Only a
-# run for trunk, of this repository, counts: a pull request's workflow is
-# the pull request's own, and could upload any name.
+# run for one of ProvingBranches, of this repository, counts: a pull
+# request's workflow is the pull request's own, and could upload any name.
 #
 # The legs of one run are one matrix, so a leg cannot wait for another
 # as a job waits for a job it needs. A leg that needs another's artifact,
@@ -21,9 +21,6 @@ require_relative "github_api"
 # has without it, as a job no runner took has. A failure of another kind
 # in the other leg cancels the waiting one (strategy.fail-fast).
 class PassedSteps
-  # The branch whose runs count.
-  TRUNK = "trunk"
-
   # The artifact's name for +check+ passed on files whose digest is
   # +digest+.
   def self.marker(check, digest)
@@ -31,16 +28,18 @@ class PassedSteps
   end
 
   # +github+ is a GitHubAPI for the repository; +run+ is this run's ID,
-  # which never counts as an earlier run; +clock+ and +nap+ stand in for
+  # which never counts as an earlier run; +branches+ are those whose runs
+  # count (ProvingBranches.of); +clock+ and +nap+ stand in for
   # the time and sleep.
-  def initialize(github:, run:, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, nap: -> (seconds) { sleep(seconds) })
+  def initialize(github:, run:, branches:, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, nap: -> (seconds) { sleep(seconds) })
     @github = github
     @run = run.to_s
+    @branches = branches
     @clock = clock
     @nap = nap
   end
 
-  # The ID of the newest other run for trunk that uploaded +name+ and
+  # The ID of the newest other run for the branches that uploaded +name+ and
   # still holds it, or nil.
   # Asked again for one name, it answers what it found the first time,
   # since several legs' plans share a check (CIPlan.every_leg).
@@ -85,7 +84,7 @@ class PassedSteps
 
   private def counts?(artifact)
     run = artifact.fetch("workflow_run", nil) || {}
-    !artifact["expired"] && run["head_branch"] == TRUNK && run["id"].to_s != @run &&
+    !artifact["expired"] && @branches.include?(run["head_branch"]) && run["id"].to_s != @run &&
       !run["repository_id"].nil? && run["repository_id"] == run["head_repository_id"]
   end
 end

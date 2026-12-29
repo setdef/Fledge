@@ -72,7 +72,7 @@ class PlanBaseTest < Minitest::Test
   # planned again until a run passes.
   def test_only_trunks_green_runs_are_asked_for
     github = GitHub.new(dir: @dir, green: [passed(parent)])
-    PlanBase.new(git: method(:git), github:, event: "push").compared
+    PlanBase.new(git: method(:git), github:, branches: %w[trunk], event: "push").compared
 
     assert_equal({ branch: "trunk", status: "success", per_page: 50 }, github.asked)
   end
@@ -197,7 +197,7 @@ class PlanBaseTest < Minitest::Test
       asked << arguments.first
       git(*arguments)
     end
-    bases = PlanBase.new(git:, github: GitHub.new(dir: @dir), event: "push")
+    bases = PlanBase.new(git:, github: GitHub.new(dir: @dir), branches: %w[trunk], event: "push")
 
     assert_equal head, bases.workflow_of(head)
     refute_includes asked, "fetch"
@@ -224,9 +224,9 @@ class PlanBaseTest < Minitest::Test
     assert_raises(PlanBase::Error) { bases.released }
   end
 
-  private def bases(event: "push", tag: false, **) = PlanBase.new(git: method(:git), github: GitHub.new(dir: @dir, **), event:, tag:)
+  private def bases(event: "push", tag: false, branches: %w[trunk], **) = PlanBase.new(git: method(:git), github: GitHub.new(dir: @dir, **), branches:, event:, tag:)
 
-  private def passed(commit, event: "push") = { "head_sha" => commit, "event" => event, "html_url" => "https://example.com/#{commit}" }
+  private def passed(commit, event: "push", branch: "trunk") = { "head_sha" => commit, "head_branch" => branch, "event" => event, "html_url" => "https://example.com/#{commit}" }
 
   private def published(tag, **given) = { "tag_name" => tag, "draft" => false, "prerelease" => false, **given }
 

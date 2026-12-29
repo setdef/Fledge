@@ -7,6 +7,7 @@ require_relative "github_api"
 require_relative "judging_run"
 require_relative "passed_steps"
 require_relative "plan_base"
+require_relative "proving_branches"
 require_relative "step_inputs"
 require_relative "suspects/report"
 require_relative "unreleased_entries"
@@ -459,7 +460,8 @@ if $PROGRAM_NAME == __FILE__
   end
   github = GitHubAPI.new(repository: ENV.fetch("GITHUB_REPOSITORY"), token: ENV["GH_TOKEN"] || ENV.fetch("GITHUB_TOKEN"),
     api: ENV.fetch("GITHUB_API_URL", "https://api.github.com"))
-  passed = PassedSteps.new(github:, run: ENV.fetch("GITHUB_RUN_ID"))
+  branches = ProvingBranches.of(ENV.fetch("GITHUB_REF_NAME"))
+  passed = PassedSteps.new(github:, run: ENV.fetch("GITHUB_RUN_ID"), branches:)
   if ARGV.first == "wait" && ARGV.size == 4
     _, artifact, seconds, job = ARGV
     begin
@@ -474,7 +476,7 @@ if $PROGRAM_NAME == __FILE__
   abort "usage: ruby tasks/ci_plan.rb plan, or ruby tasks/ci_plan.rb wait ARTIFACT SECONDS JOB" unless ARGV == ["plan"]
 
   begin
-    bases = PlanBase.new(git:, github:, event: ENV["GITHUB_EVENT_NAME"], tag: ENV["GITHUB_REF_TYPE"] == "tag")
+    bases = PlanBase.new(git:, github:, branches:, event: ENV["GITHUB_EVENT_NAME"], tag: ENV["GITHUB_REF_TYPE"] == "tag")
     base = bases.compared
     released = bases.released
     inputs = StepInputs.new(workflow_of: bases.workflow_of(ENV.fetch("GITHUB_WORKFLOW_SHA")))
@@ -507,7 +509,7 @@ if $PROGRAM_NAME == __FILE__
   # commits is no reason to check nothing.
   begin
     suspects = Suspects.new(git:, github:)
-    passes = Suspects::RecordedPasses.new(github:, released: released.commit, commits: suspects.shas(released.commit))
+    passes = Suspects::RecordedPasses.new(github:, branches:, released: released.commit, commits: suspects.shas(released.commit))
     report = Suspects::Report.new(suspects, passes:, inputs:, checks: CIPlan.due(answers), base: base.commit).to_s
   rescue => e
     report = "The commits that could have broken each check can't be listed: #{e.message} (#{e.class})"

@@ -26,11 +26,11 @@ mise:
 # lib/ each week: its platform gem for the runner, by the SHA-256 GitHub
 # records for the asset.
 pym:
-  version: 0.2.8
+  version: 0.3.0
   hosts:
     x86_64-linux:
-      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.8/pym-0.2.8-x86_64-linux.gem
-      sha256: 6f6ae9042db3b6346f9db35e9e6566e3820be1e1709d56ce8ad7f4bfce7fe07b
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.3.0/pym-0.3.0-x86_64-linux.gem
+      sha256: a074a0cafab9a6838c990a3ac81057200802c01fd6ca6d1c9779017800791259
 
 # The releases of Outfit's rubies that CI builds apps on as a project does
 # that chooses another release than the one its Fledge was tested with

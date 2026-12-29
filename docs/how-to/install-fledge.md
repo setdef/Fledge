@@ -121,7 +121,9 @@ gem "fledge"
 ```
 <!-- SPDX-SnippetEnd -->
 
-`bundle exec fledge build` needs a `Gemfile.lock` whose Bundler has a checksum. A Bundler before 4.0.11, such as the 2.6 that comes with Ruby 3.4, records none, and `fledge build` stops with `has no checksum for bundler`. Lock the Bundler that Fledge carries, and add your gems' checksums:
+`bundle exec fledge build` needs a `Gemfile.lock` that has a checksum for its Bundler. A Bundler before 4.0.11, such as the 2.6 that comes with Ruby 3.4, records none, and `fledge build` stops with `has no checksum for bundler`. What to do depends on the oldest Ruby that runs Bundler in the project, on your computers, your CI, and your servers.
+
+**Ruby 3.2 or later.** Lock the Bundler that Fledge carries, 4.1.4, and add your gems' checksums. Each computer's Bundler then installs 4.1.4 for this project:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -134,7 +136,35 @@ bundle exec fledge bundle lock --add-checksums
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first command locks Bundler 4.1.4, the one that every Fledge runtime carries.
+**Ruby 3.0 or 3.1.** Bundler 4.1.4 doesn't run on these. Before you run the two commands for Ruby 3.2, run this on every computer that runs Bundler in the project. It brings Bundler 2.5.23, which carries on by itself when 4.1.4 won't install:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+gem update --system 3.5.23
+```
+<!-- SPDX-SnippetEnd -->
+
+> [!WARNING]
+> **Don't run the two commands before that update.** With the Bundler that comes with Ruby 3.0, the second one fails, and every `bundle` command in the project fails after it. With Ruby 3.1's, both succeed, and `bundle install` then fails on the next computer. To undo them, restore `Gemfile.lock`, as with `git restore Gemfile.lock`.
+
+**Ruby 2.7 or older, or a RubyGems that you can't update.** `gem update --system` doesn't work with the RubyGems of Debian and Ubuntu. Leave `fledge` out of the `Gemfile`, [install it another way](#choose-how-to-install-it), and lock Bundler 4.1.4 only for as long as a build takes. Commit `Gemfile.lock` first, since the last command discards its changes:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+fledge bundle update --bundler
+fledge bundle lock --add-checksums
+fledge build
+git restore Gemfile.lock
+```
+<!-- SPDX-SnippetEnd -->
 
 For the others who work on the project:
 

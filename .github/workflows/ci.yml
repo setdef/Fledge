@@ -1891,7 +1891,6 @@ jobs:
   release-files:
     name: The release's files
     needs: [prepare, plan, check]
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -1990,7 +1989,7 @@ jobs:
   # docs/reference/release.md), and test/workflow_release_test.rb keeps this
   # list whole. !cancelled() starts it after a job failed, so that Cutter
   # says why it holds the release, where GitHub would skip it with no word.
-  # A pull request's run releases nothing, so the job doesn't run there.
+  # In a pull request's run Cutter releases nothing, and the job passes.
   #
   # GitHub refuses the run's token a tag at a commit with a workflow file
   # that no branch's tip has, and a run of this file takes hours, in which
@@ -2003,7 +2002,7 @@ jobs:
   # bisect/ branch) names no environment, and releases nothing.
   release:
     needs: [prepare, plan, check, release-files]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() }}
     uses: setdef/Cutter/.github/workflows/release.yml@ec38976c760b32d377d7d2c183455b301c24d24a # v3.1.0
     permissions:
       contents: write

@@ -24,6 +24,17 @@ class WorkflowReleaseTest < Minitest::Test
     assert_equal (jobs.keys - ["release", *later]).sort, Array(jobs.fetch("release").fetch("needs")).sort
   end
 
+  # A job that GitHub skipped hasn't passed, so no job that the release
+  # waits for is skipped as a whole: a run with nothing for it to do starts
+  # it, and it passes. Cutter's release job says itself that it releases
+  # nothing from a pull request's run. It alone has a condition, so that it
+  # starts after a job failed too.
+  def test_no_job_that_a_release_comes_from_is_skipped_as_a_whole
+    before = jobs.slice(*Array(jobs.fetch("release").fetch("needs")), "release")
+
+    assert_equal({ "release" => "${{ !cancelled() }}" }, before.filter_map { |name, job| [name, job["if"]] if job.key?("if") }.to_h)
+  end
+
   # Cutter's release job tags the commit that its prepare job made, and goes
   # by the record that the one leaves for the other.
   def test_the_prepare_and_release_jobs_pin_one_commit_of_cutter

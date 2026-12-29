@@ -23,7 +23,8 @@ module Fledge
   # honor, as their gems' are: Fledge ships nothing unlisted and says nothing
   # of a license.
   #
-  # This class finds each listed library where dyld finds it for the
+  # This class finds each listed library in the app that Fledge is in, whose
+  # project chose to ship it, or else where dyld finds it for the
   # developer's own <tt>bundle exec</tt>: at a file's absolute install
   # name, through its absolute run paths and those of the files that load
   # it, or beside the library that names it with <tt>@loader_path</tt>.
@@ -77,9 +78,12 @@ module Fledge
     # [platform] The Fledge::Platform the app is for: its processor and
     #            its oldest macOS.
     # [provided] The file names of the libraries the runtime ships.
+    # [held] The folder of the libraries of an app that has some
+    #        (Fledge::AppAround#libraries), which is searched first, or +nil+.
     # [root] The folder that stands for this computer's root, where
     #        absolute paths are looked up: <tt>/</tt> but in a test.
-    def initialize(names, files:, platform:, originals: files, run_paths: RunPaths.new(os: platform.os), provided: [], root: "/")
+    def initialize(names, files:, platform:, originals: files, run_paths: RunPaths.new(os: platform.os), provided: [], held: nil, root: "/")
+      @held = held
       @names = names
       @platform = platform
       @provided = provided.map(&:downcase)
@@ -245,12 +249,13 @@ module Fledge
       end
     end
 
-    # Where on this computer +need+ is, as the file at +owner+ (+nil+ for
-    # a gem's file, whose place here is not the app's) names it, with the
-    # run paths +chain+, each with the folder of the file that gives it:
-    # its real path, or +nil+.
+    # Where on this computer +need+ is, in the app that has libraries, or as
+    # the file at +owner+ (+nil+ for a gem's file, whose place here is not the
+    # app's) names it, with the run paths +chain+, each with the folder of the
+    # file that gives it: its real path, or +nil+.
     private def locate(need, owner, chain)
-      found = candidates(need, owner, chain).find { |path| File.file?(host(path)) }
+      held = [@held].compact.map { |folder| File.join(folder, File.basename(need)) }
+      found = [*held, *candidates(need, owner, chain)].find { |path| File.file?(host(path)) }
       found && real(found)
     end
 

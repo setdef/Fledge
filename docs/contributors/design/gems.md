@@ -29,6 +29,8 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `VendoredGems::Origin`, `VendoredGems::Record` | what a gem was compiled from and for, and one gem's file |
 | `VendoredGems::Layout` | whether such a file holds what a build leaves for its platform, and nothing else |
 | `VendoredGems::Desktop`, `VendoredGems::Compiler` | a Mac app's kept gems as `CompiledGem`s, and what stands in for `NativeBuild` on a Mac |
+| `VendoredGems::Manifest`, `VendoredGems::Manifests` | where an app has the compiled files of a gem, and what they were compiled from, for the Fledge in it |
+| `AppAround`, and its `Gems`, `Checkouts`, and `Compiler` | the app that Fledge is in: what it has for another app, and what stands in for `NativeBuild` and `GitCheckout` there ([Gems of the app that Fledge is in](#gems-of-the-app-that-fledge-is-in)) |
 | `VendoredGems::Phone`, `VendoredGems::PhoneExtensions` | an iOS app's kept gems as `MobileExtensions::GemBuild`s, and what stands in for `MobileExtensions` |
 | `RunPaths` | takes every run path that isn't relative to the file out of the files an app's gems carry in its system's format (ELF or Mach-O), and out of the libraries a Mac app ships |
 | `HiddenFolders` | writes over the paths of the computer that compiled a gem for macOS or iOS ([The folders of the computer that compiles](#the-folders-of-the-computer-that-compiles)) |
@@ -260,6 +262,26 @@ The file's name has the gem's version, as `vendor/cache`'s have, so a project on
 - **`AppGems`,** which has the packages. It would then have two ways to come by a compiled gem, and a third for phones.
 - **`GemFetcher`, as one more place a gem comes from.** A kept file isn't a gem: it holds what the compile added, and needs the gem's package beside it.
 - **`Assembly` and `MobileProject`, which would add the files as they lay the app out.** The checks run before that, so nothing would judge them.
+
+## Gems of the app that Fledge is in
+
+An app with `build-tools` can make others by an ordinary build, for people with no compiler. Its gems were compiled for the runtime that such a build uses, so `AppAround` gives them to it. They come by the seam that a project's kept gems do, with the same `Origin` to match by, and no step after the compile can tell where a gem is from. `AppAround::Compiler` stands behind `VendoredGems::Compiler`, so the order is the project's file, then the app's files, then a compiler.
+
+`fledge build` writes a `Manifest` of each gem that it compiled into the app's `tools/fledge/gems`. It has the gem's `Origin` and the paths of the files. It has no digest of them, because a build signs the files after it writes the manifest. So a manifest is trusted as far as the app is: whoever can change one can change the files. What it must not do is lead a build out of the app, to a person's files, which `Manifest#record` checks through links too.
+
+Traps:
+
+- **An app has a part of a git repository:** the folders of the gems it ships, with what their builds left there. A gem compiles in its repository, since its build may need any file there, so `AppAround::Compiler` fetches the repository of a gem that has to compile, and of each gem with an extension that its build needs. A build has one copy of a repository, so every gem of it takes the fetched one.
+- **What differs has to be said before the compiler starts.** Without a compiler, the build ends there, and that line is the only one that says why the app's gem didn't do.
+- **A Mac app's compiled files name its libraries by a path to `lib/shipped`,** where they once named the developer's. So `ShippedLibraries` looks for each library in the app by its file name, and a kept gem's lost run paths, for which `store_for` passes over `vendor/fledge` in such a project, don't matter here.
+- **A git gem's files on Windows have lost their modes and links,** so a build there for macOS or Linux takes them from git.
+
+Options that lost:
+
+- **A second copy of the compiled files, in an archive,** as `vendor/fledge` has them. Nothing would sign the code in it, and Apple may refuse to notarize the app for that.
+- **Matching by the app's folder alone.** It doesn't show the archive of Ruby, the build options, or the gems that a gem was compiled with.
+- **A flag or a variable that says which app.** The Fledge in an app is always in the same place there, which the launcher checks before it starts.
+- **Compiling from the app's copy of a git gem.** A build that needs a file from elsewhere in the repository would fail, or leave a part out without a word.
 
 ## Executables
 

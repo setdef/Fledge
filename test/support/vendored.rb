@@ -22,10 +22,14 @@ module Vendored
 
   # Keeps an extension NAME/NAME.bundle, with the bytes +content+, of each of
   # +gems+ for a Mac app, which needs the macOS +macos+, when it says one.
-  def self.keep_for_mac(root, runtimes, gems, content:, args: [], macos: nil, **)
+  def self.keep_for_mac(root, runtimes, gems, **)
+    keep_packages_for_mac(root, runtimes, gems.reduce({}) { |all, built| all.merge(package(built)) }, **)
+  end
+
+  # Keeps one of each of +packages+, by gem.
+  def self.keep_packages_for_mac(root, runtimes, packages, content:, args: [], macos: nil, **)
     mac = Fledge::Platform.find("arm64-darwin").needing_macos(macos)
     store = store(root, mac, runtimes, **)
-    packages = gems.reduce({}) { |all, built| all.merge(package(built)) }
     store.records(packages, build_args: packages.keys.to_h { |gem| [gem.name, args] })
     packages.each do |gem, package|
       next unless package.extensions?

@@ -1,0 +1,29 @@
+module Fledge
+  class AppAround
+    # The gems that were compiled for an app.
+    class Gems
+      @folder: String
+      @app: String
+
+      # Those of the app called +app+ in +folder+.
+      def initialize: (String folder, String app) -> void
+
+      # What a message calls the source.
+      def to_s: () -> String
+
+      # What a message calls what it has of +gem+.
+      def name: (locked_gem gem) -> String
+
+      # What a person can do about a gem that was passed over: nothing.
+      def advice: () -> nil
+
+      # Whether it has a gem of the name of +gem+.
+      def has?: (locked_gem gem) -> bool
+
+      # The Record of its gem of the name of +gem+.
+      def read: (locked_gem gem) -> VendoredGems::Record
+
+      private def path: (locked_gem gem) -> String
+    end
+  end
+end

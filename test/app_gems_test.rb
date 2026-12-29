@@ -80,11 +80,11 @@ class AppGemsTest < Minitest::Test
     Fledge::PathGem.new(name: "greeter", version: "1.0", folder: File.expand_path(folder, @root), app_path: folder, glob: "{,*,*/*}.gemspec", inside: true)
   end
 
-  def gems(gem, *ignored, compiler: Nothing, bundle: Locked, skip: [], disk: Fledge::Disk.new)
-    app = Fledge::App.new(root: @root, name: "App", gemfile: nil, config: Fledge::Config.none, programs: [])
+  def gems(gem, *ignored, compiler: Nothing, bundle: Locked, skip: [], disk: Fledge::Disk.new, config: Fledge::Config.none, **)
+    app = Fledge::App.new(root: @root, name: "App", gemfile: nil, config:, programs: [])
     @project = Fledge::ProjectFiles.new(app, ignored: Ignored.new(ignored), skip:)
     project = @project
-    Fledge::AppGems.new(app:, bundle: bundle.new(gem), fetcher: nil, checkouts: nil, compiler:, project:, disk:)
+    Fledge::AppGems.new(app:, bundle: bundle.new(gem), fetcher: nil, checkouts: nil, compiler:, project:, disk:, **)
   end
 
   # The run paths of the ELF file +content+.
@@ -107,6 +107,30 @@ class AppGemsTest < Minitest::Test
       assert_empty gems.for(LINUX, runtime: contents)
       assert_equal ["#{top}tmp/lib/libxml2.so.2"], gems.needs
     end
+  end
+
+  # A Fledge::AppAround whose app ships the DLLs in the folder +dlls+.
+  Around = Struct.new(:dlls)
+
+  # The computer has another msvcp140.dll than the app that Fledge is in.
+  def test_microsofts_dlls_come_from_the_app_around_when_the_project_asks_for_them
+    folder = File.join(@dir, "engine/ruby/bin")
+    system32 = File.join(@dir, "System32")
+    [folder, system32].each { |path| FileUtils.mkdir_p(path) }
+    File.binwrite(File.join(folder, "msvcp140.dll"), Binaries.pe(needed: %w[MSVCP140.dll KERNEL32.dll]))
+    File.binwrite(File.join(system32, "msvcp140.dll"), "the computer's")
+    gem = greeter("gems/greeter", ["libc.so.6"])
+    write("gems/greeter/lib/greeter.so", Binaries.pe(needed: %w[MSVCP140.dll KERNEL32.dll]))
+    windows = Fledge::Platform.find("x64-mingw-ucrt")
+    contents = Fledge::RuntimeContents.read(FakeRuntime.write(@dir, windows))
+    File.write(File.join(@dir, "fledge.kdl"), "accept-additional-license-obligations { visual-c-runtime }\n")
+
+    asking = gems(gem, config: Fledge::Config.load(@dir), system32:, around: Around.new(folder))
+    asking.for(windows, runtime: contents)
+    assert_equal({ "msvcp140.dll" => File.join(folder, "msvcp140.dll") }, asking.shipped_dlls)
+
+    error = assert_raises(Fledge::GemError) { gems(gem, system32:, around: Around.new(folder)).for(windows, runtime: contents) }
+    assert_includes error.message, "Write accept-additional-license-obligations { visual-c-runtime } in fledge.kdl"
   end
 
   # The developer learns which of a gem's files the app doesn't get.

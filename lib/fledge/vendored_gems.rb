@@ -31,9 +31,10 @@ module Fledge
 
     # The Record of each of +packages+ (by gem) that has an extension and a
     # compiled gem in the source that does for it. +build_args+ holds each
-    # gem's build options by its name.
-    def records(packages, build_args:)
-      wanted = packages.select { |_, package| package.extensions? }.keys
+    # gem's build options by its name, and +only+ the gems to look for
+    # (default: every one).
+    def records(packages, build_args:, only: packages.keys)
+      wanted = packages.select { |gem, package| package.extensions? && only.include?(gem) }.keys
       wanted.each do |gem|
         @origins[gem] ||= Origin.of(gem, packages, args: build_args.fetch(gem.name, []), platform: @platform, ruby: @ruby)
         @records[gem] = read(gem) unless @records.key?(gem)
@@ -88,7 +89,7 @@ module Fledge
       passed = @reasons.select { |gem, _| @source.has?(gem) }
       [
         ("Using #{kept.join(', ')} from #{@source}, compiled earlier" unless kept.empty?),
-        *passed.map { |gem, why| "#{why}, so this build compiles #{gem}. #{@source.advice}" },
+        *passed.map { |gem, why| ["#{why}, so this build compiles #{gem}", @source.advice].compact.join(". ") },
       ].compact
     end
 

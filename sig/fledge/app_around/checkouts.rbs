@@ -1,0 +1,17 @@
+module Fledge
+  class AppAround
+    # Takes a GitCheckout's place.
+    class Checkouts
+      @app: _Around
+      @git: GitCheckout
+      @compiled: bool
+      @found: Hash[GitGem, String]
+
+      # The checkouts of +app+, and those of +git+.
+      def initialize: (_Around app, GitCheckout git, compiled: bool) -> void
+
+      # The folder that has the repository of +gem+ at its revision.
+      def checkout: (GitGem gem) -> String
+    end
+  end
+end

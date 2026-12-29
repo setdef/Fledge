@@ -32,6 +32,17 @@ class NativeBuildFloorsTest < Minitest::Test
     ], found
   end
 
+  # A person who builds with the Fledge in an app didn't compile what the app
+  # has, and no gem brought it.
+  def test_a_warning_of_a_file_that_an_app_has_says_who_can_lower_what_it_needs
+    files = { "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.30 GLIBC_2.41]) }
+
+    assert_equal [
+      "Engine has the file so. Whoever builds Engine can lower that, on a Linux with an older glibc, such as AlmaLinux 8.",
+      "Engine has the file so. Whoever builds Engine can lower that, on AlmaLinux 8 with its gcc-toolset compiler, such as gcc-toolset-14-gcc-c++.",
+    ], warnings("x86_64-linux", files, holder: "Engine").map { |warning| warning[/Engine has.*/] }
+  end
+
   # A project that says its app needs a newer macOS takes files that need
   # up to that one.
   def test_a_file_may_need_as_new_a_macos_as_the_app_does

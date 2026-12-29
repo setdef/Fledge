@@ -326,6 +326,8 @@ An app built with `build-tools` runs `tools/fledge/fledge`, a launcher on the ap
 
 The Rust code in Fledge's gems has notices that no gem holds: Fledge's app build writes them (`tasks/extension_notices.rb`). So a Fledge with no `NOTICES.txt`, such as a checkout, is refused before anything compiles (ADR 111). Tests give `FledgeTool` a staged folder of Fledge (`test/support/fledge_folder.rb`), and no flag or variable gives a developer one.
 
+The same folder has a manifest of each gem that the build compiled for the app, which `VendoredGems::Manifests` writes and the Fledge there reads ([Gems](gems.md#gems-of-the-app-that-fledge-is-in)). `--from` leaves `tools` behind, so an app that it writes has none.
+
 `FledgeTool::OWN` lists what Fledge reads of its own folder when it runs, and a file Fledge comes to read outside it goes there too, or the copy fails where Fledge doesn't.
 
 Options that lost:

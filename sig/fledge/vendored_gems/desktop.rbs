@@ -2,7 +2,7 @@ module Fledge
   class VendoredGems
     # What holds compiled gems for a Mac app, or none.
     interface _Desktop
-      def compiled: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, CompiledGem]
+      def compiled: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], ?only: Array[locked_gem]) -> Hash[locked_gem, CompiledGem]
 
       def reason: (locked_gem gem) -> String?
     end
@@ -11,24 +11,29 @@ module Fledge
     class Desktop
       # For an app that no kept gem is for.
       class None
-        def compiled: (Hash[locked_gem, package] _packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, CompiledGem]
+        def compiled: (Hash[locked_gem, package] _packages, build_args: Hash[String, Array[String]], ?only: Array[locked_gem]) -> Hash[locked_gem, CompiledGem]
 
         def reason: (locked_gem _gem) -> nil
       end
 
       @store: VendoredGems
       @platform: Platform
+      @floor: LinuxFloor?
+      @holder: String?
 
       # Turns the gems of +store+, the VendoredGems of +platform+, into compiled gems.
-      def initialize: (VendoredGems store, Platform platform) -> void
+      def initialize: (VendoredGems store, Platform platform, ?floor: LinuxFloor?, ?holder: String?) -> void
 
       # The CompiledGem of each of +packages+ whose extension is kept.
-      def compiled: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, CompiledGem]
+      def compiled: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], ?only: Array[locked_gem]) -> Hash[locked_gem, CompiledGem]
 
       private def shipping: (Record record, String kind) -> Array[Entry]
 
       # Why +gem+ isn't among #compiled.
       def reason: (locked_gem gem) -> String?
+
+      # What a build says of the gems.
+      def notes: () -> Array[String]
 
       # Keeps +compiled+, the CompiledGem of +gem+.
       def keep: (locked_gem gem, CompiledGem compiled, into: Folder, hidden: HiddenFolders) -> void

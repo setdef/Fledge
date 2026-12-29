@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "tmpdir"
+require_relative "app_around"
 require_relative "binary"
 require_relative "shipped_libraries"
 require_relative "shipped_libraries/app_files"
@@ -78,7 +79,8 @@ module Fledge
     # [app] The Fledge::App.
     # [bundle] Its Fledge::Bundle.
     # [fetcher] The Fledge::GemFetcher that finds each gem's file.
-    # [checkouts] The Fledge::GitCheckout that fetches each git gem.
+    # [checkouts] The Fledge::GitCheckout that fetches each git gem, or what
+    #             takes its place (Fledge::AppAround::Checkouts).
     # [compiler] The Fledge::NativeBuild that compiles gems for the
     #            platform Fledge runs on, which is the one it builds for.
     # [system32] On Windows, the folder a Windows app copies Microsoft's
@@ -89,7 +91,10 @@ module Fledge
     #           ships, its gems' folders with it.
     # [kept] The VendoredGems::Phone that holds the project's gems compiled
     #        for the phone (default: none).
-    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV), project: ProjectFiles.new(app), disk: Disk.new, kept: VendoredGems::Phone::None.new)
+    # [around] The Fledge::AppAround whose libraries and DLLs the app ships
+    #          before the computer's, when its project asks for them (default:
+    #          none).
+    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV), project: ProjectFiles.new(app), disk: Disk.new, kept: VendoredGems::Phone::None.new, around: AppAround::None.new)
       @app = app
       @project = project
       @needs = [] # : Array[String]
@@ -99,6 +104,7 @@ module Fledge
       @checkouts = checkouts
       @compiler = compiler
       @kept = kept
+      @around = around
       @disk = disk
       @system32 = system32
       @project_entries = [] # : Array[Entry]
@@ -501,7 +507,7 @@ module Fledge
         @libraries[gem] = linkage.libraries(gem.to_s)
         refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *macos_problems(gem, package, platform), *problems])
       end
-      redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32)
+      redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, held: @around.dlls)
       @visual_c_entries = redistributable.entries(runtime.bin_dir)
       @shipped_dlls = redistributable.sources
       @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
@@ -562,7 +568,7 @@ module Fledge
       return nil if names.empty?
 
       @shipping = ShippedLibraries::AppFiles.new(names, entries:, originals:, platform:, provided: runtime.libraries,
-        run_paths: @run_paths)
+        run_paths: @run_paths, held: @around.libraries)
     end
 
     # What keeps each gem from running on a phone: the Ruby it asks for,

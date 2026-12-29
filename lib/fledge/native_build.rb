@@ -171,7 +171,9 @@ module Fledge
     # +extension_dir+ (entries, with paths relative to each), judged for
     # +platform+ and its +floor+ (Fledge::LinuxFloor, or +nil+). +sought+ is
     # what a build for another platform than its computer's noted of the
-    # libraries it looked for (Sought).
+    # libraries it looked for (Sought). +holder+ is the name of the app that has
+    # the files, when no build made them now: whoever built that app was told
+    # then of an extension that was skipped.
     #
     # === Example
     #
@@ -185,9 +187,10 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.compiled(gem, package, built:, extensions:, extension_dir:, build_args:, platform:, floor:, sought: [])
+    def self.compiled(gem, package, built:, extensions:, extension_dir:, build_args:, platform:, floor:, sought: [], holder: nil)
       loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions
-      warnings = Sought.new(sought).warnings(gem, platform, files: package.spec.files) + Floors.warnings(gem, loaded, platform, floor:) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded)
+      skipped = holder ? [] : Skipped.warnings(gem.to_s, package.spec.extensions, loaded) # : Array[String]
+      warnings = Sought.new(sought).warnings(gem, platform, files: package.spec.files) + Floors.warnings(gem, loaded, platform, floor:, holder:) + skipped
       CompiledGem.new(package:, built:, extensions:, extension_dir:, build_args:, problems: Floors.problems(gem, loaded, platform), warnings:)
     end
 

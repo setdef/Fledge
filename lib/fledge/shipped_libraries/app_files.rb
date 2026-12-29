@@ -40,11 +40,11 @@ module Fledge
       # A plan to ship the libraries +names+ for +platform+, over the
       # gems' files +entries+, which are +originals+ as +run_paths+
       # (a Fledge::RunPaths) cleaned them, with what the runtime
-      # +provided+.
-      def initialize(names, entries:, originals:, platform:, provided:, run_paths:)
+      # +provided+ and the libraries of another app in +held+, if any.
+      def initialize(names, entries:, originals:, platform:, provided:, run_paths:, held: nil)
         @entries = entries
-        @held = held(entries)
-        @plan = ShippedLibraries.new(names, files: @held, originals: held(originals), run_paths:, platform:, provided:)
+        @held = files_of(entries)
+        @plan = ShippedLibraries.new(names, files: @held, originals: files_of(originals), run_paths:, platform:, provided:, held:)
         @sources = @plan.sources
       end
 
@@ -68,7 +68,7 @@ module Fledge
       end
 
       # +entries+' files, by path.
-      private def held(entries)
+      private def files_of(entries)
         entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
       end
 

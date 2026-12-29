@@ -68,9 +68,9 @@ class VendoredGemsTest < Minitest::Test
   def test_a_file_for_another_ruby_or_another_build_of_it_is_passed_over
     keep(gem)
 
-    assert_equal [[], "#{PATH} was compiled for Ruby 4.1.0, and the app's is Ruby 4.1.1"], found(gem, ruby: "4.1.1")
+    assert_equal [[], "#{PATH} was compiled for Ruby 4.1.0, and the app you are building has Ruby 4.1.1"], found(gem, ruby: "4.1.1")
     File.binwrite(File.join(@dir, FakeRuntime::OUTFIT), "another archive")
-    assert_equal [[], "#{PATH} was compiled for another build of Ruby 4.1.0 than the app's"], found(gem)
+    assert_equal [[], "#{PATH} was compiled for another build of Ruby 4.1.0 than the app you are building has"], found(gem)
   end
 
   def test_a_file_from_other_files_of_the_gem_is_passed_over
@@ -87,7 +87,7 @@ class VendoredGemsTest < Minitest::Test
 
     needing = MAC.needing_macos("27.0")
 
-    assert_equal [[], "#{PATH} was compiled for macOS 26.0, and the app needs macOS 27.0"], found(gem, platform: needing)
+    assert_equal [[], "#{PATH} was compiled for macOS 26.0, and the app you are building needs macOS 27.0"], found(gem, platform: needing)
     refute Fledge::VendoredGems::Record.read(file).origin.to_h.key?(:macos)
   end
 

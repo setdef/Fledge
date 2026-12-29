@@ -35,10 +35,11 @@ module AppWithFledge
     root
   end
 
-  # Builds the project at +root+ for a Mac, with the Fledge in +around+.
+  # Builds the project at +root+ for a Mac, with the Fledge in +around+, and
+  # keeps in @said what it says, for a build that raises.
   def build_with(around, root, *argv, host: MAC, env: {}, **)
     out = StringIO.new
-    err = StringIO.new
+    err = @said = StringIO.new
     env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }.merge(env)
     command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), sums: FakeRuntime.sums(@runtimes), gemspec_loads: NO_GEMSPEC_LOADS, fledge: Tool.new, **around, **)
     status = Dir.chdir(@dir) { command.call([*argv, root]) }

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Fledge in your app, which [`build-tools`](docs/reference/fledge-kdl.md#build-tools) puts there, uses your app's compiled gems when it builds another app with `fledge build`, so people can make apps with yours on a computer with no compiler. It takes each gem that would come out the same, and for any other it says what differs and compiles the gem. It also takes the gems from git that your app has at the locked commit, with no git or network, and, when the new project lists them in `accept-additional-license-obligations`, the macOS libraries and Microsoft DLLs that your app ships. Build your app again to have this ([What a build takes from the app](docs/reference/fledge-kdl.md#what-a-build-takes-from-the-app)).
+
 ### Changed
 
 - Outfit's rubies 1.2.0, from 1.1.0, with YJIT and ZJIT built with Rust 1.101.0, from 1.100.1. An app's notices and SBOM list that release of Rust's standard library, and the copyright lines that it adds.

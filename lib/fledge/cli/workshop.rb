@@ -3,6 +3,7 @@
 require "fileutils"
 require "securerandom"
 require "tmpdir"
+require_relative "../app_around"
 require_relative "../app_gems"
 require_relative "../bundle"
 require_relative "../carried_versions"
@@ -34,7 +35,7 @@ module Fledge
       attr_reader :settings
 
       # Takes what Fledge::CLI::Build.new takes of the same names.
-      def initialize(err:, env:, host:, ruby:, sums:, gemspec_loads:)
+      def initialize(err:, env:, host:, ruby:, sums:, gemspec_loads:, around: AppAround::None.new)
         @err = err
         @env = env
         @settings = Settings.new(env)
@@ -42,6 +43,7 @@ module Fledge
         @ruby = ruby
         @sums = sums
         @gemspec_loads = gemspec_loads
+        @around = around
         @bundle = nil # : Bundle?
       end
 
@@ -110,11 +112,13 @@ module Fledge
       # and the git repositories it fetches in <tt>~/.cache/fledge/git</tt>.
       # +compiler+ compiles them, +project+ and +disk+ say what of their
       # folders ships, and +kept+ holds those compiled earlier for a phone.
-      def gems(app, project:, runtimes:, work:, compiler:, disk:, kept: VendoredGems::Phone::None.new)
-        cache = File.dirname(runtimes.cache)
-        fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
-        checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
-        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(@env), project:, disk:, kept:)
+      # Those from git are the ones of the app that Fledge is in, if it has
+      # them. +reusing+ is whether +compiler+ is one of #reusing for this
+      # computer's platform.
+      def gems(app, project:, runtimes:, work:, compiler:, disk:, kept: VendoredGems::Phone::None.new, reusing: false)
+        fetcher = GemFetcher.new(cache: File.join(File.dirname(runtimes.cache), "gems"), project: app.root, log: @err, env: @env)
+        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts: checkouts(git(runtimes, work), disk, reusing:), compiler:,
+          system32: VisualCRuntime.system32(@env), project:, disk:, kept:, around: @around)
       end
 
       # What compiles the gems of +app+ for +platform+ (default: this
@@ -124,6 +128,14 @@ module Fledge
 
         NativeBuild.new(platform:, runtimes:, work:, log: @err, env: @env, computer:,
           hidden: (computer.os == "darwin") ? hidden(app, work) : HiddenFolders.new([]))
+      end
+
+      # +native+ (#compiler), or what uses the gems that were compiled for the
+      # app that Fledge is in before it has +native+ compile the rest, for the
+      # runtime whose RuntimeContents are +contents+.
+      def reusing(native, runtimes, contents, work)
+        platform = native.platform
+        @around.compiler(native, ruby: ruby(platform, runtimes, contents), floor: runtimes.linux_floor(platform), git: git(runtimes, work), log: @err)
       end
 
       # The compiled gems that +source+ (VendoredGems::Folder) has for
@@ -185,6 +197,18 @@ module Fledge
         folder do |work|
           MobileExtensions::SpacelessNames.open(host: computer) { |names| yield work, names }
         end
+      end
+
+      # What fetches the repositories of gems.
+      private def git(runtimes, work)
+        @git ||= GitCheckout.new(cache: File.join(File.dirname(runtimes.cache), "git"), work:, log: @err)
+      end
+
+      # The checkouts of the app that Fledge is in, and those of +git+. A disk
+      # that keeps no link and no mode, such as Windows' in a build for Linux,
+      # has them from git alone.
+      private def checkouts(git, disk, reusing:)
+        disk.keeps_links? ? AppAround::Checkouts.new(@around, git, compiled: reusing && @around.compiled_for?(computer)) : git
       end
 
       # What compiles the gems of +app+ for +platform+, which is another one

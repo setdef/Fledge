@@ -50,10 +50,11 @@ module Fledge
       end
 
       # The origin that +said+, what #to_h gives read back from JSON, holds.
-      # Raises KeyError for one that lacks a part.
+      # Raises KeyError for one that lacks a part, and
+      # TypeError for one whose dependencies are of another shape.
       def self.from(said)
         new(name: said.fetch("name"), version: said.fetch("version"), platform: said.fetch("platform"), ruby: said.fetch("ruby"),
-          archive: said.fetch("archive"), source: said.fetch("source"), options: said.fetch("options"), dependencies: said.fetch("dependencies"),
+          archive: said.fetch("archive"), source: said.fetch("source"), options: said.fetch("options"), dependencies: Hash(said.fetch("dependencies")),
           macos: said["macos"], ruby_platform: said["ruby_platform"])
       end
 
@@ -71,10 +72,11 @@ module Fledge
       # of a sentence about them, or +nil+ when they do.
       def misfit(wanted)
         return if self == wanted
+        return "is version #{version}, and the app you are building has version #{wanted.version}" if with(version: wanted.version).subject == wanted.subject && version != wanted.version
         return "is for #{gem} on #{platform}, and not for #{wanted.gem} on #{wanted.platform}" unless subject == wanted.subject
-        return "was compiled for Ruby #{ruby}, and the app's is Ruby #{wanted.ruby}" unless ruby == wanted.ruby
-        return "was compiled for another build of Ruby #{ruby} than the app's" unless archive == wanted.archive
-        return "was compiled for macOS #{macos || Platform::MACOS_MINIMUM}, and the app needs macOS #{wanted.macos || Platform::MACOS_MINIMUM}" unless macos == wanted.macos
+        return "was compiled for Ruby #{ruby}, and the app you are building has Ruby #{wanted.ruby}" unless ruby == wanted.ruby
+        return "was compiled for another build of Ruby #{ruby} than the app you are building has" unless archive == wanted.archive
+        return "was compiled for macOS #{macos || Platform::MACOS_MINIMUM}, and the app you are building needs macOS #{wanted.macos || Platform::MACOS_MINIMUM}" unless macos == wanted.macos
         return "was compiled when RUBY_PLATFORM was not #{wanted.ruby_platform}, which its build may read" unless ruby_platform == wanted.ruby_platform
         return "was compiled from other files than #{gem} has now" unless source == wanted.source
         return "was compiled with other build options than Bundler's settings have for #{name} (build.#{name})" unless options == wanted.options

@@ -1,0 +1,23 @@
+module Fledge
+  class AppAround
+    # Takes a NativeBuild's place for a Fledge that is in an app.
+    class Compiler
+      @app: AppAround
+      @kept: VendoredGems::Desktop
+      @native: NativeBuild
+      @git: GitCheckout
+      @log: CLI::_Output
+
+      # Takes the gems of +kept+, and the others from +native+.
+      def initialize: (AppAround app, kept: VendoredGems::Desktop, native: NativeBuild, git: GitCheckout, log: CLI::_Output) -> void
+
+      # The platform it compiles for.
+      def platform: () -> Platform
+
+      # +packages+ with each of +only+ that has an extension compiled.
+      def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], ?only: Array[locked_gem]) -> Hash[locked_gem, package]
+
+      private def whole: (Hash[locked_gem, package] packages, Array[locked_gem] lacking) -> Hash[locked_gem, package]
+    end
+  end
+end

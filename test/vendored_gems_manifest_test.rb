@@ -58,11 +58,13 @@ class VendoredGemsManifestTest < Minitest::Test
       "a number for a path" => said.merge("extensions" => [1]),
       "no list" => said.merge("built" => "lib"),
       "no origin" => said.except("origin"),
+      "a list of dependencies" => said.merge("origin" => said["origin"].merge("dependencies" => [[1, 2]])),
       "another shape" => [],
     }
 
     forged.each { |what, forgery| assert_equal("is damaged", unusable { Fledge::VendoredGems::Manifest.read(JSON.generate(forgery)) }, what) }
     assert_equal("is damaged", unusable { Fledge::VendoredGems::Manifest.read(text.chop.chop) })
+    assert_equal("is damaged", unusable { Fledge::VendoredGems::Manifest.read(text.sub("lib/greet", "lib/\xFF")) })
   end
 
   def test_a_manifest_of_what_no_build_leaves_is_refused

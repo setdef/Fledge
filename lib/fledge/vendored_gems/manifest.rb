@@ -36,7 +36,7 @@ module Fledge
         said = JSON.parse(text)
         new(origin: Origin.from(said.fetch("origin")), folder: path(said["folder"]), gem_dir: path(said["gem_dir"]), extension_dir: path(said["extension_dir"]),
           built: said.fetch("built").map { |each| path(each) }, extensions: said.fetch("extensions").map { |each| path(each) })
-      rescue JSON::ParserError, KeyError, TypeError, NoMethodError
+      rescue JSON::ParserError, KeyError, TypeError, ArgumentError, NoMethodError
         raise Record::Unusable, "is damaged"
       end
 

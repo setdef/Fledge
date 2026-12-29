@@ -68,11 +68,7 @@ module Fledge
     def initialize(gem, checkout, disk: Disk.new)
       @gem = gem
       @checkout = checkout
-      specs = Dir.glob(gem.glob, base: checkout).filter_map do |relative|
-        spec = Evaluation.to_stderr { Gem::Specification.load(File.join(checkout, relative)) }
-        [relative, spec] if spec&.name == gem.name
-      end
-      relative, @spec = specs.first || raise(Error, "#{gem.uri} at #{gem.revision} holds no gemspec of #{gem.name} " \
+      relative, @spec = GitPackage.gemspec(gem, checkout) || raise(Error, "#{gem.uri} at #{gem.revision} holds no gemspec of #{gem.name} " \
         "(#{gem.glob}). Run fledge bundle lock, then build again.")
       unless @spec.version.to_s == gem.version
         raise Error, "#{gem.uri} at #{gem.revision} holds #{gem.name} #{@spec.version}, but the lockfile locks #{gem}. " \
@@ -81,6 +77,29 @@ module Fledge
       @gemspec = relative.to_s
       @folder = File.dirname(@gemspec)
       @files = GemFolder.new(File.join(checkout, @folder), disk:)
+    end
+
+    # The path of the gemspec of +gem+ (a Fledge::GitGem) in +checkout+,
+    # relative to it, and its Gem::Specification, or +nil+ when the checkout
+    # holds none of that name.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::GitPackage.gemspec(git_gem, checkouts.checkout(git_gem))&.first # => "gems/idna/ferro-idna.gemspec"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.gemspec(gem, checkout)
+      Dir.glob(gem.glob, base: checkout).each do |relative|
+        spec = Evaluation.to_stderr { Gem::Specification.load(File.join(checkout, relative)) }
+        return [relative, spec] if spec && spec.name == gem.name
+      end
+      nil
     end
 
     # The folder Bundler keeps the checkout in (Fledge::GitGem#scope).

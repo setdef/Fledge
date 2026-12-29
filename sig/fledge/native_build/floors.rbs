@@ -3,23 +3,25 @@ module Fledge
     module Floors
       def self.problems: (locked_gem gem, Array[Entry] entries, Platform platform, ?came_with: bool) -> Array[String]
 
-      def self.warnings: (locked_gem gem, Array[Entry] entries, Platform platform, floor: LinuxFloor?, ?precompiled: bool) -> Array[String]
+      def self.warnings: (locked_gem gem, Array[Entry] entries, Platform platform, floor: LinuxFloor?, ?precompiled: bool, ?holder: String?) -> Array[String]
 
       def self.glibc: (Array[Entry] entries, Platform platform, floor: String?) -> String?
 
-      private def self.glibc_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, bool precompiled) -> Array[String]
+      private def self.glibc_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, String advice) -> Array[String]
 
-      private def self.libstdcxx_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, bool precompiled) -> Array[String]
+      private def self.libstdcxx_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, String advice) -> Array[String]
 
       private def self.compiled_macos_advice: (String floor) -> String
 
       private def self.came_with_macos_advice: (String floor) -> String
 
+      private def self.glibc_advice: (LinuxFloor floor, bool precompiled, String? holder) -> String
+
       private def self.compiled_advice: (LinuxFloor floor) -> String
 
       private def self.precompiled_advice: (LinuxFloor floor) -> String
 
-      private def self.libstdcxx_advice: (LinuxFloor floor, bool precompiled) -> String
+      private def self.libstdcxx_advice: (LinuxFloor floor, bool precompiled, String? holder) -> String
 
       private def self.needing: (Symbol format, Array[Entry] entries, Platform platform) { (Binary) -> String? } -> Array[[String, String]]
 

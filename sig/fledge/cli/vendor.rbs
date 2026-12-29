@@ -24,7 +24,7 @@ module Fledge
       @mac: Platform
 
       # Creates the command, for iOS when +phone+ is given.
-      def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?) -> void
+      def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?around: AppAround::_Around) -> void
 
       # Runs the command as +options+ ask, and returns the exit status.
       def perform: (Options options) -> Integer

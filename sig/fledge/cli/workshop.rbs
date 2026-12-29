@@ -10,12 +10,14 @@ module Fledge
       @sums: String?
       @gemspec_loads: Bundle::_GemspecLoads
       @bundle: Bundle?
+      @around: AppAround::_Around
+      @git: GitCheckout?
 
       # The settings of the environment.
       attr_reader settings: Settings
 
       # Takes what Build.new takes of the same names.
-      def initialize: (err: CLI::_Output, env: Runtimes::_Env, host: Gem::Platform, ruby: String, sums: String?, gemspec_loads: Bundle::_GemspecLoads) -> void
+      def initialize: (err: CLI::_Output, env: Runtimes::_Env, host: Gem::Platform, ruby: String, sums: String?, gemspec_loads: Bundle::_GemspecLoads, ?around: AppAround::_Around) -> void
 
       # The platform of this computer.
       def computer: () -> Platform
@@ -41,11 +43,14 @@ module Fledge
       def advising: [T] (RuntimeContents contents, AppGems? gems) { () -> T } -> T
 
       # The gems of +app+, compiled with +compiler+.
-      def gems: (App app, project: ProjectFiles, runtimes: Runtimes, work: String, compiler: compiler, disk: Disk, ?kept: VendoredGems::_Phone) -> AppGems
+      def gems: (App app, project: ProjectFiles, runtimes: Runtimes, work: String, compiler: compiler, disk: Disk, ?kept: VendoredGems::_Phone, ?reusing: bool) -> AppGems
 
       # What compiles the gems of +app+ for +platform+ (default: this
       # computer's).
       def compiler: (App app, Runtimes runtimes, String work, ?platform: Platform) -> NativeBuild
+
+      # +native+, or what uses the gems of the app that Fledge is in first.
+      def reusing: (NativeBuild native, Runtimes runtimes, RuntimeContents contents, String work) -> native
 
       # The compiled gems that +source+ has for +platform+.
       def vendored: (VendoredGems::_Source source, target platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems
@@ -65,6 +70,10 @@ module Fledge
       # This computer's folders, which no file it compiles for +app+ may tell
       # of.
       def hidden: (App app, String work) -> HiddenFolders
+
+      private def git: (Runtimes runtimes, String work) -> GitCheckout
+
+      private def checkouts: (GitCheckout git, Disk disk, reusing: bool) -> AppAround::_Checkouts
 
       private def cross_compiler: (App app, Platform platform, Runtimes runtimes, String work) -> NativeBuild
 

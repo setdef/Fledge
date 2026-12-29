@@ -62,6 +62,20 @@ class ShippedLibrariesTest < Minitest::Test
     }, plan.changes)
   end
 
+  # The app that Fledge is in ships libraries that its project chose to.
+  def test_a_library_of_an_app_is_taken_before_the_computers_with_what_it_needs_there
+    ["/opt/homebrew/opt/libxml2/lib/libxml2.2.dylib", "/engine/lib/shipped/libxml2.2.dylib"].each do |path|
+      place(path, Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @loader_path/libraylib.600.dylib]))
+      place("#{File.dirname(path)}/libraylib.600.dylib", Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@rpath/libraylib.600.dylib"))
+    end
+
+    plan = Fledge::ShippedLibraries.new(["libxml2.2.dylib", "libraylib.600.dylib"], files: { "lib/xml/xml.bundle" => gem_file },
+      platform: Fledge::Platform.find("arm64-darwin"), held: "/engine/lib/shipped", root: @root)
+
+    assert_empty plan.problems
+    assert_equal ["/engine/lib/shipped"], plan.sources.values.map { |path| File.dirname(path) }.uniq
+  end
+
   # dylibbundler, delocate, and PyInstaller follow a library's own needs
   # without being asked; the project names each one here, so that the
   # app ships nothing its developer did not choose, and one build names

@@ -1,0 +1,78 @@
+module Fledge
+  # The app that this Fledge is in.
+  class AppAround
+    # An AppAround, or None.
+    interface _Around
+      def compiler: (NativeBuild native, ruby: VendoredGems::Origin::Ruby, floor: LinuxFloor?, git: GitCheckout, log: CLI::_Output) -> native
+
+      def compiled_for?: (target platform) -> bool
+
+      def checkout: (GitGem gem, ?compiled: bool) -> String?
+
+      def libraries: () -> String?
+
+      def dlls: () -> String?
+    end
+
+    # What gives the checkout of a gem from git.
+    interface _Checkouts
+      def checkout: (GitGem gem) -> String
+    end
+
+    # For a Fledge that is in no app.
+    class None
+      # +native+, which compiles every gem.
+      def compiler: (NativeBuild native, ruby: VendoredGems::Origin::Ruby, floor: LinuxFloor?, git: GitCheckout, log: CLI::_Output) -> NativeBuild
+
+      # Whether it has gems that were compiled for +platform+: no.
+      def compiled_for?: (target _platform) -> bool
+
+      # The folder of a checkout of a gem: none.
+      def checkout: (GitGem _gem, ?compiled: bool) -> nil
+
+      # The folder of the libraries it ships: none.
+      def libraries: () -> nil
+
+      # The folder of the DLLs it ships: none.
+      def dlls: () -> nil
+    end
+
+    # The path of Fledge's folder in an app.
+    PLACE: Regexp
+
+    @folder: String
+    @name: String
+    @platform: String?
+    @gemfile: String?
+    @locked: Array[Bundler::Source::Git]?
+
+    # The app around the Fledge in the folder +root+, or None.
+    def self.find: (?String root) -> (AppAround | None)
+
+    # The app in +folder+, as its fledge.cfg, +config+, says.
+    def initialize: (String folder, config: String) -> void
+
+    # Whether it has gems that were compiled for +platform+.
+    def compiled_for?: (target platform) -> bool
+
+    # What takes the place of +native+.
+    def compiler: (NativeBuild native, ruby: VendoredGems::Origin::Ruby, floor: LinuxFloor?, git: GitCheckout, log: CLI::_Output) -> native
+
+    # The folder in which it has a checkout with +gem+ in it, or +nil+.
+    def checkout: (GitGem gem, ?compiled: bool) -> String?
+
+    # The folder of the macOS libraries it ships.
+    def libraries: () -> String
+
+    # The folder of the DLLs it ships.
+    def dlls: () -> String
+
+    private def locks?: (GitGem gem) -> bool
+
+    private def locked: () -> Array[Bundler::Source::Git]
+
+    private def sources: (String gemfile, String lockfile) -> Array[Bundler::Source]
+
+    private def gem_dir: () -> String
+  end
+end

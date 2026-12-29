@@ -51,6 +51,26 @@ class VisualCRuntimeTest < Minitest::Test
     ], problems
   end
 
+  # The app that Fledge is in ships DLLs that its project chose to, and a
+  # person's computer may lack them, or have others.
+  def test_takes_a_dll_from_an_app_that_ships_it_before_the_computer
+    Dir.mktmpdir do |held|
+      File.binwrite(File.join(held, "MSVCP140.dll"), @vcruntime)
+      carried = Fledge::VisualCRuntime.new(["msvcp140.dll", "VCRUNTIME140.dll"], folder: @system32, held:)
+
+      assert_empty carried.problems
+      assert_equal({ "MSVCP140.dll" => File.join(held, "MSVCP140.dll"), "vcruntime140.dll" => File.join(@system32, "vcruntime140.dll") }, carried.sources)
+      assert_equal [@vcruntime, @vcruntime], carried.entries("ruby/bin").map(&:content)
+    end
+  end
+
+  def test_a_folder_that_is_not_there_has_no_dll
+    lacking = Fledge::VisualCRuntime.new(["vcruntime140.dll"], folder: File.join(@system32, "none"), held: File.join(@system32, "gone"))
+
+    assert_equal 1, lacking.problems.size
+    assert_empty lacking.sources
+  end
+
   def test_carries_nothing_when_nothing_needs_it
     assert_empty runtime([]).entries("ruby/bin")
   end

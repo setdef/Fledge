@@ -8,13 +8,13 @@ module Fledge
 
       attr_reader sources: Hash[String, String]
 
-      def initialize: (Array[String] names, entries: Array[Entry], originals: Array[Entry], platform: Platform, provided: Array[String], run_paths: RunPaths) -> void
+      def initialize: (Array[String] names, entries: Array[Entry], originals: Array[Entry], platform: Platform, provided: Array[String], run_paths: RunPaths, ?held: String?) -> void
 
       def problems: () -> Array[String]
 
       def entries: (String name) -> Array[Entry]
 
-      private def held: (Array[Entry] entries) -> Hash[String, String]
+      private def files_of: (Array[Entry] entries) -> Hash[String, String]
 
       private def changed: () -> Hash[String, String]
     end

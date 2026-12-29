@@ -13,6 +13,9 @@ module Fledge
 
     def initialize: (GitGem gem, String checkout, ?disk: Disk) -> void
 
+    # The path of the gemspec of +gem+ in +checkout+, and its specification.
+    def self.gemspec: (GitGem gem, String checkout) -> [String, Gem::Specification]?
+
     # What says which files the gem has, the same on every computer.
     def origin: () -> String
 

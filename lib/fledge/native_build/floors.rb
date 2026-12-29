@@ -58,12 +58,14 @@ module Fledge
       # in the extensions folder: Fledge::CompiledGem), so it warns once,
       # at the first path. For +precompiled+ files, which a gem's authors
       # compiled and Fledge did not, the warning says so and what lowers
-      # the need: a build of the gem against an older glibc or libstdc++.
-      def self.warnings(gem, entries, platform, floor:, precompiled: false)
+      # the need: a build of the gem against an older glibc or libstdc++. For
+      # files that the app named +holder+ has, it says who can lower it.
+      def self.warnings(gem, entries, platform, floor:, precompiled: false, holder: nil)
         return [] unless floor
 
         entries = entries.uniq { |entry| (entry.type == :file) ? entry.content.to_s : entry.path }
-        glibc_warnings(gem, entries, platform, floor, precompiled) + libstdcxx_warnings(gem, entries, platform, floor, precompiled)
+        glibc_warnings(gem, entries, platform, floor, glibc_advice(floor, precompiled, holder)) +
+          libstdcxx_warnings(gem, entries, platform, floor, libstdcxx_advice(floor, precompiled, holder))
       end
 
       # The glibc an app for +platform+ needs whose own files, beside its
@@ -81,8 +83,7 @@ module Fledge
         [floor, *needed].max_by { |version| Gem::Version.new(version) }
       end
 
-      private_class_method def self.glibc_warnings(gem, entries, platform, floor, precompiled)
-        advice = precompiled ? precompiled_advice(floor) : compiled_advice(floor)
+      private_class_method def self.glibc_warnings(gem, entries, platform, floor, advice)
         needing(:elf, entries, platform, &:glibc_minimum).filter_map do |path, found|
           next unless newer?(found, floor.glibc)
 
@@ -95,7 +96,7 @@ module Fledge
       # are newer than +floor+'s, naming each family
       # that is. Unlike glibc, no tool or app records what the app then
       # needs, so the warning says only what may fail.
-      private_class_method def self.libstdcxx_warnings(gem, entries, platform, floor, precompiled)
+      private_class_method def self.libstdcxx_warnings(gem, entries, platform, floor, advice)
         allowed = floor.libstdcxx
         newer = allowed.map do |family, version|
           needing(:elf, entries, platform) { |binary| binary.symbol_versions[family] }.select { |_, found| newer?(found, version) }
@@ -105,8 +106,7 @@ module Fledge
         paths.map do |path|
           needs = newer.filter_map { |found| found[path] }.join(" and ")
           "#{gem}'s #{path} needs #{needs} of libstdc++, so the app for #{platform} may not start on a Linux with glibc #{floor.glibc}, " \
-            "the oldest Fledge's runtime runs on, where libstdc++ may have no newer than #{allowed.map { |family, version| "#{family}_#{version}" }.join(' and ')}. " +
-            libstdcxx_advice(floor, precompiled)
+            "the oldest Fledge's runtime runs on, where libstdc++ may have no newer than #{allowed.map { |family, version| "#{family}_#{version}" }.join(' and ')}. #{advice}"
         end
       end
 
@@ -119,6 +119,14 @@ module Fledge
       private_class_method def self.came_with_macos_advice(floor)
         "Otherwise, since the gem came with this file, use a version of the gem whose file runs on macOS #{floor}, or, for a gem " \
           "published compiled, have Bundler compile it from its source, with force_ruby_platform: true on its line in the Gemfile."
+      end
+
+      # What lowers the glibc a file needs: one that the app named +holder+
+      # has, one that is +precompiled+, or else one that Fledge compiled.
+      private_class_method def self.glibc_advice(floor, precompiled, holder)
+        return "#{holder} has the file so. Whoever builds #{holder} can lower that, on a Linux with an older glibc, such as #{floor.distribution}." if holder
+
+        precompiled ? precompiled_advice(floor) : compiled_advice(floor)
       end
 
       # What lowers the glibc a file Fledge compiled needs.
@@ -135,7 +143,9 @@ module Fledge
       end
 
       # What lowers the libstdc++ a file needs.
-      private_class_method def self.libstdcxx_advice(floor, precompiled)
+      private_class_method def self.libstdcxx_advice(floor, precompiled, holder)
+        return "#{holder} has the file so. Whoever builds #{holder} can lower that, on #{floor.distribution} with its #{floor.compiler}." if holder
+
         where = "on #{floor.distribution} with its #{floor.compiler}, to lower that."
         return "Fledge compiled it on this computer: build the app #{where}" unless precompiled
 

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../app"
+require_relative "../app_around"
 require_relative "../archive"
 require_relative "../bundle/gemspec_loads"
 require_relative "../cross_build"
@@ -63,10 +64,10 @@ module Fledge
       # Creates the command. The arguments are Fledge::CLI::Build.new's, of
       # the same names: with a +phone+, which is iOS, it is <tt>fledge ios
       # vendor</tt>.
-      def initialize(out:, err:, env: ENV, host: Gem::Platform.local, ruby: RUBY_VERSION, sums: nil, gemspec_loads: Bundle::GemspecLoads.new, phone: nil)
+      def initialize(out:, err:, env: ENV, host: Gem::Platform.local, ruby: RUBY_VERSION, sums: nil, gemspec_loads: Bundle::GemspecLoads.new, phone: nil, around: AppAround.find)
         @out = out
         @err = err
-        @workshop = Workshop.new(err:, env:, host:, ruby:, sums:, gemspec_loads:)
+        @workshop = Workshop.new(err:, env:, host:, ruby:, sums:, gemspec_loads:, around:)
         @phone = phone
         @name = phone ? "fledge #{phone.name} vendor" : "fledge vendor"
         @mac = MAC

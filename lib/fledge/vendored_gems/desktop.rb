@@ -7,13 +7,13 @@ require_relative "layout"
 
 module Fledge
   class VendoredGems
-    # The compiled gems a project keeps for its Mac app, as
+    # The compiled gems of a VendoredGems for a desktop app, as
     # Fledge::NativeBuild makes them.
     class Desktop # :nodoc:
       # For an app that no kept gem is for: one of another system.
       class None # :nodoc:
         # No compiled gem.
-        def compiled(_packages, build_args:)
+        def compiled(_packages, build_args:, only: [])
           {} # : Hash[locked_gem, CompiledGem]
         end
 
@@ -24,19 +24,24 @@ module Fledge
       end
 
       # Turns the gems of +store+, the VendoredGems of the Fledge::Platform
-      # +platform+, into compiled gems.
-      def initialize(store, platform)
+      # +platform+, into compiled gems, for an app that runs on Linux as old as
+      # +floor+ (Fledge::LinuxFloor, or +nil+ elsewhere). +holder+ is the name
+      # of the app that has them, when an app has.
+      def initialize(store, platform, floor: nil, holder: nil)
         @store = store
         @platform = platform
+        @floor = floor
+        @holder = holder
       end
 
       # The Fledge::CompiledGem of each of +packages+ whose extension is
-      # kept, by gem, judged as one that was compiled now.
-      def compiled(packages, build_args:)
-        @store.records(packages, build_args:).to_h do |gem, record|
+      # kept, by gem, judged as one that was compiled now: of +only+ those
+      # gems (default: every one).
+      def compiled(packages, build_args:, only: packages.keys)
+        @store.records(packages, build_args:, only:).to_h do |gem, record|
           package = packages.fetch(gem) # : uncompiled
           compiled = NativeBuild.compiled(gem, package, built: shipping(record, "built"), extensions: shipping(record, "extensions"),
-            extension_dir: record.files(Layout::FOLDER).map(&:path).join, build_args: build_args.fetch(gem.name, []), platform: @platform, floor: nil)
+            extension_dir: record.files(Layout::FOLDER).map(&:path).join, build_args: build_args.fetch(gem.name, []), platform: @platform, floor: @floor, holder: @holder)
           [gem, compiled]
         end
       end
@@ -48,6 +53,11 @@ module Fledge
       # Why +gem+ isn't among #compiled (VendoredGems#reason).
       def reason(gem)
         @store.reason(gem)
+      end
+
+      # What a build says of the gems (VendoredGems#notes).
+      def notes
+        @store.notes
       end
 
       # Keeps +compiled+, a Fledge::CompiledGem of +gem+, with only the run

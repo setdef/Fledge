@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../app"
+require_relative "../app_around"
 require_relative "../archive"
 require_relative "../assembly"
 require_relative "../built_app"
@@ -93,13 +94,16 @@ module Fledge
       #        <tt>fledge build</tt>, or <tt>fledge PHONE project</tt>).
       # [fledge] The Fledge an app that sets +build-tools+ gets
       #          (default: the running one, Fledge::Assembly::FledgeTool).
+      # [around] The Fledge::AppAround that this Fledge is in, whose compiled
+      #          gems the app gets before any is compiled (default: the one
+      #          that it finds).
       def initialize(out:, err:, env: ENV, host: Gem::Platform.local, ruby: RUBY_VERSION, sums: nil, gemspec_loads: Bundle::GemspecLoads.new,
-        phone: nil, name: nil, fledge: Assembly::FledgeTool.new
+        phone: nil, name: nil, fledge: Assembly::FledgeTool.new, around: AppAround.find
       )
         @out = out
         @err = err
         @env = env
-        @workshop = Workshop.new(err:, env:, host:, ruby:, sums:, gemspec_loads:)
+        @workshop = Workshop.new(err:, env:, host:, ruby:, sums:, gemspec_loads:, around:)
         @phone = phone
         @fledge = fledge
         @unsigned = nil # : String?
@@ -235,7 +239,8 @@ module Fledge
           check_tools(app, ruby, contents)
           store = store_for(app, platform, runtimes, contents)
           kept = store ? VendoredGems::Desktop.new(store, platform) : VendoredGems::Desktop::None.new
-          gems = gems_for(app, project, runtimes, work, @cross.compiler(@workshop.compiler(app, runtimes, work, platform:), kept:))
+          native = @workshop.reusing(@workshop.compiler(app, runtimes, work, platform:), runtimes, contents, work)
+          gems = gems_for(app, project, runtimes, work, @cross.compiler(native, kept:), reusing: !@cross.cross?)
           files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
           files += manifests(app, gems, platform, runtimes, contents)
           gems&.notes&.each { |note| @err.puts note }

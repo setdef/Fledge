@@ -8,8 +8,8 @@ module Fledge
       # What a message calls what it has of +gem+.
       def name: (locked_gem gem) -> String
 
-      # What a developer can do about a gem that was passed over.
-      def advice: () -> String
+      # What a developer can do about a gem that was passed over, or +nil+.
+      def advice: () -> String?
 
       # Whether it has anything of +gem+.
       def has?: (locked_gem gem) -> bool
@@ -29,7 +29,7 @@ module Fledge
     def initialize: (source: _Source, platform: target, ruby: Origin::Ruby) -> void
 
     # The Record of each of +packages+ that the source has one of that does.
-    def records: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, Record]
+    def records: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]], ?only: Array[locked_gem]) -> Hash[locked_gem, Record]
 
     # Every gem #records was asked about that has an extension.
     def asked: () -> Array[locked_gem]

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/fledge_folder"
 require "bundler"
 require "open3"
 
@@ -88,6 +89,39 @@ class ShippedLibrariesIntegrationTest < Minitest::Test
       assert_equal LINE, opened(bundle, File.join(dir, "opened.txt")), "as Finder starts it"
 
       assert_equal LINE, built_from(bundle, dir), "an app built --from it, signed ad hoc with the hardened runtime"
+    end
+  end
+
+  # A person who builds with the Fledge in an app has neither the libraries
+  # nor a compiler: the app has the gem, compiled, and both libraries.
+  def test_the_fledge_in_an_app_takes_the_apps_libraries_for_another
+    Dir.mktmpdir do |dir|
+      dir = File.realpath(dir)
+      prefix = File.join(dir, "prefix")
+      install_libraries(prefix)
+      engine, game = %w[Engine Game].map do |name|
+        File.join(dir, name).tap do |project|
+          FileUtils.cp_r(FIXTURE, project)
+          config = File.join(project, "fledge.kdl")
+          File.write(config, File.read(config).sub(NAME, name).sub("installers dmg", "installers"))
+        end
+      end
+      File.write(File.join(engine, "fledge.kdl"), "build-tools #true\n", mode: "a")
+      env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(dir, "cache") }
+      status, err = FledgeFolder.build(dir, "--out", File.join(dir, "engines"), engine,
+        env: env.merge("CPATH" => File.join(prefix, "include"), "LIBRARY_PATH" => File.join(prefix, "lib")))
+      assert_equal 0, status, err
+      FileUtils.rm_rf(prefix)
+
+      resources = File.join(dir, "engines", "Engine-#{@platform}", "Engine.app", "Contents", "Resources")
+      _, said, status = Open3.capture3(env.merge("PATH" => "/usr/bin:/bin", "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1"),
+        File.join(resources, "tools", "fledge", "fledge"), "build", "--out", File.join(dir, "games"), game, unsetenv_others: true)
+
+      assert_predicate status, :success?, said
+      assert_includes said, "Using greet 1.0.0 from Engine, compiled earlier\n"
+      assert_includes said, "libraries: libgreet.1.dylib from #{resources}/lib/shipped/libgreet.1.dylib and libpunct.1.dylib from #{resources}/lib/shipped/libpunct.1.dylib;"
+      FileUtils.rm_rf(File.join(dir, "engines"))
+      assert_equal [LINE, "", 0], run_app(File.join(dir, "games", "Game-#{@platform}", "Game.app", "Contents", "MacOS", "Game"))
     end
   end
 

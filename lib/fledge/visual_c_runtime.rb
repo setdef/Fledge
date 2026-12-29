@@ -18,6 +18,7 @@ module Fledge
   # builds the app, and nothing Fledge itself publishes carries it.
   #
   # This class finds each DLL the gems need (Linkage#visual_c_libraries)
+  # in the app that Fledge is in, whose project chose to ship it, or else
   # in a folder, the building computer's System32, where Microsoft's
   # Visual C++ Redistributable installs it and where the developer's own
   # <tt>bundle exec</tt> loads it from, and each DLL of the runtime those
@@ -47,11 +48,12 @@ module Fledge
       File.join(env["SystemRoot"] || 'C:\Windows', "System32")
     end
 
-    # Finds +names+, the runtime's DLLs the gems need, in +folder+,
-    # reading each for the
-    # runtime's DLLs it needs.
-    def initialize(names, folder:)
+    # Finds +names+, the runtime's DLLs the gems need, in +held+, the folder of
+    # the DLLs of an app that has some (Fledge::AppAround#dlls), if one is
+    # given, and then in +folder+, reading each for the runtime's DLLs it needs.
+    def initialize(names, folder:, held: nil)
       @folder = folder
+      @folders = [held, folder].compact.select { |each| File.directory?(each) }
       @found = {} # : Hash[String, String]
       @missing = [] # : Array[String]
       gather(names)
@@ -66,33 +68,40 @@ module Fledge
       end
     end
 
-    # Where in the folder each DLL the app ships was found, by the name
-    # the folder gives it.
+    # Where each DLL the app ships was found, by the name its folder gives it.
     def sources
-      @found.keys.sort.to_h { |name| [name, File.join(@folder, name)] }
+      @found.sort.to_h
     end
 
     # The files that carry the runtime in the app's folder +into+, each by
     # the name the folder gives it.
     def entries(into)
-      @found.sort.map { |name, content| Entry.file("#{into}/#{name}", content) }
+      sources.map { |name, path| Entry.file("#{into}/#{name}", File.binread(path)) }
     end
 
-    # Adds each of +names+ the folder holds to the found, with the
-    # runtime's DLLs it needs, and each it lacks to the missing.
+    # Adds each of +names+ that a folder holds to the found, with the
+    # runtime's DLLs it needs, and each other to the missing.
     private def gather(names)
       queue = names.dup
       until queue.empty?
         name = queue.shift.to_s
         next if (@found.keys + @missing).any? { |seen| seen.casecmp?(name) }
 
-        file = Dir.children(@folder).find { |child| child.casecmp?(name) }
-        next @missing << name unless file
+        path = locate(name)
+        next @missing << name unless path
 
-        content = File.binread(File.join(@folder, file))
-        @found[file] = content
-        queue.concat(Binary.parse({ file => content }).fetch(file).needed.grep(Linkage::VISUAL_C_RUNTIME))
+        @found[File.basename(path)] = path
+        queue.concat(Binary.parse({ path => File.binread(path) }).fetch(path).needed.grep(Linkage::VISUAL_C_RUNTIME))
       end
+    end
+
+    # The path of the DLL +name+ in the first folder that has it, or +nil+.
+    private def locate(name)
+      @folders.each do |folder|
+        file = Dir.children(folder).find { |child| child.casecmp?(name) }
+        return File.join(folder, file) if file
+      end
+      nil
     end
   end
 end

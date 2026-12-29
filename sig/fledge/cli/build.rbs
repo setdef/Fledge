@@ -19,7 +19,7 @@ module Fledge
       # The keys the project adds to a Mac app's Info.plist.
       @project_keys: Hash[String, PropertyList::value]
 
-      def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?name: String?, ?fledge: Assembly::FledgeTool) -> void
+      def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?name: String?, ?fledge: Assembly::FledgeTool, ?around: AppAround::_Around) -> void
 
       def call: (Array[String]) -> Integer
 
@@ -55,7 +55,7 @@ module Fledge
 
       private def build_project: (App app, ProjectFiles project, MobilePlatform phone, Platform host, String out) -> void
 
-      private def gems_for: (App app, ProjectFiles project, Runtimes runtimes, String work, compiler compiler, ?kept: VendoredGems::_Phone) -> AppGems?
+      private def gems_for: (App app, ProjectFiles project, Runtimes runtimes, String work, compiler compiler, ?kept: VendoredGems::_Phone, ?reusing: bool) -> AppGems?
 
       private def store_for: (App app, Platform | MobilePlatform platform, Runtimes runtimes, RuntimeContents contents) -> VendoredGems?
 

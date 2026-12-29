@@ -7,16 +7,17 @@ require "open3"
 require "tmpdir"
 require "yaml"
 
-# installed.yml, which runs on every published tag, installs Fledge as
-# the READMEs tell a developer to: the app the release publishes for the
-# platform, checked against the release's SHA256SUMS, and runs that app
-# where an earlier Fledge ran as a gem in a Gemfile.
+# installed.yml, which runs on every published tag, installs Fledge from
+# the release's archive: the app the release publishes for the platform,
+# checked against the release's SHA256SUMS, and runs that app.
 class WorkflowInstalledTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  def test_no_page_the_workflow_follows_shows_fledge_in_a_gemfile
+  # RubyGems.org's gem holds the app. A gem from git or a folder would be
+  # Fledge's source.
+  def test_no_page_takes_fledge_from_its_source
     %w[README.md README.rdoc docs/tutorial.md].each do |page|
-      refute_match(/gem "fledge"/, File.read(File.join(ROOT, page)), page)
+      refute_match(/gem "fledge",.*\b(?:git|github|path):/, File.read(File.join(ROOT, page)), page)
     end
   end
 

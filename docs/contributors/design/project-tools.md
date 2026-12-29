@@ -187,19 +187,20 @@ Rejected:
 
 ## Planning a run of CI
 
-A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg) on each of five kinds of runner, one matrix. [ADR 114](../adr/114.md) says why a run holds so few runners, and who decides what CI may use: read it before you add a job, a runner, or a check. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
+A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg) on each of five kinds of runner, one matrix. [ADR 115](../adr/115.md) says why a run holds so few runners, and who decides what CI may use: read it before you add a job, a runner, or a check. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
 
 | File | Role |
 | - | - |
 | `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run that publishes a release; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `judging_run.rb` | whether the run is one by which Cutter's build cop judges a commit, in which every leg does every check ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)) |
+| `proving_branches.rb` | the branches whose green runs and passes a run goes by ([Runs on a release branch](#runs-on-a-release-branch)) |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `sealed_app.rb` | has this computer's rcodesign seal a Mac app, and on a Mac verifies and opens what each system sealed ([Sealed Mac apps](#sealed-mac-apps)) |
 | `setup_program.rb` | has this computer's makensis write setup programs, and on x64 Windows compares each system's with NSIS's own ([Setup programs](#setup-programs)) |
 | `cross_gems.rb` | compiles an app's C and C++ gems for another system, and runs the app on that system ([Gems compiled for another system](#gems-compiled-for-another-system)) |
-| `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
+| `passed_steps.rb` | finds the earlier run in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 | `suspects.rb`, `suspects/*.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary, and a failed job of `fast.yml` in its own ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
 
 musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `unit-` and `integration-` outputs for that platform say so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
@@ -209,7 +210,7 @@ Each platform's unit tests and its integration tests are two checks, each with a
 Options that lost:
 
 - **One check for each test file,** which would run only the files a commit calls for. A leg would record hundreds of passes, and each file would need a list of what it reads.
-- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own ([ADR 114](../adr/114.md) allows one runner of each kind).
+- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own ([ADR 115](../adr/115.md) allows one runner of each kind).
 - **The tests on every push.** They add the Alpine tests' minutes to the leg every gate waits for, to check what a releasing run checks before any release.
 - **Alpine's packaged mise.** Alpine 3.24's is older than the `min_version` that `mise.toml` sets, and can't read its `depends`.
 
@@ -218,7 +219,7 @@ Options that lost:
 A push's event holds the commit before it, and comparing with that commit loses changes. GitHub keeps one run of `trunk` going and one waiting, and a newer push replaces the one that waits, so a commit in between may have no run. A red run ends before it has done all it planned. The plan therefore asks two questions of two commits:
 
 - **What changed?** The apps, the move of Ruby, and the run of ruby/spec are planned from what changed since the commit of `trunk`'s newest green run that comes before this one. Each green run was compared with the green run before it, so together they leave no commit out, and no list of what is still to check has to be kept. After a red run the next run plans the same work again, until one passes.
-- **Is something waiting to be released?** A run does a release's checks while the changelog lists an entry that the last release lacks, whichever push added it. Cutter releases only the commit that the run's prepare job made, and makes none while `trunk` is red or an earlier version isn't out. If a run in between checked less, it could turn `trunk` green with the fault still there, and the next release would fail on it. An entry counts under a dated heading too when the last release lacks that heading, since Cutter dates what a run releases before the run checks it. The test suites and the phone tests reuse a pass on the same files. A breaking release's build of `hello` has no pass to reuse, and runs each time.
+- **Is something waiting to be released?** A run does a release's checks while the changelog lists an entry that the last release lacks, whichever push added it. Cutter releases only the commit that the run's prepare job made, and makes none while `trunk` is red or an earlier version isn't out. If a run in between checked less, it could turn `trunk` green with the fault still there, and the next release would fail on it. An entry counts under the dated heading of a version above the last release's too, since Cutter dates what a run releases before the run checks it. The test suites and the phone tests reuse a pass on the same files. A breaking release's build of `hello` has no pass to reuse, and runs each time.
 
 A pull request's run answers both from the commit it merges into, since it releases nothing. The run of the tag `v1.0.0`, and `trunk`'s run of a commit whose subject starts `chore: release ` and a number, answer both from the last release, so that the commit a person is about to tag has passed everything the tag's run checks before the tag exists. The subject of a commit that Cutter makes for a release has a `v` before the number. No tag's run comes after that one, so it is compared as a push is. With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
 
@@ -236,6 +237,41 @@ Options that lost:
 
 - **Repeating only what the failed run did.** It needs a record of each run's plan and of the code that made it, and code that finds and reads the right one, to save minutes in runs that are rare.
 - **Every check in every run that isn't a push's,** as Cutter's guide has it. The runs that release what waited would hold a runner of each kind for every check too.
+
+### Runs on a release branch
+
+From 1.0.0 on, once a release from `trunk` is out, Cutter cherry-picks the fixes in it onto a branch for each older version that still gets them, such as `release/1.1`, and starts one run of `ci.yml` there ([Backports](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/backports.md)). [The security policy](../../../SECURITY.md#which-versions-get-fixes) says which versions those are. Cutter leaves a commit on `trunk` that lists anything but a fix in the changelog, so commit a fix by itself.
+
+The run is planned, checked, and released as `trunk`'s are, with these differences:
+
+- **It is compared with the branch's newest green run.** The branch's first run has none, and is compared with `trunk`'s newest green run of a commit in the branch's history, or else with the last release there. A release branch begins at a release's commit, so `trunk`'s runs have checked all that came before it.
+- **It reuses `trunk`'s passes and the branch's,** each on the same files. `trunk`'s runs, and those of other release branches, don't reuse the branch's.
+- **It builds the documentation site from its own pages alone.** GitHub Pages has the site as `trunk`'s settings build it. The settings of an older version can turn a link of a later release into one that leads nowhere, and the build cop would then take the fix back.
+- **It leaves `trunk`'s caches as they are.** Only `trunk`'s runs save the downloads, Gradle's dependencies, and SDL3, since GitHub doesn't give a branch's caches to another branch. Only they delete stale caches, since an older version doesn't know the ones that later versions save.
+
+What a fix costs, as runs that do a release's checks took on `trunk` on December 27 and 28, 2026 (three runs, of 289 to 360 runner-minutes, 93 to 128 of them on macOS):
+
+| The fix goes to | Runs | Runner-minutes | On macOS | Runners held at once |
+| - | - | - | - | - |
+| `trunk` alone | 1 | 289 to 360 | 93 to 128 | 5, 1 of them a Mac |
+| `trunk` and one older version | 2 | 580 to 720 | 190 to 260 | 10, 2 of them Macs |
+| `trunk` and two older versions | 3 | 870 to 1,080 | 280 to 380 | 15 of the 20, 3 of the 5 Macs |
+
+A release from `trunk` with several fixes takes one run for each older version, as a release with one does. Few of its checks can reuse a pass, since each version has its number in `lib/`, which the tests read. Its runtimes can, until 90 days after `trunk` built them, when GitHub deletes them, and the next run builds them all. Cutter starts the runs for the older versions together, and a run of `trunk` can go on beside them. A security fix can go to two older versions, and any other fix goes to one.
+
+Two things don't reach an older version by themselves:
+
+- **A repair of CI.** The run has the workflows and `tasks/` of its branch. Once GitHub retires a runner image that they name, or a server drops a download that they pin, every run there fails until a person cherry-picks the repair onto the branch, with `git cherry-pick -x`.
+- **A move of a pin.** The pin watch moves `trunk`'s pins alone, and lists each move under Changed, so Cutter doesn't take it for a fix. An app built with an older version gets a newer Ruby when its project [chooses one](../../reference/fledge-kdl.md#ruby).
+
+`installed.yml` checks the newest release by itself. For a release of an older version, a person starts it with the tag.
+
+Options that lost:
+
+- **Reusing no pass of `trunk`'s.** Each older version's run would build every runtime again, from files that `trunk`'s run built and tested.
+- **Reusing a release branch's passes on `trunk`.** The files seldom match, since the versions differ, and `trunk`'s runs would rest on runs of older workflows.
+- **Finding the last release by the branch's name.** The build cop tries a release branch's commits on `bisect/` branches, whose names don't give the version. `CHANGELOG.md` at the commit does.
+- **No build of the site on a release branch.** A broken link in a fix's changelog entry would first show when the site is published, after the release.
 
 ### Which commits could have broken a check
 
@@ -370,7 +406,7 @@ Options that lost:
 - **A run can check newer files than its workflow has.** Cutter makes the commit for a release on `trunk`'s newest commit, which can come after the push that started the run, and GitHub runs the workflow of that push. So a check's digest takes its steps from the workflow that runs, and its files from the commit checked out (`StepInputs`). When the later push changed both a step and the script it calls, the run fails for that alone.
 - **A check's files are listed by hand.** A check that reads a file its list leaves out is reused from an earlier run when only that file changed. Add the file to the check's list in `step_inputs.rb` when a check starts reading it.
 - **A check's steps are found by what they mention.** A step of the legs counts as a check's when it mentions the plan's output for that kind of check, such as `integration-`; a step that runs a check without mentioning it is left out of the check's digest, and a change to it reuses the earlier pass.
-- **Only trunk's runs count.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for trunk of this repository.
+- **Only trunk's runs count, and on a release branch, that branch's.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for one of those branches of this repository.
 - **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Android runtime that a macOS or Windows leg builds an Android project with, waits until the run lists it, or until the job that uploads it has ended without it, and then fails, saying which job (`PassedSteps#wait`). A failure of any other kind in the other leg cancels the waiting one. The download after the wait passes `actions/download-artifact` the run's id and token, so that it reads the run's listing of artifacts, as the wait did: without them the action asks another service, which may not find the artifact of an earlier attempt, and a run that ran again lists one from each attempt, of which the action takes the newest. The token needs `actions: read`, which `ci.yml` grants its jobs.
 
 ## Keeping pins current
@@ -579,12 +615,12 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 
 ## Keeping trunk green
 
-`.github/workflows/build-cop.yml` calls Cutter's build cop, at the commit `ci.yml` pins Cutter at. When a run on `trunk` fails, the cop runs its failed jobs again, bisects the batch of commits the run tested, and reverts the commit that fails them (Cutter's `docs/reference/build-cop.md`). It first takes back the commit that Cutter made for a release, if the run had one. Fledge keeps no code that bisects or reverts, since it releases through Cutter already.
+`.github/workflows/build-cop.yml` calls Cutter's build cop, at the commit `ci.yml` pins Cutter at. When a run on `trunk` or a release branch fails, the cop runs its failed jobs again, bisects the batch of commits the run tested, and reverts the commit that fails them (Cutter's `docs/reference/build-cop.md`). It first takes back the commit that Cutter made for a release, if the run had one. Fledge keeps no code that bisects or reverts, since it releases through Cutter already.
 
 The cop goes by what each job did, so what `ci.yml` does with its jobs decides what the cop can tell:
 
 - **A leg leaves work out,** and passes. The plan leaves nothing out of the runs that the cop judges a commit by ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)).
-- **A failing leg cancels the others.** Cutter's reference asks for `fail-fast: false`, and [ADR 114](../adr/114.md) has a failure let go of the run's runners. A canceled leg says nothing to the cop, which runs it again, twice at most, and then files an issue. So a commit with faults on two systems can take it longer.
+- **A failing leg cancels the others.** Cutter's reference asks for `fail-fast: false`, and [ADR 115](../adr/115.md) has a failure let go of the run's runners. A canceled leg says nothing to the cop, which runs it again, twice at most, and then files an issue. So a commit with faults on two systems can take it longer.
 - **A leg never gets a runner.** The cop runs it again for up to 24 hours. `runnerless.yml` does the same for the workflows that the cop doesn't follow, so that no job is run again by both.
 - **A leg fails because the one it waits for never got a runner.** The cop takes that for a failure like any other, and tries the commit before. It reverts a commit for that only if a runner was missing at each of three tries of the commit, and one was free when it tried the commit before.
 

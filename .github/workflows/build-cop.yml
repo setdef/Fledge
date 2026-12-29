@@ -1,14 +1,14 @@
 # Cutter's build cop (its docs/reference/build-cop.md), at the commit that
-# ci.yml pins Cutter at. When a run of CI on trunk fails, it runs the failed
-# jobs again, tries the commit before on a bisect/ branch, and reverts the
-# commit that broke trunk. It also takes back the commit that Cutter made
+# ci.yml pins Cutter at. When a run of CI on trunk or a release/ branch fails,
+# it runs the failed jobs again, tries the commit before on a bisect/ branch,
+# and reverts the commit that broke the branch. It also takes back the commit that Cutter made
 # for a release when the run that made it doesn't release it. ci.yml's
 # plan leaves nothing out of the runs that it starts (tasks/judging_run.rb).
 #
 # The job gives Cutter the release App, as ci.yml's release job does, for
 # the pushes that GitHub refuses the run's token because of a workflow file.
 #
-# It runs when a run of CI on trunk ends, and every half hour, since GitHub
+# It runs when a run of CI on one of those branches ends, and every half hour, since GitHub
 # starts scheduled runs late or not at all, and doesn't send a workflow_run
 # when a run that this workflow's token started ends. Cutter's watch job waits for
 # those runs, and starts this workflow again with workflow_dispatch.
@@ -19,7 +19,7 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [trunk]
+    branches: [trunk, "release/**"]
   schedule:
     - cron: "11,41 * * * *"
   workflow_dispatch:

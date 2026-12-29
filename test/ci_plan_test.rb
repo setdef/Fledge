@@ -211,7 +211,7 @@ class CIPlanTest < Minitest::Test
   end
 
   # A leg whose every check passed on the same files has nothing to do
-  # but hand on runtimes, so it runs on Linux (ADR 114);
+  # but hand on runtimes, so it runs on Linux (ADR 115);
   # the x86_64 Linux leg runs the gate on every push.
   def test_a_leg_whose_every_check_is_reused_is_idle_but_the_gates
     answers = CIPlan.every_leg(**context(passed: every_check_passed))

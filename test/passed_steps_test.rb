@@ -50,6 +50,17 @@ class PassedStepsTest < Minitest::Test
     assert_equal ["actions/artifacts", { name: "passed-x", per_page: 30 }], github.asked.first
   end
 
+  # Trunk passed the same files, or an earlier fix for the older version did.
+  def test_a_pass_of_any_of_the_branches_counts
+    found = [artifact(6, branch: "release/1.1"), artifact(7, branch: "release/1.0"), artifact(8)]
+
+    [[found, "7"], [found.last(1), "8"]].each do |artifacts, run|
+      github = GitHub.new("actions/artifacts" => [{ "artifacts" => artifacts }])
+
+      assert_equal run, PassedSteps.new(github:, run: 5, branches: %w[release/1.0 trunk]).run_for("passed-x")
+    end
+  end
+
   def test_no_run_when_none_counts
     github = GitHub.new("actions/artifacts" => [{ "artifacts" => [artifact(6, branch: "pr")] }])
 

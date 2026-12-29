@@ -1,10 +1,10 @@
-# The pipeline, on every push to trunk, every pull request, and the push
-# of the tag v1.0.0: Cutter's prepare job, which makes the commit that the
+# The pipeline, on every push to trunk or to a release/ branch, every pull
+# request, and the push of the tag v1.0.0: Cutter's prepare job, which makes the commit that the
 # run releases, and gives it to every other job to check out; a job on Linux
 # that plans the run, then one job on each of five kinds of runner, one
-# matrix (ADR 114), then the release's files and Cutter's release. The plan
+# matrix (ADR 115), then the release's files and Cutter's release. The plan
 # says which of each leg's checks the run calls for (tasks/ci_plan.rb), from
-# what changed since trunk's newest green run (tasks/plan_base.rb), and the
+# what changed since the newest green run before it (tasks/plan_base.rb), and the
 # job's summary lists the commits that could have broken each check
 # (tasks/suspects.rb):
 #
@@ -49,7 +49,7 @@
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind
 # of runner, and a run whose changes reach no macOS check starts no Mac
-# and waits in no queue for one (ADR 114). GitHub
+# and waits in no queue for one (ADR 115). GitHub
 # chooses a job's runner before its steps run, so the plan is a job of
 # its own, before the matrix.
 #
@@ -78,6 +78,13 @@
 # (build-cop.yml). After a release, Cutter's workflows put it in setdef's
 # Homebrew tap and Scoop bucket, propose it to WinGet, and push its gems to
 # RubyGems.org.
+#
+# From 1.0.0 on, once a release from trunk is out, Cutter takes the fixes in
+# it to a release/ branch of each older version that still gets them, and
+# starts a run there, which plans, checks, and releases as trunk's do
+# (docs/contributors/design/project-tools.md, "Runs on a release branch").
+# That run has this file as the older version has it.
+#
 # Cutter never picks 1.0.0: a person pushes the tag v1.0.0 on a commit
 # whose run on trunk passed, and the tag's run releases it
 # (docs/contributors/design/project-tools.md, "1.0.0").
@@ -88,7 +95,9 @@ on:
   push:
     # Not on other branches: a branch's run is started on purpose
     # (gh workflow run ci.yml --ref BRANCH), as the build cop starts its.
-    branches: [trunk]
+    # Cutter starts a release/ branch's too. A push starts one when a person
+    # takes a fix there that Cutter couldn't.
+    branches: [trunk, "release/**"]
     # No other tag: Cutter tags every other release itself, in trunk's
     # run, some with the App's token, whose pushes start workflows, and
     # each such tag would run all of this again.
@@ -107,14 +116,14 @@ permissions:
 # A run on a branch, a pull request's or one started by hand, cancels
 # that branch's run in progress. No run cancels a tag's, which would
 # stop a release midway, one on a bisect/ branch, which Cutter's build cop
-# waits for, or trunk's: GitHub keeps one run going and one waiting in a
-# group, and a newer push replaces only the waiting one, so every run that
-# starts finishes, and its plan covers every commit since trunk's newest
+# waits for, or trunk's or a release/ branch's, which would do either: GitHub
+# keeps one run going and one waiting in a group, and a newer push replaces only the waiting one, so every run that
+# starts finishes, and its plan covers every commit since the newest
 # green run (tasks/plan_base.rb). A red run blames that batch, and a commit
 # inside a batch has no run of its own. A commit that a person releases by
 # a tag ("chore: release X.Y.Z") gets a group of its own, named for the
 # commit, so its run starts at once and no push replaces it. So does, on
-# trunk, a run started by hand or by a workflow, and any attempt after a run's first: a
+# trunk and a release/ branch, a run started by hand or by a workflow, and any attempt after a run's first: a
 # failed job run again joins its run's group anew, and in trunk's
 # shared group the next push replaced it while it waited, so a red run
 # on trunk could never be put right while agents pushed (issue 75).
@@ -124,10 +133,10 @@ concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.ref }}${{
     (startsWith(github.event.head_commit.message, 'chore: release ')
-    || (github.ref == 'refs/heads/trunk'
+    || ((github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/'))
     && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1')))
     && format('-{0}', github.sha) || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/trunk' && github.ref_type != 'tag' && !startsWith(github.ref, 'refs/heads/bisect/') }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/trunk' && github.ref_type != 'tag' && !startsWith(github.ref, 'refs/heads/bisect/') && !startsWith(github.ref, 'refs/heads/release/') }}
 
 defaults:
   run:
@@ -524,13 +533,18 @@ jobs:
       # The documentation site, built as it is published (bin/build-site),
       # so that a commit that would stop its build turns trunk red before a
       # release has it. The pages of each release come from its tag, which
-      # the leg's checkout lacks.
+      # the leg's checkout lacks. A release/ branch's run builds its own pages
+      # alone: the site is published with trunk's settings, and with those of
+      # an older version, a link in a later release may lead nowhere, for
+      # which the build cop would revert a fix.
       - name: Build the documentation site (x86_64-linux)
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.site == 'true'
         timeout-minutes: 5
         run: |
-          echo "Fetching the release tags from origin" >&2
-          git fetch --no-tags --depth 1 origin 'refs/tags/v*:refs/tags/v*'
+          if [[ "$GITHUB_REF" != refs/heads/release/* ]]; then
+            echo "Fetching the release tags from origin" >&2
+            git fetch --no-tags --depth 1 origin 'refs/tags/v*:refs/tags/v*'
+          fi
           .github/scripts/named-check.sh "The documentation site" mise x -- ruby bin/build-site "$RUNNER_TEMP/site"
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.site == 'true'
@@ -1483,7 +1497,7 @@ jobs:
       # asks Maven Central or Google's repository for a file: those refuse
       # GitHub's runners with 404 for files they hold and 429 for minutes
       # at a time (issues 27 and 280). Only trunk's run, a tag's, and one on
-      # a bisect/ branch fetch a set, since GitHub may have evicted the one
+      # a release/ or a bisect/ branch fetch a set, since GitHub may have evicted the one
       # that trunk's run of the commit saved, and stale_caches.rb deletes an
       # older commit's. Any other run restores what trunk saved, and fails
       # here when the cache has none
@@ -1506,7 +1520,7 @@ jobs:
           key: ${{ steps.gradle.outputs.key }}
 
       - name: Fetch the Gradle dependencies and check each against its SHA-256 (${{ matrix.platform }})
-        if: steps.gradle.outputs.key != '' && (github.ref == 'refs/heads/trunk' || github.ref_type == 'tag' || startsWith(github.ref, 'refs/heads/bisect/')) && steps.gradle-cached.outputs.cache-hit != 'true'
+        if: steps.gradle.outputs.key != '' && (github.ref == 'refs/heads/trunk' || github.ref_type == 'tag' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/bisect/')) && steps.gradle-cached.outputs.cache-hit != 'true'
         run: ruby tasks/gradle_dependencies.rb seed "$RUNNER_TEMP/gradle-dependencies"
 
       - if: steps.gradle.outputs.key != '' && github.ref == 'refs/heads/trunk' && steps.gradle-cached.outputs.cache-hit != 'true'
@@ -1523,7 +1537,7 @@ jobs:
         if: steps.gradle.outputs.key != ''
         working-directory: ${{ runner.temp }}
         run: |
-          [ -d gradle-dependencies ] || { echo "::error::The cache has no entry for ${{ steps.gradle.outputs.key }}, and only a run for trunk, a tag, or a bisect/ branch fetches a set"; exit 1; }
+          [ -d gradle-dependencies ] || { echo "::error::The cache has no entry for ${{ steps.gradle.outputs.key }}, and only a run for trunk, a tag, or a release/ or bisect/ branch fetches a set"; exit 1; }
           mkdir -p gradle-home
           cp -R gradle-dependencies/wrapper gradle-home/wrapper
           echo "GRADLE_USER_HOME=$RUNNER_TEMP/gradle-home" >> "$GITHUB_ENV"
@@ -1875,8 +1889,8 @@ jobs:
   # the legs just made older entries of, are deleted, so that GitHub's
   # 10 GiB evicts no live one (tasks/stale_caches.rb): here, since its
   # token may delete caches and a job of its own would hold another runner.
-  # Only trunk's run does: an older commit, as the build cop tries, may not
-  # know the entries that later ones save.
+  # Only trunk's run does: an older commit, as the build cop tries, or a
+  # release/ branch may not know the entries that later ones save.
   release-files:
     name: The release's files
     needs: [prepare, plan, check]
@@ -2012,7 +2026,7 @@ jobs:
   # succeeds. Each pushes with the token of the release App, which has to be
   # installed on the tap and the bucket. These two, the RubyGems.org job, and
   # the documentation site's run one at a time, since a run holds at most
-  # one runner of each kind (ADR 114).
+  # one runner of each kind (ADR 115).
   homebrew:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
@@ -2046,7 +2060,7 @@ jobs:
   # gives, with that account's token from the environment release. Until
   # `cutter connect winget` has stored the token, the job warns, files an
   # issue for the release, and succeeds. It takes a Windows runner, after
-  # the legs have let theirs go (ADR 114).
+  # the legs have let theirs go (ADR 115).
   winget:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}

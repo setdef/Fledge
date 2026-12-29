@@ -27,7 +27,7 @@ class PlanBaseTest < Minitest::Test
 
     def get(path, **query)
       case path
-      when "actions/workflows/ci.yml/runs" then (@asked = query) && { "workflow_runs" => @green }
+      when "actions/workflows/ci.yml/runs" then (@asked = query) && { "workflow_runs" => @green&.select { |run| [nil, query.fetch(:branch)].include?(run["head_branch"]) } }
       when %r{\Acompare/(.+)\.\.\.(\h+)\z}
         @compared += 1
         { "status" => @status || status(commit($1), $2) }
@@ -132,6 +132,33 @@ class PlanBaseTest < Minitest::Test
 
     assert_equal "#{released}, the last release, v0.1.0, since none of trunk's newest green runs is of a commit before this one", base.to_s
     assert_equal %w[examples/hello], apps_since(base.commit)
+  end
+
+  # The branch begins at a release's commit, so trunk's runs of the commits
+  # before it are in its history.
+  def test_a_release_branchs_first_run_is_compared_with_trunks_green_run
+    green = head
+    release("v0.1.0")
+    given = { branches: %w[release/0.1 trunk], releases: [published("v0.1.0")] }
+    commit("fix: a fix", allow_empty: true)
+    fix = head
+    git("checkout", "-q", green)
+    commit("trunk goes on", allow_empty: true)
+    after = head
+    git("checkout", "-q", fix)
+
+    assert_equal "#{green}, the commit of trunk's newest green run before it, https://example.com/#{green}", bases(green: [passed(after), passed(green)], **given).compared.to_s
+    assert_equal "#{green}, the last release, v0.1.0, since none of release/0.1's or trunk's newest green runs is of a commit before this one",
+      bases(green: [passed(after)], **given).compared.to_s
+  end
+
+  def test_a_release_branchs_later_run_is_compared_with_its_own_green_run
+    first = parent
+    second = head
+    commit("fix: a fix", allow_empty: true)
+    given = { branches: %w[release/0.1 trunk], green: [passed(first), passed(second, branch: "release/0.1")] }
+
+    assert_equal "#{second}, the commit of release/0.1's newest green run before it, https://example.com/#{second}", bases(**given).compared.to_s
   end
 
   def test_a_tags_run_is_compared_with_the_last_release_whatever_passed_since

@@ -117,7 +117,7 @@ class VendorTest < Minitest::Test
     File.write(File.join(root, ".bundle/config"), "---\nBUNDLE_BUILD__GREET: \"--with-greeting\"\n")
 
     _, err = build(root, "native")
-    assert_includes err, "was compiled with other build options than Bundler's settings have for greet (build.greet), so this build compiles greet 1.0.0."
+    assert_includes err, "was compiled with other build options than Bundler's settings have for greet (build.greet), so this build doesn't use it."
     assert_includes err, "Compiling greet 1.0.0 for arm64-darwin with the runtime's Ruby\n"
 
     _, err = vendor(root)

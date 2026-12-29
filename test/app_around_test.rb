@@ -176,6 +176,22 @@ Binaries.macho(minos: "27.0") => "needs macOS 27.0, and the app for arm64-darwin
     refute_includes err, "Engine"
   end
 
+  # The app gives the gem that the project's file is too old for, so the build
+  # compiles nothing, and the file is still to be written again.
+  def test_a_stale_kept_gem_is_not_said_to_be_compiled_when_the_app_gives_it
+    greet = source("greet")
+    folder = engine(greet)
+    root = app("game", greet)
+    Vendored.keep_for_mac(root, @runtimes, [greet], content: MACHO, args: ["--stale"])
+
+    status, err = build_in(folder, root)
+
+    assert_equal 0, status, err
+    assert_includes err, "Using greet 1.0.0 from Engine, compiled earlier\n"
+    assert_includes err, "vendor/fledge/arm64-darwin/greet-1.0.0.tar.gz was compiled with other build options than Bundler's settings have for greet " \
+      "(build.greet), so this build doesn't use it. Run fledge vendor to compile it once for every build\n"
+  end
+
   LIBRARY = "libraylib.600.dylib"
   SHIPS = "accept-additional-license-obligations {\n    libraries \"#{LIBRARY}\"\n}\n".freeze
 

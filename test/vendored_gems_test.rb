@@ -289,7 +289,7 @@ class VendoredGemsTest < Minitest::Test
 
     assert_equal [
       "Using two 1.0.0 from vendor/fledge/arm64-darwin, compiled earlier",
-      "#{PATH} is damaged, so this build compiles greet 1.0.0. Run fledge vendor to compile it once for every build",
+      "#{PATH} is damaged, so this build doesn't use it. Run fledge vendor to compile it once for every build",
 ], store.notes
   end
 

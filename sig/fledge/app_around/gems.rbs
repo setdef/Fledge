@@ -17,6 +17,9 @@ module Fledge
       # What a person can do about a gem that was passed over: nothing.
       def advice: () -> nil
 
+      # What a build does when it passes over the app's gem of +gem+.
+      def instead: (locked_gem gem) -> String
+
       # Whether it has a gem of the name of +gem+.
       def has?: (locked_gem gem) -> bool
 

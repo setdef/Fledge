@@ -20,6 +20,9 @@ module Fledge
       # What a developer can do about a file that a build passed over.
       def advice: () -> String
 
+      # What a build does when it passes over the file of +gem+.
+      def instead: (locked_gem gem) -> String
+
       # Whether a file for +gem+ is there.
       def has?: (locked_gem gem) -> bool
 

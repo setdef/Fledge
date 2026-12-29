@@ -11,6 +11,10 @@ module Fledge
       # What a developer can do about a gem that was passed over, or +nil+.
       def advice: () -> String?
 
+      # What a message says that a build does, after "so this build", when it
+      # passes over what this has of +gem+.
+      def instead: (locked_gem gem) -> String
+
       # Whether it has anything of +gem+.
       def has?: (locked_gem gem) -> bool
 

@@ -28,6 +28,12 @@ module Fledge
         nil
       end
 
+      # The app is the last to have a gem compiled before the compiler, so the
+      # build compiles what it passes over.
+      def instead(gem)
+        "compiles #{gem}"
+      end
+
       # Whether it has a gem of the name of +gem+, whatever its version.
       def has?(gem)
         File.file?(path(gem))

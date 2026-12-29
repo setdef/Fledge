@@ -36,6 +36,12 @@ module Fledge
         "Run #{(@platform.to_s == 'ios') ? 'fledge ios vendor' : 'fledge vendor'} to compile it once for every build"
       end
 
+      # The app that Fledge is in may still give the gem, so this doesn't say
+      # that the build compiles it, which the compiler says when it does.
+      def instead(_gem)
+        "doesn't use it"
+      end
+
       # Whether a file for +gem+ is there, whatever it holds.
       def has?(gem)
         File.file?(path(gem))

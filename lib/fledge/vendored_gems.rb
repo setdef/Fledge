@@ -84,12 +84,12 @@ module Fledge
     end
 
     # What a build says of the source: which gems came from it, and which of
-    # them it passed over, which it compiles.
+    # them it passed over.
     def notes
       passed = @reasons.select { |gem, _| @source.has?(gem) }
       [
         ("Using #{kept.join(', ')} from #{@source}, compiled earlier" unless kept.empty?),
-        *passed.map { |gem, why| ["#{why}, so this build compiles #{gem}", @source.advice].compact.join(". ") },
+        *passed.map { |gem, why| ["#{why}, so this build #{@source.instead(gem)}", @source.advice].compact.join(". ") },
       ].compact
     end
 

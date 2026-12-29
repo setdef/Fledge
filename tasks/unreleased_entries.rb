@@ -35,17 +35,25 @@ class UnreleasedEntries
   # Every entry under Unreleased, in order.
   def to_a = sections.fetch(UNRELEASED, [])
 
-  # The entries under Unreleased, and under each release dated since
-  # +earlier+, the UnreleasedEntries of an earlier commit, less those that
-  # +earlier+ lists under Unreleased. An entry listed twice where +earlier+
-  # lists it once is new once.
+  # The entries under Unreleased, and under each version above the highest
+  # that +earlier+, the UnreleasedEntries of an earlier commit, has a heading
+  # for, less those that +earlier+ lists under Unreleased. An entry listed
+  # twice where +earlier+ lists it once is new once.
+  #
+  # Cutter copies the section of a fix for an older version, such as 1.0.1,
+  # into trunk's changelog. A release dated since 1.1.0 is above it, and
+  # 1.0.1 isn't.
   def since(earlier)
-    listed = sections.except(*(earlier.sections.keys - [UNRELEASED])).values.flatten
+    highest = earlier.highest
+    listed = sections.select { |name, _| name == UNRELEASED || highest.nil? || Gem::Version.new(name) > highest }.values.flatten
     earlier.to_a.each_with_object(listed) do |entry, left|
       at = left.index(entry)
       left.delete_at(at) if at
     end
   end
+
+  # The highest version that has a heading, or nil when none has.
+  protected def highest = (sections.keys - [UNRELEASED]).map { |name| Gem::Version.new(name) }.max
 
   # The entries of each section, by its name.
   protected def sections

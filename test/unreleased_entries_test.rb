@@ -67,6 +67,25 @@ class UnreleasedEntriesTest < Minitest::Test
     assert_empty later.since(later)
   end
 
+  # Cutter copies the section of a fix for an older version into trunk's
+  # changelog.
+  def test_what_a_release_of_an_older_version_lists_is_not_new
+    trunk = "## [0.2.0] - 2026-02-01\n\n### Added\n\n- Two.\n\n"
+    fix = "## [0.1.1] - 2026-02-02\n\n### Fixed\n\n- Three.\n\n"
+    earlier = entries("", dated: "#{trunk}#{DATED}")
+
+    assert_empty entries("", dated: "#{trunk}#{fix}#{DATED}").since(earlier)
+    assert_empty entries("", dated: "#{fix}#{trunk}#{DATED}").since(earlier)
+    assert_equal ["Three."], entries("", dated: "#{fix}#{DATED}").since(entries("")).map(&:line)
+  end
+
+  # 0.10.0 comes after 0.9.0, though not in the order of their text.
+  def test_a_later_version_is_told_by_its_numbers
+    later = entries("", dated: "## [0.10.0] - 2026-02-01\n\n### Added\n\n- Ten.\n\n## [0.9.0] - 2026-01-01\n")
+
+    assert_equal ["Ten."], later.since(entries("", dated: "## [0.9.0] - 2026-01-01\n")).map(&:line)
+  end
+
   def test_the_mark_of_a_yanked_release_makes_none_of_its_entries_new
     yanked = entries("", dated: DATED.sub("2026-01-01", "2026-01-01 [YANKED]"))
 

@@ -29,9 +29,8 @@ module Fledge
         @listed ||= kept || fetched
       end
 
-      # #listed, read without the network, or +nil+ when this computer has
-      # never read it.
-      def kept
+      # What the cache keeps, or +nil+ when this computer has never read it.
+      private def kept
         parse(File.read(@path), @path) if File.file?(@path)
       end
 

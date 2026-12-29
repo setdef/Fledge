@@ -600,7 +600,6 @@ Write `minimum-version` when a gem, or a library the app ships, needs a newer ma
 - A console program, or an app's program that a person runs from a terminal, says which macOS it needs and which the Mac has, and exits with status 72 ([Exit statuses](built-app.md#exit-statuses)).
 - A wheel's platform tag has the version's major number, such as `macosx_27_0_arm64` for `"27.2"`, so pip doesn't install it on a Mac of an older major version. A Mac of the same major version with an older minor one installs it, and the app says which macOS it needs when it runs.
 - A gem and npm packages can't state a minimum macOS, so they install on any Mac with Apple silicon, and the app says which macOS it needs when it runs.
-- `fledge build --from` an app that needs a version refuses a project whose app would run on an older one.
 
 ### Entitlements
 
@@ -675,7 +674,7 @@ macOS reads much of what it allows an app from the app's `Info.plist`, which fle
 ```
 <!-- SPDX-SnippetEnd -->
 
-Every build of a Mac app gives it the keys, on any computer, signed or not, and with `--from`. Other builds and a phone's project don't read the file.
+Every build of a Mac app gives it the keys, on any computer, signed or not. Other builds and a phone's project don't read the file.
 
 Fledge writes these keys, and refuses them in the file:
 
@@ -796,7 +795,6 @@ On ARM64 Linux, the runtime you choose also sets the oldest system your app runs
 fledge puts each component's license text and source in the app's `notices` folder. Read the license of each component your app's runtime contains, and comply with it. [What ships inside an app](licensing.md#components-that-only-an-opt-in-runtime-contains) lists each one's files in an app, its license, and the folder of its source, for each platform.
 
 - **A build never falls back to the default runtime.** When the release has no opt-in runtime for the platform to download, the build fails. Take the choice out of `fledge.kdl` to build on the default runtime.
-- **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one. An app that an earlier fledge built on a copyleft runtime, the name it gave the opt-in runtime, counts as opted in.
 
 ### libraries
 
@@ -1062,25 +1060,19 @@ build-tools #true
 
 `#true` puts Fledge in the app, so that the app can build other apps on a computer with no Ruby, as [Build an app from another app](../how-to/build-from-an-app.md) shows. The default is `#false`.
 
-On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems and notices, which runs on the app's Ruby. The app runs `tools/fledge/fledge`, or `tools\fledge\fledge.exe` on Windows, with any command of Fledge's. The folder also gets the tools that `fledge build --from` needs and a system lacks: on Windows, the runtime's launchers, and NSIS only when the project chooses [`opt-in-components`](#opt-in-components); on Linux, the AppImage runtime, which only an opt-in runtime has; on macOS, none, since macOS has its tools. A build that leaves NSIS out says so, and `fledge build --from` such an app refuses to write a setup program and gives the line to write.
+On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems and notices, which runs on the app's Ruby. The app runs `tools/fledge/fledge`, or `tools\fledge\fledge.exe` on Windows, with any command of Fledge's. The folder also gets, on Windows, the runtime's launchers, and NSIS only when the project chooses [`opt-in-components`](#opt-in-components), and on Linux, the AppImage runtime, which only an opt-in runtime has.
 
-Fledge is in the app before the app is signed, so the app's signature covers it. The tools that make an app, such as NSIS, are as the runtime has them. Only the `fledge` app of a release can build an app with `build-tools`: a Fledge run from its source lacks the notices of the Rust code in its gems, and is refused. An app that `fledge build --from` writes has the tools only when the `fledge.kdl` of the project it is built from sets `build-tools`.
+Fledge is in the app before the app is signed, so the app's signature covers it. The tools that make an app, such as NSIS, are as the runtime has them. Only the `fledge` app of a release can build an app with `build-tools`: a Fledge run from its source lacks the notices of the Rust code in its gems, and is refused. An app that the app's Fledge builds has a `tools` folder only when its own project sets `build-tools`.
 
 ### What a build takes from the app
 
-`fledge build`, run by the Fledge in an app without `--from`, takes from that app what it would otherwise compile, fetch, or look for on the computer. A person with no compiler can then build an app whose gems yours has. Fledge finds the app by itself, and you give it nothing to say which one it is in.
+`fledge build`, run by the Fledge in an app, takes from that app what it would otherwise compile, fetch, or look for on the computer. A person with no compiler can then build an app whose gems yours has. Fledge finds the app by itself, and you give it nothing to say which one it is in.
 
 - **Compiled gems,** for the app's platform. The new app gets a gem as it was compiled for yours when both have the same version of it from the same files, the same ruby, the same `minimum-version` of macOS, the same build options in Bundler's settings, and the same versions of the gems that its build may use. For any other gem that your app has, the build says what differs, and then compiles the gem. A gem that the project keeps in `vendor/fledge` ([`fledge vendor`](../how-to/compile-once-on-a-mac.md)) comes first.
 - **Gems from git** that your app has at the commit that the project's `Gemfile.lock` locks. The build needs neither git nor the repository for them. It fetches the repository when it has to compile the gem, and for a gem with an extension in an app for another platform or a phone. On Windows, a build for macOS or Linux always fetches it, since git alone has the files' modes.
 - **macOS libraries and Microsoft DLLs** that your app ships, for the app's platform, when the project asks for them in [`accept-additional-license-obligations`](#accept-additional-license-obligations). The build looks in your app before it looks on the computer.
 
 fledge checks all of these as it checks what it compiles, and a build that signs the app signs them too. The build still needs the platform's runtime, and downloads it the first time. `fledge vendor` and the commands for phones take only gems from git that have no extension.
-
-`fledge build --from` doesn't note in an app which gems were compiled for it, so the Fledge in such an app compiles them.
-
-### What --from refuses
-
-`fledge build --from` refuses a `fledge.kdl` with `program` nodes, `system-libraries`, `libraries`, `visual-c-runtime`, `ios`, or `android`, since each changes the runtime or the gems, and `--from` keeps the old app's. It also refuses one whose opt-in chooses another runtime than the old app's (see [accept-additional-license-obligations](#opt-in-components)).
 
 ## ruby
 
@@ -1132,7 +1124,6 @@ fledge refuses a release, before it compiles anything, when:
 > Nothing in a ruby for Windows says which Windows it needs, so fledge can't refuse one that needs a newer Windows than [its apps run on](platforms.md#desktops). Try the app on the oldest Windows you support.
 
 - **Gems compile for the chosen ruby.** A gem that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled for another ruby is never used, and the build names each one to compile again.
-- **`fledge build --from` keeps the old app's ruby,** and refuses a project that chooses another. When the old app's ruby isn't the one your Fledge was tested with, the build says which release it is from.
 - **`fledge bundle` runs on Fledge's Ruby,** whatever the project chooses.
 - **The app's `notices/NOTICES.txt`** gives the address of the release that its ruby came from.
 

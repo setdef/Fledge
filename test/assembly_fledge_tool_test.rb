@@ -1,16 +1,39 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require_relative "support/build_from"
 require_relative "support/fledge_folder"
 
 # Fledge in an app's tools folder, which build-tools puts there
 # (Fledge::Assembly::FledgeTool), so that the app can build others from
 # itself. test/integration/fledge_tool_test.rb runs the copy.
 class AssemblyFledgeToolTest < Minitest::Test
-  include BuildFromHelpers
-
+  LINUX = "x86_64-linux"
   TOOL = "tools/fledge"
+
+  def setup
+    @dir = File.realpath(Dir.mktmpdir)
+    @runtimes = File.join(@dir, "runtimes")
+    FileUtils.mkdir_p(@runtimes)
+    FakeRuntime.write(@runtimes, Fledge::Platform.find(LINUX))
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
+  # A project named Player whose app has Fledge.
+  def player
+    FakeApp.write(@dir, "player").tap { |root| File.write(File.join(root, "fledge.kdl"), "name Player\nbuild-tools #true\n") }
+  end
+
+  def build(*argv, fledge:)
+    out = StringIO.new
+    err = StringIO.new
+    env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
+    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(LINUX), sums: FakeRuntime.sums(@runtimes), gemspec_loads: NO_GEMSPEC_LOADS, fledge:)
+    status = Dir.chdir(@dir) { command.call(argv) }
+    [out.string, err.string, status]
+  end
 
   # A signer that records what the folder it signs holds of the tool.
   class Signer
@@ -26,7 +49,7 @@ class AssemblyFledgeToolTest < Minitest::Test
   end
 
   def tooled_player
-    player("build-tools #true\n")
+    player
     _, err, status = build("-o", "players", "player", fledge:)
     assert_equal [0, ""], [status, err]
     File.join(@dir, "players", "Player-x86_64-linux")
@@ -71,25 +94,6 @@ class AssemblyFledgeToolTest < Minitest::Test
       signing: signer, fledge:).call
 
     assert_equal ["#{TOOL}/app", "#{TOOL}/fledge", "#{TOOL}/fledge.cfg"], signer.held
-  end
-
-  # An app built from one gets the tool only when it asks, and then the
-  # build's own, not the old app's folder as it was.
-  def test_an_app_built_from_another_holds_fledge_only_when_its_project_asks
-    from = tooled_player
-    File.write(File.join(from, TOOL, "stale"), "")
-    game
-    _, err, status = build("--from", from, "game", fledge:)
-    assert_equal [0, ""], [status, err]
-    refute_path_exists File.join(@dir, "dist", "Game-x86_64-linux", "tools")
-
-    game("build-tools #true\n")
-    _, err, status = build("--from", from, "game", fledge:)
-
-    assert_equal [0, ""], [status, err]
-    tool = File.join(@dir, "dist", "Game-x86_64-linux", TOOL)
-    assert_path_exists File.join(tool, "app", "main.rb")
-    refute_path_exists File.join(tool, "stale")
   end
 
   # A gem as RubyGems activates it, in the folder +name+ of @dir, holding a
@@ -147,7 +151,7 @@ class AssemblyFledgeToolTest < Minitest::Test
   end
 
   def test_a_fledge_without_the_notices_of_its_rust_code_is_refused_before_anything_is_built
-    player("build-tools #true\n")
+    player
     root = FledgeFolder.write(@dir)
     File.delete(File.join(root, "NOTICES.txt"))
 

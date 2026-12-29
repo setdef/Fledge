@@ -12,7 +12,7 @@ module Fledge
 
       def listed: () -> Hash[String, String]
 
-      def kept: () -> Hash[String, String]?
+      private def kept: () -> Hash[String, String]?
 
       private def fetched: () -> Hash[String, String]
 

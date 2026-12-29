@@ -4,7 +4,6 @@ module Fledge
     MIN_VERSION: String
     MAX_VERSION_TESTED: String
     ASSETS: String
-    ADDED: Array[String]
     APPLICATION: String
     CONFIG: String
     UNSIGNED_OID: String

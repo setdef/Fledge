@@ -501,18 +501,11 @@ class CrossBuildTest < Minitest::Test
     assert_empty @server.requests
   end
 
-  def test_from_and_notarize_are_refused_for_another_platform
-    root = pure_project
-    {
-      ["--from", "dist/App"] => "--from builds only for the computer it runs on, since an app keeps the runtime and gems it was built with. " \
-        "Take out --from, or --target.",
-      ["--sign", "me", "--notarize", "me"] => "--notarize has Apple notarize a macOS app; build it on a Mac, or build this one without --notarize",
-    }.each do |argv, message|
-      _, err, status = cross(root, WINDOWS, *argv)
+  def test_notarize_is_refused_for_another_platform
+    _, err, status = cross(pure_project, WINDOWS, "--sign", "me", "--notarize", "me")
 
-      assert_equal 1, status, argv.inspect
-      assert_includes err.lines, "fledge build: #{message}\n", argv.inspect
-    end
+    assert_equal 1, status
+    assert_includes err.lines, "fledge build: --notarize has Apple notarize a macOS app; build it on a Mac, or build this one without --notarize\n"
   end
 
   # A project whose lockfile locks each of +gems+ for +target+ as source with

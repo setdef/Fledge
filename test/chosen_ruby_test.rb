@@ -106,7 +106,7 @@ class ChosenRubyTest < Minitest::Test
     first = released(host).archive(LINUX)
     asked = host.requests.size
 
-    assert_equal [first, first], [released(host).archive(LINUX), released(host).at_hand(LINUX)]
+    assert_equal first, released(host).archive(LINUX)
     assert_equal asked, host.requests.size
     assert_path_exists File.join(@cache, "outfit-rb/builds/v0.5.3/SHA256SUMS")
     assert_path_exists File.join(@cache, "outfit", Digest::SHA256.file(preview).hexdigest, PREVIEW)
@@ -122,16 +122,6 @@ class ChosenRubyTest < Minitest::Test
     refute_equal chosen, tested
     assert_equal TESTED, Fledge::Runtimes.new(cache_home: @home, sums: File.join(@dir, "SHA256SUMS")).ruby(LINUX).name
     assert_equal "# Fledge's RubyGems defaults\n", text(tested, "lib/ruby/4.1.0/rubygems/defaults/operating_system.rb")
-  end
-
-  def test_nothing_is_at_hand_of_a_release_that_was_never_read_or_an_archive_that_is_not_there
-    host = outfits
-
-    assert_nil runtimes(host).at_hand(LINUX), "no SHA256SUMS in the cache"
-    refused(runtimes(host))
-
-    assert_nil runtimes(host).at_hand(LINUX), "no archive in the folder"
-    assert_equal ["#{FOLDER}/SHA256SUMS"], host.requests
   end
 
   # Releases give their archives the same names, so a mirror and a folder
@@ -166,9 +156,8 @@ class ChosenRubyTest < Minitest::Test
     assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, whose outfit-rb/builds/v0.5.3/#{PREVIEW} has SHA-256 #{Digest::SHA256.hexdigest('other')}, " \
       "not #{Digest::SHA256.file(preview).hexdigest}. Copy it again from #{from}.", refused(runtimes(host))
     FileUtils.cp(preview, path)
-    runtime = runtimes(host).archive(LINUX)
 
-    assert_equal runtime, runtimes(host).at_hand(LINUX)
+    assert_path_exists runtimes(host).archive(LINUX)
     assert_equal ["#{FOLDER}/SHA256SUMS"], host.requests
   end
 
@@ -176,12 +165,11 @@ class ChosenRubyTest < Minitest::Test
   # ruby: the kit says what its archive has to be, and nothing is read.
   def test_the_release_that_the_kit_was_tested_with_is_used_as_the_tested_one
     FileUtils.cp(@tested, @folder)
-    chosen = Fledge::ChosenRuby.new(choice("1.0.0"))
-    finder = runtimes(server, choice: choice("1.0.0")).with(opt_in: false, chosen:)
+    finder = runtimes(server, chosen: Fledge::ChosenRuby.new(choice("1.0.0")))
 
     runtime = finder.archive(LINUX)
 
-    assert_equal [runtime, finder.kit(LINUX).ruby], [finder.at_hand(LINUX), finder.ruby(LINUX)]
+    assert_equal finder.kit(LINUX).ruby, finder.ruby(LINUX)
     assert_includes text(runtime, "notices/NOTICES.txt"), "/v1.0.0/"
     assert_nil finder.choice(LINUX)
   end

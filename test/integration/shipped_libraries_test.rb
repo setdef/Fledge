@@ -15,8 +15,7 @@ require "open3"
 # loading both under <tt>bundle exec</tt> with that folder present; the
 # refusal without the setting, and with libpunct left out of it; and the
 # app, built with both listed, loading its copies with the folder gone,
-# from a terminal, as Finder starts it, from an app built --from it and
-# signed ad hoc with the hardened runtime, and sealed in its disk image.
+# from a terminal, as Finder starts it, and sealed in its disk image.
 #
 # It needs a Mac, Xcode's command line tools, and the runtime that
 # BuiltAppTest needs (FLEDGE_RUNTIME_DIR, or tmp/runtime).
@@ -87,8 +86,6 @@ class ShippedLibrariesIntegrationTest < Minitest::Test
 
       assert_equal [LINE, "", 0], run_app(File.join(bundle, "Contents", "MacOS", NAME)), "from a terminal, with the libraries' folder gone"
       assert_equal LINE, opened(bundle, File.join(dir, "opened.txt")), "as Finder starts it"
-
-      assert_equal LINE, built_from(bundle, dir), "an app built --from it, signed ad hoc with the hardened runtime"
     end
   end
 
@@ -186,20 +183,5 @@ class ShippedLibrariesIntegrationTest < Minitest::Test
     sleep 0.05 until File.size?(report) || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
     assert File.size?(report), "the app wrote nothing to #{report} in #{REPORT_SECONDS} seconds"
     File.read(report)
-  end
-
-  # What a project with only a main.rb prints, built --from the app at
-  # +bundle+, which takes its runtime and gems, shipped libraries and
-  # all, and signed ad hoc as a Developer ID is, with the hardened
-  # runtime.
-  def built_from(bundle, dir)
-    project = File.join(dir, "from")
-    FileUtils.mkdir_p(project)
-    FileUtils.cp(File.join(FIXTURE, "main.rb"), project)
-    File.write(File.join(project, "fledge.kdl"), "name \"From Shipped\"\n")
-    _, err, status = build(project, File.join(dir, "from-dist"), {}, "--from", bundle, "--sign", "-")
-    assert_predicate status, :success?, err
-    out, = run_app(File.join(dir, "from-dist", "From Shipped-#{@platform}", "From Shipped"))
-    out
   end
 end

@@ -26,12 +26,6 @@ module Fledge
         Found.new(ruby: kit.ruby, path: @source.outfit(kit), mark: nil)
       end
 
-      # #archive when this computer has it, and can check it without the
-      # network, or +nil+.
-      def at_hand(kit, _platform)
-        @source.outfit_at_hand(kit)&.then { |path| Found.new(ruby: kit.ruby, path:, mark: nil) }
-      end
-
       # Checks nothing: Fledge's CI tested the kit on this ruby whole.
       def check(_kit, _platform, _stage)
       end

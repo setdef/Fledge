@@ -758,8 +758,7 @@ class ConfigTest < Minitest::Test
     )
   end
 
-  # build-tools: whether the app carries what fledge build --from needs,
-  # for any kind of app.
+  # build-tools: whether the app carries Fledge, for any kind of app.
   def test_reads_whether_the_app_carries_its_build_tools
     assert_equal [true, false, nil], ["build-tools #true\n", "build-tools #false\n", "name a\n"].map { |kdl| load(kdl).build_tools }
     assert_refusals("build-tools nsis\n" => /\Afledge\.kdl: build-tools takes #true or #false, such as build-tools #true, not "nsis"\z/)

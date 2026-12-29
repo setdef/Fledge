@@ -83,7 +83,6 @@ class BuildCommandTest < Minitest::Test
         "whose licenses and sources are in the app's notices folder\n", err
       folder = File.join(@dir, "dist/Hello-#{name}")
       assert_path_exists File.join(folder, "notices/sbom.spdx.json"), "the app holds the opt-in runtime's files"
-      assert_includes File.readlines(File.join(folder, "fledge.cfg"), chomp: true), "# Built on its platform's opt-in runtime."
     end
   end
 
@@ -140,7 +139,6 @@ class BuildCommandTest < Minitest::Test
 
     assert_equal [0, "#{absolute('dist/Hello-arm64-darwin.tar.gz')}\n"], [status, out]
     assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: arm64-darwin's opt-in runtime, which holds no component under a license Outfit rules \"opt-in only\"\n", err
-    assert_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::OPT_IN
   end
 
   # The runtime carries the newest patch of its Ruby minor, which is
@@ -211,9 +209,9 @@ class BuildCommandTest < Minitest::Test
   # A separate value that starts with a dash is the next flag with its
   # value missing, so a value that starts with one is written after =.
   def test_a_value_that_starts_with_a_dash_is_written_after_the_equals
-    options = options(%w[--out=./-x --sign=-me --notarize=-p --from=-app hello])
+    options = options(%w[--out=./-x --sign=-me --notarize=-p hello])
 
-    assert_equal ["./-x", "-me", "-p", "-app", "hello"], [options.out, options.sign, options.notarize, options.from, options.path]
+    assert_equal ["./-x", "-me", "-p", "hello"], [options.out, options.sign, options.notarize, options.path]
     assert_equal "-c", options(%w[--sign-command=-c]).sign_command
   end
 
@@ -241,21 +239,6 @@ class BuildCommandTest < Minitest::Test
     options = options(["--sign=Developer ID Application: Example", "--notarize=fledge", "hello"])
     assert_equal ["Developer ID Application: Example", "fledge"], [options.sign, options.notarize]
     assert_equal "a=b %1", options(["--sign-command=a=b %1"]).sign_command
-  end
-
-  # ADR 111: a Windows app on a default runtime leaves NSIS out of the
-  # tools build-tools puts in it, and the build says which line would put
-  # it there; an app on the opt-in runtime says nothing.
-  def test_build_tools_says_it_leaves_nsis_out_of_a_default_windows_app
-    windows = Fledge::Platform.find("x64-mingw-ucrt")
-    FakeRuntime.write(@runtimes, windows, extra: [Fledge::Entry.file("tools/nsis/Bin/makensis.exe", "MZ")])
-    File.write(File.join(@app, "fledge.kdl"), "build-tools #true\n")
-
-    _, err, = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"), fledge: Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir)))
-
-    assert_includes err, "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
-      "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \
-      "To have NSIS in the app, write accept-additional-license-obligations { opt-in-components } in fledge.kdl.\n"
   end
 
   # A command that signs runs only for Windows, and notarization is
@@ -421,8 +404,7 @@ class BuildCommandTest < Minitest::Test
       %w[-o --] => "-o needs a DIR, but the next word, '--', starts with a dash; write a value that starts with a dash as --out=VALUE",
       %w[--sign -x] => "--sign needs an IDENTITY, but the next word, '-x', starts with a dash; write a value that starts with a dash as --sign=VALUE",
       %w[--sign-command --out] => "--sign-command needs a COMMAND, but the next word, '--out', starts with a dash; write a value that starts with a dash as --sign-command=VALUE",
-      %w[--sign me --notarize --from] => "--notarize needs a PROFILE, but the next word, '--from', starts with a dash; write a value that starts with a dash as --notarize=VALUE",
-      %w[--from -o] => "--from needs an APP, but the next word, '-o', starts with a dash; write a value that starts with a dash as --from=VALUE",
+      %w[--sign me --notarize --sign] => "--notarize needs a PROFILE, but the next word, '--sign', starts with a dash; write a value that starts with a dash as --notarize=VALUE",
       %w[--frobnicate hello] => "unrecognized option '--frobnicate'",
       %w[hello other] => "takes one PATH, but got 'hello' and 'other'",
       %w[--sign] => "--sign needs an IDENTITY",

@@ -3,7 +3,6 @@
 require "bundler"
 require_relative "app"
 require_relative "assembly"
-require_relative "built_app"
 require_relative "error"
 require_relative "evaluation"
 require_relative "git_package"
@@ -71,7 +70,7 @@ module Fledge
       @folder = folder
       # The name of its main program is what a message calls the app.
       @name = config[/^#{Assembly::MAIN_PROGRAM}(.+)$/, 1].to_s
-      @platform = config[BuiltApp::HEADER, 2]
+      @platform = config[Assembly::BUILT_FOR, 1]
       @gemfile = config[/^gemfile = (.+)$/, 1]
     end
 

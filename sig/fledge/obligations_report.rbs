@@ -2,11 +2,11 @@ module Fledge
   class ObligationsReport
     @config: Config
     @platform: Platform | MobilePlatform
-    @holder: (RuntimeContents | BuiltApp)?
+    @holder: RuntimeContents?
     @libraries: Hash[String, String]
     @dlls: Hash[String, String]
 
-    def initialize: (config: Config, platform: Platform | MobilePlatform, ?holder: (RuntimeContents | BuiltApp)?, ?libraries: Hash[String, String], ?dlls: Hash[String, String]) -> void
+    def initialize: (config: Config, platform: Platform | MobilePlatform, ?holder: RuntimeContents?, ?libraries: Hash[String, String], ?dlls: Hash[String, String]) -> void
 
     def lines: () -> Array[String]
 

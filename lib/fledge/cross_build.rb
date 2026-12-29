@@ -165,10 +165,6 @@ module Fledge
 
     private def option_problems(options, sign_command)
       [
-        (if options.from
-           "--from builds only for the computer it runs on, since an app keeps the runtime and gems it was built with. " \
-             "Take out --from, or --target."
-        end),
         *system.signing_problems(options),
         (system.environment_problem if sign_command && !options.sign && !options.sign_command),
       ]

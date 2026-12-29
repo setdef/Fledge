@@ -47,8 +47,8 @@ module Fledge
   # runtime keeps in its +tools+ folder, which no app holds unless its
   # <tt>fledge.kdl</tt> sets +build-tools+ (Assembly::BuildTools): then
   # the app carries them, after its code is signed, as the runtime has
-  # them, for <tt>fledge build --from</tt>, and, before its code is
-  # signed, Fledge itself to run it with (Assembly::FledgeTool).
+  # them, and, before its code is signed, Fledge itself
+  # (Assembly::FledgeTool).
   #
   # This class unpacks the runtime with tar (Fledge::Archive), moves it
   # into the folder, adds CONFIG, the app's project, and the files the
@@ -105,27 +105,16 @@ module Fledge
     CONFIG = "fledge.cfg"
 
     # The start of the comment in CONFIG that names the app's main
-    # program, whose file <tt>fledge build --from</tt> takes its launcher
-    # from (Fledge::BuiltApp): a person may rename the app's folder, and
-    # a <tt>.deb</tt> installs it under its identifier, so no folder's
-    # name says it.
+    # program, which is what the Fledge in an app calls that app
+    # (Fledge::AppAround): a person may rename the app's folder, and a
+    # <tt>.deb</tt> installs it under its identifier, so no folder's name
+    # says it.
     MAIN_PROGRAM = "# Main program: "
 
-    # The comment in CONFIG of an app built on its platform's opt-in
-    # runtime (ADR 111), which <tt>fledge build --from</tt> reads
-    # (Fledge::BuiltApp), so that an app built from it keeps that runtime.
-    OPT_IN = "# Built on its platform's opt-in runtime."
-
-    # The comment that an earlier Fledge wrote for OPT_IN, when it called
-    # the opt-in runtime the copyleft runtime. <tt>fledge build --from</tt>
-    # reads it as OPT_IN, so that an app built then counts as opted in.
-    EARLIER_OPT_IN = "# Built on its platform's copyleft runtime."
-
-    # The start of the comment in CONFIG of an app whose ruby is another
-    # than the one its Fledge was tested with, which the release it is from
-    # follows (Fledge::RubyChoice). <tt>fledge build --from</tt> reads it
-    # (Fledge::BuiltApp), so that an app built from it says so too.
-    CHOSEN = "# Built on a ruby that its project chose: "
+    # The first line of the CONFIG of a desktop app, whose capture is the
+    # platform the app was built for, which the Fledge in the app reads
+    # (Fledge::AppAround).
+    BUILT_FOR = /\A# Written by fledge build \S+ for (\S+):/
 
     # Creates the assembly.
     #
@@ -144,9 +133,6 @@ module Fledge
     # [signing] The signer (Fledge::Signing.for) that signs the app's code
     #           once everything is in it, and its installers, or +nil+
     #           for an unsigned build.
-    # [from] The Fledge::BuiltApp whose runtime and gems the app takes in
-    #        place of the runtime archive's (<tt>fledge build --from</tt>),
-    #        or +nil+; +runtime+ is then that app's path.
     # [bundler] The version of the Bundler the app runs with in place of
     #           the runtime's own, which +files+ install
     #           (Fledge::AppGems#bundler), or +nil+ for the runtime's.
@@ -173,20 +159,15 @@ module Fledge
     #            computer that isn't Windows' (CrossBuild#makensis), or +nil+.
     # [seal] What signs a Mac bundle ad hoc when +signing+ is +nil+
     #        (Fledge::MacBundle#finish).
-    # [ruby] The Fledge::RubyChoice of the release that the runtime's ruby
-    #        is from, when it is another than the one this Fledge was tested
-    #        with, or +nil+.
-    def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
+    def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, bundler: nil, visual_c_runtime: [],
       log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, time: RepeatableTarGz::TIME, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, makensis: nil, disk: Disk.new,
-      seal: MacBundle::Codesign, ruby: nil, project_keys: {}
+      seal: MacBundle::Codesign, project_keys: {}
     )
-      @ruby = ruby
       @project_keys = project_keys
       @app = app
       @bundler = bundler
       @visual_c_runtime = visual_c_runtime
       @log = log
-      @from = from
       @timestamped = timestamped
       @time = time
       @installers = installers
@@ -276,11 +257,9 @@ module Fledge
     # Gemfile when it has one, relative to the +app+ folder, the Bundler
     # it runs when that is not the runtime's own, and its identifier when
     # it has one, which the Windows launcher makes its AppUserModelID. Its first line, a comment the launcher skips, names
-    # the Fledge release and the platform the app was built with, which
-    # <tt>fledge build --from</tt> reads (Fledge::BuiltApp); on glibc
-    # Linux a second comment names the glibc the app needs (#glibc),
-    # which <tt>--from</tt> reads too, so that it need not read the
-    # compiled files again with a tool its computer may lack.
+    # the Fledge release and the platform the app was built with
+    # (BUILT_FOR); on glibc Linux a later comment names the glibc the app
+    # needs (#glibc), which the install script reads.
     #
     # === Example
     #
@@ -299,24 +278,20 @@ module Fledge
     def launch_config
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
-        built: "#{VERSION} for #{@platform}", main: @app.main.name, bundler: @bundler, glibc:, opt_in: @app.config.opt_in_components?,
-        macos_minimum: @platform.macos_required, ruby: @ruby)
+        built: "#{VERSION} for #{@platform}", main: @app.main.name, bundler: @bundler, glibc:,
+        macos_minimum: @platform.macos_required)
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>
     # depends on, or +nil+ on another platform: the newest that any of
     # the files the build adds to the runtime needs, the project's and
     # the gems', and at least the runtime's floor, to which the runtime's
-    # build holds its own files (NativeBuild::Floors.glibc). An app built
-    # from another (+from+) has that app's gems, whose glibc it recorded
-    # (BuiltApp#glibc), so only its new project's files are read: a
-    # project with no compiled file needs no tool that reads them.
+    # build holds its own files (NativeBuild::Floors.glibc).
     private def glibc
       return @glibc if defined?(@glibc)
 
-      from = @from
-      floor = from ? from.glibc : @platform.linux_floor(opt_in: @app.config.opt_in_components?)&.glibc
-      @glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)
+      floor = @platform.linux_floor(opt_in: @app.config.opt_in_components?)&.glibc
+      @glibc = NativeBuild::Floors.glibc([*app_entries, *@files, *@fledge.files], @platform, floor:)
     end
 
     # The contents of CONFIG for +app+ (#launch_config), which the
@@ -337,10 +312,6 @@ module Fledge
     # a version, its second line, a comment too, says the app needs that
     # glibc or a newer one: the launcher refuses a key it does not know,
     # and skips a comment, so an app's runtime need not know the line.
-    # Given +opt_in+, a comment after those, OPT_IN, says the app was
-    # built on its platform's opt-in runtime. Given +ruby+, a
-    # Fledge::RubyChoice, another, CHOSEN, says which release its ruby is
-    # from.
     # Raises
     # Fledge::Error for a program or Gemfile whose name the file cannot
     # hold.
@@ -378,10 +349,10 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil,
-      opt_in: false, main: nil, macos_minimum: nil, ruby: nil
+      main: nil, macos_minimum: nil
     )
       by = built ? "#{writer} #{built}" : writer
-      notes = [("#{MAIN_PROGRAM}#{main}" if main), ("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (OPT_IN if opt_in), ("#{CHOSEN}#{ruby}." if ruby)]
+      notes = [("#{MAIN_PROGRAM}#{main}" if main), ("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc)]
       needs = notes.compact.map { |note| "#{note}\n" }.join
       programs = app.programs
       shared = system_config(system_libraries, system_typelibs, visual_c_runtime, macos_minimum)
@@ -509,12 +480,10 @@ module Fledge
       [*installers, *packages.write(folder, work:, glibc:), *install_scripts.write(@out)]
     end
 
-    # The runtime, unpacked into +work+: the archive's, or the runtime of
-    # the app the build is from.
+    # The runtime, unpacked into +work+.
     private def runtime_folder(work)
       app_names = [@app.name, *@app.programs.map(&:name)].uniq
-      from = @from
-      from ? from.unpack(app_names:, work:) : RuntimeFolder.new(@runtime, platform: @platform, app_names:, work:, links: @disk.keeps_links?)
+      RuntimeFolder.new(@runtime, platform: @platform, app_names:, work:, links: @disk.keeps_links?)
     end
 
     # Adds Fledge to the tools folder in +contents+, for an app that sets

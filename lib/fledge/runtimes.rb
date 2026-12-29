@@ -204,28 +204,6 @@ module Fledge
       @kits = {} # : Hash[String, RuntimeJoin::Kit]
     end
 
-    # A finder like this one, that finds each platform's opt-in runtime
-    # with +opt_in+, and its default one without, on the rubies of the
-    # release +chosen+, when there is one: for an app whose runtime is
-    # known only once it is read, as Fledge::BuiltApp reads one.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Runtimes.new.with(opt_in: true).at_hand(Fledge::Platform.find("x86_64-linux"))
-    #   # => "/home/you/.cache/fledge/runtimes/KIT_SHA256/fledge-runtime-0.1.0-x86_64-linux-optin.tar.gz"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def with(opt_in:, chosen: nil)
-      self.class.new(folder: @folder, unchecked: @unchecked, mirror: @mirror, cache_home: @cache_home, releases: @releases, log: @log, sums: @sums,
-        waits: @waits, opt_in:, env: @env, chosen:)
-    end
-
     # The oldest Linux that apps run on when they are built on the runtime
     # this finds for +platform+ (Fledge::Platform#linux_floor): +nil+ for
     # a platform that is not Linux.
@@ -410,30 +388,6 @@ module Fledge
     #++
     def companion(name, note:)
       source.companion(name, note:)
-    end
-
-    # The path of the runtime archive for +platform+ when this computer has
-    # both of its parts, and can check them, in FLEDGE_RUNTIME_DIR or the
-    # cache, or +nil+. Downloads nothing, not even the release's SUMS:
-    # <tt>fledge build --from</tt> needs nothing but the app it builds
-    # from, and takes from a runtime at hand only what no app holds yet.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Runtimes.new(cache_home: "/nowhere").at_hand(Fledge::Platform.local) # => nil
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def at_hand(platform)
-      path = source.kit_at_hand(kit_name(platform)) or return
-      kit = RuntimeJoin::Kit.read(path)
-      found = rubies.at_hand(kit, platform)
-      join(platform, kit, found) if found
     end
 
     # The folder downloaded kits are kept in, with Outfit's archives in

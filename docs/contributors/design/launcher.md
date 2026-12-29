@@ -90,7 +90,7 @@ Options that lost for where Ruby is:
 Options that lost for the start sequence:
 
 - **Only the steps Fledge needs, in a sequence of its own.** It would be a second sequence to keep in step with Ruby's `main.c`, on Unix and on Windows.
-- **A Gemfile for Fledge, set up by Bundler as an app's is.** Bundler would look for Fledge's gems in the app's gem folder, and `--from` copies that folder, so every app made from this one would contain Fledge's gems.
+- **A Gemfile for Fledge, set up by Bundler as an app's is.** Bundler would look for Fledge's gems in the app's gem folder, so they would have to go there, among the gems that the app's program loads.
 
 ## Exit statuses
 
@@ -104,7 +104,7 @@ The phone runtimes use 66 and 70 with the same meanings.
 
 ## Traps
 
-- **`fledge.cfg` has two readers.** `Assembly.launch_config` writes it, and `config.c` (and the phone runtimes) read it; `BuiltApp` reads it back for `--from`. A new key changes all of them, and an old launcher refuses an unknown key by design.
+- **`fledge.cfg` has readers beside the launcher.** `Assembly.launch_config` writes it, and `config.c` (and the phone runtimes) read its keys. `AppAround` and `install.sh` read some of its keys and comments, so a change to either kind of line changes them too. An old launcher refuses an unknown key by design.
 - **The launcher can't rely on Ruby until step 9.** Everything before runs as plain C, writes its messages to standard error (on Windows, through the console's wide-character API when there is one), and must not allocate Ruby objects.
 - **Restoring the environment is Bundler's business.** The snippet in `bundler.c` uses Bundler's `EnvironmentPreserver` and its key list, and on Windows re-spells variables whose case Windows folded, so that a Bundler change to either is a launcher change.
 - **The relaunch looks two folders up.** It assumes the runtime's layout, `PREFIX/bin/ruby` beside `PREFIX/fledge.cfg`, or a Mac bundle's `Contents/MacOS` beside `Contents/Resources`.

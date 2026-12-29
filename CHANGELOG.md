@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Outfit's rubies 1.2.0, from 1.1.0, with YJIT and ZJIT built with Rust 1.101.0, from 1.100.1. An app's notices and SBOM list that release of Rust's standard library, and the copyright lines that it adds.
 
+### Removed
+
+- **Breaking:** `fledge build --from`. Build the new project with `fledge build`, run by the Fledge that [`build-tools`](docs/reference/fledge-kdl.md#build-tools) puts in your app, which takes your app's compiled gems ([Build an app from another app](docs/how-to/build-from-an-app.md)). Give the new project a `Gemfile` and `Gemfile.lock` for the gems it uses, and write in its `fledge.kdl` what `--from` took from your app: `system-libraries`, `system-typelibs`, `accept-additional-license-obligations`, `macos { minimum-version }`, and `ruby`. An app's `fledge.cfg` also lacks the comments that only `--from` read, on the opt-in runtime and on a ruby that the project chose.
+
 ## [0.36.0] - 2026-12-28
 
 ### Added

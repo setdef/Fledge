@@ -17,8 +17,6 @@ module Fledge
 
       def archive: (RuntimeJoin::Kit kit, target platform) -> Found
 
-      def at_hand: (RuntimeJoin::Kit kit, target platform) -> Found?
-
       def check: (RuntimeJoin::Kit kit, target platform, String stage) -> void
     end
   end

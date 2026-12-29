@@ -4,6 +4,8 @@ An app you ship can build other apps, on a computer with no Ruby: a game engine 
 
 The examples build `Engine`, a console app that builds the game in a folder. A tool that developers install as a gem [gets Fledge another way](build-apps-from-your-own-tool.md).
 
+<a id="from-inside-an-app-on-a-computer-with-no-ruby"></a>
+
 ## Put Fledge in your app
 
 Set [`build-tools`](../reference/fledge-kdl.md#build-tools) in the engine's `fledge.kdl`:
@@ -224,39 +226,10 @@ end
 
 These still need a network: a gem that a person adds, a gem from git, and `fledge bundle lock --add-platform`. So with no network, a game can be built for another platform only when its `Gemfile.lock` has that platform already.
 
-<a id="from-inside-an-app-on-a-computer-with-no-ruby"></a>
+## Move from `--from`
 
-## Build with --from
+If your engine runs `fledge build --from`, which `fledge` refuses, change it to an ordinary build:
 
-`fledge build --from APP` builds the new app from the files of one that is already built. It keeps that app's runtime and compiled gems, takes the project from the folder you give it, and works without a network or a compiler. It can't build for another platform or a phone, and the person can't add a gem.
-
-In the engine's program, one line takes the place of everything after the line that sets `fledge`:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-system(fledge, "build", "--from", File.dirname(__dir__), "--out", out, game, exception: true)
-```
-<!-- SPDX-SnippetEnd -->
-
-`--from` takes the folder that holds the old app's `app` folder, which on macOS is `Contents/Resources` in a windowed app's `.app`, or the `.app` itself. It refuses an app that another version of Fledge built, or one for another platform. What the engine's gems need from the system, such as the libraries that its `fledge.kdl` lists in `system-libraries`, comes along. Nothing of the engine's identity does.
-
-The project may not change the gems or the runtime, so it can't have:
-
-- a `Gemfile`, `gems.rb`, or gemspec;
-- a file at a path that the old app takes from its project, such as its `Gemfile.lock` or a gem it carries from a folder;
-- `program` nodes, or `system-libraries`, `libraries`, `visual-c-runtime`, `ios`, or `android`, in its `fledge.kdl`;
-- another choice of [runtime](../reference/fledge-kdl.md#opt-in-components) than the old app's project made, or another release in [`ruby`](../reference/fledge-kdl.md#ruby). A project with no `ruby` node keeps the old app's ruby, and the build says which release it is from when it isn't the one your Fledge was tested with.
-
-`--from` writes a setup program or an AppImage only from an app built with [`opt-in-components`](../reference/fledge-kdl.md#opt-in-components), since only such an app has NSIS or AppImage's runtime in its `tools` folder. From any other Windows app, build a windowed game with `nsis` left out of its `installers`. A Windows app built without `build-tools` can be built from only when this Fledge's Windows runtime is in the cache or in `FLEDGE_RUNTIME_DIR`.
-
-On macOS, the new app is signed ad hoc. To sign it as any other, give `--from` a `--sign` too.
-
-### Change from --from to an ordinary build
-
-1. Use [the script](#build-a-game-from-inside-the-engine) in place of the line with `--from`.
+1. Run [the script](#build-a-game-from-inside-the-engine) where the engine ran `fledge build --from`.
 2. Write in each game's `fledge.kdl` what `--from` took from the engine: `system-libraries` and the rest of what its gems need of a system, `accept-additional-license-obligations`, and `ruby`.
 3. [Carry the downloads](#build-with-no-network), so that a game still builds without a network.

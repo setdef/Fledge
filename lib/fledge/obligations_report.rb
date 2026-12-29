@@ -32,7 +32,7 @@ module Fledge
     # [config] The project's Fledge::Config.
     # [platform] The Fledge::Platform or Fledge::MobilePlatform built for.
     # [holder] What holds the runtime's bill of materials: its
-    #          Fledge::RuntimeContents or a Fledge::BuiltApp, which is
+    #          Fledge::RuntimeContents, which is
     #          asked for it only when the project chose
     #          +opt-in-components+, or +nil+.
     # [libraries] Where on this computer each library the app ships came

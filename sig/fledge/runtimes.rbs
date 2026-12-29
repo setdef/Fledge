@@ -37,8 +37,6 @@ module Fledge
 
     def initialize: (?folder: String?, ?unchecked: bool, ?mirror: String?, ?cache_home: String?, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool, ?env: _Env, ?chosen: ChosenRuby?) -> void
 
-    def with: (opt_in: bool, ?chosen: ChosenRuby?) -> Runtimes
-
     def linux_floor: (Platform platform) -> LinuxFloor?
 
     def archive: (target platform) -> String
@@ -70,8 +68,6 @@ module Fledge
     # The path of the file +name+ of this Fledge's release, a program a
     # build needs beyond its runtime, which +note+ describes.
     def companion: (String name, note: String) -> String
-
-    def at_hand: (Platform platform) -> String?
 
     def cache: () -> String
 

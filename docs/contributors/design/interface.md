@@ -142,7 +142,7 @@ A project whose root holds a `fledge.yml`, the YAML file Fledge read before, is 
 A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Three kinds of accessor shape how other parts read it:
 
 - **Per-system lists** (`system_libraries(os)`, `system_typelibs(os)`, `deb_depends(os)`, `rpm_depends(os)`) answer the platform's list, and an empty one on every other, so callers never test the platform themselves.
-- **`opt_in_components?`, `shipped_libraries(os)`, and `visual_c_runtime`** answer what the project accepted in `accept-additional-license-obligations`: whether a build is on its platform's opt-in runtime, which macOS libraries it ships, and how a Windows app comes by Microsoft's DLLs (`"local"`, `"central"`, or none). The build, the `fledge.cfg` it writes, and `--from` ask these, and no part looks for the node or for a choice inside it.
+- **`opt_in_components?`, `shipped_libraries(os)`, and `visual_c_runtime`** answer what the project accepted in `accept-additional-license-obligations`: whether a build is on its platform's opt-in runtime, which macOS libraries it ships, and how a Windows app comes by Microsoft's DLLs (`"local"`, `"central"`, or none). The build and the `fledge.cfg` it writes ask these, and no part looks for the node or for a choice inside it.
 - **`for_program`** narrows a project's `Config` to one listed program, with that program's identity in the top-level places, for a build of that program alone.
 
 ### The parser, and what it costs

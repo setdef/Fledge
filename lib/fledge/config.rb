@@ -35,8 +35,8 @@ module Fledge
   # (Config::FileAssociation), and each system offers the app for them.
   # Nor can it know which build of a version a store or an updater is
   # asked about: number it with +build+ (Config::Build). Nor can it know whether the app builds others from itself
-  # where nothing else is installed: set +build-tools+, and it carries
-  # the tools <tt>fledge build --from</tt> needs. Nor can it know which of
+  # where no Ruby is installed: set +build-tools+, and it carries Fledge.
+  # Nor can it know which of
   # the files git ignores the app needs, such as assets a tool built: list
   # them in +ship-ignored+, and they ship, where the rest stay out
   # (Fledge::ProjectFiles). Nor can it know whether the project accepts
@@ -192,9 +192,8 @@ module Fledge
 
     ##
     # :attr_reader: build_tools
-    # Whether the app carries the tools <tt>fledge build --from</tt> runs
-    # that a system lacks, so that it can build an app from itself with
-    # no runtime at hand; +nil+ for no.
+    # Whether the app carries Fledge, so that it can build other apps where
+    # no Ruby is installed; +nil+ for no.
 
     ##
     # :attr_reader: ship_ignored

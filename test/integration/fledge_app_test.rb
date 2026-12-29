@@ -334,20 +334,6 @@ class FledgeAppBuildTest < Minitest::Test
     end
   end
 
-  # fledge build --from has the engine's gems in an app whose project has no
-  # Gemfile, with no runtime in reach.
-  def test_an_app_with_build_tools_builds_another_from_itself
-    Dir.mktmpdir do |dir|
-      hostile = bare.merge("RUBYOPT" => "-rno_such_file", "XDG_CACHE_HOME" => File.join(dir, "empty"))
-      game = game(dir, "require 'press'\nputs 'game'\n")
-
-      out, status = Open3.capture2e(hostile, engines_fledge, "build", "--from", engine, "--out", File.join(dir, "games"), game, unsetenv_others: true)
-
-      assert_equal 0, status.exitstatus, out
-      assert_equal "game\n", said_by_the_game(dir)
-    end
-  end
-
   def test_the_fledge_in_an_app_has_the_notices_of_its_gems
     tool = File.join(engine, "tools", "fledge", "app")
 
@@ -468,7 +454,7 @@ class FledgeAppBuildTest < Minitest::Test
 
         contents = File.join(bundle, "Contents", "Resources")
         tool = File.join(contents, "tools", "fledge", "fledge")
-        _, err, status = Open3.capture3(bare, tool, "build", "--from", contents, "--out", File.join(out, "games"), game, unsetenv_others: true)
+        _, err, status = Open3.capture3(env, tool, "build", "--out", File.join(out, "games"), game, unsetenv_others: true)
         assert_equal 0, status.exitstatus, "#{name}: #{err}"
         said, status = Open3.capture2e(bare, File.join(out, "games", "Game-#{@platform}", "Game"), unsetenv_others: true)
         assert_equal [0, "game\n"], [status.exitstatus, said], name
@@ -477,7 +463,7 @@ class FledgeAppBuildTest < Minitest::Test
         renamed = File.join(out, "Other Name.app")
         File.rename(bundle, renamed)
         contents = File.join(renamed, "Contents", "Resources")
-        _, err, status = Open3.capture3(bare, File.join(contents, "tools", "fledge", "fledge"), "build", "--from", contents, "--out", File.join(out, "renamed"), game,
+        _, err, status = Open3.capture3(env, File.join(contents, "tools", "fledge", "fledge"), "build", "--out", File.join(out, "renamed"), game,
           unsetenv_others: true)
         assert_equal 0, status.exitstatus, "#{name}, renamed: #{err}"
         said, status = Open3.capture2e(bare, File.join(out, "renamed", "Game-#{@platform}", "Game"), unsetenv_others: true)
@@ -509,7 +495,7 @@ class FledgeAppBuildTest < Minitest::Test
     floor = @platform.linux_floor(opt_in: false)
     config = File.read(File.join(built, "fledge.cfg"))
 
-    assert_equal [floor&.glibc], [config[Fledge::BuiltApp::GLIBC, 1]]
+    assert_equal [floor&.glibc], [config[/^# Needs glibc (\S+) or newer/, 1]]
   end
 
   # An extension written in Rust records the path of each crate's source

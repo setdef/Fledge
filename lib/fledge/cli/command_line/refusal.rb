@@ -8,8 +8,13 @@ module Fledge
       # flags the command takes; its sentences say less than these, such as
       # "unexpected word: y".
       class Refusal
-        # Flags that earlier versions of Fledge took.
-        REMOVED = %w[-t].freeze
+        # What to write in place of each flag that earlier versions of
+        # Fledge took, by the flag.
+        REMOVED = {
+          "-t" => "write --target PLATFORM.",
+          "--from" => "run fledge build on the project, with the Fledge in the app that has its gems, as " \
+            "https://github.com/setdef/Fledge/blob/trunk/docs/how-to/build-from-an-app.md shows.",
+        }.freeze
 
         # Why a phone's commands lack each of these flags of fledge build's.
         DESKTOP_ONLY = {
@@ -18,7 +23,6 @@ module Fledge
           "--sign-command" => "signs desktop apps; sign a phone's app with Xcode or Gradle",
           "--notarize" => "notarizes desktop apps; sign a phone's app with Xcode or Gradle",
           "--provisioning-profile" => "is for a Mac app; give a phone's app its profile in Xcode",
-          "--from" => "builds this computer's app from one fledge built; a phone's project is written from its project alone",
         }.freeze
 
         # Why a flag cannot come with, or without, another, by the flag
@@ -87,7 +91,7 @@ module Fledge
           token = @tokens.find { |each| role?(each, Ferro::UsageLib::Parse::TokenRole::UnknownFlag) } or return
 
           name, = token.word.split("=")
-          return "#{name} is gone: write --target PLATFORM." if REMOVED.include?(name)
+          return "#{name} is gone: #{REMOVED[name.to_s]}" if REMOVED.key?(name.to_s)
           return "#{name} #{DESKTOP_ONLY[name.to_s]}" if @path.size == 2 && DESKTOP_ONLY.key?(name.to_s)
           return "'#{token.word}' is not a #{subcommands}" unless @path.empty? || @command.subcommands.empty?
 

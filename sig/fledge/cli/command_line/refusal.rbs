@@ -2,7 +2,7 @@ module Fledge
   class CLI
     class CommandLine
       class Refusal
-        REMOVED: Array[String]
+        REMOVED: Hash[String, String]
 
         DESKTOP_ONLY: Hash[String, String]
 

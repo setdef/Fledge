@@ -16,7 +16,6 @@ aarch64-linux:
   test/assembly_test.rb: 1.2
   test/binary_test.rb: 0.1
   test/build_command_test.rb: 1.4
-  test/build_from_test.rb: 1.6
   test/bundle_test.rb: 1.8
   test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
@@ -59,7 +58,6 @@ aarch64-linux:
   test/integration/alpine_packages_script_test.rb: 0.9
   test/integration/appkit_document_test.rb: 0.0
   test/integration/assembly_tools_test.rb: 0.0
-  test/integration/build_from_tools_test.rb: 0.1
   test/integration/build_output_test.rb: 0.7
   test/integration/built_app_test.rb: 453.6
   test/integration/command_test.rb: 0.0
@@ -274,7 +272,6 @@ aarch64-mingw-ucrt:
   test/assembly_test.rb: 0.1
   test/binary_test.rb: 0.0
   test/build_command_test.rb: 2.7
-  test/build_from_test.rb: 2.2
   test/bundle_test.rb: 6.2
   test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
@@ -317,7 +314,6 @@ aarch64-mingw-ucrt:
   test/integration/alpine_packages_script_test.rb: 5.9
   test/integration/appkit_document_test.rb: 0.0
   test/integration/assembly_tools_test.rb: 100.1
-  test/integration/build_from_tools_test.rb: 25.5
   test/integration/build_output_test.rb: 23.3
   test/integration/built_app_test.rb: 1971.7
   test/integration/command_test.rb: 0.1
@@ -532,7 +528,6 @@ arm64-darwin:
   test/assembly_test.rb: 1.4
   test/binary_test.rb: 0.4
   test/build_command_test.rb: 1.2
-  test/build_from_test.rb: 19.3
   test/bundle_test.rb: 1.6
   test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
@@ -575,7 +570,6 @@ arm64-darwin:
   test/integration/alpine_packages_script_test.rb: 0.7
   test/integration/appkit_document_test.rb: 6.5
   test/integration/assembly_tools_test.rb: 7.6
-  test/integration/build_from_tools_test.rb: 1.3
   test/integration/build_output_test.rb: 0.5
   test/integration/built_app_test.rb: 1654.9
   test/integration/command_test.rb: 0.0
@@ -790,7 +784,6 @@ x64-mingw-ucrt:
   test/assembly_test.rb: 0.1
   test/binary_test.rb: 0.0
   test/build_command_test.rb: 7.5
-  test/build_from_test.rb: 2.7
   test/bundle_test.rb: 5.6
   test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
@@ -833,7 +826,6 @@ x64-mingw-ucrt:
   test/integration/alpine_packages_script_test.rb: 3.2
   test/integration/appkit_document_test.rb: 0.0
   test/integration/assembly_tools_test.rb: 6.0
-  test/integration/build_from_tools_test.rb: 1.8
   test/integration/build_output_test.rb: 2.4
   test/integration/built_app_test.rb: 1030.5
   test/integration/command_test.rb: 0.1
@@ -1048,7 +1040,6 @@ x86_64-linux:
   test/assembly_test.rb: 0.5
   test/binary_test.rb: 0.2
   test/build_command_test.rb: 0.5
-  test/build_from_test.rb: 1.9
   test/bundle_test.rb: 0.9
   test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
@@ -1091,7 +1082,6 @@ x86_64-linux:
   test/integration/alpine_packages_script_test.rb: 0.9
   test/integration/appkit_document_test.rb: 0.0
   test/integration/assembly_tools_test.rb: 0.0
-  test/integration/build_from_tools_test.rb: 0.0
   test/integration/build_output_test.rb: 0.4
   test/integration/built_app_test.rb: 304.5
   test/integration/command_test.rb: 0.0
@@ -1306,7 +1296,6 @@ x86_64-linux-musl:
   test/assembly_test.rb: 2.7
   test/binary_test.rb: 0.1
   test/build_command_test.rb: 3.0
-  test/build_from_test.rb: 3.1
   test/bundle_test.rb: 1.4
   test/bundler_pages_test.rb: 0.1
   test/cache_tag_test.rb: 0.0
@@ -1349,7 +1338,6 @@ x86_64-linux-musl:
   test/integration/alpine_packages_script_test.rb: 0.1
   test/integration/appkit_document_test.rb: 0.0
   test/integration/assembly_tools_test.rb: 0.0
-  test/integration/build_from_tools_test.rb: 0.3
   test/integration/build_output_test.rb: 0.7
   test/integration/built_app_test.rb: 231.4
   test/integration/command_test.rb: 0.1

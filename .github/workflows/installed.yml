@@ -9,8 +9,8 @@
 # runtime alone; and each app it builds is delivered, run as a person who
 # has never installed Ruby runs it (.github/scripts/deliver.sh, or
 # deliver.ps1 on Windows). The windowed app's installer, made with the
-# runtime's own tools, is installed and its app run, and an app built --from
-# another that carries its tools builds with no runtime at hand. Another job
+# runtime's own tools, is installed and its app run, and an app built with
+# build-tools builds another with the Fledge in it. Another job
 # writes phones' projects from the release's app and builds them with Xcode
 # and Gradle, and another downloads every file of the release, which must be
 # the ones the tag's Fledge publishes, and checks each against the release's
@@ -354,19 +354,20 @@ jobs:
           bundle install
           bundle exec ruby exe/my_cool_app | tee "$RUNNER_TEMP/my_cool_app.expected"
 
-      # With an empty cache and a mirror that answers nothing, so --from
-      # can only have what the app carries and the app it builds from.
-      - name: Build an app with build-tools, and another --from it with no runtime at hand
+      # The Fledge in the app's tools folder runs on the app's Ruby, and
+      # builds another app as any Fledge does, from the runtime that the
+      # steps before downloaded into the cache.
+      - name: Build an app with build-tools, and another with the Fledge in it
         run: |
           unset FLEDGE_RUNTIME_DIR
+          export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
           mkdir -p "$RUNNER_TEMP/player" "$RUNNER_TEMP/game"
           printf 'puts "player"\n' > "$RUNNER_TEMP/player/main.rb"
           printf 'name Player\nbuild-tools #true\n' > "$RUNNER_TEMP/player/fledge.kdl"
           printf 'puts "game"\n' > "$RUNNER_TEMP/game/main.rb"
           printf 'name Game\n' > "$RUNNER_TEMP/game/fledge.kdl"
-          XDG_CACHE_HOME="$RUNNER_TEMP/cache" fledge build -o "$RUNNER_TEMP/from" "$RUNNER_TEMP/player"
-          XDG_CACHE_HOME="$RUNNER_TEMP/empty" FLEDGE_RUNTIME_MIRROR=http://127.0.0.1:9 \
-            fledge build --from "$RUNNER_TEMP/from/Player-${{ matrix.platform }}" -o "$RUNNER_TEMP/from" "$RUNNER_TEMP/game"
+          fledge build -o "$RUNNER_TEMP/from" "$RUNNER_TEMP/player"
+          "$RUNNER_TEMP/from/Player-${{ matrix.platform }}/tools/fledge/fledge" build -o "$RUNNER_TEMP/from" "$RUNNER_TEMP/game"
           [ "$("$RUNNER_TEMP/from/Game-${{ matrix.platform }}/Game" | tr -d '\r')" = game ]
 
       - name: Run hello and my_cool_app as someone with no Ruby would

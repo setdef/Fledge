@@ -146,12 +146,6 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
             """
     }
 
-    flag "--from <app>" help="Build from an app fledge built, with its runtime and gems" {
-        long_help """
-            Reuses an app this Fledge version built for this kind of computer. No Gemfile or gemspec.
-            """
-    }
-
     after_help "Run fledge build --help for more."
     after_long_help """
         fledge downloads the two files of its runtime, from Fledge's and Outfit's GitHub releases, once, and caches them. FLEDGE_RUNTIME_DIR has fledge take them from a folder, and FLEDGE_RUNTIME_MIRROR from another server:

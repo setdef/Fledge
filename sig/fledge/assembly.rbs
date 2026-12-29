@@ -17,9 +17,7 @@ module Fledge
     TOOLS: String
     CONFIG: String
     MAIN_PROGRAM: String
-    OPT_IN: String
-    EARLIER_OPT_IN: String
-    CHOSEN: String
+    BUILT_FOR: Regexp
 
     @app: App
     @platform: Platform
@@ -32,8 +30,6 @@ module Fledge
     @beside_archive: Array[String]
     @signing: Signing::signer?
     @seal: MacBundle::_Seal
-    @from: BuiltApp?
-    @ruby: RubyChoice?
     @project_keys: Hash[String, PropertyList::value]
     @glibc: String?
     @app_entries: Array[Entry]?
@@ -55,7 +51,7 @@ module Fledge
 
     attr_reader beside_archive: Array[String]
 
-    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool, ?time: Integer, ?fledge: FledgeTool, ?installers: Array[String], ?cross: bool, ?makensis: String?, ?disk: Disk, ?seal: MacBundle::_Seal, ?ruby: RubyChoice?, ?project_keys: Hash[String, PropertyList::value]) -> void
+    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool, ?time: Integer, ?fledge: FledgeTool, ?installers: Array[String], ?cross: bool, ?makensis: String?, ?disk: Disk, ?seal: MacBundle::_Seal, ?project_keys: Hash[String, PropertyList::value]) -> void
 
     def base_name: () -> String
 
@@ -63,7 +59,7 @@ module Fledge
 
     def launch_config: () -> String
 
-    def self.launch_config: (App app, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?visual_c_runtime: Array[String], ?built: String?, ?writer: String, ?bundler: String?, ?glibc: String?, ?opt_in: bool, ?main: String?, ?macos_minimum: String?, ?ruby: RubyChoice?) -> String
+    def self.launch_config: (App app, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?visual_c_runtime: Array[String], ?built: String?, ?writer: String, ?bundler: String?, ?glibc: String?, ?main: String?, ?macos_minimum: String?) -> String
 
     private def self.single_config: (App app, Array[String] shared, String? bundler) -> String
 

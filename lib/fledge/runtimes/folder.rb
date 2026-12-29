@@ -28,16 +28,7 @@ module Fledge
         path = File.join(@directory, name)
         raise Error, missing(name, runtime) unless File.file?(path)
 
-        @checked[name] ||= checked(name, path) { @release.kit_sums }
-      end
-
-      # The kit +name+ when the folder has it, and this computer can check
-      # it without the network, or +nil+.
-      def kit_at_hand(name)
-        path = File.join(@directory, name)
-        return nil unless File.file?(path)
-
-        @checked[name] ||= checked(name, path) { @release.kept_sums }
+        @checked[name] ||= checked(name, path)
       end
 
       # The file +name+ of Fledge's release, which +note+ describes, checked
@@ -48,7 +39,7 @@ module Fledge
           raise Error, "#{about} which has no #{name}: copy it there from Fledge's v#{VERSION} release (#{RELEASES_PAGE}/tag/v#{VERSION}). It is #{note}."
         end
 
-        @checked[name] ||= checked(name, path) { @release.kit_sums }
+        @checked[name] ||= checked(name, path)
       end
 
       # The archive of Outfit's that +kit+ was tested with.
@@ -64,21 +55,11 @@ module Fledge
         raise Error, "#{about} whose #{kit.name} has SHA-256 #{actual}, not #{kit.sha256}. Copy #{needed}"
       end
 
-      # #outfit when the folder has a file of its name, or +nil+.
-      def outfit_at_hand(kit)
-        outfit(kit) if File.file?(File.join(@directory, kit.name))
-      end
-
       # The archive of Outfit's that is +ruby+ (a Fledge::RuntimeJoin::Ruby),
       # in the subfolder +folder+, since each of Outfit's releases gives its
       # archives the same names.
       def chosen(ruby, folder)
         pinned("#{folder}/#{ruby.name}", ruby.url, ruby.sha256)
-      end
-
-      # #chosen when the folder has a file of its name, or +nil+.
-      def chosen_at_hand(ruby, folder)
-        chosen(ruby, folder) if File.file?(File.join(@directory, folder, ruby.name))
       end
 
       # The program at +url+, which +note+ describes, under its name there.
@@ -125,19 +106,14 @@ module Fledge
       end
 
       # +path+, when FLEDGE_RUNTIME_DIR_UNCHECKED is set, as the log then
-      # says, or when it matches what the release lists for +name+, as the
-      # block answers it. Any other kit fails the build.
+      # says, or when it matches what the release lists for +name+. Any
+      # other kit fails the build.
       private def checked(name, path)
         if @unchecked
           @log&.puts "#{name} in FLEDGE_RUNTIME_DIR (#{@given}) is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set"
           return path
         end
-        sums = yield
-        unless sums
-          raise Error, "#{about} and #{name} can't be checked without the v#{VERSION} release's #{SUMS}, " \
-            "which fledge build --from doesn't download. Build once without --from, or set FLEDGE_RUNTIME_DIR_UNCHECKED=1 " \
-            "to use it unchecked."
-        end
+        sums = @release.kit_sums
         actual = Digest::SHA256.file(path).hexdigest
         return path if actual == sums[name]
 

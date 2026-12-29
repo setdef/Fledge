@@ -589,43 +589,6 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # An app built with fledge build --from takes the runtime and
-  # the gems of an app already built, and runs a project of its own,
-  # which requires a gem the old app's Gemfile takes from a folder in its
-  # project, written to a folder whose name is not ASCII, and run there
-  # with no Ruby around.
-  def test_an_app_built_from_a_built_app_runs_its_own_project_with_the_old_apps_gems
-    Dir.mktmpdir do |dir|
-      player = File.join(dir, "player")
-      FileUtils.mkdir_p([File.join(player, ".git"), File.join(player, "vendor", "greeter", "lib")])
-      File.write(File.join(player, "vendor", "greeter", "greeter.gemspec"),
-        "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = ['lib/greeter.rb'] }\n")
-      File.write(File.join(player, "vendor", "greeter", "lib", "greeter.rb"), "module Greeter\n  def self.hi(name) = \"hello from greeter in \#{name}\"\nend\n")
-      File.write(File.join(player, "Gemfile"), "source \"https://rubygems.org\"\n\ngem \"greeter\", path: \"vendor/greeter\"\n")
-      platforms = Fledge::Platform.names.sort
-      File.write(File.join(player, "Gemfile.lock"), "PATH\n  remote: vendor/greeter\n  specs:\n    greeter (1.0)\n\n" \
-        "GEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n#{platforms.map { |name| "  #{name}\n" }.join}\n" \
-        "DEPENDENCIES\n  greeter!\n\nCHECKSUMS\n  greeter (1.0)\n\nBUNDLED WITH\n  #{FakeProject.runtime_bundler}\n")
-      File.write(File.join(player, "main.rb"), "require \"greeter\"\nputs Greeter.hi(\"the player\")\n")
-      File.write(File.join(player, "fledge.kdl"), "name \"Player\"\n")
-      game = File.join(dir, "game")
-      FileUtils.mkdir_p(File.join(game, ".git"))
-      File.write(File.join(game, "main.rb"), "require \"greeter\"\nputs Greeter.hi(File.basename(__dir__))\n")
-      File.write(File.join(game, "fledge.kdl"), "name \"Game\"\n")
-
-      out, err, status = fledge("build", "-o", File.join(dir, "players"), player)
-      assert_predicate status, :success?, err
-      from = File.join(dir, "players", "Player-#{@platform}")
-      place = File.join(dir, "My Games", "Ünïcödé 日本")
-      out, err, status = fledge("build", "--from", from, "-o", place, game)
-      assert_equal [true, ""], [status.success?, of_the_build(err)]
-      assert_equal "#{File.join(place, "Game-#{@platform}#{@platform.archive_extension}")}\n", out
-
-      out, err, status = run_app({ "HOME" => dir }, File.join(place, "Game-#{@platform}", @platform.executable("Game")))
-      assert_equal ["hello from greeter in app\n", "", 0], [out, err, status.exitstatus]
-    end
-  end
-
   # Ruby 4.1's new digests and zlib load in a built app, each finding
   # what it imports in the runtime. A Ruby the app starts through
   # RbConfig.ruby loads them too: on Windows the runtime's ruby.exe looks

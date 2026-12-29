@@ -231,7 +231,7 @@ module Fledge
     # launcher to look for in System32 (Assembly.launch_config): those of
     # an app built with <tt>windows { visual-c-runtime central }</tt>,
     # and none for any other. Reading them there keeps the setup program
-    # true to the folder it installs, one built with --from included.
+    # true to the folder it installs.
     private def visual_c_runtime
       config = File.join(@folder, CONFIG)
       return [] unless File.file?(config)

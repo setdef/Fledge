@@ -29,7 +29,7 @@ module Fledge
   # adds and refers to Outfit's as an external document for the rest, so
   # the components of both count.
   #
-  # Use it through Fledge::RuntimeContents#sbom or Fledge::BuiltApp#sbom.
+  # Use it through Fledge::RuntimeContents#sbom.
   #
   # === Example
   #

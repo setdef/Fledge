@@ -17,21 +17,13 @@ module Fledge
 
       def kit_sums: () -> Hash[String, String]
 
-      def kept_sums: () -> Hash[String, String]?
-
       def kit: (String name, String sha256, ?as: String) -> String
 
       def companion: (String name, note: String) -> String
 
-      def kit_at_hand: (String name) -> String?
-
       def outfit: (RuntimeJoin::Kit kit) -> String
 
       def chosen: (RuntimeJoin::Ruby ruby, String folder) -> String
-
-      def outfit_at_hand: (RuntimeJoin::Kit | RuntimeJoin::Ruby outfit) -> String?
-
-      def chosen_at_hand: (RuntimeJoin::Ruby ruby, String folder) -> String?
 
       def sums_of: (String folder, String kept, ?path: String?) -> Sums
 

@@ -39,12 +39,6 @@ module Fledge
         released
       end
 
-      # Every SHA-256 the release lists, by the file's name, read without
-      # the network, or +nil+ when this computer has no SHA256SUMS of it.
-      def kept_sums
-        published.kept
-      end
-
       # The SHA256SUMS of the release whose files are at +folder+, which the
       # cache keeps in its folder +kept+, or which is at +path+.
       def sums_of(folder, kept, path: nil)
@@ -69,14 +63,6 @@ module Fledge
         kit(name, sha256, as: "#{name}, #{note},")
       end
 
-      # The kit +name+ when the cache has it, as the release's SHA256SUMS on
-      # this computer lists it, or +nil+.
-      def kit_at_hand(name)
-        cached = File.join(@cache, name)
-        sha256 = kept_sums&.[](name)
-        cached if sha256 && File.file?(cached) && Digest::SHA256.file(cached).hexdigest == sha256
-      end
-
       # The archive of Outfit's that +kit+ (a Fledge::RuntimeJoin::Kit) was
       # tested with, in the cache, under its SHA-256, so that a later Fledge
       # on the same ruby takes it from there.
@@ -99,18 +85,6 @@ module Fledge
         return cached if cached?(cached, ruby.sha256, "its release's #{SUMS}")
 
         fetch(ruby.name, cached, ruby.sha256, File.dirname(ruby.url), ruby.pinned_by, place: folder) { |error| "#{error.message}. #{ruby.advice}" }
-      end
-
-      # The archive of +outfit+, a kit or a Fledge::RuntimeJoin::Ruby, when
-      # the cache has it, or +nil+.
-      def outfit_at_hand(outfit)
-        cached = outfit_path(outfit)
-        cached if File.file?(cached) && Digest::SHA256.file(cached).hexdigest == outfit.sha256
-      end
-
-      # #outfit_at_hand, for a ruby that a mirror has in +folder+.
-      def chosen_at_hand(ruby, _folder)
-        outfit_at_hand(ruby)
       end
 
       # The program at +url+, which +note+ describes, in the cache, under
@@ -175,7 +149,7 @@ module Fledge
       end
 
       private def released
-        @released ||= kept_sums || published.listed
+        @released ||= published.listed
       rescue Download::Missing => e
         raise Error, no_longer_available(SUMS, e)
       end

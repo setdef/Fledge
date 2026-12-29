@@ -103,26 +103,11 @@ class RuntimesTest < Minitest::Test
     sums = write_sums(@dir, KIT => folder_kit, name => File.binread(File.join(@folder, name)))
     runtime = joined(File.binread(File.join(@folder, name)), Fledge::Runtimes.file_name(LINUX, opt_in: true))
 
-    assert_equal [runtime, runtime], [finder(folder: @folder, sums:, opt_in: true).archive(LINUX), finder(folder: @folder, sums:, opt_in: true).at_hand(LINUX)]
+    assert_equal runtime, finder(folder: @folder, sums:, opt_in: true).archive(LINUX)
     File.delete(File.join(@folder, name))
     FileUtils.rm_f(File.join(@folder, Fledge::Runtimes.file_name(LINUX, opt_in: true)))
     error = assert_raises(Fledge::Error) { finder(folder: @folder, sums:, opt_in: true).archive(LINUX) }
     assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, which has no #{name}", error.message
-    assert_nil finder(folder: @folder, sums:, opt_in: true).at_hand(LINUX)
-  end
-
-  # A finder made from another takes its settings, and the runtimes it
-  # is told to take.
-  def test_a_finder_made_from_another_takes_the_runtimes_it_is_told_to
-    FakeRuntime.write(@folder, LINUX)
-    FakeRuntime.write(@folder, LINUX, opt_in: true, extra: [Fledge::Entry.file("copyleft", "")])
-    name = Fledge::Runtimes.kit_name(LINUX, opt_in: true)
-    other = File.binread(File.join(@folder, name))
-    sums = write_sums(@dir, KIT => folder_kit, name => other)
-    runtimes = finder(folder: @folder, sums:)
-
-    assert_equal [joined(other, Fledge::Runtimes.file_name(LINUX, opt_in: true)), joined(folder_kit)],
-      [runtimes.with(opt_in: true).at_hand(LINUX), runtimes.with(opt_in: true).with(opt_in: false).at_hand(LINUX)]
   end
 
   # A release with no opt-in runtime for a platform builds nothing for
@@ -146,7 +131,6 @@ class RuntimesTest < Minitest::Test
     runtime = runtimes.archive(LINUX)
 
     assert_equal [joined(folder_kit), FakeRuntime::LAUNCHER], [runtime, launcher(runtime)]
-    assert_equal runtime, runtimes.at_hand(LINUX)
     assert_empty log.string, "parts that match are joined without a word"
     error = assert_raises(Fledge::Error) { runtimes.archive(Fledge::Platform.find("aarch64-linux")) }
     assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, which has no fledge-kit-#{Fledge::VERSION}-aarch64-linux.tar.gz", error.message
@@ -161,7 +145,6 @@ class RuntimesTest < Minitest::Test
 
     assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, which has no #{KIT}. It has #{RUNTIME}, which this Fledge doesn't read: it takes a " \
       "runtime in two files, #{KIT} from Fledge's release and the archive of Outfit's ruby that the kit names. Put both there.", error.message
-    assert_nil finder(folder: @folder).at_hand(LINUX)
   end
 
   # A copy of a release in FLEDGE_RUNTIME_DIR, for a build with no
@@ -173,13 +156,11 @@ class RuntimesTest < Minitest::Test
     log = StringIO.new
     runtimes = finder(folder: @folder, log:, sums:)
 
-    [-> { runtimes.archive(LINUX) }, -> { runtimes.at_hand(LINUX) }].each do |take|
-      error = assert_raises(Fledge::Error, &take)
-      assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, whose #{KIT} has SHA-256 #{Digest::SHA256.hexdigest(folder_kit)}, " \
-        "but the v#{Fledge::VERSION} release's SHA256SUMS lists #{Digest::SHA256.hexdigest('the released kit')} for it. Copy it again " \
-        "from the v#{Fledge::VERSION} release, or, if you built it yourself (rake runtime), set " \
-        "FLEDGE_RUNTIME_DIR_UNCHECKED=1 to use it unchecked.", error.message
-    end
+    error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
+    assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, whose #{KIT} has SHA-256 #{Digest::SHA256.hexdigest(folder_kit)}, " \
+      "but the v#{Fledge::VERSION} release's SHA256SUMS lists #{Digest::SHA256.hexdigest('the released kit')} for it. Copy it again " \
+      "from the v#{Fledge::VERSION} release, or, if you built it yourself (rake runtime), set " \
+      "FLEDGE_RUNTIME_DIR_UNCHECKED=1 to use it unchecked.", error.message
     assert_empty log.string
   end
 
@@ -195,7 +176,7 @@ class RuntimesTest < Minitest::Test
     runtimes = finder(folder: @folder, unchecked: true, releases: release.url("/r"), log:)
 
     runtime = runtimes.archive(LINUX)
-    assert_equal [runtime, runtime], [runtimes.archive(LINUX), runtimes.at_hand(LINUX)]
+    assert_equal runtime, runtimes.archive(LINUX)
     assert_equal notice, log.string, "said once, however often the build takes the runtime"
     assert_empty release.requests
     sums = write_sums(@dir, KIT => "the released kit")
@@ -226,43 +207,6 @@ class RuntimesTest < Minitest::Test
     assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, which has no #{OUTFIT}: copy the archive of Outfit's ruby that #{KIT} was tested " \
       "with, in Outfit's release v0.0.0 (#{FakeRuntime::OUTFIT_URL}). Two versions of Fledge can need different files of that name, " \
       "so each needs a folder of its own.", error.message
-    assert_nil runtimes.at_hand(LINUX)
-  end
-
-  # fledge build --from downloads nothing, the release's SHA256SUMS
-  # included: it takes a runtime only when this computer has both parts and
-  # can check them, from FLEDGE_RUNTIME_DIR or the cache.
-  def test_a_runtime_at_hand_is_one_this_computer_has_and_nothing_is_downloaded
-    release, outfits, kit, outfit = releases
-    assert_nil finder(releases: release.url("/r")).at_hand(LINUX), "nothing in the cache"
-    File.binwrite(File.join(@cache, KIT), kit)
-    assert_nil finder(releases: release.url("/r")).at_hand(LINUX), "no SHA256SUMS in the cache"
-    write_cached_sums(KIT => kit)
-    assert_nil finder(releases: release.url("/r")).at_hand(LINUX), "no archive of Outfit's in the cache"
-    cached = File.join(@cache, "outfit", Digest::SHA256.hexdigest(outfit), OUTFIT)
-    FileUtils.mkdir_p(File.dirname(cached))
-    File.binwrite(cached, outfit)
-
-    assert_equal joined(kit), finder(releases: release.url("/r")).at_hand(LINUX)
-    assert_nil finder(releases: release.url("/r")).at_hand(Fledge::Platform.find("aarch64-linux"))
-    File.write(cached, "swapped in the cache")
-    assert_nil finder(releases: release.url("/r")).at_hand(LINUX)
-    File.binwrite(cached, outfit)
-    File.write(File.join(@cache, KIT), "swapped in the cache")
-    assert_nil finder(releases: release.url("/r")).at_hand(LINUX)
-    assert_empty release.requests + outfits.requests
-  end
-
-  def test_a_kit_in_the_directory_is_not_at_hand_unchecked_when_the_release_was_never_read
-    release = server
-    FakeRuntime.write(@folder, LINUX)
-
-    error = assert_raises(Fledge::Error) { finder(folder: @folder, releases: release.url("/r")).at_hand(LINUX) }
-
-    assert_equal "FLEDGE_RUNTIME_DIR is #{@folder}, and #{KIT} can't be checked without the v#{Fledge::VERSION} release's SHA256SUMS, " \
-      "which fledge build --from doesn't download. Build once without --from, or set FLEDGE_RUNTIME_DIR_UNCHECKED=1 to use it " \
-      "unchecked.", error.message
-    assert_empty release.requests
   end
 
   def test_the_cache_is_in_the_cache_home_or_dot_cache_at_home

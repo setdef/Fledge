@@ -12,17 +12,11 @@ module Fledge
 
       def kit: (String name, String runtime) -> String
 
-      def kit_at_hand: (String name) -> String?
-
       def companion: (String name, note: String) -> String
 
       def outfit: (RuntimeJoin::Kit kit) -> String
 
-      def outfit_at_hand: (RuntimeJoin::Kit kit) -> String?
-
       def chosen: (RuntimeJoin::Ruby ruby, String folder) -> String
-
-      def chosen_at_hand: (RuntimeJoin::Ruby ruby, String folder) -> String?
 
       private def pinned: (String name, String url, String sha256, ?String note) -> String
 
@@ -35,7 +29,7 @@ module Fledge
 
       private def missing: (String name, String runtime) -> String
 
-      private def checked: (String name, String path) { () -> Hash[String, String]? } -> String
+      private def checked: (String name, String path) -> String
     end
   end
 end

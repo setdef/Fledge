@@ -84,7 +84,7 @@ A Mac app built on Linux or Windows is signed ad hoc, and the person who downloa
 
 A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. A Mac app also gets the gems that [`fledge vendor`](../how-to/compile-once-on-a-mac.md) compiled on a Mac, and `fledge build` [compiles a gem's extension](../how-to/native-gems.md#compile-for-another-platform) for a Windows or a Linux app. The build stops, before it compiles anything, when any other gem has an extension to compile, and names each one. It also stops for each of these:
 
-- `--from` and `--notarize`;
+- `--notarize`;
 - `--provisioning-profile`;
 - `--sign`, unless a Windows computer builds a Windows app;
 - `--sign-command`, unless the app is for Windows;

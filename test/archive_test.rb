@@ -45,8 +45,7 @@ class ArchiveTest < Minitest::Test
     end
   end
 
-  # A runtime's launchers and tools alone, which is what fledge build
-  # --from on Windows needs of one.
+  # The paths asked for, and what a folder among them holds.
   def test_only_the_paths_asked_for_are_unpacked_with_what_they_hold
     Dir.mktmpdir do |dir|
       folder = File.join(dir, "runtime")

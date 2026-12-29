@@ -13,7 +13,7 @@ A runtime is the part of an app Fledge doesn't build per app: a relocatable CRub
 
 A platform's opt-in runtime (ADR 111) has a kit of its own, `fledge-kit-VERSION-PLATFORM-optin.tar.gz`, found the same way by a `Runtimes` made with `opt_in: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
 
-A Fledge that has no SHA-256 for a kit refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
+A Fledge that has no SHA-256 for a kit refuses to download it.
 
 `RuntimeContents.read` lists an archive with `tar` and reads its `rbconfig.rb` and `RUBY_DESCRIPTION` without unpacking it: the Ruby version and patch level, the arch, the gem folder and the gems it holds, its shared libraries, its RubyGems plugins, its executables, and its extension API folder. Gems, Linkage, and the CLI's Ruby check all read these instead of guessing.
 

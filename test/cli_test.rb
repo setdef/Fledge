@@ -148,10 +148,10 @@ class CLITest < Minitest::Test
     out = StringIO.new
     err = StringIO.new
 
-    status = Fledge::CLI.new(out:, err:, commands: { %w[build] => command }).call(%w[build --from app a])
+    status = Fledge::CLI.new(out:, err:, commands: { %w[build] => command }).call(%w[build --sign app a])
 
     assert_equal 7, status
-    assert_equal [{ "path" => "a", "out" => "dist", "from" => "app" }, out, err], received
+    assert_equal [{ "path" => "a", "out" => "dist", "sign" => "app" }, out, err], received
   end
 
   # Every word after bundle is Bundler's, a request for help or the

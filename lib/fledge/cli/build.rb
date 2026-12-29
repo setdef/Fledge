@@ -4,7 +4,6 @@ require_relative "../app"
 require_relative "../app_around"
 require_relative "../archive"
 require_relative "../assembly"
-require_relative "../built_app"
 require_relative "../checksum"
 require_relative "../cross_build"
 require_relative "../entitlements"
@@ -139,7 +138,6 @@ module Fledge
         computer = @workshop.computer
         @cross = CrossBuild.new(computer:, target: options.target ? Platform.find(options.target) : computer, env: @env)
         platform = @cross.target
-        from = options.from&.then { |path| BuiltApp.at(path, platform:, runtimes: @workshop.runtimes) unless @cross.cross? }
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
@@ -156,9 +154,8 @@ module Fledge
         signing = phone ? nil : signing(app, options, platform)
         @disk = phone ? phone.disk(computer) : @cross.disk
         project = ProjectFiles.new(app, skip: [out_dir(app, options.out)], disk: @disk).ask
-        if from then build_from(from.adopt(app), project, from, platform, options.out, signing)
         # A phone's app runs one program: App#main.
-        elsif phone then build_project(app.with(programs: [app.main]), project, phone, computer, options.out)
+        if phone then build_project(app.with(programs: [app.main]), project, phone, computer, options.out)
         else build(app, project, platform, options.out, signing)
         end
         0
@@ -236,7 +233,7 @@ module Fledge
           contents = @workshop.contents(runtime, platform)
           @workshop.say_ruby(runtimes, platform)
           ruby = runtimes.choice(platform)
-          check_tools(app, ruby, contents)
+          @fledge.check_ruby(contents.library, ruby) if ruby && app.config.build_tools
           store = store_for(app, platform, runtimes, contents)
           kept = store ? VendoredGems::Desktop.new(store, platform) : VendoredGems::Desktop::None.new
           native = @workshop.reusing(@workshop.compiler(app, runtimes, work, platform:), runtimes, contents, work)
@@ -249,10 +246,9 @@ module Fledge
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
           replacements = gems ? gems.replacements : {} # : Hash[String, String]
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
-          say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.installers, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
-            seal: @cross.seal(app, runtimes:, work:), ruby:, project_keys: @project_keys), out_dir, app, signed: !signing.nil?)
+            seal: @cross.seal(app, runtimes:, work:), project_keys: @project_keys), out_dir, app, signed: !signing.nil?)
         end
       end
 
@@ -263,45 +259,13 @@ module Fledge
         found ? found.entries(@workshop.ruby(platform, runtimes, contents)) : []
       end
 
-      # Builds +app+ from the built app +from+: with its runtime
-      # and gems, downloading, installing, and compiling nothing.
-      private def build_from(app, project, from, platform, out, signing)
-        ruby = from.ruby
-        ruby.note&.then { |note| @err.puts note }
-        check_tools(app, ruby.chosen, ruby)
-        say_obligations(app, platform, from)
-        out_dir = out_dir(app, out)
-        written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **settings.installers, fledge: @fledge, ruby: ruby.chosen, project_keys: @project_keys), out_dir, app, signed: !signing.nil?)
-      end
-
-      # Raises Fledge::Error when +app+ sets build-tools and Fledge couldn't
-      # start on +ruby+, the Fledge::RubyChoice that isn't the tested one, or
-      # +nil+. The +holder+ of that ruby is a runtime's RuntimeContents or a
-      # BuiltApp::KeptRuby.
-      private def check_tools(app, ruby, holder)
-        @fledge.check_ruby(holder.library, ruby) if ruby && app.config.build_tools
-      end
-
       # Says what the project's accept-additional-license-obligations
-      # puts in the app (ObligationsReport), in one block. The +holder+ of
-      # the runtime, its RuntimeContents or a BuiltApp, is asked for its
-      # bill of materials only when the project chose the opt-in runtime.
+      # puts in the app (ObligationsReport), in one block. The +holder+,
+      # the runtime's RuntimeContents, is asked for its bill of materials
+      # only when the project chose the opt-in runtime.
       private def say_obligations(app, platform, holder = nil, libraries: nil, dlls: nil)
         report = ObligationsReport.new(config: app.config, platform:, holder:, libraries: libraries || {}, dlls: dlls || {})
         report.lines.each { |line| @err.puts line }
-      end
-
-      # Says, for an +app+ that sets build-tools on a +platform+ whose
-      # opt-in runtime it isn't on, which tool its tools folder leaves
-      # out, and the line that would put it there.
-      private def say_tools_left_out(app, platform)
-        return unless app.config.build_tools
-        return if Assembly::BuildTools.unless_opt_in(platform, app.config.opt_in_components?).empty?
-
-        @err.puts "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
-          "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \
-          "To have NSIS in the app, write #{Config::AdditionalLicenseObligations::EXAMPLE} in fledge.kdl."
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum

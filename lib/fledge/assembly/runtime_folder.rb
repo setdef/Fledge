@@ -18,32 +18,21 @@ module Fledge
       RUBYS_OWN_LIBRARY = /\A(?:libruby.*-static|lib.*-ruby.*\.dll)\.a\z/
 
       # Unpacks the runtime archive at +path+ into +work+, for
-      # +platform+'s app whose programs are named +app_names+: all of it,
-      # or with +only+, those of the names in its top folder that it has,
-      # such as its launchers and tools.
-      def initialize(path, platform:, app_names:, work:, only: [], links: true)
+      # +platform+'s app whose programs are named +app_names+.
+      def initialize(path, platform:, app_names:, work:, links: true)
         @path = path
         @platform = platform
         @app_names = app_names
-        unpacked = Archive.unpack(path, into: File.join(work, "runtime"), only: members(only), except: links ? [] : link_names)
+        unpacked = Archive.unpack(path, into: File.join(work, "runtime"), except: links ? [] : link_names)
         tops = Dir.children(unpacked).sort
         raise Error, "#{path} is not a Fledge runtime: it holds both #{tops[0]}/ and #{tops[1]}" if tops.size > 1
 
         @top = File.join(unpacked, tops.first.to_s)
       end
 
-      # The paths in the archive of the names +only+ in its top folder that
-      # it holds.
+      # The paths of the links in the archive.
       private def link_names
         Archive::Headers.read(@path).select { |entry| entry.type == :symlink }.map(&:path)
-      end
-
-      private def members(only)
-        return [] if only.empty?
-
-        names = Archive.names(@path).map { |name| name.chomp("/") }
-        top = names.first.to_s[%r{\A[^/]+}]
-        only.map { |name| "#{top}/#{name}" } & names
       end
 
       # The path of the runtime's launcher named +name+ (before the

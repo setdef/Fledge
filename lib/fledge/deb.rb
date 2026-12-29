@@ -56,9 +56,7 @@ module Fledge
     # +identity+ and whose built folder is +folder+, laid out as +layout+
     # (LinuxPackage.layout) says, for +platform+, to +to+, and returns +to+. +glibc+ is the glibc the app needs
     # (NativeBuild::Floors.glibc), which the build read from its files
-    # and recorded, so that a <tt>.deb</tt> made where no tool reads
-    # them, by <tt>fledge build --from</tt>, says the same; the package
-    # depends on it, so apt refuses an older Debian or Ubuntu, saying
+    # and recorded; the package depends on it, so apt refuses an older Debian or Ubuntu, saying
     # why, rather than the app failing to load a file there.
     # +system_libraries+ are the libraries the
     # app's gems load from the distribution (Config::Linux), whose

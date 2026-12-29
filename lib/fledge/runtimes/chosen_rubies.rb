@@ -32,13 +32,6 @@ module Fledge
         found(ruby, platform, @source.chosen(ruby, @chosen.choice.folder))
       end
 
-      def at_hand(kit, platform)
-        ruby = @chosen.ruby(platform, kit.ruby) { @sums.kept || (return nil) }
-        return @tested.at_hand(kit, platform) if ruby == kit.ruby
-
-        @source.chosen_at_hand(ruby, @chosen.choice.folder)&.then { |path| found(ruby, platform, path) }
-      end
-
       # Raises Fledge::Error unless apps may be built on the runtime for
       # +platform+ that is laid out in +stage+, of +kit+ and its ruby here.
       def check(kit, platform, stage)

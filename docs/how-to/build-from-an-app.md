@@ -193,12 +193,12 @@ Once `Gemfile.lock` is written, a build downloads only what [Build without reach
 $ XDG_CACHE_HOME="$PWD/../engine-cache" fledge build
 $ mkdir downloads
 $ cp -R ../engine-cache/fledge/runtimes/v* ../engine-cache/fledge/runtimes/outfit downloads
-$ cp ../engine-cache/fledge/runtimes/fledge-kit-*.tar.gz downloads
+$ cp ../engine-cache/fledge/runtimes/fledge-*.tar.gz downloads
 $ fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first build fills an empty cache with the files for this platform, and the last one puts `downloads` in the engine. To carry another platform's too, build something for it with the same `XDG_CACHE_HOME` before you copy, and copy the cache's `tools` folder when a gem compiles for it. If git ignores `downloads`, list it in the engine's [`ship-ignored`](../reference/fledge-kdl.md#ship-ignored). Collect the files again when you upgrade Fledge.
+The first build fills an empty cache with the files for this platform, and the last one puts `downloads` in the engine. To carry another platform's too, build something for it with the same `XDG_CACHE_HOME` before you copy, and copy the cache's `tools` folder too when a gem compiles for it, or for a windowed Mac app built on Linux or Windows. If git ignores `downloads`, list it in the engine's [`ship-ignored`](../reference/fledge-kdl.md#ship-ignored). Collect the files again when you upgrade Fledge.
 
 Then have the engine copy what the person's cache lacks, before it runs `fledge build`:
 

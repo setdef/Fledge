@@ -161,17 +161,24 @@ class CIPlanTest < Minitest::Test
     assert_equal({ run: true, from: nil, marker: "passed-runtime-android-d-runtime-android" }, checks.fetch("runtime-android"))
   end
 
-  # A green leg has to mean that each platform's tests passed on the
-  # commit's files, or Cutter's build cop would look for the commit that
-  # broke a test only after that leg's last pass.
-  def test_every_platforms_suites_run_until_they_have_passed_on_the_files_with_nothing_to_release
-    suites = CIPlan::LEGS.flat_map { |leg, checks| checks.grep(/\A(unit|integration)-/).map { |check| [leg, check] } }
+  def test_the_aarch64_suites_run_only_in_a_releasing_run_or_one_that_moves_ruby
+    refute plan(leg: "linux-arm64").checks.dig("integration-aarch64-linux", :run)
+    write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- Another.\n"))
+    commit("entry")
 
-    assert_equal 14, suites.size
-    refute plan.releasing?
-    suites.each do |leg, check|
+    assert plan(leg: "linux-arm64").checks.dig("integration-aarch64-linux", :run)
+  end
+
+  # A move of the Ruby Fledge releases with runs every platform's suite,
+  # which is why ci.yml has no full run on a schedule.
+  def test_a_move_of_ruby_runs_the_suites_a_releasing_run_runs
+    write("runtime/sources.yml", SOURCES.gsub("v0.1.0", "v0.2.0"))
+    commit("move")
+
+    CIPlan::RELEASING_ONLY.each do |check|
+      leg = CIPlan::LEGS.find { |_, checks| checks.include?(check) }.first
+
       assert plan(leg:).checks.dig(check, :run), check
-      refute plan(leg:, passed: every_check_passed).checks.dig(check, :run), check
     end
   end
 
@@ -204,7 +211,7 @@ class CIPlanTest < Minitest::Test
   end
 
   # A leg whose every check passed on the same files has nothing to do
-  # but hand on runtimes, so it runs on Linux (ADR 116);
+  # but hand on runtimes, so it runs on Linux (ADR 115);
   # the x86_64 Linux leg runs the gate on every push.
   def test_a_leg_whose_every_check_is_reused_is_idle_but_the_gates
     answers = CIPlan.every_leg(**context(passed: every_check_passed))
@@ -356,6 +363,8 @@ class CIPlanTest < Minitest::Test
     assert plan(released:).releasing?
     refute plan(released:).breaking?
     refute plan.releasing?
+    assert plan(leg: "linux-arm64", released:).checks.dig("integration-aarch64-linux", :run)
+    refute plan(leg: "linux-arm64", released:, passed: every_check_passed).checks.dig("integration-aarch64-linux", :run)
   end
 
   # Once a run that lists the breaking entry is green, only the phone

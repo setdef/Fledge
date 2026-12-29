@@ -21,8 +21,11 @@ require_relative "unreleased_entries"
 # of ProvingBranches where it passed is not done again (PassedSteps), and the plan
 # names that run. Beyond that:
 #
-# - every platform's test suites run whatever the changelog lists, so that
-#   a leg that passes has tested the commit's files;
+# - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
+#   every push; those of aarch64 Linux, both musl Linux platforms, and
+#   ARM64 Windows only in a releasing run (one that publishes a release, or
+#   whose changelog lists something new since the last one) or one that
+#   moves the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, only
 #   for an app whose files changed, and in a breaking release's run (one
 #   whose new entries include a breaking one) hello too; never an example that
@@ -60,7 +63,7 @@ require_relative "unreleased_entries"
 #
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
-# runs on Linux instead of its own kind of runner (ADR 116): a run that
+# runs on Linux instead of its own kind of runner (ADR 115): a run that
 # changes nothing a macOS check reads starts no Mac.
 #
 #   ruby tasks/ci_plan.rb plan
@@ -96,7 +99,7 @@ class CIPlan
   # x86_64 Linux leg audits every platform's runtime, so it asks whether
   # each was built. Each glibc Linux leg builds and tests the musl Linux
   # runtimes of its processor in Alpine too, since a leg of their own
-  # would take a runner of a kind the run already holds (ADR 116).
+  # would take a runner of a kind the run already holds (ADR 115).
   LEGS = {
     "linux-x64" => %w[
       runtime-x64-mingw-ucrt
@@ -132,6 +135,9 @@ class CIPlan
     "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux x86_64-linux-musl android arm64-darwin ios aarch64-linux aarch64-linux-musl],
     "audit-linux-arm64" => %w[aarch64-linux],
   }.freeze
+
+  # The test suites that run only in a releasing run or one that moves Ruby.
+  RELEASING_ONLY = %w[aarch64-linux x86_64-linux-musl aarch64-linux-musl aarch64-mingw-ucrt].flat_map { |platform| ["unit-#{platform}", "integration-#{platform}"] }.freeze
 
   # The check that a Mac accepts and opens what each system's rcodesign
   # seals. The macOS leg records its pass, and every other leg seals an app
@@ -394,6 +400,7 @@ class CIPlan
   # checks, and a later run repeats those whose files changed.
   private def runs?(check, from)
     return true if BREAKING.include?(check) && entries_since(@base).any?(&:breaking?)
+    return false if RELEASING_ONLY.include?(check) && !(releasing? || ruby_moved?)
 
     from.nil?
   end
@@ -432,7 +439,7 @@ class CIPlan
     # Builds the Fledge app on every leg, and gathers them.
     def publishes? = true
 
-    # Does a release's checks.
+    # Runs the test suites of every platform.
     def releasing? = true
 
     # Runs ruby/spec.

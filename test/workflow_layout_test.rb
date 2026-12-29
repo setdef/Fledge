@@ -4,7 +4,7 @@ require_relative "test_helper"
 require "yaml"
 
 # ci.yml holds at most one job on each kind of runner, so that a run never
-# holds more than one of setdef's five macOS runners (ADR 116): the checks
+# holds more than one of setdef's five macOS runners (ADR 115): the checks
 # are one matrix with a leg on each of five kinds, and fail-fast on, so
 # that the first failing step fails its leg and the run, and GitHub cancels
 # the other legs; before them, on Linux, Cutter's prepare job and then the

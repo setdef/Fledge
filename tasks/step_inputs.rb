@@ -8,9 +8,9 @@ require_relative "reader_gems"
 require_relative "runtime_builder/key"
 
 # The files each of ci.yml's checks reads, listed by hand, and a digest of
-# them, of the check's steps in ci.yml, and of the setup that the steps
-# follow, at a commit, so that a check for which none of these has changed
-# since a run where it passed is not done again (tasks/ci_plan.rb).
+# them and of the check's steps in ci.yml at a commit, so that a check
+# whose files and steps have not changed since a run where it passed is not
+# done again (tasks/ci_plan.rb).
 #
 # A check's digest is of git's object IDs for the files its globs match at
 # the commit, read from the index of the checkout (git ls-files -s), so it
@@ -30,24 +30,6 @@ class StepInputs
     ".github/scripts/hand-back.sh",
     ".github/scripts/download_cache_key.rb",
     ".github/scripts/fetch_pin.rb",
-    # The pins of the tools a build runs, such as the MSYS2 and the llvm
-    # that compile a Windows runtime, and of the Ruby that runs the builder.
-    "mise.toml",
-  ].freeze
-
-  # What a check that runs fledge build reads besides its own files: all of
-  # Fledge, since a list of the files one build loads would leave a check
-  # out on the day it loads another, the runtime that the app is built on,
-  # and the bundle it runs with.
-  BUILD = [
-    "lib/**/*",
-    "exe/**/*",
-    "docs/reference/fledge.usage.kdl",
-    "Gemfile",
-    "Gemfile.lock",
-    "fledge.gemspec",
-    ".config/ci-pins.yml",
-    *RUNTIME,
   ].freeze
 
   # What the tests of either tier read: Fledge, the tests, its tasks, which
@@ -81,33 +63,70 @@ class StepInputs
   UNIT = [*TESTS, "!test/integration/**/*"].freeze
   INTEGRATION = [*TESTS, "docs/how-to/phones.md", "!test/*_test.rb"].freeze
 
-  # What writes and builds an Android project on a desktop host: Fledge,
-  # the app it writes, and what checks what Gradle built.
+  # What writes and builds an Android project on a desktop host: the
+  # project's code, its templates, the command, the app it writes, and the
+  # Android runtime it places.
   ANDROID_PROJECT = [
+    "lib/fledge/mobile_project.rb",
+    "lib/fledge/mobile_project/**/*",
+    "lib/fledge/templates/android/**/*",
+    "lib/fledge/project_files.rb",
+    "lib/fledge/project_files/**/*",
+    "lib/fledge/ignored_files.rb",
+    "lib/fledge/cli.rb",
+    "lib/fledge/cli/**/*",
+    "docs/reference/fledge.usage.kdl",
+    "lib/fledge/mobile_platform.rb",
+    "lib/fledge/mobile_extensions/**/*",
     "test/fixtures/mobile_app/**/*",
     "tasks/mobile_parity.rb",
     "tasks/mobile_parity/**/*",
     ".github/scripts/gradle.rb",
-    *BUILD,
+    *RUNTIME,
   ].freeze
 
-  # What the license audit is: the map, the audit, its policy, the file a
-  # check plants, and what builds the app of the replacement check.
+  # What the license audit is, apart from the runtime it audits: the
+  # map, the audit, its policy, the file a check plants, and the app the
+  # replacement check builds.
   AUDIT = %w[
     test/fixtures/hello/**/*
     runtime/licenses.yml
     tasks/license_audit.rb
     tasks/reader_gems.rb
     tasks/license_audit/**/*
+    lib/fledge/license_policy.rb
     .github/scripts/plant_gpl.rb
     .github/scripts/license-checks.sh
+    .github/scripts/fetch_pin.rb
     .github/scripts/replace-libcrypt.sh
-  ].concat(BUILD).freeze
+  ].freeze
 
-  # What installs the .debs with apt and the .rpms with dnf that a build of
-  # test/fixtures/windowed_app and test/fixtures/commands writes, runs
-  # them, and removes them.
+  # What writes the .debs and the .rpms of test/fixtures/windowed_app and
+  # test/fixtures/commands, and what installs them with apt and dnf, runs
+  # them, and removes them. The runtime is left out: the tests
+  # run the app it makes, and this check is of the package around the
+  # app, its files under /usr and what dpkg and rpm read of it.
   DEB_INSTALL = %w[
+    lib/fledge/deb.rb
+    lib/fledge/deb/**/*
+    lib/fledge/linux_package.rb
+    lib/fledge/linux_package/**/*
+    lib/fledge/rpm.rb
+    lib/fledge/rpm/**/*
+    lib/fledge/binary/**/*
+    lib/fledge/binary.rb
+    lib/fledge/archive/**/*
+    lib/fledge/repeatable_tar_gz.rb
+    lib/fledge/linux_floor.rb
+    lib/fledge/platform.rb
+    lib/fledge/desktop_entry.rb
+    lib/fledge/shared_mime_info.rb
+    lib/fledge/installers.rb
+    lib/fledge/icon.rb
+    lib/fledge/identity.rb
+    lib/fledge/config/linux.rb
+    lib/fledge/config/file_association.rb
+    lib/fledge/packages/command.rb
     test/fixtures/windowed_app/**/*
     test/fixtures/commands/**/*
     .github/scripts/deliver-deb.sh
@@ -116,36 +135,62 @@ class StepInputs
     .github/scripts/app-ruby.sh
     .github/scripts/deb-packages.rb
     tasks/download_cache.rb
-  ].concat(BUILD).freeze
+  ].freeze
 
   # What builds test/fixtures/system_library, whose gem links the
-  # distribution's libpng, and runs it and installs its .deb with apt in
-  # images that have no libpng.
+  # distribution's libpng, what the launcher says when the computer lacks
+  # it, what its .deb depends on, and what runs it and installs the .deb
+  # with apt in images that have no libpng. The runtime is left out, as
+  # for a .deb.
   SYSTEM_LIBRARY_INSTALL = %w[
+    lib/fledge/deb.rb
+    lib/fledge/deb/**/*
+    lib/fledge/linux_package.rb
+    lib/fledge/linux_package/**/*
+    lib/fledge/archive/**/*
+    lib/fledge/repeatable_tar_gz.rb
+    lib/fledge/linux_floor.rb
+    lib/fledge/platform.rb
+    lib/fledge/app_image.rb
+    lib/fledge/installers.rb
+    lib/fledge/linkage.rb
+    lib/fledge/linkage/**/*
+    lib/fledge/config/linux.rb
+    runtime/launcher/**/*
     test/fixtures/system_library/**/*
     .github/scripts/deliver-system-library.sh
     .github/scripts/deb-packages.rb
     tasks/download_cache.rb
-  ].concat(BUILD).freeze
+  ].freeze
 
-  # What installs test/fixtures/windowed_app's MSIX packages with Windows'
-  # installer, runs them, and removes them.
+  # What writes and signs test/fixtures/windowed_app's MSIX packages, and
+  # what installs them with Windows' installer, runs them, and removes
+  # them; the runtime is left out, as for a .deb.
   MSIX_INSTALL = %w[
+    lib/fledge/msix.rb
+    lib/fledge/msix/**/*
+    lib/fledge/repeatable_tar_gz.rb
+    lib/fledge/installers.rb
+    lib/fledge/icon.rb
+    lib/fledge/identity.rb
+    lib/fledge/windows_sdk.rb
+    lib/fledge/windows_signing.rb
+    lib/fledge/sign_command.rb
+    lib/fledge/sign_command/**/*
+    lib/fledge/signing.rb
+    lib/fledge/config/windows.rb
+    lib/fledge/config/file_association.rb
     test/fixtures/windowed_app/**/*
     .github/scripts/check-msix.ps1
     .github/scripts/deliver-msix.ps1
     .github/scripts/app-ruby.ps1
-  ].concat(BUILD).freeze
+  ].freeze
 
   # What has a computer's rcodesign seal an app, and a Mac judge it: the
   # task, the program it seals, and every file of lib/ it loads
-  # (test/sealed_app_test.rb holds the list to that), so that a change to
-  # the rest of lib/ seals nothing again. The bundle it takes plist from
-  # and the Ruby mise.toml pins run it.
+  # (test/sealed_app_test.rb holds the list to that). Not all of lib/,
+  # which would start a runner of each kind on almost every push.
   SEAL = %w[
-    Gemfile
-    Gemfile.lock
-    mise.toml
     tasks/sealed_app.rb
     test/fixtures/sealed_app/**/*
     lib/fledge/{archive,command,config,download,entry,error,icon,identity,mac_bundle,nsis,platform,rcodesign}.rb
@@ -158,9 +203,7 @@ class StepInputs
 
   # What has each system's makensis write setup programs, and x64 Windows
   # compare them: the task, what builds makensis, and every file of lib/
-  # and tasks/ it loads (test/setup_program_test.rb holds the list to that),
-  # and the runtimes' inputs, since the makensis it runs is the one that a
-  # build of the runtime left.
+  # and tasks/ it loads (test/setup_program_test.rb holds the list to that).
   SETUP_PROGRAM = %w[
     tasks/setup_program.rb
     tasks/download_cache.rb
@@ -172,17 +215,21 @@ class StepInputs
     lib/fledge/{archive,config,download,identity,nsis,runtime_join,runtimes,windows_resources}/**/*
     lib/fledge/{file_lock,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
     lib/fledge/{ruby_choice,runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
-    Gemfile
-    Gemfile.lock
-  ].concat(RUNTIME).freeze
+  ].freeze
 
   # What has one system compile a C gem and a C++ gem for another, which
-  # loads them: the task, the apps and their gems, and what builds them.
+  # loads them: the task, the app and its gems, what drives the compiler,
+  # and the runtimes' inputs, among them the pins of llvm-mingw and of the
+  # Ruby. Not all of lib/, which would start a runner for each target on
+  # almost every push, when what the check is for is a pin that moves.
   CROSS_GEMS = [
     "tasks/cross_gems.rb",
     "test/fixtures/cross_gems/**/*",
     "test/fixtures/cpp_extension/gems/census/**/*",
-    *BUILD,
+    "lib/fledge/{llvm_mingw.rb,llvm_mingw.yml,linux_system_files.rb,linux_system_files.yml,kept_folder.rb,archive.rb,native_build.rb,cross_build.rb,app_gems.rb,hidden_folders.rb}",
+    "lib/fledge/{archive,cross_build,linux_system_files,native_build}/**/*",
+    "lib/fledge/cli/workshop.rb",
+    *RUNTIME,
   ].freeze
 
   # What the documentation site is built from: its pages, the files they
@@ -194,7 +241,6 @@ class StepInputs
     LICENSES/**/*
     .config/rdoculous/**/*
     .config/workflow-pins.yml
-    mise.toml
     bin/build-site
     tasks/docs_site.rb
     .github/scripts/git-mounts.sh
@@ -218,10 +264,6 @@ class StepInputs
     "cross-gems" => CROSS_GEMS,
     "site" => SITE,
   }.freeze
-
-  # The actions of the repository that the legs' steps call, which hand a
-  # check the files it reads, such as another leg's runtime.
-  ACTIONS = ".github/actions/**/*"
 
   # The workflow whose legs run the checks.
   WORKFLOW = ".github/workflows/ci.yml"
@@ -247,10 +289,9 @@ class StepInputs
     "site" => "outputs.site",
   }.freeze
 
-  # The kinds whose checks build a runtime, and so read compiled files with
-  # the gems that Gemfile.lock locks for it (ReaderGems). The kinds that
-  # read all of Gemfile.lock have it in their lists.
-  READING = %w[runtime].freeze
+  # The kinds whose checks build or audit a runtime, and so read compiled
+  # files with the gems that Gemfile.lock locks for it (ReaderGems).
+  READING = %w[runtime audit android-project].freeze
 
   # The files git tracks that a check's globs match but that are no input:
   # the record CI's runs write of what each runtime holds.
@@ -298,20 +339,11 @@ class StepInputs
   # else git's index, that +check+ runs, each as JSON: what a step runs is as much the check's
   # input as the scripts it calls.
   def steps(check)
-    needle = STEPS.fetch(self.class.kind(check))
-    legs.dig("jobs", "check", "steps").to_a.map { |step| JSON.generate(step) }.select { |step| step.include?(needle) }
-  end
+    out, status = Open3.capture2("git", "-C", @root, "show", "#{@workflow_of}:#{WORKFLOW}", err: File::NULL)
+    return [] unless status.success?
 
-  # What every check of the legs runs under, as JSON: the workflow's
-  # environment and defaults, the legs' job and matrix, and the steps that
-  # no kind of check calls its own, such as the ones that install the tools
-  # and the bundle. The apps a leg may build are left out, since no check's
-  # pass says anything about them.
-  def setup
-    job = legs.dig("jobs", "check").to_h
-    include = job.dig("strategy", "matrix", "include").to_a.map { |leg| leg.except("apps") }
-    shared = job.fetch("steps", []).reject { |step| STEPS.values.any? { |needle| JSON.generate(step).include?(needle) } }
-    JSON.generate([*legs.values_at("env", "defaults"), job.except("steps", "strategy"), include, shared])
+    needle = STEPS.fetch(self.class.kind(check))
+    YAML.safe_load(out, aliases: true).dig("jobs", "check", "steps").to_a.map { |step| JSON.generate(step) }.select { |step| step.include?(needle) }
   end
 
   # What +check+ takes of Gemfile.lock, as git's index holds it: a line
@@ -324,24 +356,15 @@ class StepInputs
     status.success? ? ReaderGems.locked(out).map { |gem| gem.to_h.values.join(" ") } : []
   end
 
-  # The digest of +check+'s files, its steps, the legs' setup, and its
-  # name, which carries its platform, in 24 hexadecimal digits: short enough for an artifact's
+  # The digest of +check+'s files, its steps, and its name, which carries
+  # its platform, in 24 hexadecimal digits: short enough for an artifact's
   # name.
   def digest(check)
-    Digest::SHA256.hexdigest([check, *listing(check), *steps(check), setup, *locks(check)].join("\n"))[0, 24]
-  end
-
-  # WORKFLOW as the commit whose legs run it has it, or empty where it has
-  # none.
-  private def legs
-    @legs ||= begin
-      out, status = Open3.capture2("git", "-C", @root, "show", "#{@workflow_of}:#{WORKFLOW}", err: File::NULL)
-      status.success? ? YAML.safe_load(out, aliases: true) : {}
-    end
+    Digest::SHA256.hexdigest([check, *listing(check), *steps(check), *locks(check)].join("\n"))[0, 24]
   end
 
   private def globs(kind)
-    [*KINDS.fetch(kind), ACTIONS].flat_map { |glob| unbraced(glob) }.map { |glob| glob.start_with?("!") ? ":(glob,exclude)#{glob.delete_prefix('!')}" : ":(glob)#{glob}" }
+    KINDS.fetch(kind).flat_map { |glob| unbraced(glob) }.map { |glob| glob.start_with?("!") ? ":(glob,exclude)#{glob.delete_prefix('!')}" : ":(glob)#{glob}" }
   end
 
   # +glob+ as one glob for each choice in its braces, since git's pathspecs

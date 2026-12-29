@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Outfit's rubies 1.3.0, from 1.2.0.
+
 ## [0.37.0] - 2026-12-29
 
 ### Added

@@ -7,7 +7,7 @@ require_relative "github_api"
 #
 # A leg of ci.yml that finishes a check uploads an artifact named for the
 # check and the digest of the files it read (+marker+, StepInputs), on a
-# run for trunk only. Another run whose check reads the same files finds
+# run for trunk or a release branch. Another run whose check reads the same files finds
 # that artifact by its name (GitHub lists a repository's artifacts by
 # name) and does not do the check again; its log names the run. Only a
 # run for one of ProvingBranches, of this repository, counts: a pull

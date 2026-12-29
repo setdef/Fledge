@@ -18,7 +18,7 @@ require_relative "unreleased_entries"
 # One job before the legs plans every leg, from the commits since the one
 # the run is compared with (PlanBase), on trunk its newest green run's,
 # and from earlier runs: a check whose files have not changed since a run
-# for trunk where it passed is not done again (PassedSteps), and the plan
+# of ProvingBranches where it passed is not done again (PassedSteps), and the plan
 # names that run. Beyond that:
 #
 # - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on

@@ -4,8 +4,9 @@
 # (tasks/ci_plan.rb): one for what its commits changed (#compared), and one
 # for what the next release would list (#released).
 #
-# A run for trunk, or one started by hand, is compared with the commit of
-# trunk's newest green run, not with the commit before its push. GitHub
+# A run for a branch is compared with the commit of the newest green run
+# before it, trunk's or a release branch's (ProvingBranches), not with the
+# commit before its push. GitHub
 # replaces a run that waits when a newer push comes, and a red run ends
 # before it has done all it planned, so a comparison with the commit
 # before would leave what those runs missed to no run at all (issue 406).
@@ -58,7 +59,7 @@ class PlanBase
   # release, so that the release the tag makes is checked against what
   # people have; a TAGGED_BY_HAND commit's, the same, so that its run on
   # trunk, which passes before anyone tags it, has checked all that the tag's
-  # run will; any other's, the commit of trunk's newest green run among
+  # run will; any other's, the commit of the branches' newest green run among
   # HEAD's ancestors, or the last release when there is none. Raises Error
   # when GitHub's answer can't be read or origin doesn't give the commit.
   def compared

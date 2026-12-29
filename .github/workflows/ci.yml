@@ -8,7 +8,8 @@
 # job's summary lists the commits that could have broken each check
 # (tasks/suspects.rb):
 #
-# - a check whose files have not changed since a run for trunk where it
+# - a check whose files have not changed since a run for trunk, or for the
+#   same release/ branch, where it
 #   passed is not done again, and the plan names that run: a test suite,
 #   a runtime (taken from the run that built it), the iOS and Android
 #   integration tests, an Android project on a desktop host, the license
@@ -25,7 +26,7 @@
 #   one that moves the Ruby Fledge releases with;
 # - the iOS and Android integration tests, and the Android project on a
 #   macOS and a Windows host, also whatever their files when a breaking
-#   changelog entry was added since trunk's newest green run;
+#   changelog entry was added since the newest green run;
 # - a runtime's license checks also when the runtime is built, and the
 #   parity check with a platform's integration tests, and on Linux and
 #   macOS also when its runtime is built;

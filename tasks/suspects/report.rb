@@ -17,7 +17,7 @@ class Suspects
 
     # +suspects+ is a Suspects, +passes+ a RecordedPasses, +inputs+ a
     # StepInputs, +checks+ the names of the checks the run does, and +base+
-    # the commit of trunk's newest green run, with which the run's checks
+    # the commit of the newest green run before it, with which the run's checks
     # that leave no record of a pass are compared.
     def initialize(suspects, passes:, inputs:, checks:, base:)
       @suspects = suspects

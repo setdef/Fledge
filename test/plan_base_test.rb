@@ -13,20 +13,24 @@ class PlanBaseTest < Minitest::Test
   # (+releases+), newest first, and how two commits compare, which the
   # test's repository tells, unless +status+ stands in for it.
   class GitHub
-    attr_reader :asked
+    attr_reader :asked, :compared
 
     def initialize(dir:, green: [], releases: [], status: nil)
       @dir = dir
       @green = green
       @releases = releases
       @status = status
+      @compared = 0
     end
+
+    def list(path) = (@releases if path == "releases")
 
     def get(path, **query)
       case path
       when "actions/workflows/ci.yml/runs" then (@asked = query) && { "workflow_runs" => @green }
-      when "releases" then @releases
-      when %r{\Acompare/(.+)\.\.\.(\h+)\z} then { "status" => @status || status(commit($1), $2) }
+      when %r{\Acompare/(.+)\.\.\.(\h+)\z}
+        @compared += 1
+        { "status" => @status || status(commit($1), $2) }
       end
     end
 
@@ -49,6 +53,7 @@ class PlanBaseTest < Minitest::Test
     git("config", "user.name", "Test")
     git("remote", "add", "origin", @dir)
     write("examples/hello/main.rb", "puts 1\n")
+    write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n#{%w[0.3.0 0.2.0 0.2.0-draft 0.1.5 0.1.0].map { |version| "## [#{version}] - 2026-01-01\n" }.join("\n")}")
     commit("before")
     commit("the push", allow_empty: true)
   end
@@ -176,7 +181,7 @@ class PlanBaseTest < Minitest::Test
   def test_the_last_release_is_the_newest_published_one_of_an_earlier_commit
     released = release("v0.1.0")
     commit("two", allow_empty: true)
-    release("inputs-ruby")
+    release("v0.1.5")
     release("v0.2.0-draft")
     commit("three", allow_empty: true)
     release("v0.2.0")
@@ -184,9 +189,24 @@ class PlanBaseTest < Minitest::Test
     commit("four", allow_empty: true)
     release("v0.3.0")
     git("checkout", "-q", here)
-    releases = [published("v0.3.0"), published("v0.2.0"), published("v0.2.0-draft", "draft" => true), published("inputs-ruby", "prerelease" => true), published("v0.1.0")]
+    releases = [published("v0.3.0"), published("v0.2.0"), published("v0.2.0-draft", "draft" => true), published("v0.1.5", "prerelease" => true), published("v0.1.0")]
 
     assert_equal "#{released}, the last release, v0.1.0", bases(releases:).released.to_s
+  end
+
+  # Hundreds of releases can come after an older version's, and GitHub
+  # answers one question for each commit compared.
+  def test_no_release_that_the_changelog_lacks_is_compared
+    released = release("v0.1.0")
+    here = head
+    commit("trunk goes on", allow_empty: true)
+    later = (4..90).map { |minor| "v0.#{minor}.0".tap { |tag| release(tag) } }
+    git("checkout", "-q", here)
+    commit("fix: a fix", allow_empty: true)
+    github = GitHub.new(dir: @dir, releases: [*later.reverse, "v0.1.0"].map { |tag| published(tag) })
+
+    assert_equal released, PlanBase.new(git: method(:git), github:, branches: %w[trunk], event: "push").released.commit
+    assert_equal 1, github.compared
   end
 
   # The run has the workflow of the push that started it, which may not be in

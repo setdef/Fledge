@@ -34,8 +34,7 @@ class PlanBase
   # commit that Cutter makes for a release has a v before the version.
   TAGGED_BY_HAND = /\Achore: release \d/
 
-  # How many of a branch's green runs, and of the releases, are asked for, the
-  # newest first.
+  # How many of a branch's green runs are asked for, the newest first.
   ASKED = 50
 
   # Whether a first commit comes before a second in its history, by the
@@ -122,17 +121,24 @@ class PlanBase
 
   # The newest of Fledge's releases of a commit before HEAD, which isn't
   # the newest of all when the build cop runs CI again on an older commit,
-  # or CI runs again on a released one. Neither a draft nor a pre-release is one of them.
+  # CI runs again on a released one, or the run is for a release branch.
+  # Neither a draft nor a pre-release is one of them.
   private def last_release
     @last_release ||= begin
-      tag = releases.find { |name| before?(name) } or raise "none of GitHub's newest releases is of a commit before this one"
+      tag = releases.find { |name| before?(name) } or raise "none of the releases that CHANGELOG.md has a heading for is of a commit before this one"
       fetch("refs/tags/#{tag}")
       Base.new(commit: @git.call("rev-parse", "FETCH_HEAD^{commit}").strip, what: "the last release, #{tag}")
     end
   end
 
+  # The tags of the releases that HEAD's changelog has a heading for, newest
+  # first. A commit's changelog has one for each release before it, so this
+  # leaves out the releases since, which can be hundreds for an older version,
+  # before GitHub is asked to compare a commit with each.
   private def releases
-    @github.get("releases", per_page: ASKED).reject { |release| release.fetch("draft") || release.fetch("prerelease") }.map { |release| release.fetch("tag_name") }
+    changelog = @git.call("show", "HEAD:CHANGELOG.md")
+    @github.list("releases").reject { |release| release.fetch("draft") || release.fetch("prerelease") }.map { |release| release.fetch("tag_name") }
+      .select { |tag| changelog.include?("\n## [#{tag.delete_prefix('v')}]") }
   end
 
   private def head = @head ||= @git.call("rev-parse", "HEAD").strip

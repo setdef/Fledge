@@ -13,7 +13,6 @@ module Fledge
 
       private def link_names: () -> Array[String]
 
-
       def launcher: (String name) -> String
 
       def tools: () -> String?
@@ -21,8 +20,6 @@ module Fledge
       def move_into: (String folder) -> Array[Entry]
 
       def launcher_entry: (String name) -> Entry
-
-      def tool_entries: () -> Array[Entry]
 
       private def entries_under: (Array[String] names) -> Array[Entry]
 

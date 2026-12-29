@@ -179,7 +179,6 @@ class AssemblyTest < Minitest::Test
       refute_includes moved.keys, "lib/pkgconfig/ruby.pc"
       refute_includes moved.keys, "launcher"
       assert_equal 0o755, unpacked.launcher_entry("launcher").mode
-      assert_equal [["tools/appimage-runtime", 0o755]], unpacked.tool_entries.select { |entry| entry.type == :file }.map { |entry| [entry.path, entry.mode] }
     end
   end
 

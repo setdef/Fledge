@@ -783,7 +783,7 @@ The opt-in runtimes contain these components under such licenses:
 | Every platform, iOS and Android included | GMP | does Ruby's arithmetic on large `Integer`s | LGPL-3.0-or-later OR GPL-2.0-or-later | no |
 | Windows, on x64 and ARM64 | NSIS's LZMA stub | the LZMA compression module in an app's setup program | CPL-1.0 | no |
 
-On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. NSIS's compression module changes nothing your app can do. NSIS's `makensis`, which builds the setup program, holds LZMA's compressor, so it is in the `tools` folder of an app that sets [`build-tools`](#build-tools) only when the project chooses `opt-in-components`.
+On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. NSIS's compression module changes nothing your app can do.
 
 On Linux, only a project that opts in gets an [AppImage](#appimage-and-fuse), since only the opt-in runtime contains AppImage's runtime and the sources that came with it. A default Linux build refuses `installers appimage`, and a windowed app with no `installers` node gets an AppImage among its default installers only when its project opts in.
 
@@ -1060,9 +1060,9 @@ build-tools #true
 
 `#true` puts Fledge in the app, so that the app can build other apps on a computer with no Ruby, as [Build an app from another app](../how-to/build-from-an-app.md) shows. The default is `#false`.
 
-On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems and notices, which runs on the app's Ruby. The app runs `tools/fledge/fledge`, or `tools\fledge\fledge.exe` on Windows, with any command of Fledge's. The folder also gets, on Windows, the runtime's launchers, and NSIS only when the project chooses [`opt-in-components`](#opt-in-components), and on Linux, the AppImage runtime, which only an opt-in runtime has.
+On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems and notices, which runs on the app's Ruby. The app runs `tools/fledge/fledge`, or `tools\fledge\fledge.exe` on Windows, with any command of Fledge's.
 
-Fledge is in the app before the app is signed, so the app's signature covers it. The tools that make an app, such as NSIS, are as the runtime has them. Only the `fledge` app of a release can build an app with `build-tools`: a Fledge run from its source lacks the notices of the Rust code in its gems, and is refused. An app that the app's Fledge builds has a `tools` folder only when its own project sets `build-tools`.
+Fledge is in the app before the app is signed, so the app's signature covers it. Only the `fledge` app of a release can build an app with `build-tools`: a Fledge run from its source lacks the notices of the Rust code in its gems, and is refused. An app that the app's Fledge builds has a `tools` folder only when its own project sets `build-tools`.
 
 ### What a build takes from the app
 

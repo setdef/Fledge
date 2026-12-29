@@ -72,12 +72,6 @@ module Fledge
         entries_under([@platform.executable(name)]).fetch(0)
       end
 
-      # The entries of the runtime's tools folder, by their paths from the
-      # runtime's top folder, such as <tt>tools/appimage-runtime</tt>.
-      def tool_entries
-        entries_under([TOOLS])
-      end
-
       private def entries_under(names)
         entries.select { |entry| names.include?(entry.path.partition("/").first) }
       end

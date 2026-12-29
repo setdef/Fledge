@@ -1,17 +1,5 @@
 module Fledge
   class Assembly
-    interface _RuntimeTree
-      def launcher: (String name) -> String
-
-      def tools: () -> String?
-
-      def move_into: (String folder) -> Array[Entry]
-
-      def launcher_entry: (String name) -> Entry
-
-      def tool_entries: () -> Array[Entry]
-    end
-
     LAUNCHER: String
     WINDOWED_LAUNCHER: String
     TOOLS: String
@@ -77,21 +65,20 @@ module Fledge
 
     private def write_beside_archive: (String? tools, String work) -> Array[String]
 
-    private def runtime_folder: (String work) -> _RuntimeTree
+    private def runtime_folder: (String work) -> RuntimeFolder
 
-    private def add_fledge: (String contents, _RuntimeTree runtime) -> void
+    private def add_fledge: (String contents, RuntimeFolder runtime) -> void
 
-    private def place_launcher: (_RuntimeTree runtime, App::Program program, ?into: String) -> String
+    private def place_launcher: (RuntimeFolder runtime, App::Program program, ?into: String) -> String
 
-    private def add_build_tools: (String contents, _RuntimeTree runtime) -> void
 
-    private def note_launcher: (String into, String name, _RuntimeTree runtime, String launcher) -> void
+    private def note_launcher: (String into, String name, RuntimeFolder runtime, String launcher) -> void
 
     private def desktop: (Identity identity) -> void
 
     private def add: (String root, Entry entry) -> void
 
-    private def finish: (MacBundle? bundle, _RuntimeTree runtime) -> void
+    private def finish: (MacBundle? bundle, RuntimeFolder runtime) -> void
 
 
     private def notarize: (MacBundle? bundle) -> void

@@ -20,7 +20,6 @@ require_relative "repeatable_tar_gz"
 require_relative "signing"
 require_relative "version"
 require_relative "windows_resources"
-require_relative "assembly/build_tools"
 require_relative "assembly/fledge_tool"
 require_relative "assembly/record"
 require_relative "assembly/runtime_folder"
@@ -44,11 +43,9 @@ module Fledge
   # <tt>OUT/NAME-PLATFORM.tar.gz</tt> (<tt>.zip</tt> for Windows), to
   # ship; and a windowed app's installers (Fledge::Installers) are
   # written beside them, from the folder, with the installer files the
-  # runtime keeps in its +tools+ folder, which no app holds unless its
-  # <tt>fledge.kdl</tt> sets +build-tools+ (Assembly::BuildTools): then
-  # the app carries them, after its code is signed, as the runtime has
-  # them, and, before its code is signed, Fledge itself
-  # (Assembly::FledgeTool).
+  # runtime keeps in its +tools+ folder, which no app holds. An app whose
+  # <tt>fledge.kdl</tt> sets +build-tools+ carries Fledge in its own tools
+  # folder (Assembly::FledgeTool).
   #
   # This class unpacks the runtime with tar (Fledge::Archive), moves it
   # into the folder, adds CONFIG, the app's project, and the files the
@@ -244,7 +241,7 @@ module Fledge
       @app.programs.each do |program|
         executable = @platform.executable(program.name)
         taken_names = { "app" => "its own app folder", CONFIG => "the file that says what it runs" }
-        taken_names[TOOLS] = "the tools it carries" if @app.config.build_tools
+        taken_names[TOOLS] = "the Fledge it carries" if @app.config.build_tools
         taken_names.each do |taken, what|
           raise Error, "an app named #{program.name} would collide with #{what}. Give it another name." if executable.casecmp?(taken)
         end
@@ -451,7 +448,6 @@ module Fledge
         tools = runtime.tools
         add_fledge(contents, runtime)
         finish(bundle, runtime)
-        add_build_tools(contents, runtime) if @app.config.build_tools
         check_default(contents)
         @beside_archive = write_beside_archive(tools, work)
         notarize(bundle)
@@ -492,11 +488,6 @@ module Fledge
     private def add_fledge(contents, runtime)
       entries = @fledge.entries(launcher: runtime.launcher(LAUNCHER), program: @platform.executable(FledgeTool::NAME))
       entries.each { |entry| add(contents, entry) }
-    end
-
-    private def add_build_tools(contents, runtime)
-      tools = BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?)
-      @record.note(contents, tools.copy_into(contents))
     end
 
     # Places a copy of the runtime's launcher for +program+ in +into+:

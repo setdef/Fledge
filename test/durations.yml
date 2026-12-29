@@ -12,7 +12,6 @@ aarch64-linux:
   test/app_test.rb: 0.1
   test/appimage_runtime_test.rb: 0.0
   test/archive_test.rb: 0.2
-  test/assembly_build_tools_test.rb: 0.0
   test/assembly_test.rb: 1.2
   test/binary_test.rb: 0.1
   test/build_command_test.rb: 1.4
@@ -268,7 +267,6 @@ aarch64-mingw-ucrt:
   test/app_test.rb: 0.4
   test/appimage_runtime_test.rb: 1.0
   test/archive_test.rb: 0.4
-  test/assembly_build_tools_test.rb: 0.0
   test/assembly_test.rb: 0.1
   test/binary_test.rb: 0.0
   test/build_command_test.rb: 2.7
@@ -524,7 +522,6 @@ arm64-darwin:
   test/app_test.rb: 0.1
   test/appimage_runtime_test.rb: 0.1
   test/archive_test.rb: 0.4
-  test/assembly_build_tools_test.rb: 0.0
   test/assembly_test.rb: 1.4
   test/binary_test.rb: 0.4
   test/build_command_test.rb: 1.2
@@ -780,7 +777,6 @@ x64-mingw-ucrt:
   test/app_test.rb: 0.5
   test/appimage_runtime_test.rb: 0.2
   test/archive_test.rb: 0.3
-  test/assembly_build_tools_test.rb: 0.0
   test/assembly_test.rb: 0.1
   test/binary_test.rb: 0.0
   test/build_command_test.rb: 7.5
@@ -1036,7 +1032,6 @@ x86_64-linux:
   test/app_test.rb: 0.0
   test/appimage_runtime_test.rb: 0.0
   test/archive_test.rb: 0.1
-  test/assembly_build_tools_test.rb: 0.0
   test/assembly_test.rb: 0.5
   test/binary_test.rb: 0.2
   test/build_command_test.rb: 0.5
@@ -1292,7 +1287,6 @@ x86_64-linux-musl:
   test/app_test.rb: 0.1
   test/appimage_runtime_test.rb: 0.0
   test/archive_test.rb: 0.4
-  test/assembly_build_tools_test.rb: 0.0
   test/assembly_test.rb: 2.7
   test/binary_test.rb: 0.1
   test/build_command_test.rb: 3.0

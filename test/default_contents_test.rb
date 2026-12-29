@@ -94,6 +94,18 @@ class DefaultContentsTest < Minitest::Test
     assert_empty left
   end
 
+  # A tool that only makes an app may be under a license Outfit rules
+  # "opt-in only" in a default runtime (runtime/licenses.yml's tool_only),
+  # because no app gets it: each of its files is in the runtime's tools
+  # folder, which no app gets (Fledge::Assembly::RuntimeFolder).
+  def test_every_tool_the_map_says_only_makes_an_app_is_in_the_folder_no_app_gets
+    map = YAML.safe_load_file(File.expand_path("../runtime/licenses.yml", __dir__))
+    files = map.fetch("components").select { |entry| entry["tool_only"] }.flat_map { |entry| Array(entry.fetch("files")) }
+
+    refute_empty files
+    assert_empty files.grep_v(%r{\A#{Fledge::Assembly::TOOLS}/})
+  end
+
   # What is added to the app after its runtime is held to the same rule.
   def test_no_app_gets_such_a_tool_from_what_the_build_adds
     runtime = FakeRuntime.write(@dir, AssemblyHelpers::LINUX, extra: [tool_sbom])

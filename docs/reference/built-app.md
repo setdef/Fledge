@@ -62,7 +62,7 @@ greet-x86_64-linux/
 - **macOS**, for a windowed app, holds `NAME.app`, a bundle whose `Contents/MacOS/NAME` is the launcher, and whose `Contents/Resources` holds `fledge.cfg`, `app`, and the runtime. An app built with a [provisioning profile](../how-to/signing.md#macos-give-the-app-a-provisioning-profile) has it as `Contents/embedded.provisionprofile`. A console app's folder is laid out as on Linux.
 - **Linux**, for a windowed app, adds `IDENTIFIER.desktop`, its icons under `share/icons/hicolor`, and the definitions of the file types it defines under `share/mime/packages`.
 - **Several programs** put one launcher in the folder for each program, beside the same `app` and runtime.
-- **[`build-tools`](fledge-kdl.md#build-tools)** adds a `tools` folder: Fledge, in `tools/fledge`, with which the app builds other apps, a list of where the app has each gem that was compiled for it, and on Windows and Linux, the runtime's tools.
+- **[`build-tools`](fledge-kdl.md#build-tools)** adds a `tools` folder: Fledge, in `tools/fledge`, with which the app builds other apps, and a list of where the app has each gem that was compiled for it.
 
 The app holds Ruby's headers so that a program can compile with `mkmf` where the computer has a compiler, as it can under `ruby`. fledge leaves out the rest of what the runtime holds for compiling gems.
 

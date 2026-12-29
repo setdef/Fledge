@@ -96,6 +96,22 @@ class AssemblyFledgeToolTest < Minitest::Test
     assert_equal ["#{TOOL}/app", "#{TOOL}/fledge", "#{TOOL}/fledge.cfg"], signer.held
   end
 
+  # An ordinary build takes a launcher, NSIS, and AppImage's runtime from
+  # the runtime it downloads, so no app needs a copy of them.
+  def test_fledge_is_all_that_build_tools_puts_in_an_apps_tools_folder
+    tools = %w[tools/appimage-runtime tools/nsis/Bin/makensis.exe].map { |path| Fledge::Entry.file(path, path, mode: 0o755) }
+    root = FakeApp.write(@dir, "tooled")
+    File.write(File.join(root, "fledge.kdl"), "build-tools #true\naccept-additional-license-obligations { opt-in-components }\ninstallers\n")
+
+    [LINUX, "x64-mingw-ucrt"].each do |name|
+      platform = Fledge::Platform.find(name)
+      out = File.join(@dir, "dist")
+      Fledge::Assembly.new(app: Fledge::App.at(root), platform:, runtime: FakeRuntime.write(@dir, platform, opt_in: true, extra: tools), out:, fledge:).call
+
+      assert_equal ["fledge"], Dir.children(File.join(out, "Tooled-#{name}", "tools")), name
+    end
+  end
+
   # A gem as RubyGems activates it, in the folder +name+ of @dir, holding a
   # library, +files+, and +executables+ in bin, which alone can run, and
   # listing +extensions+.

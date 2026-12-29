@@ -155,9 +155,9 @@ outfit_lgpl:
 #              it in a default runtime by that ruling
 #   tool_only: the reason a default runtime may hold a component whose
 #              license Outfit rules "opt-in only": a tool that only makes
-#              an app, and that no default app contains. The test of
-#              Fledge::Assembly::BuildTools fails when a default app could
-#              hold the tool
+#              an app, and that no default app contains. Its files are in
+#              the runtime's tools folder, which no app gets, and
+#              test/default_contents_test.rb fails when one isn't
 #   own_source: (of a kind: source component) the folder of Fledge's own
 #              repository that holds the source, which SourceBundle copies,
 #              where no source pin of runtime/sources.yml names it
@@ -390,7 +390,7 @@ components:
     download: https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
     notice: appimage-runtime
     source: appimage-runtime
-    ships: tools/appimage-runtime, which fledge build puts at the front of the app's AppImage, and in its folder and archive only when fledge.kdl sets build-tools
+    ships: tools/appimage-runtime, which fledge build puts at the front of the app's AppImage, and never in an app's folder
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     files: [tools/appimage-runtime]
     binaries: [tools/appimage-runtime]
@@ -548,11 +548,10 @@ components:
     source: nsis
     tool_only: >-
       fledge build runs makensis.exe to compile a setup program, which holds
-      a stub and the app, and nothing of makensis's; and only an app built on
-      an opt-in runtime holds it: Fledge::Assembly::BuildTools leaves
-      tools/nsis out of a default app, and Fledge::DefaultContents refuses a
-      default app that has a file of its bytes
-    ships: tools/nsis/Bin/makensis.exe, which fledge build runs, and in an app's folder and archive only when fledge.kdl sets build-tools and opts in
+      a stub and the app, and nothing of makensis's; and no app holds it, since
+      no app gets the runtime's tools folder, and Fledge::DefaultContents
+      refuses a default app that has a file of its bytes
+    ships: tools/nsis/Bin/makensis.exe, which fledge build runs, in the runtime alone, and never in an app's folder or archive
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: [tools/nsis/Bin/makensis.exe]
     binaries: [tools/nsis/Bin/makensis.exe]

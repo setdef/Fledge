@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../error"
+require_relative "gemfile_platforms"
 
 module Fledge
   class Bundle
@@ -127,23 +128,7 @@ module Fledge
       private def set_up?(dependency)
         return false unless dependency.should_include && dependency.current_env?
 
-        dependency.platforms.empty? || dependency.platforms.any? { |name| on_platform?(name.to_s) }
-      end
-
-      # Whether a Gemfile's <tt>platforms:</tt> name holds on the platform,
-      # as Bundler::CurrentRuby answers it on that platform's runtime, a
-      # CRuby: +windows+ (and its old names +mswin+, +mingw+, and
-      # +x64_mingw+) on Windows, +ruby+ and +mri+ everywhere else, never
-      # +jruby+ or +truffleruby+, each with an optional Ruby version, such
-      # as +mri_40+.
-      private def on_platform?(name)
-        base, digits = name.match(/\A(.+?)(?:_(\d+))?\z/)&.captures
-        holds = case base
-                when "windows", "mswin", "mswin64", "mingw", "x64_mingw" then @platform.windows?
-                when "ruby", "mri" then !@platform.windows?
-                else false
-        end
-        holds && (digits.nil? || @ruby_version.start_with?("#{digits.to_s.chars.join('.')}."))
+        GemfilePlatforms.allow?(dependency, windows: @platform.windows?, ruby_version: @ruby_version)
       end
     end
   end

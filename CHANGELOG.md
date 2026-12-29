@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-29
+
 ### Changed
 
 - Outfit's rubies 1.3.0, from 1.2.0.
@@ -1067,7 +1069,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.1...HEAD
+[0.37.1]: https://github.com/setdef/Fledge/releases/tag/v0.37.1
 [0.37.0]: https://github.com/setdef/Fledge/releases/tag/v0.37.0
 [0.36.0]: https://github.com/setdef/Fledge/releases/tag/v0.36.0
 [0.35.0]: https://github.com/setdef/Fledge/releases/tag/v0.35.0

@@ -100,7 +100,7 @@ icon "art/icon"
 
 `fledge` prints the path of each file it writes. The first build downloads the runtime of the game's platform, unless [the engine carries it](#build-with-no-network).
 
-The game's `fledge.kdl` starts from nothing, so write in it what the engine's own has for the engine's gems, such as [`system-libraries`](../reference/fledge-kdl.md#linux), and the same [`accept-additional-license-obligations`](../reference/fledge-kdl.md#accept-additional-license-obligations) and [`ruby`](../reference/fledge-kdl.md#ruby). A macOS library or a Microsoft DLL that the game asks for there comes from the engine.
+The game's `fledge.kdl` starts from nothing, so write in it what the engine's own has for the engine's gems, such as [`system-libraries` and `system-typelibs`](../reference/fledge-kdl.md#linux), and the same [`accept-additional-license-obligations`](../reference/fledge-kdl.md#accept-additional-license-obligations), [`ruby`](../reference/fledge-kdl.md#ruby), and [`macos { minimum-version }`](../reference/fledge-kdl.md#macos). With another `minimum-version`, a build for macOS compiles each gem again. A macOS library or a Microsoft DLL that the game asks for there comes from the engine.
 
 ### What the script runs
 
@@ -231,5 +231,5 @@ These still need a network: a gem that a person adds, a gem from git, and `fledg
 If your engine runs `fledge build --from`, which `fledge` refuses, change it to an ordinary build:
 
 1. Run [the script](#build-a-game-from-inside-the-engine) where the engine ran `fledge build --from`.
-2. Write in each game's `fledge.kdl` what `--from` took from the engine: `system-libraries` and the rest of what its gems need of a system, `accept-additional-license-obligations`, and `ruby`.
+2. Write in each game's `fledge.kdl` what `--from` took from the engine: `system-libraries`, `system-typelibs`, and the rest of what its gems need of a system, `accept-additional-license-obligations`, `macos { minimum-version }`, and `ruby`.
 3. [Carry the downloads](#build-with-no-network), so that a game still builds without a network.

@@ -192,6 +192,18 @@ Binaries.macho(minos: "27.0") => "needs macOS 27.0, and the app for arm64-darwin
       "(build.greet), so this build doesn't use it. Run fledge vendor to compile it once for every build\n"
   end
 
+  def test_a_game_without_the_engines_minimum_version_compiles_its_gems
+    greet = source("greet")
+    root = app("engine", greet, config: "build-tools #true\nmacos {\n    minimum-version \"27.0\"\n}\n")
+    Vendored.keep_for_mac(root, @runtimes, [greet], content: MACHO, macos: "27.0")
+    status, err = build_with({}, root)
+    assert_equal 0, status, err
+
+    said = compiled_in(File.join(@dir, "dist", ENGINE), app("game", greet))
+
+    assert_includes said, "was compiled for macOS 27.0, and the app you are building needs macOS 26.0, so this build compiles"
+  end
+
   LIBRARY = "libraylib.600.dylib"
   SHIPS = "accept-additional-license-obligations {\n    libraries \"#{LIBRARY}\"\n}\n".freeze
 

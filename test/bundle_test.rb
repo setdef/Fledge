@@ -549,8 +549,15 @@ class BundleTest < Minitest::Test
       "  BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload", advice_for([@darwin])
   end
 
-  def test_an_empty_checksum_of_a_ruby_build_is_filled_by_installing_it
-    assert advice_for([@source], locked: [@source]).end_with?("\n  BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload")
+  # Installing picks a gem's compiled build where one is locked, so it
+  # leaves the source build's entry empty.
+  def test_an_empty_checksum_of_a_source_build_also_says_how_to_install_that_build
+    assert advice_for([@source], locked: [@darwin, @source]).end_with?(
+      "\n  BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload\n" \
+        "If this message comes back and native is locked in a compiled build too, Bundler installs that one here: when each gem in " \
+        "the lockfile has a source build, run this instead:\n" \
+        "  BUNDLE_FORCE_RUBY_PLATFORM=1 BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload"
+    )
   end
 
   def test_an_empty_checksum_sets_the_variable_as_powershell_does_on_windows

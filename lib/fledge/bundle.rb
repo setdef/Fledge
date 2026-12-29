@@ -205,14 +205,22 @@ module Fledge
       platforms = entries.map { |entry| entry.to_s.split("-", 2)[1] || Gem::Platform::RUBY }
       here = platforms.any? { |platform| platform == Gem::Platform::RUBY || Gem::Platform.new(platform) === @computer }
       other = platforms.first unless here
-      other ? other_platform_advice(name, other) : this_platform_advice(name)
+      other ? other_platform_advice(name, other) : this_platform_advice(name, source: platforms.include?(Gem::Platform::RUBY))
     end
 
-    private def this_platform_advice(name)
+    # +source+ says that the entry of the gem's source build is empty,
+    # which installing fills only when Bundler picks that build.
+    private def this_platform_advice(name, source:)
       advice = "\nTo have Bundler write it, run this in #{File.dirname(@lockfile)}, then build again:\n  #{install_command(@computer)}"
+      advice = "#{advice}#{source_build_advice(name)}" if source
       return advice if Dir.glob(File.join(File.dirname(@lockfile), "vendor", "cache", "#{name}-*.gem")).any?
 
       "#{advice}\n#{no_gem_file_advice(name)}"
+    end
+
+    private def source_build_advice(name)
+      "\nIf this message comes back and #{name} is locked in a compiled build too, Bundler installs that one here: when each gem in " \
+        "the lockfile has a source build, run this instead:\n  #{install_command(@computer, 'BUNDLE_FORCE_RUBY_PLATFORM')}"
     end
 
     private def other_platform_advice(name, platform)
@@ -224,13 +232,14 @@ module Fledge
     end
 
     # The command that installs, on +computer+, each locked gem again, as
-    # its shell takes it, and compiles nothing, so that a gem with an
-    # extension needs no compiler.
-    private def install_command(computer)
+    # its shell takes it, with +variables+ set, and compiles nothing, so
+    # that a gem with an extension needs no compiler.
+    private def install_command(computer, *variables)
       command = "fledge bundle install --redownload"
-      return "$env:BUNDLE_NO_BUILD_EXTENSION = 1; #{command}" if computer.os.to_s.start_with?("mingw", "mswin")
+      variables << "BUNDLE_NO_BUILD_EXTENSION"
+      return "#{variables.map { |name| "$env:#{name} = 1; " }.join}#{command}" if computer.os.to_s.start_with?("mingw", "mswin")
 
-      "BUNDLE_NO_BUILD_EXTENSION=1 #{command}"
+      "#{variables.map { |name| "#{name}=1 " }.join}#{command}"
     end
 
     private def no_gem_file_advice(name)

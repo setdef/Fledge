@@ -38,11 +38,13 @@ module Fledge
 
     private def empty_checksum_advice: (String message) -> String
 
-    private def this_platform_advice: (String name) -> String
+    private def this_platform_advice: (String name, source: bool) -> String
+
+    private def source_build_advice: (String name) -> String
 
     private def other_platform_advice: (String name, String platform) -> String
 
-    private def install_command: (Gem::Platform computer) -> String
+    private def install_command: (Gem::Platform computer, *String variables) -> String
 
     private def no_gem_file_advice: (String name) -> String
 

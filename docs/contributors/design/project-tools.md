@@ -672,12 +672,7 @@ When a job fails, the build cop runs it again, and if it fails again, takes Cutt
 
 The gemspec's `allowed_push_host` and `rake release`'s refusal stay, since they keep a gem of the source from being pushed. Only Cutter's workflow pushes, from the files of a published release.
 
-A person, the maintainer, sets RubyGems.org up, once, with `cutter connect rubygems`. It creates `fledge` there, pushes the gems of the newest release, and has RubyGems.org trust Cutter's workflow. A pushed version can't be replaced, so run it only once both of these hold:
-
-- The newest release has the gem for computers with no build ([#686](https://github.com/setdef/Fledge/issues/686)), and its musl gems require the RubyGems that tells them from glibc's ([#682](https://github.com/setdef/Fledge/issues/682)).
-- The `cutter` that runs the command is of the release that the workflows pin, since each release checks by its own rules.
-
-Until then, the job that pushes the gems files an issue for each release, and passes ([Cutter's reference](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/rubygems.md#what-a-run-says)).
+RubyGems.org trusts Cutter's workflow to push `fledge`, which `cutter connect rubygems` set up, so no key is stored. A pushed version can't be replaced.
 
 The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-computers-with-no-build)) has to reach RubyGems.org after the platforms' gems, or somebody whose platform has a build gets it. Cutter pushes it only once RubyGems.org has each of the release's other `fledge` gems ([Gems for several platforms](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/rubygems.md#gems-for-several-platforms)). While one is missing, Cutter files an issue, and running the job again pushes what RubyGems.org lacks. Cutter waits only for the gems that the release has, so `release_files.rb` refuses a release that lacks a platform's gem.
 
@@ -686,8 +681,6 @@ The gem for computers with no build ([Desktop apps](desktop-apps.md#a-gem-for-co
 Cutter never picks 1.0.0. A person tags a commit `v1.0.0`, and Cutter publishes it from the run of `ci.yml` that the tag's push starts. Pushing that tag takes an account that GitHub's ruleset "Release 1.0.0" lets create it. `ci.yml` runs for no other tag, so a tag of another version that a person pushes releases nothing; Cutter makes those tags itself.
 
 Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. They are the steps of [Cutter's guide](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/how-to/release-1.0.md), with what Fledge adds to them.
-
-Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), or 1.0.0 goes out without its gems.
 
 1. **Push one commit that states and dates 1.0.0.** Start from the tip of `trunk`, once the last version that Cutter committed there is out: `git describe --tags "$(git log -1 --format=%H --grep='^chore: release v' origin/trunk)"` prints that version's tag and nothing after it. Change two things:
 

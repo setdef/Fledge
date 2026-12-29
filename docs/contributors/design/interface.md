@@ -147,7 +147,7 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 
 ### The parser, and what it costs
 
-`ferro-kdl` (setdef's [Ferro](https://github.com/setdef/Ferro), Apache-2.0) binds the `kdl` Rust crate, which reads KDL 2. No gem server holds it, so `Gemfile` takes it from one of Ferro's `ferro-kdl/v*` git tags, and Bundler compiles its Rust extension where it installs it, which needs Rust and libclang: `mise.toml` installs both on every system. The Fledge app that each release publishes (`tasks/fledge_app.rb`) carries `ferro-kdl` compiled when the release was built, so installing the app compiles nothing. Fledge is installed only as that app, so no developer's `Gemfile` names `ferro-kdl`.
+`ferro-kdl` (setdef's [Ferro](https://github.com/setdef/Ferro), Apache-2.0) binds the `kdl` Rust crate, which reads KDL 2. No gem server holds it, so `Gemfile` takes it from one of Ferro's `ferro-kdl/v*` git tags, and Bundler compiles its Rust extension where it installs it, which needs Rust and libclang: `mise.toml` installs both on every system. The Fledge app that each release publishes (`tasks/fledge_app.rb`) carries `ferro-kdl` compiled when the release was built, so installing the app compiles nothing. The gem on RubyGems.org [holds that app too](project-tools.md#the-gem-on-rubygemsorg), so no developer's `Gemfile.lock` lists `ferro-kdl`.
 
 The options weighed, against "a developer who installs Fledge compiles nothing" and a reader that refuses what is not KDL 2 without hanging or raising a Ruby exception:
 

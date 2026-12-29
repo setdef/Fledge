@@ -88,7 +88,7 @@ Fledge has no runtime for an Intel Mac, for 32-bit Windows or Linux, and doesn't
 
 To build, you need:
 
-- `fledge`, from [Installation](#installation), which carries the Ruby it runs on.
+- `fledge`, from [Installation](#installation).
 - For a project with a `Gemfile`, a `Gemfile.lock`, whose gems fledge ships. [`fledge bundle lock`](docs/how-to/gem-sources.md#run-bundler-with-fledge) writes it with Bundler 4.1.4, the Bundler in every runtime, with no Ruby installed.
 - A C compiler, for a gem with a C extension: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and MSYS2's toolchain on Windows, as [Ship gems with C extensions](docs/how-to/native-gems.md) says.
 - [Git](https://git-scm.com), for a gem from git, and for a project in a git repository, which fledge asks what to leave out.
@@ -100,7 +100,7 @@ The newest version of Fledge gets every fix. From 1.0.0 on, some older versions 
 
 ## Installation
 
-Download the archive of `fledge` for your computer from [the newest release](https://github.com/setdef/Fledge/releases/latest), such as `fledge-arm64-darwin.tar.gz` on a Mac or `fledge-x64-mingw-ucrt.zip` on Windows, check it against the release's `SHA256SUMS`, and unpack it. It makes one folder, such as `fledge-arm64-darwin`, with the `fledge` program at its top, the Ruby it runs on, and Fledge's gems: put that folder on your `PATH`. Installing it compiles nothing, and needs no Ruby. On a Mac:
+With Ruby installed, on macOS on Apple silicon, Linux, or Windows:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -108,20 +108,27 @@ Download the archive of `fledge` for your computer from [the newest release](htt
   SPDX-License-Identifier: MIT-0
 -->
 ```sh
-curl -fLO https://github.com/setdef/Fledge/releases/latest/download/fledge-arm64-darwin.tar.gz
-curl -fLO https://github.com/setdef/Fledge/releases/latest/download/SHA256SUMS
-shasum -a 256 --check --ignore-missing SHA256SUMS
-tar -xzf fledge-arm64-darwin.tar.gz
-export PATH="$PWD/fledge-arm64-darwin:$PATH"
-fledge --version
+gem install fledge
 ```
 <!-- SPDX-SnippetEnd -->
 
-[Install Fledge](docs/how-to/install-fledge.md) names the archive for each computer, and covers Linux, Windows, [mise](https://mise.jdx.dev), keeping `fledge` on your `PATH`, and an archive a browser downloaded on a Mac.
+Or keep it in your project's `Gemfile`, outside the default group so that it stays out of your app, and run it with `bundle exec fledge`:
 
-To upgrade, install the newer release's archive in place of the old one, and build your apps again: an app keeps the runtime it was built with. [The changelog](CHANGELOG.md) lists what changed in each release, and marks each breaking change.
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+group :development do
+  gem "fledge"
+end
+```
+<!-- SPDX-SnippetEnd -->
 
-A project that keeps Fledge in its `Gemfile`, as a gem from a release's tag, moves to the app: [Move a project from the gem](docs/how-to/install-fledge.md#move-a-project-from-the-gem) says how. Fledge is installed only as the app.
+The gem holds `fledge` with the Ruby it runs on, so installing it compiles nothing and doesn't install any other gem. Without Ruby, install the same app with [Homebrew](docs/how-to/install-fledge.md#install-it-with-homebrew), [Scoop](docs/how-to/install-fledge.md#install-it-with-scoop), [mise](docs/how-to/install-fledge.md#install-it-with-mise), or [the archive](docs/how-to/install-fledge.md#install-it-from-the-archive) of [a release](https://github.com/setdef/Fledge/releases/latest).
+
+[Install Fledge](docs/how-to/install-fledge.md) says what each way installs on, the RubyGems and Bundler versions the gem needs, and how to upgrade, remove, and change between them. After an upgrade, build your apps again: an app keeps the runtime it was built with. [The changelog](CHANGELOG.md) lists what changed in each release, and marks each breaking change.
 
 ## Usage
 

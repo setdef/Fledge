@@ -10,26 +10,18 @@ Gradle builds into an iPhone or Android app. The app runs your program as
 
 == Install
 
-Download the archive of +fledge+ for your computer from
-{the newest release}[https://github.com/setdef/Fledge/releases/latest],
-such as <tt>fledge-arm64-darwin.tar.gz</tt> on a Mac or
-<tt>fledge-x64-mingw-ucrt.zip</tt> on Windows, check it against the
-release's +SHA256SUMS+, and unpack it. It makes one folder, with the
-+fledge+ program, the Ruby it runs on, and Fledge's gems: put that folder
-on your +PATH+. It needs no Ruby, and compiles nothing:
+With Ruby installed, on macOS on Apple silicon, Linux, or Windows:
 
-  $ curl -fLO https://github.com/setdef/Fledge/releases/latest/download/fledge-arm64-darwin.tar.gz
-  $ curl -fLO https://github.com/setdef/Fledge/releases/latest/download/SHA256SUMS
-  $ shasum -a 256 --check --ignore-missing SHA256SUMS
-  $ tar -xzf fledge-arm64-darwin.tar.gz
-  $ export PATH="$PWD/fledge-arm64-darwin:$PATH"
+  $ gem install fledge
+
+The gem holds +fledge+ with the Ruby it runs on, so it compiles nothing and
+doesn't install any other gem. A project can list <tt>gem "fledge"</tt> in the
++development+ group of its +Gemfile+, and run <tt>bundle exec fledge</tt>.
+Without Ruby, install the same app with Homebrew, Scoop, mise, or from a
+release's archive.
 
 {Install Fledge}[https://github.com/setdef/Fledge/blob/trunk/docs/how-to/install-fledge.md]
-names the archive for each computer, and covers Linux, Windows, and mise.
-
-Fledge is installed only as this app. A project that keeps Fledge in its
-+Gemfile+ moves to it: {Move a project from the gem}[https://github.com/setdef/Fledge/blob/trunk/docs/how-to/install-fledge.md#move-a-project-from-the-gem]
-says how.
+says what each way installs on, and how to upgrade and remove it.
 
 == Use
 

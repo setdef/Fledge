@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `gem install fledge` installs Fledge from [RubyGems.org](https://rubygems.org/gems/fledge), and a project can list `gem "fledge"` in the `development` group of its `Gemfile` and run `bundle exec fledge`. The gem holds the Fledge app, so it compiles nothing and doesn't bring any other gem ([Install it as a gem](docs/how-to/install-fledge.md#install-it-as-a-gem)).
 - The Fledge in your app, which [`build-tools`](docs/reference/fledge-kdl.md#build-tools) puts there, uses your app's compiled gems when it builds another app with `fledge build`, so people can make apps with yours on a computer with no compiler. It takes each gem that would come out the same, and for any other it says what differs and compiles the gem. It also takes the gems from git that your app has at the locked commit, with no git or network, and, when the new project lists them in `accept-additional-license-obligations`, the macOS libraries and Microsoft DLLs that your app ships. Build your app again to have this ([What a build takes from the app](docs/reference/fledge-kdl.md#what-a-build-takes-from-the-app)).
 
 ### Changed

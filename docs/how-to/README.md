@@ -4,7 +4,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 
 ## Install
 
-- [Install Fledge](install-fledge.md): install `fledge` with Homebrew, Scoop, or mise, or from its archive, and later upgrade it, remove it, or change how you installed it.
+- [Install Fledge](install-fledge.md): install `fledge` as a gem, with Homebrew, Scoop, or mise, or from its archive, and later upgrade it, remove it, or change how you installed it.
 
 ## Present the app
 

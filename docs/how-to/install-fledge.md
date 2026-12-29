@@ -1,19 +1,156 @@
 # Install Fledge
 
-In this guide, you install `fledge` on your computer, with a package manager or from a release's archive. The guide also says how to upgrade it, remove it, and change from one way of installing it to another. Each way installs the same app, which is built with Fledge itself: `fledge`, the Ruby it runs on, and Fledge's gems, in one folder. You don't need Ruby, Bundler, or a compiler to install it or to run it, and each way leaves the `ruby`, `gem`, and `bundle` that your shell finds as they are.
-
-Fledge is installed only as this app. A project that keeps Fledge in its `Gemfile` moves to it, as [Move a project from the gem](#move-a-project-from-the-gem) says.
+In this guide, you install `fledge` on your computer: as a gem, with a package manager, or from a release's archive. The guide also says how to upgrade it, remove it, and change from one way of installing it to another. Each way installs the same app, which is built with Fledge itself: `fledge`, the Ruby it runs on, and Fledge's gems, in one folder. None of them compiles anything. The gem goes into a Ruby you have, whose `gem` command installs it. The other ways need no Ruby, and leave the `ruby`, `gem`, and `bundle` that your shell finds as they are.
 
 ## Choose how to install it
 
 | Install it with | On | When |
 | - | - | - |
+| [The gem](#install-it-as-a-gem) | every computer in [the table of archives](#pick-the-archive-for-your-computer) | you have Ruby, or a project should list Fledge in its `Gemfile` |
 | [Homebrew](#install-it-with-homebrew) | macOS 26 or later on Apple silicon, or Linux on x86-64 with glibc 2.28 or later | you install your other tools with Homebrew |
 | [Scoop](#install-it-with-scoop) | Windows 11 on x64 | you install your other tools with Scoop |
 | [mise](#install-it-with-mise) | every computer in [the table of archives](#pick-the-archive-for-your-computer) | everyone who works on a project, and its CI, should build with one version of Fledge |
 | [The archive](#install-it-from-the-archive) | every computer in that table | you use none of these package managers |
 
-Homebrew and Scoop install the newest release. For another one, use mise or the archive. Fledge has no app for an Intel Mac.
+Homebrew and Scoop install the newest release. For another one, use the gem, mise, or the archive. Fledge has no app for an Intel Mac.
+
+## Install it as a gem
+
+With Ruby installed, on macOS, Linux, or Windows, run:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+gem install fledge
+```
+<!-- SPDX-SnippetEnd -->
+
+`fledge --version` then prints `fledge` and the version. The gem holds the folder that your computer's archive holds, with a command that starts it. It doesn't depend on any other gem, so RubyGems installs only this one, and compiles nothing. Your Ruby only starts the app, which runs on the Ruby inside it, so your Ruby can be older than the 4.1 of Fledge's apps.
+
+RubyGems picks the gem for your Ruby's platform, which `gem env platform` prints, and it has to be able to tell that platform's gem from the others:
+
+| Your Ruby is on | It needs |
+| - | - |
+| macOS on Apple silicon | a Ruby built for `arm64`, not for an Intel Mac |
+| Linux with glibc | RubyGems 3.2.3 or later |
+| Linux with musl | RubyGems 3.3.21 or later |
+| Windows | a `mingw-ucrt` Ruby, as RubyInstaller 3.1 and later are |
+
+`gem --version` prints your RubyGems' version. With an older one on Linux with glibc, `gem install` stops and says that `fledge requires RubyGems version >= 3.3.21`: [update RubyGems](packages.md#update-rubygems-on-glibc).
+
+> [!WARNING]
+> **On Linux with musl, an older RubyGems installs the glibc gem.** `gem install` succeeds, and `fledge` then stops with `can't start the app` and `No such file or directory`. Run `gem uninstall fledge`, update RubyGems with `gem update --system 3.3.21`, and install again.
+
+RubyGems also can't tell an older system from a newer one. It installs the gem on a system older than [the archive's](#pick-the-archive-for-your-computer), where `fledge` doesn't start, and says what the archive's `fledge` says there, such as ``version `GLIBC_2.38' not found``, or `statx: symbol not found` with musl.
+
+On a platform that Fledge has no app for, such as an Intel Mac or FreeBSD, `gem install fledge` stops before it installs a command, and says `fledge X.Y.Z wasn't installed`, with your platform. The same happens with a Ruby built for an Intel Mac that runs on Apple silicon.
+
+A gem goes into the one Ruby whose `gem` command installed it. With a version manager, such as rbenv or mise, install it again in each Ruby you want `fledge` in. To install one release, give its number, 0.36.0 or later:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+gem install fledge -v 0.36.0
+```
+<!-- SPDX-SnippetEnd -->
+
+### Check the gem
+
+Each release's `SHA256SUMS` lists its gems. To check one before you install it, download the gem and the list, check it, and install the file you checked. On macOS:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+gem fetch fledge
+curl -fLO https://github.com/setdef/Fledge/releases/latest/download/SHA256SUMS
+shasum -a 256 --check --ignore-missing SHA256SUMS
+gem install ./fledge-*.gem
+```
+<!-- SPDX-SnippetEnd -->
+
+The check prints a line such as `fledge-0.36.0-arm64-darwin.gem: OK`. On Linux and Windows, check the `.gem` file as you [check an archive](#on-linux-or-macos), with its name in place of the archive's.
+
+### In a project's `Gemfile`
+
+A project can list Fledge in its `Gemfile`, so that `Gemfile.lock` pins one version for everyone who works on it. Put the line in a group, such as `development`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+group :development do
+  gem "fledge"
+end
+```
+<!-- SPDX-SnippetEnd -->
+
+Then run `fledge` through Bundler:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+bundle install
+bundle exec fledge build
+```
+<!-- SPDX-SnippetEnd -->
+
+`fledge build` ships only the default group, so it says `Leaving out the gem group development`, and the gem stays out of the app. The gem doesn't bring your project any other gem, so it never holds back the version of a gem that your app uses.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+# Wrong: the app then holds the whole of Fledge, a second Ruby included.
+gem "fledge"
+```
+<!-- SPDX-SnippetEnd -->
+
+`bundle exec fledge build` needs a `Gemfile.lock` whose Bundler has a checksum. A Bundler before 4.0.11, such as the 2.6 that comes with Ruby 3.4, records none, and `fledge build` stops with `has no checksum for bundler`. Lock the Bundler that Fledge carries, and add your gems' checksums:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+bundle exec fledge bundle update --bundler
+bundle exec fledge bundle lock --add-checksums
+```
+<!-- SPDX-SnippetEnd -->
+
+The first command locks Bundler 4.1.4, the one that every Fledge runtime carries.
+
+For the others who work on the project:
+
+- **Another platform.** `bundle install` adds the computer's platform to `Gemfile.lock` when it's missing. A CI job that installs with a frozen lockfile can't, and stops there with `wasn't installed`, so lock each of its platforms first, as with `bundle lock --add-platform x64-mingw-ucrt`.
+- **Linux with glibc.** Each computer needs RubyGems 3.3.21 or later, as for [any app's gem](packages.md#with-an-older-rubygems-on-linux).
+- **A computer that Fledge has no app for.** `bundle install` stops there, for the whole project. Give the line a group of its own, such as `group :fledge`, and on that computer leave the group out:
+
+  <!-- SPDX-SnippetBegin -->
+  <!--
+    SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+    SPDX-License-Identifier: MIT-0
+  -->
+  ```sh
+  bundle config set --local without fledge
+  ```
+  <!-- SPDX-SnippetEnd -->
 
 ## Install it with Homebrew
 
@@ -254,6 +391,7 @@ export PATH="$PWD/fledge-arm64-darwin:$PATH"
 
 | Installed with | Upgrade it | Remove it |
 | - | - | - |
+| the gem | `gem update fledge`, then `gem cleanup fledge` to remove the older versions. In a `Gemfile`: `bundle update fledge` | `gem uninstall fledge --all --executables`. In a `Gemfile`: take the line out and run `bundle install` first |
 | Homebrew | `brew upgrade fledge` | `brew uninstall fledge` |
 | Scoop | `scoop update fledge` | `scoop uninstall fledge` |
 | mise | `mise upgrade`, or, for an exact `version`, write the newer one and run `mise install` | `mise unuse github:setdef/Fledge` in the project's folder, or `mise unuse --global github:setdef/Fledge` for the line in `~/.config/mise/config.toml` |
@@ -263,7 +401,7 @@ After an upgrade, build your apps again: an app keeps the runtime it was built w
 
 Homebrew and Scoop don't look for newer releases each time you run them. To have the newest at once, run `brew update` or `scoop update` first. Scoop keeps the older version's folder until you run `scoop cleanup fledge`, and the archives it downloaded until you run `scoop cache rm fledge`.
 
-`fledge` keeps the runtimes and gems it downloads in `~/.cache/fledge`, or, when `XDG_CACHE_HOME` is set, in the `fledge` folder there. No package manager deletes that folder: once you have removed `fledge`, delete it too.
+`fledge` keeps the runtimes and gems it downloads in `~/.cache/fledge`, or, when `XDG_CACHE_HOME` is set, in the `fledge` folder there. Neither RubyGems nor a package manager deletes that folder: once you have removed `fledge`, delete it too.
 
 ## Change how you installed it
 
@@ -295,16 +433,30 @@ With `fledge` installed two ways, your shell runs the one that comes first on yo
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The list has one line for `fledge`. If it has more, each path shows how that one was installed, such as `scoop\shims\fledge.exe`, or the folder you unpacked an archive into: remove the ones you don't want.
+   The list has one line for `fledge`. If it has more, each path shows how that one was installed, such as `scoop\shims\fledge.exe`, or the folder you unpacked an archive into. A gem's is in the folder that `gem environment` lists as `EXECUTABLE DIRECTORY`, or among a version manager's shims. Remove the ones you don't want.
 
 If a project's `mise.toml` lists Fledge, leave the line there for the others who work on it: mise runs that version in the project's folder, and your other `fledge` runs everywhere else.
 
-## Move a project from the gem
+<a id="move-a-project-from-the-gem"></a>
 
-Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile` as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`. That is no longer a way to install Fledge, so a project that has the line moves to the app:
+## Move a project off a git tag
 
-1. Install the app of the release in the line's `tag`, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the line in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
-2. Take the `fledge` line out of the project's `Gemfile`, and lock the project again, so that `Gemfile.lock` holds only your program's gems. fledge refuses a lockfile the `Gemfile` has moved past.
+A project can have Fledge's source in its `Gemfile`, from a release before 0.32.0, as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`. Move it to the gem on RubyGems.org, or to an app you install on each computer:
+
+1. To keep Fledge in the `Gemfile`, replace the line with the one in [In a project's `Gemfile`](#in-a-projects-gemfile). Otherwise, take the line out, and install the app [any other way](#choose-how-to-install-it). To pin its version for everyone who works on the project, put the release's number in `version` in the line in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
+2. Lock the project again, so that `Gemfile.lock` no longer lists the git source and what it depended on. `fledge build` refuses a lockfile the `Gemfile` has moved past. With the gem:
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```sh
+   bundle install
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   With an installed app:
 
    <!-- SPDX-SnippetBegin -->
    <!--
@@ -317,9 +469,9 @@ Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile
    <!-- SPDX-SnippetEnd -->
 
    A project that kept Fledge in a separate `Gemfile`, such as `build/Gemfile`, to keep it out of the app, deletes that file and its `Gemfile.lock`.
-3. Run `fledge build` where you ran `bundle exec fledge build`, in scripts and CI jobs too: the app is no part of the project's bundle.
+3. With an installed app, run `fledge build` where you ran `bundle exec fledge build`, in scripts and CI jobs too.
 
-The app then holds only the gems your program's `Gemfile.lock` locks, with none of Fledge's, and no longer pins your program's `bigdecimal` and `base64` to the older versions that Fledge's KDL reader needed.
+The app then holds only the gems your program's `Gemfile.lock` locks in the default group, and Fledge no longer pins your program's `bigdecimal` and `base64` to the older versions that its KDL reader needed.
 
 ## Next
 

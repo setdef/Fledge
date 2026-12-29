@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-29
+
 ### Added
 
 - `gem install fledge` installs Fledge from [RubyGems.org](https://rubygems.org/gems/fledge), and a project can list `gem "fledge"` in the `development` group of its `Gemfile` and run `bundle exec fledge`. The gem holds the Fledge app, so it compiles nothing and doesn't bring any other gem ([Install it as a gem](docs/how-to/install-fledge.md#install-it-as-a-gem)).
@@ -1061,7 +1063,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/setdef/Fledge/releases/tag/v0.37.0
 [0.36.0]: https://github.com/setdef/Fledge/releases/tag/v0.36.0
 [0.35.0]: https://github.com/setdef/Fledge/releases/tag/v0.35.0
 [0.34.0]: https://github.com/setdef/Fledge/releases/tag/v0.34.0

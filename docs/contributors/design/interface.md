@@ -114,6 +114,21 @@ The spec says that the command takes no help flag (`disable_help_flag`), and `Co
 
 The variables of another Ruby are dropped, as a build drops them (`NativeBuild::SCRUBBED`), except Bundler's, which hold a developer's logins and settings.
 
+### Locking a gem that no server has
+
+A Fledge inside an app locks the app's gems for a new project, and some of them may be on no server. Fledge has no code for it: the app copies its `.gem` files into the project's `vendor/cache`, and Bundler hashes each as `bundle install` installs it ([Build an app from another app](../../how-to/build-from-an-app.md)). The options that lost, the first three by trials with Bundler 4.1.4:
+
+- **`bundle lock`:** with `--local`, it doesn't look in `vendor/cache`. With a server, it leaves empty the checksum of a gem that the server lacks, and takes the server's for a gem of the same name and version whose bytes differ from the app's, with no message.
+- **Bundler's `cache_path` setting, at the app's gem folder:** it saves the copy, but `bundle install` without `--no-cache` deletes from that folder every gem that the project doesn't use.
+- **The app's gems as a source of their own,** which Bundler's `mirror` setting sends to a `file:` index in the app: the app's bytes win over a server's. It takes an index, which a gem that Ruby doesn't carry writes, and Bundler then downloads the whole index of RubyGems.org too.
+- **A gem server of Fledge's on the loopback interface:** `bundle lock` alone would take every platform's checksum from it, and nothing would be installed. It is a server and an index format to carry.
+- **A Bundler plugin of Fledge's:** each project would have to install it, and its hooks would have to change what Bundler documents nowhere.
+- **Fledge writing the lockfile:** a second writer of Bundler's format, and [the lockfile is the truth](gems.md#the-lockfile-is-the-truth).
+
+The guide's script gives `fledge bundle` an empty `XDG_CACHE_HOME`. In a cache that other projects share, Bundler takes a gem installed there before the one in `vendor/cache`, even another build of it, such as a compiled one from a server where the app has the source.
+
+What the choice costs: Bundler installs every gem to hash it, a conflict with a server stops it, and it doesn't hash another platform's gem. `test/integration/fledge_app_test.rb` holds what the guide relies on that Bundler doesn't document: that `install` records the SHA-256 of the file it installed, and that `--redownload` has it do so again for a gem that is installed already.
+
 ## Reading fledge.kdl
 
 `Config.load(root)` reads the project's configuration file, or returns `Config.none` when there is none. Reading is strict: an unknown node or property, a value of the wrong type, or a list where a single value belongs is an error that says which node is wrong and how to fix it, so that a typo fails the build instead of changing nothing. Each value class validates its node, and `Config` checks the rules between nodes: that installers and file associations need a windowed program, that an `msix` installer needs a publisher, and that `kind`, `identifier`, and `icon` move into `program` nodes once there are any.

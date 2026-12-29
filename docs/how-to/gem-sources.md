@@ -62,6 +62,20 @@ Bundler also reads them from an environment variable named for the host, such as
 
 Put the `.gem` files in the project's `vendor/cache`, as `fledge bundle cache --all-platforms` does, and fledge takes them from there. `vendor/cache` stays out of the app's copy of the project.
 
+`fledge bundle lock` leaves the checksum of a gem that no server has empty, and `fledge build` refuses such a lockfile. Have Bundler install the project's gems from `vendor/cache`, which writes the checksum of each:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload
+```
+<!-- SPDX-SnippetEnd -->
+
+In PowerShell, set the variable first, with `$env:BUNDLE_NO_BUILD_EXTENSION = 1`. It has Bundler compile nothing. With `--local` too, Bundler doesn't ask a server, and every gem has to be in `vendor/cache`. Bundler hashes only the gems it installs, those for your computer, and can lock another platform's `.gem` file there with no checksum, so keep none of a gem that no server has.
+
 A version that only a Ruby ships, as a default gem, is one no server holds, and the lockfile can have no checksum for it. fledge says so; pin the gem in the `Gemfile` to a released version, and lock again.
 
 ## Gems from git

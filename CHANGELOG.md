@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Outfit's rubies 1.2.0, from 1.1.0, with YJIT and ZJIT built with Rust 1.101.0, from 1.100.1. An app's notices and SBOM list that release of Rust's standard library, and the copyright lines that it adds.
+- When a checksum in `Gemfile.lock` is empty, `fledge build` gives the command that has Bundler write it, where it told you to write the SHA-256 by hand.
 
 ### Removed
 

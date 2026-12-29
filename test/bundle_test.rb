@@ -522,39 +522,62 @@ class BundleTest < Minitest::Test
     assert_includes error.message, "* foo"
   end
 
-  # bundle lock --add-checksums leaves the entry of a gem's build empty
-  # when Bundler did not install that build and its gem server lists no
-  # checksum for it, as for a gem only in vendor/cache (Bundler 4.0.20's
-  # Bundler::Definition#add_checksums); Bundler's own advice, to run
-  # bundle install elsewhere, does not fill it.
-  def test_an_empty_checksum_entry_says_how_to_fill_it
-    root = FakeProject.write(@dir, dependencies: { "native" => ">= 0" }, locked: [@linux, @darwin])
+  # What Fledge adds to Bundler's refusal of a lockfile whose CHECKSUMS
+  # entries of +empty+ have no checksum, on the computer +computer+, with
+  # each gem of +cached+ in vendor/cache. bundle lock --add-checksums
+  # leaves such an entry when Bundler did not install that build and no
+  # gem server lists its checksum.
+  private def advice_for(empty, computer: "arm64-darwin", locked: [@linux, @darwin], cached: locked)
+    root = FakeProject.write(@dir, dependencies: { "native" => ">= 0" }, locked:)
     lockfile = File.join(root, "Gemfile.lock")
-    File.write(lockfile, File.read(lockfile).sub(" sha256=#{@linux.sha256}", ""))
+    File.write(lockfile, empty.reduce(File.read(lockfile)) { |text, gem| text.sub(" sha256=#{gem.sha256}", "") })
     FileUtils.mkdir_p(File.join(root, "vendor", "cache"))
-    File.write(File.join(root, "vendor", "cache", "native-1.0.gem"), "")
+    cached.each { |gem| FileUtils.cp(gem.path, File.join(root, "vendor", "cache")) }
 
-    error = assert_raises(Fledge::Error) { bundle_at(root) }
+    error = assert_raises(Fledge::Error) do
+      Fledge::Bundle.new(Fledge::App.at(root), gemspec_loads: NO_GEMSPEC_LOADS, computer: Gem::Platform.new(computer))
+    end
 
     assert_includes error.message, "Your lockfile has an empty CHECKSUMS entry for \"native\""
-    assert error.message.end_with?("\nfledge bundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, " \
-      "or one its gem server lists a checksum for. Write the SHA-256 of each of native's .gem files after its entry in #{lockfile}'s " \
-      "CHECKSUMS section, as sha256=HEX (shasum -a 256 vendor/cache/native-*.gem prints them), then build again."), error.message
+    error.message.split("run that command as fledge bundle.\n", 2).last
+  end
+
+  private def project = File.join(@dir, "my_app")
+
+  def test_an_empty_checksum_of_this_computers_build_is_filled_by_installing_it
+    assert_equal "To have Bundler write it, run this in #{project}, then build again:\n" \
+      "  BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload", advice_for([@darwin])
+  end
+
+  def test_an_empty_checksum_of_a_ruby_build_is_filled_by_installing_it
+    assert advice_for([@source], locked: [@source]).end_with?("\n  BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload")
+  end
+
+  def test_an_empty_checksum_sets_the_variable_as_powershell_does_on_windows
+    assert advice_for([@windows], computer: "x64-mingw-ucrt", locked: [@windows])
+      .end_with?("\n  $env:BUNDLE_NO_BUILD_EXTENSION = 1; fledge bundle install --redownload")
+  end
+
+  def test_an_empty_checksum_of_this_computers_build_comes_before_anothers
+    assert advice_for([@linux, @darwin]).start_with?("To have Bundler write it, run this in ")
+  end
+
+  def test_an_empty_checksum_of_another_platforms_build_is_filled_on_that_platform
+    assert_equal "This computer doesn't install native's build for x86_64-linux-gnu. To have Bundler write its checksum, run this " \
+      "in the project on a computer for x86_64-linux-gnu:\n  BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload\n" \
+      "or, when a gem server lists the checksum, run:\n  fledge bundle lock --add-checksums\n" \
+      "or, when the app isn't built for x86_64-linux-gnu, run this, naming each platform under PLATFORMS in the lockfile that " \
+      "takes that build:\n  fledge bundle lock --remove-platform x86_64-linux-gnu\nThen build again.", advice_for([@linux])
   end
 
   # A default gem's own version, which a preview Ruby ships ahead of
   # every gem server, has no .gem file anywhere to hash.
-  def test_an_empty_checksum_entry_with_nothing_to_hash_says_to_pin_a_released_version
-    root = FakeProject.write(@dir, dependencies: { "native" => ">= 0" }, locked: [@linux, @darwin])
-    lockfile = File.join(root, "Gemfile.lock")
-    File.write(lockfile, File.read(lockfile).sub(" sha256=#{@linux.sha256}", ""))
+  def test_an_empty_checksum_with_no_gem_file_says_where_to_put_one_or_to_pin_a_released_version
+    advice = advice_for([@darwin], cached: [])
 
-    error = assert_raises(Fledge::Error) { bundle_at(root) }
-
-    assert_includes error.message, "Your lockfile has an empty CHECKSUMS entry for \"native\""
-    assert_includes error.message, "vendor/cache has no native .gem file to hash"
-    assert_includes error.message, "Pin native in the Gemfile to a released version (gem \"native\", \"~> X.Y\""
-    refute_includes error.message, "shasum"
+    assert_includes advice, "\nvendor/cache has no native .gem file, so Bundler asks a gem server for it. When no server has it, " \
+      "put the file in vendor/cache first."
+    assert_includes advice, "Pin native in the Gemfile to a released version (gem \"native\", \"~> X.Y\""
   end
 
   def test_a_gemfile_without_a_lockfile_says_to_lock_it

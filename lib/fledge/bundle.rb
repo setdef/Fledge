@@ -106,8 +106,9 @@ module Fledge
     # lockfile is out of date. +gemspec_loads+, given a project gemspec's
     # path and the Gemfile's, answers the files evaluating it after the
     # Gemfile requires and loads (GemspecLoads, which starts a Ruby to
-    # see).
-    def initialize(app, gemspec_loads: GemspecLoads.new)
+    # see). +computer+ is the Gem::Platform that <tt>fledge bundle</tt>
+    # runs on, for which a message gives its commands.
+    def initialize(app, gemspec_loads: GemspecLoads.new, computer: Gem::Platform.local)
       require "bundler"
       @app = app
       gemfile = File.join(app.root, app.gemfile.to_s)
@@ -122,6 +123,7 @@ module Fledge
       @shipped_lockfile = nil # : String?
       @gemfile = gemfile
       @gemspec_loads = gemspec_loads
+      @computer = computer
       @definition, @groups = read(gemfile)
       @checksums = checksums(File.read(@lockfile))
     end
@@ -189,30 +191,53 @@ module Fledge
       message.include?("`bundle ") ? "\nWithout Bundler of your own, run that command as fledge bundle." : ""
     end
 
-    # What fills the empty CHECKSUMS entry Bundler's +message+ names, if
-    # it names one, which Bundler's own advice, to run bundle install
-    # elsewhere, does not: <tt>bundle lock --add-checksums</tt> computes
-    # a checksum only for a build installed on this computer, or takes
-    # one from the gem server (Bundler::Definition#add_checksums at
-    # Bundler 4.0.20), so a gem only in vendor/cache keeps an empty entry
-    # for each other platform's build. A gem with no .gem file in
-    # vendor/cache has nothing to hash, as a default gem's own version
-    # has none when a preview Ruby ships it ahead of every gem server,
-    # so the advice for it is to lock a version a gem server holds.
+    # What has Bundler write the empty CHECKSUMS entry its +message+
+    # names, if it names one. Bundler's own advice, to run bundle install
+    # elsewhere, doesn't say how: it writes a checksum as it installs a
+    # build (Bundler::Source::Rubygems#install at Bundler 4.1.4), and
+    # <tt>bundle lock --add-checksums</tt> takes one from a gem server
+    # that lists it (Bundler::Definition#add_checksums). An entry for this
+    # computer's build comes before another's, since installing here fills
+    # it.
     private def empty_checksum_advice(message)
       name = message[/empty CHECKSUMS entry for "([^"]+)"/, 1] or return ""
-      return no_gem_file_advice(name) if Dir.glob(File.join(File.dirname(@lockfile), "vendor", "cache", "#{name}-*.gem")).empty?
+      entries = checksum_section(File.read(@lockfile)).scan(/^  #{Regexp.escape(name)} \(([^)]+)\)$/).flatten
+      platforms = entries.map { |entry| entry.to_s.split("-", 2)[1] || Gem::Platform::RUBY }
+      here = platforms.any? { |platform| platform == Gem::Platform::RUBY || Gem::Platform.new(platform) === @computer }
+      other = platforms.first unless here
+      other ? other_platform_advice(name, other) : this_platform_advice(name)
+    end
 
-      "\nfledge bundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, or one its gem server " \
-        "lists a checksum for. Write the SHA-256 of each of #{name}'s .gem files after its entry in #{@lockfile}'s CHECKSUMS " \
-        "section, as sha256=HEX (shasum -a 256 vendor/cache/#{name}-*.gem prints them), then build again."
+    private def this_platform_advice(name)
+      advice = "\nTo have Bundler write it, run this in #{File.dirname(@lockfile)}, then build again:\n  #{install_command(@computer)}"
+      return advice if Dir.glob(File.join(File.dirname(@lockfile), "vendor", "cache", "#{name}-*.gem")).any?
+
+      "#{advice}\n#{no_gem_file_advice(name)}"
+    end
+
+    private def other_platform_advice(name, platform)
+      "\nThis computer doesn't install #{name}'s build for #{platform}. To have Bundler write its checksum, run this in the project " \
+        "on a computer for #{platform}:\n  #{install_command(Gem::Platform.new(platform))}\nor, when a gem server lists the " \
+        "checksum, run:\n  fledge bundle lock --add-checksums\nor, when the app isn't built for #{platform}, run this, naming each " \
+        "platform under PLATFORMS in the lockfile that takes that build:\n  fledge bundle lock --remove-platform " \
+        "#{Shellwords.escape(platform)}\nThen build again."
+    end
+
+    # The command that installs, on +computer+, each locked gem again, as
+    # its shell takes it, and compiles nothing, so that a gem with an
+    # extension needs no compiler.
+    private def install_command(computer)
+      command = "fledge bundle install --redownload"
+      return "$env:BUNDLE_NO_BUILD_EXTENSION = 1; #{command}" if computer.os.to_s.start_with?("mingw", "mswin")
+
+      "BUNDLE_NO_BUILD_EXTENSION=1 #{command}"
     end
 
     private def no_gem_file_advice(name)
-      "\nNo gem server lists a checksum for that version of #{name}, and vendor/cache has no #{name} .gem file to hash. A version " \
-        "only the Ruby itself ships, as a default gem, is one no gem server holds, as a preview Ruby's can be. Pin #{name} in the " \
-        "Gemfile to a released version (gem \"#{name}\", \"~> X.Y\", with the version a gem server lists), run fledge bundle lock, then " \
-        "build again."
+      "vendor/cache has no #{name} .gem file, so Bundler asks a gem server for it. When no server has it, put the file in " \
+        "vendor/cache first. A version only the Ruby itself ships, as a default gem, is one no gem server holds, as a preview " \
+        "Ruby's can be. Pin #{name} in the Gemfile to a released version (gem \"#{name}\", \"~> X.Y\", with the version a gem " \
+        "server lists), run fledge bundle lock, then build again."
     end
 
     # Every build.NAME setting Bundler has, by NAME.
@@ -225,11 +250,15 @@ module Fledge
       end.to_h
     end
 
+    # The entries of the CHECKSUMS section of the lockfile +text+.
+    private def checksum_section(text)
+      text[/^CHECKSUMS\n((?:  .*\n)*)/, 1].to_s
+    end
+
     # The SHA-256 of each gem in the lockfile's CHECKSUMS section, by the
     # name the section gives it, such as <tt>sqlite3 (2.10.2-arm64-darwin)</tt>.
     private def checksums(text)
-      section = text[/^CHECKSUMS\n((?:  .*\n)*)/, 1].to_s
-      section.scan(/^  (\S+ \([^)]+\)) sha256=([0-9a-f]{64})\b/).to_h { |name, sha256| [name.to_s, sha256.to_s] }
+      checksum_section(text).scan(/^  (\S+ \([^)]+\)) sha256=([0-9a-f]{64})\b/).to_h { |name, sha256| [name.to_s, sha256.to_s] }
     end
 
     # What a build says of the Gemfile's groups the app leaves out: one

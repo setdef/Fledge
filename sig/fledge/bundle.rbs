@@ -22,8 +22,9 @@ module Fledge
     @sources: Sources?
     @shipped_lockfile: String?
     @gemspec_loads: _GemspecLoads
+    @computer: Gem::Platform
 
-    def initialize: (App app, ?gemspec_loads: _GemspecLoads) -> void
+    def initialize: (App app, ?gemspec_loads: _GemspecLoads, ?computer: Gem::Platform) -> void
 
     def build_args: (String name) -> Array[String]
 
@@ -37,7 +38,15 @@ module Fledge
 
     private def empty_checksum_advice: (String message) -> String
 
+    private def this_platform_advice: (String name) -> String
+
+    private def other_platform_advice: (String name, String platform) -> String
+
+    private def install_command: (Gem::Platform computer) -> String
+
     private def no_gem_file_advice: (String name) -> String
+
+    private def checksum_section: (String text) -> String
 
     private def checksums: (String text) -> Hash[String, String]
 

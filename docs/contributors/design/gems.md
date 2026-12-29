@@ -278,7 +278,7 @@ Traps:
 
 Options that lost:
 
-- **A second copy of the compiled files, in an archive,** as `vendor/fledge` has them. Nothing would sign the code in it, and Apple may refuse to notarize the app for that.
+- **A second copy of the compiled files, in an archive,** as `vendor/fledge` has them. Nothing would sign the code in it, and Apple's page [Customizing the notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) says that the notary service processes nested containers.
 - **Matching by the app's folder alone.** It doesn't show the archive of Ruby, the build options, or the gems that a gem was compiled with.
 - **A flag or a variable that says which app.** The Fledge in an app is always in the same place there, which the launcher checks before it starts.
 - **Compiling from the app's copy of a git gem.** A build that needs a file from elsewhere in the repository would fail, or leave a part out without a word.

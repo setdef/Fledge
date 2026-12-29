@@ -534,19 +534,15 @@ jobs:
       # The documentation site, built as it is published (bin/build-site),
       # so that a commit that would stop its build turns trunk red before a
       # release has it. The pages of each release come from its tag, which
-      # the leg's checkout lacks. A release/ branch's run builds its own pages
-      # alone: the site is published with trunk's settings, and with those of
-      # an older version, a link in a later release may lead nowhere, for
-      # which the build cop would revert a fix.
+      # the leg's checkout lacks. An older version's commit builds its own
+      # pages alone, on any branch: the site is published with trunk's
+      # settings, and with those of an older version, a link in a later release
+      # may lead nowhere. The build cop would then revert a fix, or fail to
+      # tell which commit broke that version.
       - name: Build the documentation site (x86_64-linux)
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.site == 'true'
         timeout-minutes: 5
-        run: |
-          if [[ "$GITHUB_REF" != refs/heads/release/* ]]; then
-            echo "Fetching the release tags from origin" >&2
-            git fetch --no-tags --depth 1 origin 'refs/tags/v*:refs/tags/v*'
-          fi
-          .github/scripts/named-check.sh "The documentation site" mise x -- ruby bin/build-site "$RUNNER_TEMP/site"
+        run: .github/scripts/named-check.sh "The documentation site" mise x -- ruby bin/build-site --fetch-releases "$RUNNER_TEMP/site"
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.site == 'true'
         name: Record that the documentation site built (x86_64-linux)

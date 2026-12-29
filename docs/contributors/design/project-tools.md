@@ -246,7 +246,7 @@ The run is planned, checked, and released as `trunk`'s are, with these differenc
 
 - **It is compared with the branch's newest green run.** The branch's first run has none, and is compared with `trunk`'s newest green run of a commit in the branch's history, or else with the last release there. A release branch begins at a release's commit, so `trunk`'s runs have checked all that came before it.
 - **It reuses `trunk`'s passes and the branch's,** each on the same files. `trunk`'s runs, and those of other release branches, don't reuse the branch's.
-- **It builds the documentation site from its own pages alone.** GitHub Pages has the site as `trunk`'s settings build it. The settings of an older version can turn a link of a later release into one that leads nowhere, and the build cop would then take the fix back.
+- **It builds the documentation site from its own pages alone,** as every run of an older version's commit does, the build cop's on `bisect/` branches among them. A commit is an older version's when a release has a later minor version than any that the commit's `CHANGELOG.md` has a heading for. Cutter, too, keeps release branches only for minor versions below the newest. GitHub Pages has the site as `trunk`'s settings build it. The settings of an older version can turn a link of a later release into one that leads nowhere. The build cop would then take a fix back, or find that the commit before it fails too and revert nothing.
 - **It leaves `trunk`'s caches as they are.** Only `trunk`'s runs save the downloads, Gradle's dependencies, and SDL3, since GitHub doesn't give a branch's caches to another branch. Only they delete stale caches, since an older version doesn't know the ones that later versions save.
 
 What a fix costs, as runs that do a release's checks took on `trunk` on December 27 and 28, 2026 (three runs, of 289 to 360 runner-minutes, 93 to 128 of them on macOS):
@@ -638,7 +638,7 @@ The cop goes by what each job did, so what `ci.yml` does with its jobs decides w
 
 | File | Role |
 | - | - |
-| `docs_site.rb` (`bin/build-site`) | builds the site with the release of RDoculous that `.config/workflow-pins.yml` records, so a move of the pin moves the release that CI and contributors build with |
+| `docs_site.rb` (`bin/build-site`) | builds the site with the release of RDoculous that `.config/workflow-pins.yml` records, so a move of the pin moves the release that CI and contributors build with; with `--fetch-releases`, first fetches the release tags the commit's site has pages for ([Runs on a release branch](#runs-on-a-release-branch)) |
 | `.github/workflows/docs.yml` | has GitHub build and publish the site with RDoculous's workflow |
 
 **CI's build.** The x86_64 Linux leg builds the site when the files of its check (`StepInputs::SITE`) change. That list is shorter than the repository, so `test/docs_site_inputs_test.rb` fails when a page links to a file that isn't in it.

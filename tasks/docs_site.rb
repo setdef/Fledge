@@ -45,6 +45,24 @@ class DocsSite
     @mounts = mounts || method(:git_mounts)
   end
 
+  # Every release's tag, fetched to a tag of the same name.
+  RELEASE_TAGS = "refs/tags/v*:refs/tags/v*"
+
+  # Fetches from origin the release tags, whose pages the published site has
+  # beside HEAD's, and raises when git fails. It fetches none for an older
+  # version's commit: one where a release has a later minor version than any
+  # that its CHANGELOG.md has a heading for. It goes by the commit and not the
+  # branch, since Cutter's build cop tries an older version's commits on
+  # bisect/ branches.
+  def fetch_releases
+    warn "Asking origin which releases there are"
+    released = git("ls-remote", "--tags", "--refs", "origin", "v*").scan(%r{refs/tags/v(\S+)$}).flatten
+    return warn("A later minor version is out, so the site has this commit's pages alone") if released.any? { |version| minor(version) > newest_minor }
+
+    warn "Fetching the release tags from origin"
+    git("fetch", "--quiet", "--no-tags", "--depth", "1", "origin", RELEASE_TAGS)
+  end
+
   # The release of RDoculous that publishes the site, such as "0.10.3".
   def release
     YAML.safe_load_file(File.join(@root, ".config/workflow-pins.yml")).fetch("setdef/RDoculous").fetch("tag").delete_prefix("v")
@@ -59,6 +77,20 @@ class DocsSite
   def build
     warn "Building the documentation site with RDoculous #{release}, downloaded if this computer lacks it"
     system(*command, chdir: @root)
+  end
+
+  private def newest_minor
+    changelog = File.read(File.join(@root, "CHANGELOG.md"), encoding: Encoding::UTF_8)
+    changelog.scan(/^## \[(\d+\.\d+\.\d+)\]/).flatten.map { |version| minor(version) }.max
+  end
+
+  private def minor(version) = Gem::Version.new(version.split(".").first(2).join("."))
+
+  private def git(*)
+    out, status = Open3.capture2("git", *, chdir: @root)
+    raise "git #{[*].join(' ')} failed in #{@root}" unless status.success?
+
+    out
   end
 
   private def mise

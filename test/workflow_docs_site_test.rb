@@ -23,7 +23,7 @@ class WorkflowDocsSiteTest < Minitest::Test
 
     assert_includes CIPlan::LEGS.fetch("linux-x64"), "site"
     assert_equal "matrix.leg == 'linux-x64' && steps.plan.outputs.site == 'true'", step.fetch("if")
-    assert_includes step.fetch("run"), "git fetch --no-tags --depth 1 origin 'refs/tags/v*:refs/tags/v*'"
+    assert_includes step.fetch("run"), "bin/build-site --fetch-releases "
   end
 
   def test_the_job_starts_after_a_release_and_in_no_other_run

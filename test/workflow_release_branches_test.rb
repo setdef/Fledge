@@ -45,11 +45,6 @@ class WorkflowReleaseBranchesTest < Minitest::Test
     assert_includes leg_step("tasks/gradle_dependencies.rb seed").fetch("if"), "|| #{ON_A_RELEASE_BRANCH} ||"
   end
 
-  # An older version's settings of the site don't fit the releases since.
-  def test_a_release_branchs_run_builds_the_site_from_its_own_pages
-    assert_includes leg_step("bin/build-site").fetch("run"), %(if [[ "$GITHUB_REF" != refs/heads/release/* ]]; then\n  echo "Fetching the release tags)
-  end
-
   private def leg_step(command) = ci.dig("jobs", "check", "steps").find { |step| step["run"].to_s.include?(command) }
 
   private def ci = workflow("ci.yml")

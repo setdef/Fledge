@@ -90,7 +90,7 @@ class WorkflowPackageManagersTest < Minitest::Test
     assert_operator Gem::Version.new(pinned.delete_prefix("v")), :>=, Gem::Version.new("3.0.0")
   end
 
-  # ADR 115: a run holds at most one runner of each kind at once. Each of
+  # ADR 116: a run holds at most one runner of each kind at once. Each of
   # these jobs takes a Linux runner, as the job that starts the
   # documentation site does, so each waits for the one before it.
   def test_the_jobs_after_the_release_run_one_at_a_time

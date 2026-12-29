@@ -2,7 +2,7 @@
 # request, and the push of the tag v1.0.0: Cutter's prepare job, which makes the commit that the
 # run releases, and gives it to every other job to check out; a job on Linux
 # that plans the run, then one job on each of five kinds of runner, one
-# matrix (ADR 115), then the release's files and Cutter's release. The plan
+# matrix (ADR 116), then the release's files and Cutter's release. The plan
 # says which of each leg's checks the run calls for (tasks/ci_plan.rb), from
 # what changed since the newest green run before it (tasks/plan_base.rb), and the
 # job's summary lists the commits that could have broken each check
@@ -19,11 +19,7 @@
 #   that another system compiles for a platform, a Mac's check of the apps
 #   that each system's rcodesign seals, and the comparison of the setup
 #   programs that each computer's makensis writes;
-# - the lint gate, the licensing page, and the test suites of x86_64
-#   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
-#   Linux, both musl Linux platforms, and ARM64 Windows, in a releasing
-#   run, while the changelog lists something new since the last release, or
-#   one that moves the Ruby Fledge releases with;
+# - the lint gate and the licensing page on every push;
 # - the iOS and Android integration tests, and the Android project on a
 #   macOS and a Windows host, also whatever their files when a breaking
 #   changelog entry was added since the newest green run;
@@ -50,7 +46,7 @@
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind
 # of runner, and a run whose changes reach no macOS check starts no Mac
-# and waits in no queue for one (ADR 115). GitHub
+# and waits in no queue for one (ADR 116). GitHub
 # chooses a job's runner before its steps run, so the plan is a job of
 # its own, before the matrix.
 #
@@ -2022,7 +2018,7 @@ jobs:
   # succeeds. Each pushes with the token of the release App, which has to be
   # installed on the tap and the bucket. These two, the RubyGems.org job, and
   # the documentation site's run one at a time, since a run holds at most
-  # one runner of each kind (ADR 115).
+  # one runner of each kind (ADR 116).
   homebrew:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
@@ -2056,7 +2052,7 @@ jobs:
   # gives, with that account's token from the environment release. Until
   # `cutter connect winget` has stored the token, the job warns, files an
   # issue for the release, and succeeds. It takes a Windows runner, after
-  # the legs have let theirs go (ADR 115).
+  # the legs have let theirs go (ADR 116).
   winget:
     needs: [check, release]
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}

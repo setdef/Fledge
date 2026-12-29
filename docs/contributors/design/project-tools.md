@@ -187,32 +187,55 @@ Rejected:
 
 ## Planning a run of CI
 
-A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg) on each of five kinds of runner, one matrix. [ADR 115](../adr/115.md) says why a run holds so few runners, and who decides what CI may use: read it before you add a job, a runner, or a check. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
+A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg) on each of five kinds of runner, one matrix. [ADR 116](../adr/116.md) says why a run holds so few runners, and who decides what CI may use: read it before you add a job, a runner, or a check. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
 
 | File | Role |
 | - | - |
-| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run that publishes a release; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
+| `ci_plan.rb` | what a leg checks: on every push, the gate; every platform's test suites and each check with a list of files, unless it passed on the same files, naming that run; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run that publishes a release; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `judging_run.rb` | whether the run is one by which Cutter's build cop judges a commit, in which every leg does every check ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)) |
 | `proving_branches.rb` | the branches whose green runs and passes a run goes by ([Runs on a release branch](#runs-on-a-release-branch)) |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
-| `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
+| `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` and the legs' setup ([What a pass stands for](#what-a-pass-stands-for)) |
 | `sealed_app.rb` | has this computer's rcodesign seal a Mac app, and on a Mac verifies and opens what each system sealed ([Sealed Mac apps](#sealed-mac-apps)) |
 | `setup_program.rb` | has this computer's makensis write setup programs, and on x64 Windows compares each system's with NSIS's own ([Setup programs](#setup-programs)) |
 | `cross_gems.rb` | compiles an app's C and C++ gems for another system, and runs the app on that system ([Gems compiled for another system](#gems-compiled-for-another-system)) |
 | `passed_steps.rb` | finds the earlier run in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 | `suspects.rb`, `suspects/*.rb` | for each check a run does, the commits that could have broken it, which the plan job writes in the run's summary, and a failed job of `fast.yml` in its own ([Which commits could have broken a check](#which-commits-could-have-broken-a-check)) |
 
-musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `unit-` and `integration-` outputs for that platform say so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
+musl Linux has no leg. Each glibc Linux leg builds the two runtimes of the musl Linux platform of its processor (`musl` in the leg's matrix entry) in Alpine after its own, and runs their tests and parity check in the pinned Alpine image (`.github/scripts/alpine-checks.sh`, which `.github/scripts/run-alpine-checks.sh` starts in a container; [Running the images](runtimes.md#running-the-images)), when the plan's `unit-` and `integration-` outputs for that platform say so. The same container runs ruby/spec in an app built on the platform's default runtime when the plan's `ruby-spec` output says so, as the glibc legs do, whether or not the tests are due. The x86_64 Linux leg audits both platforms' runtimes, as it audits every other platform's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
 
 Each platform's unit tests and its integration tests are two checks, each with a list of files. Any commit to `lib/` calls for both. A commit that repairs a test calls for its tier alone, so when a unit test expected the wrong words, the next release doesn't wait for the integration tests again, which are most of the 15 to 23 minutes that both tiers take on macOS and Windows. The unit tests go first in each leg, since they end within a minute or two.
 
 Options that lost:
 
 - **One check for each test file,** which would run only the files a commit calls for. A leg would record hundreds of passes, and each file would need a list of what it reads.
-- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own ([ADR 115](../adr/115.md) allows one runner of each kind).
-- **The tests on every push.** They add the Alpine tests' minutes to the leg every gate waits for, to check what a releasing run checks before any release.
+- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own ([ADR 116](../adr/116.md) allows one runner of each kind).
 - **Alpine's packaged mise.** Alpine 3.24's is older than the `min_version` that `mise.toml` sets, and can't read its `depends`.
+
+### What a pass stands for
+
+A leg that passes has to mean that each of its checks passed in the run, or passed before and nothing that could change its result has changed since. Cutter's build cop looks for the commit that broke a job only among those after the job last passed, so a pass that stands for less can hide the commit, and then the cop reverts nothing. A push's run therefore leaves out a check for one reason, that it passed on the same digest, and the changelog decides nothing about that.
+
+The digest takes more than the check's own files and steps:
+
+- **The legs' setup:** the workflow's environment and defaults, the legs' job and matrix, and every step that no kind of check calls its own, such as the ones that install the tools and the bundle. An edit to any of them does every check again, runtimes built among them.
+- **The composite actions** in `.github/actions`, through which a step gets its files.
+- **All of Fledge and the runtime** (`StepInputs::BUILD`), for each check that runs `fledge build`. A list of the files one build loads would go stale the day the build loads another. The seal of a Mac app and the setup programs have shorter lists of `lib/`, which tests hold to what their tasks load.
+
+No digest names the runner's image or the tools it comes with, which the plan's job, on one kind of runner, can't read for the others. A check reused across a move of an image keeps the older image's answer until its files change.
+
+Three things still pass without having run on the commit's files:
+
+- **The apps' builds,** which run for an app whose own files changed since the newest green run. A change to `lib/` or to a runtime builds none.
+- **ruby/spec,** which runs when its pin or the Ruby Fledge releases with moves.
+- **Fledge built as an app,** which waits for a releasing run.
+
+And the unit tests' lists leave out the pages, the examples, and the workflows, which some unit tests read. On every push the gate runs those tests on x86_64 Linux, and `fast.yml` on x64 Windows, and no leg of another system runs them again for such a change.
+
+For each of these the build cop can find that a job last passed on a commit that never ran what failed. Running them more often takes minutes on macOS, which [ADR 116](../adr/116.md) leaves to the maintainer.
+
+Rejected: taking all of `ci.yml`, which would build every runtime again for a change to the release's jobs.
 
 ### What a run is compared with
 
@@ -227,7 +250,7 @@ Rejected: comparing with the last run that started, which loses what a red run n
 
 ### Runs by which the build cop judges a commit
 
-[Cutter's build cop](#keeping-trunk-green) tries a commit by starting a run on a `bisect/` branch, and takes a job that passed there for one that did its work. A plan made as for a push would leave checks out: the ones that wait for a releasing run, and the ones that passed before on the same files. A commit that breaks such a check would look good, and the cop could revert a good commit in its place. The same goes for the run that the cop starts on `trunk` once it has taken a commit back there. So in a run on a `bisect/` branch, or one that `workflow_dispatch` starts on a red branch, every leg does every check it has, whatever passed before. A run does the same when GitHub's answer doesn't show whether the branch is red.
+[Cutter's build cop](#keeping-trunk-green) tries a commit by starting a run on a `bisect/` branch, and takes a job that passed there for one that did its work. A plan made as for a push would leave checks out: the ones in [What a pass stands for](#what-a-pass-stands-for) that no pass records, and the ones that passed before on the same files. A commit that breaks such a check would look good, and the cop could revert a good commit in its place. The same goes for the run that the cop starts on `trunk` once it has taken a commit back there. So in a run on a `bisect/` branch, or one that `workflow_dispatch` starts on a red branch, every leg does every check it has, whatever passed before. A run does the same when GitHub's answer doesn't show whether the branch is red.
 
 Cutter starts other runs with `workflow_dispatch`, such as the one that releases what waited for a version to come out. On a green branch, those are planned as a push's are.
 
@@ -374,7 +397,7 @@ Options that lost:
 
 `fledge build --target` compiles gems with a toolchain that a pin moves, and only the target's system can say whether what it wrote loads. So the leg of one system builds `test/fixtures/cross_gems`, an app with a C gem and a C++ gem, for each platform of `CIPlan::CROSS_COMPILERS` (`tasks/cross_gems.rb`), and the platform's own leg runs the app with no compiler or DLL of the runner's on `PATH`. x86_64 Linux compiles for both Windows platforms, and arm64 macOS for the four Linux ones, of which the musl ones run in the pinned Alpine image. A build takes the runtimes, Outfit's rubies, llvm-mingw, and a Linux's system files from a folder, as a build takes them from `FLEDGE_RUNTIME_DIR`, and steps before it fill the folder.
 
-A platform's leg records that its apps loaded, so each platform is compiled for and loaded again only when the files of its check (`StepInputs::CROSS_GEMS`) change, on every push that changes them, releasing or not. The files are the ones that decide what gets compiled and how, the pins of llvm-mingw, of the system files, and of the Ruby among them, and not all of `lib/`: a change elsewhere there would start an ARM64 Windows runner on almost every push. The compiling leg waits for each platform's runtime, and the platform's leg waits for the apps.
+A platform's leg records that its apps loaded, so each platform is compiled for and loaded again only when the files of its check (`StepInputs::CROSS_GEMS`) change, on every push that changes them, releasing or not. They take in all of Fledge, as every check that runs `fledge build` does ([What a pass stands for](#what-a-pass-stands-for)). The compiling leg waits for each platform's runtime, and the platform's leg waits for the apps.
 
 The test tier compiles a C++ gem with the real llvm-mingw too (`test/integration/cross_compile_test.rb`), which reads the compiled file and loads nothing.
 
@@ -619,8 +642,8 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 
 The cop goes by what each job did, so what `ci.yml` does with its jobs decides what the cop can tell:
 
-- **A leg leaves work out,** and passes. The plan leaves nothing out of the runs that the cop judges a commit by ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)).
-- **A failing leg cancels the others.** Cutter's reference asks for `fail-fast: false`, and [ADR 115](../adr/115.md) has a failure let go of the run's runners. A canceled leg says nothing to the cop, which runs it again, twice at most, and then files an issue. So a commit with faults on two systems can take it longer.
+- **A leg leaves work out,** and passes. The plan leaves nothing out of the runs that the cop judges a commit by ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)). In a push's run, a pass stands for what [What a pass stands for](#what-a-pass-stands-for) says, and where that falls short, the cop can look in the wrong commits.
+- **A failing leg cancels the others.** Cutter's reference asks for `fail-fast: false`, and [ADR 116](../adr/116.md) has a failure let go of the run's runners. A canceled leg says nothing to the cop, which runs it again, twice at most, and then files an issue. So a commit with faults on two systems can take it longer.
 - **A leg never gets a runner.** The cop runs it again for up to 24 hours. `runnerless.yml` does the same for the workflows that the cop doesn't follow, so that no job is run again by both.
 - **A release branch often has no passing run to compare with.** The cop reads the runs that began in the last 3 days, and takes a branch's passing run from that branch's runs alone (Cutter 3.1.0: `lib/cutter/build_cop/inputs.rb`, lines 16 and 47, and `lib/cutter/github/workflow_runs.rb`, line 28). The first run of a branch that Cutter cuts is the one with the fixes on it (`lib/cutter/uncut_line.rb`), and an older version can go longer than 3 days between fixes. When the cop reads no earlier run of the branch in which the failed job passed, it files an issue and reverts nothing (`lib/cutter/build_cop/unbased.rb`), so a person finds the commit.
 - **A leg fails because the one it waits for never got a runner.** The cop takes that for a failure like any other, and tries the commit before. It reverts a commit for that only if a runner was missing at each of three tries of the commit, and one was free when it tried the commit before.

@@ -443,7 +443,7 @@ If a project's `mise.toml` lists Fledge, leave the line there for the others who
 
 A project can have Fledge's source in its `Gemfile`, from a release before 0.32.0, as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`. Move it to the gem on RubyGems.org, or to an app you install on each computer:
 
-1. To keep Fledge in the `Gemfile`, replace the line with the one in [In a project's `Gemfile`](#in-a-projects-gemfile). Otherwise, take the line out, and install the app [any other way](#choose-how-to-install-it). To pin its version for everyone who works on the project, put the release's number in `version` in the line in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
+1. To keep Fledge in the `Gemfile`, replace the line with the one in [In a project's `Gemfile`](#in-a-projects-gemfile). Otherwise, take the line out, and install the app [any other way](#choose-how-to-install-it). The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin its version for everyone who works on the project, put the release's number in `version` in the line in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
 2. Lock the project again, so that `Gemfile.lock` no longer lists the git source and what it depended on. `fledge build` refuses a lockfile the `Gemfile` has moved past. With the gem:
 
    <!-- SPDX-SnippetBegin -->

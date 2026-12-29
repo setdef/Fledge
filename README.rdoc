@@ -15,7 +15,7 @@ With Ruby installed, on macOS on Apple silicon, Linux, or Windows:
   $ gem install fledge
 
 The gem holds +fledge+ with the Ruby it runs on, so it compiles nothing and
-doesn't install any other gem. A project can list <tt>gem "fledge"</tt> in the
+doesn't install any other gem. A project can also list the gem in the
 +development+ group of its +Gemfile+, and run <tt>bundle exec fledge</tt>.
 Without Ruby, install the same app with Homebrew, Scoop, mise, or from a
 release's archive.

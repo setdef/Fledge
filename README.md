@@ -112,19 +112,7 @@ gem install fledge
 ```
 <!-- SPDX-SnippetEnd -->
 
-Or keep it in your project's `Gemfile`, outside the default group so that it stays out of your app, and run it with `bundle exec fledge`:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-group :development do
-  gem "fledge"
-end
-```
-<!-- SPDX-SnippetEnd -->
+A project can also [list the gem in its `Gemfile`](docs/how-to/install-fledge.md#in-a-projects-gemfile), outside the default group so that it stays out of the app, and run `bundle exec fledge`.
 
 The gem holds `fledge` with the Ruby it runs on, so installing it compiles nothing and doesn't install any other gem. Without Ruby, install the same app with [Homebrew](docs/how-to/install-fledge.md#install-it-with-homebrew), [Scoop](docs/how-to/install-fledge.md#install-it-with-scoop), [mise](docs/how-to/install-fledge.md#install-it-with-mise), or [the archive](docs/how-to/install-fledge.md#install-it-from-the-archive) of [a release](https://github.com/setdef/Fledge/releases/latest).
 

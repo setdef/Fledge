@@ -96,6 +96,8 @@ To build, you need:
 
 The person who runs the app needs nothing of Ruby.
 
+The newest version of Fledge gets every fix. From 1.0.0 on, some older versions get fixes too: [the security policy](SECURITY.md#which-versions-get-fixes) says which, and until when.
+
 ## Installation
 
 Download the archive of `fledge` for your computer from [the newest release](https://github.com/setdef/Fledge/releases/latest), such as `fledge-arm64-darwin.tar.gz` on a Mac or `fledge-x64-mingw-ucrt.zip` on Windows, check it against the release's `SHA256SUMS`, and unpack it. It makes one folder, such as `fledge-arm64-darwin`, with the `fledge` program at its top, the Ruby it runs on, and Fledge's gems: put that folder on your `PATH`. Installing it compiles nothing, and needs no Ruby. On a Mac:

@@ -686,14 +686,11 @@ Cutter never picks 1.0.0. A person tags a commit `v1.0.0`, and Cutter publishes 
 
 Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. They are the steps of [Cutter's guide](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/how-to/release-1.0.md), with what Fledge adds to them.
 
-Before the first step, two things have to hold:
-
-- [RubyGems.org is set up](#the-gem-on-rubygemsorg), or 1.0.0 goes out without its gems.
-- Older versions can get fixes ([#721](https://github.com/setdef/Fledge/issues/721)). From 1.0.0 on, Cutter carries fixes to a branch for an older version by default, and `ci.yml` and `build-cop.yml` start for pushes to `trunk` alone.
+Before the first step, [set RubyGems.org up](#the-gem-on-rubygemsorg), or 1.0.0 goes out without its gems.
 
 1. **Push one commit that states and dates 1.0.0.** Start from the tip of `trunk`, once the last version that Cutter committed there is out: `git describe --tags "$(git log -1 --format=%H --grep='^chore: release v' origin/trunk)"` prints that version's tag and nothing after it. Change two things:
 
-   - In `CHANGELOG.md`, list what 1.0.0 promises, give the entries under `## [Unreleased]` the heading `## [1.0.0] - ` and today's date, and leave an empty `## [Unreleased]` above it. Add its link at the end of the file, as the other releases have one.
+   - In `CHANGELOG.md`, list what 1.0.0 promises, which includes [fixes for older versions](../../../SECURITY.md#which-versions-get-fixes), give the entries under `## [Unreleased]` the heading `## [1.0.0] - ` and today's date, and leave an empty `## [Unreleased]` above it. Add its link at the end of the file, as the other releases have one.
    - In the files that `.config/cutter.yml` lists, write 1.0.0:
 
      ```sh
@@ -726,6 +723,8 @@ Before the first step, two things have to hold:
    When the push doesn't happen, delete the tag from your clone with `git tag -d v1.0.0` before you try again.
 
 4. **See that GitHub shows the release.** `gh release view v1.0.0` lists its files. Cutter then releases what has been pushed to `trunk` since, and creates the branch `stable`, which it keeps at the highest release.
+
+Older versions get fixes with no further step, from the first fix that Cutter releases after 1.1.0 is out ([Runs on a release branch](#runs-on-a-release-branch)). `.config/cutter.yml` has no `backports` setting, so Cutter goes by its default policy, which `SECURITY.md` describes to users. A move to another release of Cutter can change the default: in 2.11.0's, the last minor version below 1.0.0 got security fixes until 1.1.0. So when you move Cutter's pin, compare [the default](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/backports.md#which-versions-take-fixes) with `SECURITY.md`.
 
 Leave `trunk` the default branch, though Cutter's guide says how to make `stable` the default. GitHub runs a scheduled or `workflow_run` workflow from the newest commit on the default branch, so the build cop, the pin watch, and the other scheduled workflows would run as the last release has them: a fix to one would wait for a release, and a change that touches no changelog entry may never get one. Those that check out `trunk` would run trunk's scripts under that older workflow. The `release` environment's branch rule would also have to allow `stable`, which the build cop's and the pin watch's runs would be refused without. Workflows name `trunk` in their concurrency groups, so they don't depend on which branch is the default ([#405](https://github.com/setdef/Fledge/issues/405)).
 

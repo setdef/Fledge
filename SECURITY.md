@@ -22,4 +22,15 @@ If you aren't sure that a problem is a vulnerability, report it privately anyway
 
 ## Which versions get fixes
 
-[The README's Compatibility section](README.md#compatibility) lists the systems Fledge builds for. It makes no promise that an earlier release gets a fix. A fix ships in a new release, so install [the latest release](https://github.com/setdef/Fledge/releases/latest), then build your app again: an app keeps the runtime it was built with.
+Every fix comes out in the newest version of Fledge. A version below 1.0.0 gets fixes only while it is the newest.
+
+From 1.0.0 on, some older versions get fixes too, each in a patch release, such as 1.2.1 for 1.2:
+
+- **Each minor version gets every fix** until the second minor version after it is out. 1.2 gets them until 1.4.0.
+- **The last minor version of each major version gets security fixes for longer.** If 1.4 is the last 1.x, it gets every fix until 2.1.0, and security fixes until 3.1.0.
+
+So while 2.3 is the newest, a bug fix comes out for 2.3 and 2.2, and a security fix for 2.3, 2.2, and 1.4.
+
+A fix is what [the changelog](CHANGELOG.md) lists under **Fixed** or **Security**, with the version it came out in. An older version goes without a fix that doesn't work with its code. It also keeps the release of Ruby it came with, unless your project [chooses another](docs/reference/fledge-kdl.md#ruby).
+
+To get a fix, install [the release](https://github.com/setdef/Fledge/releases) that has it, then build your app again: an app keeps the runtime it was built with. [The README's Compatibility section](README.md#compatibility) lists the systems Fledge builds for.

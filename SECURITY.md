@@ -16,7 +16,7 @@ If you aren't sure that a problem is a vulnerability, report it privately anyway
 
 ## What to include
 
-- The Fledge version, from `bundle exec fledge --version`.
+- The Fledge version, from `fledge --version`. When your project lists Fledge in its `Gemfile`, run `bundle exec fledge --version` in the project's folder. When mise installs Fledge and your shell doesn't find `fledge`, run `mise exec -- fledge --version` there.
 - Your systems: the operating system and processor you built on, and those the app ran on.
 - How to reproduce the problem: the app's `fledge.kdl`, the command you ran, and what happened.
 

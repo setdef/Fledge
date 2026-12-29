@@ -577,7 +577,7 @@ document {
             pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
         }
     }
-    node build-tools description="Whether the app carries the tools fledge build --from runs" {
+    node build-tools description="Whether the app carries Fledge, to build other apps with" {
         max 1
         tag { pattern "(?!)"; }
         value {

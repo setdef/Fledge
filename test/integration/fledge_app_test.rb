@@ -295,38 +295,150 @@ class FledgeAppBuildTest < Minitest::Test
     files(root).map { |path| [path, Digest::SHA256.file(File.join(root, path)).hexdigest] }
   end
 
-  # An app built with build-tools builds new apps from itself, with the
-  # Fledge in its tools folder, on its Ruby, and with no Ruby in reach,
+  # An app built with build-tools builds new apps with its gems, one of them
+  # compiled for this platform and one with an extension, neither on a gem
+  # server, with the Fledge in its tools folder, no compiler, and no network,
   # as the script in docs/how-to/build-from-an-app.md does. The person's
-  # RUBYOPT names a file Ruby can't load, which would stop any Ruby that
-  # read it.
+  # RUBYOPT names a file Ruby can't load, which would stop any Ruby that read
+  # it.
+  def test_an_app_with_build_tools_locks_its_own_gems_for_a_project_and_builds_it
+    Dir.mktmpdir do |dir|
+      game = game(dir, "require 'press'\nrequire 'kiln'\nputs Kiln::VERSION\n")
+      env = bare.merge(ENV.slice("SystemDrive"), "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1",
+        "RUBYOPT" => "-rno_such_file", "HOME" => dir, "USERPROFILE" => dir, "XDG_CACHE_HOME" => File.join(dir, "cache"))
+      before = contents(engine)
+
+      out, status = Open3.capture2e(env, File.join(engine, @platform.executable("Engine")), game, File.join(dir, "games"), unsetenv_others: true)
+      assert_equal 0, status.exitstatus, out
+
+      assert_includes out, "Using kiln 1.0.0 from Engine, compiled earlier"
+      assert_equal sums_of_the_engines_gems, sums(game)
+      assert_equal before, contents(engine)
+      assert_equal "1.0.0\n", said_by_the_game(dir)
+    end
+  end
+
+  # Bundler records no checksum of a gem that it finds installed, as a second
+  # project's are when it shares a cache, but with --redownload.
+  def test_the_fledge_in_an_app_locks_its_gems_for_two_projects_that_share_a_cache
+    Dir.mktmpdir do |dir|
+      %w[first second].each do |name|
+        project = File.join(dir, name)
+        FileUtils.mkdir_p(File.join(project, "vendor"))
+        FileUtils.cp_r(engines_gems, File.join(project, "vendor", "cache"))
+        File.write(File.join(project, "Gemfile"), GEMFILE)
+        lock(engines_fledge, project, bare.merge(ENV.slice("SystemDrive"), "HOME" => dir, "USERPROFILE" => dir, "XDG_CACHE_HOME" => File.join(dir, "cache")))
+
+        assert_equal sums_of_the_engines_gems, sums(project), name
+      end
+    end
+  end
+
+  # fledge build --from has the engine's gems in an app whose project has no
+  # Gemfile, with no runtime in reach.
   def test_an_app_with_build_tools_builds_another_from_itself
     Dir.mktmpdir do |dir|
-      engine = File.join(dir, "engine")
-      game = File.join(dir, "game")
-      FileUtils.mkdir_p([engine, game])
-      File.write(File.join(engine, "main.rb"), documented_engine)
-      File.write(File.join(engine, "fledge.kdl"), "name Engine\nbuild-tools #true\n")
-      File.write(File.join(game, "main.rb"), "puts 'game'\n")
-      File.write(File.join(game, "fledge.kdl"), "name Game\n")
-      env = bare.merge("FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1", "XDG_CACHE_HOME" => File.join(dir, "cache"))
-      _, err, status = Open3.capture3(env, fledge, "build", "--out", File.join(dir, "engines"), engine, unsetenv_others: true)
-      assert_equal 0, status.exitstatus, err
-
-      tool = File.join(dir, "engines", "Engine-#{@platform}", "tools", "fledge", "app")
-      assert_equal notices, File.read(Dir.glob("gems/fledge-*/NOTICES.txt", base: tool).map { |path| File.join(tool, path) }.first)
-      %w[ferro-kdl-*/NOTICE ferro-kdl-*/LICENSES/* ferro-usage_lib-*/LICENSES/* rake-compiler-dock-*/LICENSE.txt].each do |texts|
-        refute_empty Dir.glob("gems/#{texts}", base: tool), texts
-      end
-
       hostile = bare.merge("RUBYOPT" => "-rno_such_file", "XDG_CACHE_HOME" => File.join(dir, "empty"))
-      program = File.join(dir, "engines", "Engine-#{@platform}", @platform.executable("Engine"))
-      _, err, status = Open3.capture3(hostile, program, game, File.join(dir, "games"), unsetenv_others: true)
-      assert_equal 0, status.exitstatus, err
+      game = game(dir, "require 'press'\nputs 'game'\n")
 
-      out, status = Open3.capture2e(bare, File.join(dir, "games", "Game-#{@platform}", @platform.executable("Game")), unsetenv_others: true)
-      assert_equal [0, "game\n"], [status.exitstatus, out.delete("\r")]
+      out, status = Open3.capture2e(hostile, engines_fledge, "build", "--from", engine, "--out", File.join(dir, "games"), game, unsetenv_others: true)
+
+      assert_equal 0, status.exitstatus, out
+      assert_equal "game\n", said_by_the_game(dir)
     end
+  end
+
+  def test_the_fledge_in_an_app_has_the_notices_of_its_gems
+    tool = File.join(engine, "tools", "fledge", "app")
+
+    assert_equal notices, File.read(Dir.glob("gems/fledge-*/NOTICES.txt", base: tool).map { |path| File.join(tool, path) }.first)
+    %w[ferro-kdl-*/NOTICE ferro-kdl-*/LICENSES/* ferro-usage_lib-*/LICENSES/* rake-compiler-dock-*/LICENSE.txt].each do |texts|
+      refute_empty Dir.glob("gems/#{texts}", base: tool), texts
+    end
+  end
+
+  # A project in +dir+ whose program is +program+.
+  private def game(dir, program)
+    File.join(dir, "game").tap do |game|
+      FileUtils.mkdir_p(game)
+      File.write(File.join(game, "main.rb"), program)
+      File.write(File.join(game, "fledge.kdl"), "name Game\n")
+    end
+  end
+
+  # What the app of #game prints, from the folder games in +dir+.
+  private def said_by_the_game(dir)
+    out, status = Open3.capture2e(bare, File.join(dir, "games", "Game-#{@platform}", @platform.executable("Game")), unsetenv_others: true)
+    assert_equal 0, status.exitstatus, out
+    out.delete("\r")
+  end
+
+  # Has the Bundler of the fledge at +program+ lock the gems in the
+  # vendor/cache of +project+, with no server and no compiler.
+  private def lock(program, project, env)
+    out, status = Open3.capture2e(env.merge("BUNDLE_NO_BUILD_EXTENSION" => "1"), program, "bundle", "install", "--local", "--redownload",
+      chdir: project, unsetenv_others: true)
+    assert_equal 0, status.exitstatus, out
+  end
+
+  # The gems that the lockfile of +project+ has checksums for, and those it
+  # should have and hasn't, but for Bundler, as it lists them.
+  private def sums(project)
+    section = File.read(File.join(project, "Gemfile.lock"))[/^CHECKSUMS\n(.*?)^$/m, 1]
+    section.lines.map(&:strip).reject { |line| line.start_with?("bundler ") }.sort
+  end
+
+  private def sums_of_the_engines_gems
+    Dir.glob("*.gem", base: engines_gems).map do |name|
+      path = File.join(engines_gems, name)
+      "#{Gem::Package.new(path).spec.name_tuple.lock_name} sha256=#{Digest::SHA256.file(path).hexdigest}"
+    end.sort
+  end
+
+  # The Gemfile of the engine, with a gem compiled for this platform and one
+  # with an extension, from a host that no name server answers for.
+  GEMFILE = "source \"https://gems.fledge.invalid\"\ngem \"press\"\ngem \"kiln\"\n"
+
+  # The program of the Fledge in the engine.
+  private def engines_fledge = File.join(engine, "tools", "fledge", @platform.executable("fledge"))
+
+  # The folder with the .gem files of the engine's gems.
+  private def engines_gems = File.join(File.dirname(engine), "gems")
+
+  # The folder of an app built with build-tools, with the script that the
+  # guide gives and with two gems that no server has, built once for every
+  # test of the run.
+  private def engine
+    fledge = self.fledge
+    SharedBuilds.current.fetch("engine #{@platform}") do |work|
+      project = engine_project(work)
+      env = with_a_compiler.merge("XDG_CACHE_HOME" => File.join(work, "cache"))
+      lock(fledge, project, env)
+      out, status = Open3.capture2e(env, fledge, "build", "--out", work, project, unsetenv_others: true)
+      assert_equal 0, status.exitstatus, out
+      [File.join(work, "Engine-#{@platform}")]
+    end.first
+  end
+
+  private def engine_project(work)
+    gems = File.join(work, "gems")
+    FileUtils.mkdir_p(gems)
+    FileUtils.cp(File.join(ROOT, "test", "fixtures", "ffi_library_phone", "vendor", "cache", "kiln-1.0.0.gem"), gems)
+    Dir.mktmpdir { |dir| FileUtils.cp(FakeGem.build(dir, "press", platform: Fledge::Packages::RubyGem.gem_platform(@platform)).path, gems) }
+    File.join(work, "engine").tap do |project|
+      FileUtils.mkdir_p(File.join(project, "vendor"))
+      FileUtils.cp_r(gems, File.join(project, "vendor", "cache"))
+      File.write(File.join(project, "Gemfile"), GEMFILE)
+      File.write(File.join(project, "main.rb"), documented_engine)
+      File.write(File.join(project, "fledge.kdl"), "name Engine\nbuild-tools #true\n")
+    end
+  end
+
+  # The environment of a developer's computer, whose compiler builds a gem's
+  # extension, with this test's runtime and nothing of its bundle.
+  private def with_a_compiler
+    ENV.to_h.reject { |name, _| name.start_with?("RUBY", "GEM_", "BUNDLE_", "BUNDLER_") }
+      .merge(OFFLINE, "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1")
   end
 
   # A Mac bundle's signature seals what is in it, Fledge in its tools

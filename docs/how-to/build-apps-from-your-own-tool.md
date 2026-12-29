@@ -2,7 +2,7 @@
 
 In this guide, a tool of yours that developers install as a gem has Fledge build an app from a project the tool wrote, as a game framework turns a game's folder into an app. The tool pins one release of Fledge, downloads that release's `fledge` app the first time, checks it against the release's `SHA256SUMS`, keeps it in a cache, and runs its `fledge` program. Nothing is compiled to get Fledge: the app holds its Ruby and its gems.
 
-Don't add Fledge to your tool's gemspec or `Gemfile`. An app that builds apps from itself, on a computer with no Ruby, [carries Fledge another way](build-from-an-app.md#from-inside-an-app-on-a-computer-with-no-ruby).
+Don't add Fledge to your tool's gemspec or `Gemfile`. An app that builds other apps, on a computer with no Ruby, [carries Fledge another way](build-from-an-app.md).
 
 ## Get the `fledge` program
 

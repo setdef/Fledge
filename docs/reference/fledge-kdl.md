@@ -1060,9 +1060,9 @@ build-tools #true
 ```
 <!-- SPDX-SnippetEnd -->
 
-`#true` puts in the app's `tools` folder what `fledge build --from` needs there, so that the app can build new apps from itself on a computer with no Ruby, no runtime, and no network. The default is `#false`.
+`#true` puts Fledge in the app, so that the app can build other apps on a computer with no Ruby, as [Build an app from another app](../how-to/build-from-an-app.md) shows. The default is `#false`.
 
-On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems and notices, which runs on the app's Ruby. The app runs `tools/fledge/fledge`, or `tools\fledge\fledge.exe` on Windows, with `build --from` and the folder that holds its `app` folder. The folder also gets the tools that a system lacks: on Windows, the runtime's launchers, and NSIS only when the project chooses [`opt-in-components`](#opt-in-components); on Linux, the AppImage runtime, which only an opt-in runtime has; on macOS, none, since macOS has its tools. A build that leaves NSIS out says so, and `fledge build --from` such an app refuses to write a setup program and gives the line to write.
+On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems and notices, which runs on the app's Ruby. The app runs `tools/fledge/fledge`, or `tools\fledge\fledge.exe` on Windows, with any command of Fledge's. The folder also gets the tools that `fledge build --from` needs and a system lacks: on Windows, the runtime's launchers, and NSIS only when the project chooses [`opt-in-components`](#opt-in-components); on Linux, the AppImage runtime, which only an opt-in runtime has; on macOS, none, since macOS has its tools. A build that leaves NSIS out says so, and `fledge build --from` such an app refuses to write a setup program and gives the line to write.
 
 Fledge is in the app before the app is signed, so the app's signature covers it. The tools that make an app, such as NSIS, are as the runtime has them. Only the `fledge` app of a release can build an app with `build-tools`: a Fledge run from its source lacks the notices of the Rust code in its gems, and is refused. An app that `fledge build --from` writes has the tools only when the `fledge.kdl` of the project it is built from sets `build-tools`.
 

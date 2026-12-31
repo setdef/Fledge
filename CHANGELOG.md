@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- PyPA's manylinux images 2026.12.31-1, from 2026.12.26-1.
+
 ## [0.37.2] - 2026-12-30
 
 ### Changed

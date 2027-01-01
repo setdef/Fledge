@@ -179,7 +179,7 @@ The program runs in a process of its own, which doesn't have the libraries that 
 
 When fledge refuses a gem for a library that another gem carries, list that gem in the refused gem's gemspec with `add_dependency`. The message says so for each library that fledge would accept from a dependency. On macOS, those are the ones that the file needs by a name that begins with `@rpath/`.
 
-When a gem that the refused one depends on has a library with that file name, and fledge doesn't accept it, the message says which gem and which file, what is wrong, and what to change. The reasons differ by platform:
+A gem that the refused one depends on can have a library with that file name that fledge doesn't accept for a reason in this table. The message then says which gem and which file, what is wrong, and what to change, unless it's a program that needs the library:
 
 | Platform | The library |
 | - | - |

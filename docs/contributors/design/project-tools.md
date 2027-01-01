@@ -224,6 +224,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg)
 | `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run that publishes a release; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `judging_run.rb` | whether the run is one by which Cutter's build cop judges a commit, in which every leg does every check ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)) |
+| `covering_run.rb` | whether another run covers this one's checks, in which case this one cancels itself ([Runs that another run covers](#runs-that-another-run-covers)) |
 | `red_branch.rb` | whether a branch is red, as Cutter judges it |
 | `proving_branches.rb` | the branches whose green runs and passes a run goes by ([Runs on a release branch](#runs-on-a-release-branch)) |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
@@ -268,6 +269,35 @@ Options that lost:
 
 - **Repeating only what the failed run did.** It needs a record of each run's plan and of the code that made it, and code that finds and reads the right one, to save minutes in runs that are rare.
 - **Every check in every run that isn't a push's,** as Cutter's guide has it. The runs that release what waited would hold a runner of each kind for every check too.
+
+### Runs that another run covers
+
+When Cutter has published a version, its release job starts a run with `workflow_dispatch` for what waited ([What a run does](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/release.md#what-a-run-does)). A push's run of the same commits can be waiting in `trunk`'s concurrency group then, and it starts when the run that published ends. Cutter makes one version at a time, so the run whose `prepare` job comes first makes the next version and releases it. The other's makes none, yet it would do every check of a release. So would the run of a push that comes while that version is being checked, since `trunk`'s group is free again.
+
+So a run whose `prepare` job made no version looks for a run that covers it (`covering_run.rb`), and cancels itself before it plans:
+
+| The run's commit | What covers it |
+| - | - |
+| is in the version being checked | the run that made the version |
+| comes after the version, and lists something new in the changelog | the run that Cutter starts once the version is out |
+| comes after the version, and lists nothing new | no run, so it does its checks: Cutter starts none for a commit that it wouldn't release |
+
+If the version doesn't come out, the build cop takes it back and starts a run on the branch, which has the canceled run's commits too. A run does its checks all the same when:
+
+- **the branch is red,** since its commit may be the repair, or the build cop may have started it to judge a commit;
+- **the run that made the version has failed once,** for the same reason, so a release that took a second attempt can still cost a second run's checks;
+- **a person is about to tag its commit,** since [that commit's run has to pass](#100) before the tag exists;
+- **somebody runs it again,** which is how to have the checks of a canceled run done;
+- **GitHub doesn't answer, or doesn't cancel it.**
+
+The run has to end as canceled. The plan compares later runs with the newest green one, and Cutter takes a green run for proof that the branch passes, so a run that passed with its checks left out would hide what it never checked. Both pass over a canceled run, as they do over one that a newer push replaced.
+
+Options that lost:
+
+- **One concurrency group for all of a branch's runs.** A push's run would replace one that the build cop started and that waits. The run for what waited would start only when the run that published has ended, about 2 minutes after the release, and after a release that took a second attempt, it would wait for a push's whole run.
+- **Having the run that Cutter started cancel the push's.** The next push's run would then start at once, beside it, and do every check of what Cutter releases a run later.
+- **A job that waits for the other run and passes or fails as it does.** It holds a runner for as long as that run takes.
+- **A change to Cutter, so that it starts no run while a push's waits.** That release would start about 2 minutes later too, and a push during a run that Cutter started would still have a run beside it.
 
 ### Runs on a release branch
 

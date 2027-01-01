@@ -47,6 +47,10 @@
 # passed for one that did its work: a run on a bisect/ branch, or one
 # started with workflow_dispatch on a red branch (tasks/judging_run.rb).
 #
+# A run that releases nothing, while another checks the same commits for a
+# release, or is sure to, cancels itself before its plan
+# (tasks/covering_run.rb).
+#
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind
 # of runner, and a run whose changes reach no macOS check starts no Mac
@@ -119,7 +123,8 @@ permissions:
 # stop a release midway, one on a bisect/ branch, which Cutter's build cop
 # waits for, or trunk's or a release/ branch's, which would do either: GitHub
 # keeps one run going and one waiting in a group, and a newer push replaces only the waiting one, so every run that
-# starts finishes, and its plan covers every commit since the newest
+# starts finishes, but for one that cancels itself since another covers its
+# checks (the plan job), and its plan covers every commit since the newest
 # green run (tasks/plan_base.rb). A red run blames that batch, and a commit
 # inside a batch has no run of its own. A commit that a person releases by
 # a tag ("chore: release X.Y.Z") gets a group of its own, named for the
@@ -166,6 +171,10 @@ jobs:
     needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Reading runs and artifacts, and canceling this run.
+      actions: write
     outputs:
       legs: ${{ steps.plan.outputs.legs }}
       idle: ${{ steps.plan.outputs.idle }}
@@ -202,6 +211,32 @@ jobs:
           cache: false
           version: 2026.11.10
           install: false
+
+      # When a version is out, a push's run and the one that Cutter starts can
+      # both wait for the same commits. The one whose prepare job ran first
+      # checks and releases them, and the other ends here
+      # (tasks/covering_run.rb).
+      - name: Look for a run that covers this one's checks
+        id: covering
+        if: needs.prepare.outputs.version == '' && github.run_attempt == '1' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby tasks/covering_run.rb
+
+      # Canceled, and not passed with its checks left out, since the plan and
+      # Cutter take a green run for one that checked its commit. GitHub ends
+      # the job within five minutes of the request. When it doesn't, or
+      # refuses, the steps below go on, and the run does its checks.
+      - name: Cancel this run, which another covers
+        if: steps.covering.outputs.covered == 'true'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Asking GitHub to cancel run $GITHUB_RUN_ID of $GITHUB_REPOSITORY" >&2
+          timeout 60 gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+          sleep 360
 
       - name: Plan which checks this run calls for on each leg
         id: plan

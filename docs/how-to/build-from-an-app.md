@@ -72,8 +72,8 @@ File.write(gemfile, engines) unless File.file?(gemfile)
 # The SHA-256 of each of the engine's gems, as the engine's project has it.
 sums = File.read(File.join(__dir__, "Gemfile.lock")).scan(/^  (\S+ \(\S+\)) (sha256=\h+)$/)
 # A lockfile's text with those on their gems' lines, or with none, given names.
-with_sums = lambda do |text, gems = sums|
-  gems.reduce(text) { |lock, (gem, sum)| lock.sub(/^  #{Regexp.escape(gem)}( sha256=\h+)?$/) { "  #{gem} #{sum}".rstrip } }
+with_sums = lambda do |text, entries = sums|
+  entries.reduce(text) { |done, (gem, sum)| done.sub(/^  #{Regexp.escape(gem)}( sha256=\h+)?$/) { "  #{gem} #{sum}".rstrip } }
 end
 
 # Bundler writes Gemfile.lock when it is missing, is older than the Gemfile, or

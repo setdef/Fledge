@@ -12,6 +12,10 @@ module Fledge
       # Each file, by its path in the gem's folder.
       attr_reader files: Hash[String, Binary]
 
+      # The paths of the files that are built for another Ruby than the app's,
+      # which the app's process could load but for that.
+      attr_reader for_other_rubies: Array[String]
+
       # The paths of those that Linkage#read took from beside the gem's own
       # files, because another loads them: the app carries them for the gem.
       attr_reader libraries: Array[String]
@@ -23,15 +27,13 @@ module Fledge
       # Whether Fledge compiled the gem.
       attr_reader compiled: bool
 
-      def self.new: (name: String, label: String, files: Hash[String, Binary], libraries: Array[String], removed: Hash[String, Array[String]], compiled: bool) -> instance
+      def self.new: (name: String, label: String, files: Hash[String, Binary], for_other_rubies: Array[String], libraries: Array[String], removed: Hash[String, Array[String]], compiled: bool) -> instance
 
-      # The path of each file.
+      # The path of each of #files.
       def paths: () -> Array[String]
 
-      # The file name of each, in lowercase.
-      def file_names: () -> Array[String]
-
-      # Whether one of them has the file name +library+, in any case.
+      # Whether one of them, or of #for_other_rubies, has the file name of
+      # +library+, in any case.
       def carries?: (String library) -> bool
 
       # The names that the gem's libraries give themselves (Binary#soname),

@@ -2,17 +2,13 @@
 
 module Fledge
   class Linkage
-    class GemBinaries < Data.define(:name, :label, :files, :libraries, :removed, :compiled) # :nodoc:
+    class GemBinaries < Data.define(:name, :label, :files, :for_other_rubies, :libraries, :removed, :compiled) # :nodoc:
       def paths
         files.keys
       end
 
-      def file_names
-        paths.map { |path| File.basename(path).downcase }
-      end
-
       def carries?(library)
-        file_names.include?(library.downcase)
+        [*paths, *for_other_rubies].any? { |path| File.basename(path).casecmp?(File.basename(library)) }
       end
 
       def sonames

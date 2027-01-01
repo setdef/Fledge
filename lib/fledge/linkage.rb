@@ -179,7 +179,7 @@ module Fledge
       @cpu = cpu
       @dlls = SYSTEM_DLLS.fetch(os, Set.new)
       @os = os
-      @provided = provided
+      @provided = provided.map(&:downcase)
       @declared = system
       @needed = [] # : Array[String]
       @visual_c_runtime = visual_c_runtime
@@ -205,6 +205,11 @@ module Fledge
     # gem for every platform carries one library for each and loads its own
     # (<tt>lib/libraylib.aarch64.so</tt> beside
     # <tt>lib/libraylib.x86_64.so</tt>), and so is one for another system.
+    # A file that needs another Ruby's DLL is built for that Ruby, as a gem
+    # precompiled for several Ruby versions ships one file for each
+    # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby never
+    # loads it, so it is set apart (GemBinaries#for_other_rubies) and not
+    # judged.
     #
     # +beside+ holds the other files of the gem's folder, by path, each as
     # a proc that reads its bytes: a git or path gem's compiled files may
@@ -238,18 +243,14 @@ module Fledge
     #++
     def read(label, files, name: label, beside: {}, removed: {}, compiled: false)
       binaries, libraries = with_beside(loadable(files), beside)
-      GemBinaries.new(name:, label:, files: binaries, libraries:, removed:, compiled:)
+      for_other_rubies = binaries.select { |_, binary| another_ruby?(binary, binaries.keys) }.keys
+      GemBinaries.new(name:, label:, files: binaries.except(*for_other_rubies), for_other_rubies:, libraries:, removed:, compiled:)
     end
 
     # Why +gem+ (the GemBinaries #read gave) would not load where the app
     # goes, one sentence for each file and each way it would fail, which
     # names the file once and every library that fails that way, or
     # none.
-    #
-    # A file that needs another Ruby's DLL is built for that Ruby, as a
-    # gem precompiled for several Ruby versions ships one file for each
-    # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby
-    # never loads it, so it is not judged.
     #
     # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
     # directly or through others. When the gem's Ruby requires those gems
@@ -274,19 +275,17 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def problems(gem, dependencies = [])
-      shipped = gem.file_names + @provided.map(&:downcase)
       dyld = Dyld.new(gem.files) if @os == "darwin"
       loaded = dependencies.flat_map(&:sonames)
       gem.files.flat_map do |path, binary|
-        next [] if binary.needed.any? { |library| library.match?(RUBY_DLL) && !shipped.include?(library.downcase) }
-
         glibc = glibc_need(binary)
         next [built_for_glibc(gem.label, path, glibc)] if glibc
 
-        refusals = binary.needed.reject { |library| system?(library) || loaded_by_name?(library, loaded) }.filter_map do |library|
-          if !shipped.include?(File.basename(library).downcase)
+        needs = binary.needed.reject { |library| system?(library) || provided?(library) || loaded_by_name?(library, loaded) }
+        refusals = needs.filter_map do |library|
+          if !gem.carries?(library)
             refusal(library, gem, dependencies) unless loaded_by_name?(library, gem.sonames)
-          elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)
+          elsif dyld
             unreached(path, library, dyld, gem)
           end
         end
@@ -417,6 +416,20 @@ module Fledge
     private def native?(binary)
       cpu = @cpu
       cpu.nil? || binary.for?(cpu)
+    end
+
+    # Whether +binary+, one of the files of a gem at +paths+, is built for
+    # another Ruby than the app's: it needs a Ruby's DLL that neither the
+    # runtime nor the gem has.
+    private def another_ruby?(binary, paths)
+      binary.needed.any? do |library|
+        library.match?(RUBY_DLL) && !provided?(library) && paths.none? { |path| File.basename(path).casecmp?(library) }
+      end
+    end
+
+    # Whether the runtime ships +library+.
+    private def provided?(library)
+      @provided.include?(File.basename(library).downcase)
     end
 
     # Whether the operating system provides +library+.

@@ -54,6 +54,10 @@ module Fledge
 
     private def native?: (Binary binary) -> bool
 
+    private def another_ruby?: (Binary binary, Array[String] paths) -> bool
+
+    private def provided?: (String library) -> bool
+
     private def system?: (String library) -> bool
 
     private def refusal: (String library, GemBinaries gem, Array[GemBinaries] dependencies) -> [Symbol, String]?

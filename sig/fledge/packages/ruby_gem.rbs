@@ -33,8 +33,6 @@ module Fledge
 
       private def page: () -> GemPage
 
-      private def placeholder: () -> String
-
       private def write_file: (String path, String content) -> void
 
       private def build: (String staging, to: String) -> String

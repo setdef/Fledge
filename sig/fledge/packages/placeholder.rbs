@@ -1,0 +1,20 @@
+module Fledge
+  class Packages
+    # The one file in the lib folder of a gem that holds an app, which says
+    # that the gem has no library. RubyGems documents what is in a gem's lib
+    # folder, and a gem with no such folder has its whole app documented as it
+    # installs.
+    class Placeholder
+      @name: String
+
+      # The file of the gem +name+.
+      def initialize: (String name) -> void
+
+      # Its path in the gem.
+      def path: () -> String
+
+      # Its text.
+      def source: () -> String
+    end
+  end
+end

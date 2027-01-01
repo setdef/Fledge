@@ -6,6 +6,7 @@ require "rubygems/package"
 require_relative "gem_page"
 require_relative "no_build_gem"
 require_relative "package"
+require_relative "placeholder"
 require_relative "repeatable_gem"
 require_relative "ruby_starter"
 
@@ -64,7 +65,8 @@ module Fledge
         staging = File.join(work, "rubygem-#{@name}")
         FileUtils.mkdir_p(staging)
         FileUtils.cp_r(folder, File.join(staging, APP), preserve: true)
-        files = { File.join("lib", "fledge_app", "#{@name}.rb") => placeholder }
+        placeholder = Placeholder.new(@name)
+        files = { placeholder.path => placeholder.source }
         commands.each { |command| files[File.join(BIN, command.name)] = RubyStarter.new(command.program, @platform, "../#{APP}").source }
         files.each { |path, content| write_file(File.join(staging, path), content) }
         out = File.dirname(folder)
@@ -89,12 +91,6 @@ module Fledge
 
       private def page
         GemPage.new(@name, identity)
-      end
-
-      # RubyGems documents what is in a gem's lib folder, and a gem with no
-      # such folder has its whole app documented as it installs.
-      private def placeholder
-        "# Written by fledge build: #{@name} is the command this gem installs, and has no library.\n"
       end
 
       private def write_file(path, content)

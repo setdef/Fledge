@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.7] - 2027-01-01
+
 ### Fixed
 
 - `fledge build` accepts a gem for Linux with musl whose compiled file needs a library that a gem it depends on carries, as it does for macOS and for Linux with glibc ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)). An app with `ferro-kdl` 0.8.1 also has to list `libgcc_s.so.1` in `system-libraries` ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)).
@@ -1108,7 +1110,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.6...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.7...HEAD
+[0.37.7]: https://github.com/setdef/Fledge/releases/tag/v0.37.7
 [0.37.6]: https://github.com/setdef/Fledge/releases/tag/v0.37.6
 [0.37.5]: https://github.com/setdef/Fledge/releases/tag/v0.37.5
 [0.37.4]: https://github.com/setdef/Fledge/releases/tag/v0.37.4

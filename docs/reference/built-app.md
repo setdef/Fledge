@@ -123,7 +123,7 @@ The launcher reads `fledge.cfg` beside it to learn what to run. fledge writes it
   SPDX-License-Identifier: MIT-0
 -->
 ```
-# Written by fledge build 0.37.6 for x86_64-linux: what this app's program runs.
+# Written by fledge build 0.37.7 for x86_64-linux: what this app's program runs.
 # Main program: greet
 # Needs glibc 2.28 or newer, the newest any of its compiled files needs.
 entry = main.rb

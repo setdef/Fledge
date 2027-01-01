@@ -195,7 +195,7 @@ class StepInputs
     test/fixtures/sealed_app/**/*
     lib/fledge/{archive,command,config,download,entry,error,icon,identity,mac_bundle,nsis,platform,rcodesign}.rb
     lib/fledge/{archive,config,download,identity,mac_bundle,nsis,runtime_join,runtimes,windows_resources}/**/*
-    lib/fledge/{code_resources,file_lock,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
+    lib/fledge/{code_resources,file_lock,file_pieces,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
     lib/fledge/{ruby_choice,runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
     lib/fledge/linkage/{system.rb,windows.yml}
     lib/fledge/assembly/record.rb
@@ -214,7 +214,7 @@ class StepInputs
     test/fixtures/windowed_app/icons/icon.ico
     lib/fledge/{archive,command,config,download,entry,error,icon,identity,makensis,nsis,platform}.rb
     lib/fledge/{archive,config,download,identity,nsis,runtime_join,runtimes,windows_resources}/**/*
-    lib/fledge/{file_lock,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
+    lib/fledge/{file_lock,file_pieces,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
     lib/fledge/{ruby_choice,runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
     lib/fledge/linkage/{system.rb,windows.yml}
   ].freeze

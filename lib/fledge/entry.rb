@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "error"
+require_relative "file_pieces"
 
 module Fledge
   # One file, folder, or symbolic link on its way into a built app.
@@ -188,7 +189,7 @@ module Fledge
       elsif File.directory?(full)
         directory(path)
       else
-        file(path, read ? read.call(path) : File.binread(full), mode: File.executable?(full) ? 0o755 : 0o644)
+        file(path, read ? read.call(path) : FilePieces.read(full), mode: File.executable?(full) ? 0o755 : 0o644)
       end
     end
 
@@ -295,7 +296,7 @@ module Fledge
       FileUtils.mkdir_p(File.dirname(target))
       case type
       when :directory then FileUtils.mkdir_p(target)
-      when :file then File.binwrite(target, content)
+      when :file then FilePieces.write(target, content)
       else File.symlink(link, target)
       end
       File.chmod(mode, target) unless type == :symlink

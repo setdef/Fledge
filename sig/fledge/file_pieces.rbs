@@ -1,0 +1,21 @@
+module Fledge
+  # Reads and writes a whole file, such as a game's video, in pieces. macOS
+  # refuses to read or write more than 2,147,483,647 bytes in one call, and
+  # File.binread and File.binwrite ask for the whole file in one.
+  module FilePieces
+    # How many bytes one call asks for.
+    PIECE: Integer
+
+    # The bytes of the file at +path+.
+    def self.read: (String path) -> String
+
+    # Makes +content+ all that is in the file at +path+.
+    def self.write: (String path, String content) -> void
+
+    # The rest of the bytes of the open +file+.
+    def self.read_from: (File file, ?piece: Integer) -> String
+
+    # Adds +content+ to the open +file+.
+    def self.write_to: (File file, String content, ?piece: Integer) -> void
+  end
+end

@@ -129,14 +129,17 @@ class ShippedLibrariesTest < Minitest::Test
 
   def test_a_listed_library_nothing_needs_is_refused
     place(LIBXML2, Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
+    plan = shipped(["libxml2.2.dylib", "libextra.dylib"], { "lib/xml/xml.bundle" => gem_file })
+
+    assert_empty plan.problems
     assert_equal [
       "fledge.kdl's accept-additional-license-obligations libraries lists libextra.dylib, which none of the gems' compiled files, nor the libraries the " \
         "app ships, needs. Remove it.",
-    ], shipped(["libxml2.2.dylib", "libextra.dylib"], { "lib/xml/xml.bundle" => gem_file }).problems
+    ], plan.unused
   end
 
   def test_nothing_listed_ships_nothing
     plan = shipped([], { "lib/xml/xml.bundle" => gem_file })
-    assert_equal [[], {}, {}], [plan.problems, plan.sources, plan.changes]
+    assert_equal [[], [], {}, {}], [plan.problems, plan.unused, plan.sources, plan.changes]
   end
 end

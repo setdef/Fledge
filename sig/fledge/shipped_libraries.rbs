@@ -24,6 +24,10 @@ module Fledge
 
     def problems: () -> Array[String]
 
+    # One sentence for each library that the project lists and nothing needs, or
+    # none.
+    def unused: () -> Array[String]
+
     attr_reader sources: Hash[String, String]
 
     def changes: () -> Hash[String, Array[[String, String]]]
@@ -41,8 +45,6 @@ module Fledge
     private def unlisted: (String? owner, String need, String? found) -> void
 
     private def missing: (String needer, String need, run_paths chain) -> void
-
-    private def unused: () -> Array[String]
 
     private def all_names: () -> Array[String]
 

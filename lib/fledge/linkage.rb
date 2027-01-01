@@ -220,11 +220,8 @@ module Fledge
       loaded = LoadedLibraries.new(@os, dependencies)
       gem.files.flat_map do |path, binary|
         others = binary.program ? LoadedLibraries.new(@os, []) : loaded
-        glibc = glibc_need(binary)
-        next [@refusals.built_for_glibc(gem.label, path, glibc)] if glibc
-
         needs = binary.needed.reject { |library| system?(library) || provided?(library) || (others.find(library) unless others.by_path?) }
-        needs.group_by { |library| refusals_of(library, binary, others) }.flat_map do |refusals, libraries|
+        refused = needs.group_by { |library| refusals_of(library, binary, others) }.flat_map do |refusals, libraries|
           failures = libraries.filter_map do |library|
             next unreached(path, library, dyld, gem) if dyld && gem.carried(library)
 
@@ -232,6 +229,9 @@ module Fledge
           end
           refusals.of(gem.label, path, failures)
         end
+        # Judged first all the same, since #unused counts what the file needs.
+        glibc = glibc_need(binary)
+        glibc ? [@refusals.built_for_glibc(gem.label, path, glibc)] : refused
       end
     end
 

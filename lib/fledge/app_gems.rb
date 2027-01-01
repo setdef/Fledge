@@ -221,7 +221,7 @@ module Fledge
       originals = [*entries, *@project_entries]
       shipped = platform.is_a?(MobilePlatform) ? originals : @run_paths.relative(originals)
       shipping = shipping(platform, runtime, shipped, originals)
-      problems += shipping.problems if shipping
+      problems += [*shipping.problems, *unused_of(shipping)] if shipping
       unless problems.empty?
         raise GemError.new("#{@app.name} can't ship for #{platform}:\n#{problems.map { |problem| "  #{problem}" }.join("\n")}", gems: @refused)
       end
@@ -523,7 +523,7 @@ module Fledge
       @visual_c_entries = redistributable.entries(runtime.bin_dir)
       @shipped_dlls = redistributable.sources
       @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
-      [*found, *linkage.unused, *redistributable.problems]
+      [*found, *unused_of(linkage), *redistributable.problems]
     end
 
     # The compiled files of +gem+, as the app ships them, that its process
@@ -616,6 +616,13 @@ module Fledge
     private def refusals(gem, problems)
       @refused << gem.name unless problems.empty?
       problems
+    end
+
+    # What +check+ says of the entries of fledge.kdl that no gem needs: nothing
+    # while a gem is refused, since the build of it that the app can have may
+    # need one of them.
+    private def unused_of(check)
+      @refused.empty? ? check.unused : []
     end
 
     # +packages+ with each gem from a server or git that has an extension

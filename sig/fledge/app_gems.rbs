@@ -111,6 +111,8 @@ module Fledge
 
     private def refusals: (locked_gem gem, Array[String] problems) -> Array[String]
 
+    private def unused_of: (Linkage | ShippedLibraries::AppFiles check) -> Array[String]
+
     private def mobile_problems: (Hash[locked_gem, package] packages, MobilePlatform platform, RuntimeContents runtime) -> Array[String]
 
     private def mark_extensions: (Hash[locked_gem, package] packages, MobilePlatform platform, RuntimeContents runtime) -> Hash[locked_gem, package]

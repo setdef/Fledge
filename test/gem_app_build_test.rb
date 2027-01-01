@@ -332,6 +332,33 @@ class GemAppBuildTest < Minitest::Test
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
   end
 
+  # The build of a gem that takes a refused one's place may need what the
+  # refused one doesn't, as one for musl needs of Alpine what every Linux with
+  # glibc has. So a build that refuses a gem says nothing of an entry that no
+  # file needs, whatever it refuses the gem for, and the build after that does.
+  def test_an_entry_that_nothing_needs_is_refused_only_once_every_gem_is_accepted
+    glibc = Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])
+    musl = Binaries.elf(needed: %w[libstdc++.so.6 libc.musl-x86_64.so.1])
+    plain = { "lib/plain.so" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]) }
+    linux = "linux {\n    system-libraries \"libstdc++.so.6\" \"libgtk-3.so.0\"\n}\n"
+    mac = "accept-additional-license-obligations {\n    libraries \"libgtk-3.dylib\"\n}\n"
+    {
+      "built for glibc" => ["x86_64-linux-musl", "x86_64-linux", { files: { "lib/a.so" => glibc } }, { files: { "lib/a.so" => musl } }, linux],
+      "for another Ruby" => ["x86_64-linux-musl", "x86_64-linux-musl", { files: { "lib/a.so" => musl }, required_ruby_version: "< 3.5" }, { files: { "lib/a.so" => musl } }, linux],
+      "on a Mac" => ["arm64-darwin", "arm64-darwin", { files: plain, required_ruby_version: "< 3.5" }, { files: plain }, mac],
+    }.each do |reason, (target, platform, refused, accepted, config)|
+      entries = [refused, accepted].each_with_index.map do |gem, index|
+        locked = FakeGem.build(@gems, "swapped", "1.0.#{index}", platform:, **gem)
+        root = project(name: "app_#{reason.tr(' ', '_')}_#{index}", dependencies: { "swapped" => ">= 0" }, locked: [locked], platforms: [target])
+        File.write(File.join(root, "fledge.kdl"), config)
+        _, err, status = build(root, "--target", target, host: "arm64-darwin-23")
+        [status, err.scan(/swapped \S+ .* (?:needs Ruby|of glibc)/).size, err.scan(/libraries lists (\S+), .* Remove it/).flatten]
+      end
+
+      assert_equal [[1, 1, []], [1, 0, [config[/libgtk-3\.\w+(?:\.0)?/]]]], entries, reason
+    end
+  end
+
   # A project has one list for both kinds of Linux. Every distribution with
   # glibc has libstdc++.so.6, and one with musl may lack it, so a project that
   # builds for both has to list it. On glibc the app is the one that a project

@@ -102,14 +102,21 @@ module Fledge
     end
 
     # Why the app cannot ship what the project lists, one sentence each,
-    # or none.
+    # or none. A library that nothing needs is #unused's to tell of.
     def problems
       unlisted = @unlisted.map do |holder, source, need, found|
         where = found ? ", which is #{found} on this computer and" : ", which this computer does not have where dyld would look, and"
         "#{holder}, which the app ships from #{source}, needs #{need}#{where} which neither macOS nor Fledge's runtime provides. " \
           "If you may distribute it too, list it in fledge.kdl as #{Config::AdditionalLicenseObligations.block("libraries #{all_names.map(&:inspect).join(' ')}")}."
       end
-      [*@problems, *unlisted, *unused]
+      [*@problems, *unlisted]
+    end
+
+    def unused # :nodoc:
+      (@names - @seen).map do |name|
+        "fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} libraries lists #{name}, which none of the gems' compiled files, nor the libraries the app " \
+          "ships, needs. Remove it."
+      end
     end
 
     # Where on this computer each library the app ships comes from, by
@@ -228,14 +235,6 @@ module Fledge
       end
       @problems << "#{needer} needs #{need}, which fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} libraries has the app ship, but #{where}, so there is " \
         "nothing to copy. Install it, or build the gem so that it names the library where it is."
-    end
-
-    # One sentence for each listed library nothing needs.
-    private def unused
-      (@names - @seen).map do |name|
-        "fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} libraries lists #{name}, which none of the gems' compiled files, nor the libraries the app " \
-          "ships, needs. Remove it."
-      end
     end
 
     # The project's list, with every library left out of it after.

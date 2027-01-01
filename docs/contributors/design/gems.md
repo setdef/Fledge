@@ -442,7 +442,7 @@ Options that lost:
 
 `Floors` reads each file's oldest macOS (a refusal above [the app's](#the-oldest-macos-an-app-runs-on), for a file that Fledge compiled and for one that a gem came with) and newest glibc symbol (a warning above the floor, and the figure `fledge.cfg`, a `.deb`, and an `.rpm` record), and its newest `GLIBCXX` and `CXXABI` symbol versions. The floor is that of the runtime the app is built on (`LinuxFloor`, from `Platform#linux_floor`), since an app runs on no older Linux than its runtime does. Its libstdc++ versions are the newest that auditwheel's manylinux policy of its glibc allows, the policies `Linkage`'s list of system libraries follows. For glibc 2.28 they are `GLIBCXX_3.4.24` and `CXXABI_1.3.11`. openEuler 20.03 has glibc 2.28 and a libstdc++ with no newer version. Debian 10 and AlmaLinux 8 have `GLIBCXX_3.4.25`, so a file that needs it gets a warning although it loads there. Nothing records the libstdc++ need in the app or its `.deb`; an `.rpm` reads it from the files again.
 
-`Linkage#unused` refuses a listed library nothing needs, so `fledge.kdl` can't carry stale entries.
+`Linkage#unused` and `ShippedLibraries#unused` say which listed libraries nothing needs, so `fledge.kdl` can't carry stale entries. They answer for the files they saw. `AppGems` drops the answer while it refuses any gem, for its Ruby or its macOS as much as for a library, because another build of that gem can need what this one doesn't. That rule is in `AppGems` since no other part knows of every refusal.
 
 ### A listed library that every Linux with glibc has
 

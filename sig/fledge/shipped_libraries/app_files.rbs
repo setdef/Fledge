@@ -12,6 +12,10 @@ module Fledge
 
       def problems: () -> Array[String]
 
+      # What the project lists that nothing needs, as lines
+      # (ShippedLibraries#unused).
+      def unused: () -> Array[String]
+
       def entries: (String name) -> Array[Entry]
 
       private def files_of: (Array[Entry] entries) -> Hash[String, String]

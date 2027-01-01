@@ -54,6 +54,10 @@ module Fledge
         @plan.problems
       end
 
+      def unused # :nodoc:
+        @plan.unused
+      end
+
       # The gems' entries, each file the plan changed in place of the
       # gem's own, and each copy under ShippedLibraries::FOLDER. Raises
       # Fledge::Error, naming the app +name+, when the changed files

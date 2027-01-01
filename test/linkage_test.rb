@@ -942,4 +942,15 @@ class LinkageTest < Minitest::Test
       assert_equal ["broken 1.0.0"], linkage.refused
     end
   end
+
+  # A file built for glibc is refused on musl. What its build for musl needs of
+  # the distribution isn't known, so a listed library that it needs isn't one to
+  # remove.
+  def test_a_library_that_a_refused_file_needs_is_not_called_unused
+    linkage = Fledge::Linkage.new(os: "linux-musl", system: ["libxml2.so.2"])
+    built_for_glibc = Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])
+
+    assert_equal 1, judge(linkage, "markup 1.0.0", { "lib/markup.so" => built_for_glibc }).size
+    assert_empty linkage.unused
+  end
 end

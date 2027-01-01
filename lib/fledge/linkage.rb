@@ -239,8 +239,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def read(label, files, name: label, beside: {}, removed: {}, compiled: false)
-      binaries, libraries = with_beside(loadable(files), beside)
-      files = binaries.except(*AnotherRubysFiles.new(binaries, @provided).paths)
+      files, libraries = with_beside(loadable(files), beside)
       GemBinaries.new(name:, label:, files:, libraries:, removed:, compiled:)
     end
 
@@ -305,14 +304,17 @@ module Fledge
       Binary.parse(found).select { |_, binary| native?(binary) && binary.for_system?(@os) }
     end
 
-    # +binaries+, with each file of +beside+ that one of them loads, and
-    # each that those load, until none loads another, sorted by path, and
-    # the paths of the files of +beside+ that it added.
+    # +binaries+ without those for another Ruby, with each file of +beside+
+    # that one of them loads, and each that those load, until none loads
+    # another, sorted by path, and the paths of the files of +beside+ that it
+    # added.
     private def with_beside(binaries, beside)
       added = [] # : Array[String]
       loop do
-        wanted = loaded_beside(binaries, beside)
-        return [binaries.sort.to_h, added.sort] if wanted.empty?
+        elsewhere = @provided + beside.keys.map { |path| File.basename(path) }
+        loaded = binaries.except(*AnotherRubysFiles.new(binaries, elsewhere).paths)
+        wanted = loaded_beside(loaded, beside)
+        return [loaded.sort.to_h, added.sort] if wanted.empty?
 
         binaries = binaries.merge(loadable(wanted.to_h { |path| [path, beside.fetch(path).call] }))
         added.concat(wanted.select { |path| binaries.key?(path) })

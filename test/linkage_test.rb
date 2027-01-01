@@ -635,6 +635,26 @@ class LinkageTest < Minitest::Test
     assert_equal [0, 0], outcome(visual_c, {}, visual_c_runtime: "local")
   end
 
+  # A git or path gem's copy for another Ruby gives its files nothing, so a
+  # copy for the app's Ruby elsewhere in the folder is the one they load.
+  # What another Ruby's file needs is never looked for there, unless the
+  # folder has that Ruby's DLL too.
+  def test_a_dll_beside_the_gems_files_is_taken_when_the_gems_own_is_for_another_ruby
+    other = Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll])
+    dll = -> { Binaries.pe(needed: %w[KERNEL32.dll]) }
+    taken = lambda do |files, beside|
+      linkage = Fledge::Linkage.new(os: "windows")
+      gem = linkage.read("linked 1.0.0", files, beside:)
+      [linkage.problems(gem).size, gem.libraries]
+    end
+    needing = { "lib/ext.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]), "lib/3.4/libgmp-10.dll" => other }
+
+    assert_equal [0, %w[tmp/libgmp-10.dll]], taken.call(needing, { "tmp/libgmp-10.dll" => dll })
+    assert_equal [0, []], taken.call({ "lib/3.4/ext.so" => other }, { "tmp/libother.dll" => dll })
+    assert_equal [0, %w[tmp/libother.dll tmp/x64-ucrt-ruby340.dll]],
+      taken.call({ "lib/3.4/ext.so" => other }, { "tmp/libother.dll" => dll, "tmp/x64-ucrt-ruby340.dll" => dll })
+  end
+
   # How many problems and warnings a gem of +files+ that depends on one of
   # +carried+ has on Windows.
   def outcome(files, carried, **)

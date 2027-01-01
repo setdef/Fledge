@@ -6,9 +6,9 @@ module Fledge
       # A Windows Ruby's DLL, such as x64-ucrt-ruby410.dll.
       RUBY_DLL = /\A[\w-]*-ruby\d+\.dll\z/i
 
-      def initialize(binaries, provided)
+      def initialize(binaries, elsewhere)
         @binaries = binaries
-        @held = Set.new([*provided, *binaries.keys.map { |path| File.basename(path) }].map(&:downcase))
+        @held = Set.new([*elsewhere, *binaries.keys.map { |path| File.basename(path) }].map(&:downcase))
       end
 
       def paths

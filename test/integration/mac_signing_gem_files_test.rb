@@ -35,8 +35,8 @@ class MacSigningGemFilesIntegrationTest < Minitest::Test
   def built(files, *options)
     gem = FakeGem.build(@gems, "swift", platform: "arm64-darwin", files:)
     root = project(dependencies: { "swift" => ">= 0" }, locked: [gem])
-    _, err, status = build(root, *options, host: "arm64-darwin-25")
-    assert_equal 0, status, err
+    _, @err, status = build(root, *options, host: "arm64-darwin-25")
+    assert_equal 0, status, @err
     [gem, File.dirname(Dir.glob(File.join(@dir, "dist/**/cache/swift-*.gem")).first, 2)]
   end
 
@@ -99,6 +99,20 @@ class MacSigningGemFilesIntegrationTest < Minitest::Test
       assert_predicate status, :success?, out
       FileUtils.rm_rf(File.join(@dir, "dist"))
     end
+  end
+
+  # fledge can't read a list in binary form, so it can't tell which file to sign
+  # last. The app that it builds runs all the same.
+  def test_a_bundle_whose_seal_breaks_is_told_and_the_app_is_built
+    list = File.join(@dir, "list")
+    File.write(list, PLIST)
+    Fledge::Command.run("plutil", "-convert", "binary1", list, install: "")
+    files = { "Other.app/Swift" => CODE, "Other.app/z.dylib" => CODE, "Other.app/Info.plist" => File.binread(list) }
+
+    _, gems = built(files, *SIGN)
+
+    assert_match(%r{warning: Apple may refuse .* codesign refuses MyApp\S*/Other\.app, which it signed:\n.*: a sealed resource is missing or invalid\n  file modified: .*/z\.dylib\n}, @err)
+    %w[Swift z.dylib].each { |name| assert_predicate Open3.capture2e("codesign", "--verify", "--ignore-resources", File.join(gems, "gems/swift-1.0.0-arm64-darwin/Other.app", name)).last, :success? }
   end
 
   # codesign gives every part of a universal program the signature of one

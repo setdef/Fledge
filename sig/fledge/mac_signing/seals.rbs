@@ -1,0 +1,44 @@
+module Fledge
+  class MacSigning
+    # What codesign says of an app's bundles once all of the app is signed. Each
+    # bundle's signature seals the files in the bundle.
+    class Seals
+      REMEDY: String
+
+      # A bundle that codesign refuses, with its words.
+      class Refusal < Data
+        attr_reader bundle: String
+        attr_reader words: String
+        attr_reader links: Array[LooseLink]
+        attr_reader broken: bool
+
+        def self.new: (bundle: String, words: String, links: Array[LooseLink], broken: bool) -> instance
+
+        # Whether the links say all there is to say of it.
+        def explained?: () -> bool
+      end
+
+      @codesign: Codesign
+      @app: String
+
+      # +app+ is the path of the app, a bundle or a folder.
+      def initialize: (Codesign codesign, String app) -> void
+
+      # What the developer has to know of the bundles that codesign refuses,
+      # among those whose programs, or whose folders, are at the paths
+      # +programs+: which link keeps it from accepting a bundle, and where the
+      # link leads, or else codesign's words. Empty when codesign accepts each.
+      def warnings: (Array[String] programs) -> Array[String]
+
+      private def refusal: (String program, String words) -> Refusal
+
+      private def ask: (Array[String] programs, *String strict) -> Hash[String, String]
+
+      private def about_links: (Array[LooseLink] links) -> String
+
+      private def about_bundle: (Refusal refusal) -> String
+
+      private def shown: (String path) -> String
+    end
+  end
+end

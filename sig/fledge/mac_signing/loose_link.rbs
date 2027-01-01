@@ -1,0 +1,15 @@
+module Fledge
+  class MacSigning
+    # A link at +path+, to +target+, that leads to nothing, or out of the bundle
+    # that it is in.
+    class LooseLink < Data
+      attr_reader path: String
+      attr_reader target: String
+
+      def self.new: (path: String, target: String) -> instance
+
+      # Those in the bundle at +bundle+.
+      def self.all: (String bundle) -> Array[LooseLink]
+    end
+  end
+end

@@ -26,6 +26,8 @@ module Fledge
   # answer, codesign is run again after a wait, a few times, and any
   # other failure, such as an identity the keychain lacks, fails at once.
   # codesign then verifies each signature, and one that isn't valid fails too.
+  # A bundle that codesign refuses for anything else, such as a link that leads
+  # out of it, fails nothing, since macOS runs the app: the build warns of it.
   #
   # A signer given a Fledge::Notary (<tt>fledge build --notarize</tt>)
   # carries it to the build, which has Apple notarize what was signed.
@@ -72,7 +74,7 @@ module Fledge
     # not answer, and whose build +notary+ notarizes, when given one. The
     # code gets the entitlements of +grant+, a Fledge::Entitlements::Grant,
     # or else ENTITLEMENTS. It says on +log+ which gems' authors signed a
-    # <tt>.gem</tt> file that it changed.
+    # <tt>.gem</tt> file that it changed, and why Apple may refuse the app.
     def initialize(identity, waits: Codesign::WAITS, notary: nil, grant: nil, log: nil)
       @log = log
       @grant = grant
@@ -110,13 +112,29 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def sign_folder(folder)
+      warn_of(folder, sign_contents(folder))
+    end
+
+    # Signs the code in +folder+ and in its .gem files, and returns what could be
+    # the programs of bundles in the folder.
+    private def sign_contents(folder)
       Dir.mktmpdir("fledge-gems") do |work|
         gems = GemFiles.new(folder, work:)
-        [folder, work].each { |place| sign_code(place) }
+        bundled = sign_code(folder)
+        sign_code(work)
         say_unsigned(gems.write)
+        bundled
       end
     end
 
+    # Says what codesign refuses of the bundles in +app+ whose programs are
+    # +programs+.
+    private def warn_of(app, programs)
+      Seals.new(@codesign, app).warnings(programs).each { |warning| @log&.puts "fledge build: warning: #{warning}" }
+    end
+
+    # Signs the code in +folder+, and returns what of it could be the programs of
+    # bundles.
     private def sign_code(folder)
       files = Signing.code_files(folder, :macho).reject { |path| MacSigning.object_file?(path) }
       files, bundled = InsideOut.sort(files)
@@ -154,9 +172,10 @@ module Fledge
     def sign_bundle(path, identifier:, helpers: [])
       profile = @grant&.profile
       File.binwrite(File.join(path, "Contents", PROFILE), profile) if profile
-      sign_folder(File.join(path, "Contents", "Resources"))
+      bundled = sign_contents(File.join(path, "Contents", "Resources"))
       sign(helpers, @grant&.code)
       sign([path], @grant&.program, "--identifier", identifier)
+      warn_of(path, [*bundled, path])
     end
 
     # Signs the disk image at +path+, after the bundle in it, as
@@ -203,4 +222,5 @@ require_relative "mac_signing/certificate"
 require_relative "mac_signing/codesign"
 require_relative "mac_signing/gem_files"
 require_relative "mac_signing/inside_out"
+require_relative "mac_signing/seals"
 require_relative "mac_signing/universal_file"

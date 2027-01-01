@@ -88,6 +88,44 @@ class MacSigningTest < Minitest::Test
     end
   end
 
+  # A project's link can lead to a file that the app doesn't have, or to one of
+  # the computer's. macOS runs such an app all the same.
+  def test_a_bundle_with_a_link_that_leads_out_of_it_or_nowhere_is_signed_and_the_link_is_told
+    { "gone" => "node_modules/tool", "words" => "/usr/share/dict/words" }.each do |name, target|
+      said = warnings_of_a_bundle(name, target)
+
+      assert_includes said, "  Links.app/Contents/Resources/#{name} leads to #{target}\n"
+      assert_equal 1, said.scan("warning").size
+    end
+    assert_empty warnings_of_a_bundle("fine", "../MacOS/program")
+  end
+
+  # codesign gives the path of a link to a file that the signature leaves out.
+  def test_a_link_that_codesign_refuses_for_another_reason_is_told_in_its_words
+    said = warnings_of_a_bundle("list", "../Info.plist")
+
+    assert_match(%r{codesign refuses Links\.app, which it signed:\n.*invalid destination for symbolic link in bundle\n  file modified: .*Resources/list\n}, said)
+  end
+
+  # What is said of a bundle with a link +name+ to +target+ as it is signed,
+  # once its program was found to run.
+  private def warnings_of_a_bundle(name, target)
+    Dir.mktmpdir do |dir|
+      bundle = File.join(dir, "Links.app")
+      FileUtils.mkdir_p(%w[MacOS Resources].map { |folder| File.join(bundle, "Contents", folder) })
+      program = File.join(bundle, "Contents", "MacOS", "program")
+      FileUtils.cp("/usr/bin/true", program)
+      File.write(File.join(bundle, "Contents", "Info.plist"), Fledge::PropertyList.dump("CFBundleExecutable" => "program", "CFBundleIdentifier" => "com.example.links"))
+      File.symlink(target, File.join(bundle, "Contents", "Resources", name))
+      log = StringIO.new
+
+      Fledge::MacSigning.new("-", log:).sign_bundle(bundle, identifier: "com.example.links")
+
+      assert system(program)
+      log.string
+    end
+  end
+
   private def macho(dir)
     File.join(dir, "program").tap { |path| File.binwrite(path, Binaries.macho(minos: "15.0")) }
   end

@@ -10,6 +10,8 @@ module Fledge
 
       UNSOUND: String
 
+      ALONE: Array[String]
+
       @waits: Array[Integer]
       @teamless: bool
 
@@ -26,9 +28,12 @@ module Fledge
       # it fails with one of TIMESTAMP_FAILURES.
       def run: (*String arguments) -> String
 
-      private def refusals: (Array[String] files) -> Hash[String, String]
+      # What codesign says of each of +files+ that it refuses, when it verifies
+      # them with +options+. A file for several processors is refused when the
+      # signature for one is.
+      def refusals: (Array[String] files, *String options) -> Hash[String, String]
 
-      private def refusal: (Array[String] files) -> String?
+      private def refusal: (Array[String] files, Array[String] options) -> String?
 
       private def told: (Error error) -> Error
     end

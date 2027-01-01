@@ -21,6 +21,10 @@ module Fledge
         "If a gem has the file, use another version of the gem, or compile the gem from its source. " \
         "If your project has it, compile it again, or leave it out of the app."
 
+      # How codesign checks a file's signature, for each processor, whatever has
+      # become of the other files of a bundle that the file is the program of.
+      ALONE = %w[--strict --ignore-resources].freeze
+
       def initialize(waits:, teamless:)
         @waits = waits
         @teamless = teamless
@@ -31,10 +35,17 @@ module Fledge
       # another is signed right only by itself.
       def sign(options, files)
         run(*options, *files)
-        refusals(files).each do |path, words|
+        refusals(files, *ALONE).each do |path, words|
           UniversalFile.at(path)&.change_parts { |parts| run(*options, *parts) }
-          raise Error, "#{path} #{UNSOUND}\n#{words}" unless refusals([path]).empty?
+          raise Error, "#{path} #{UNSOUND}\n#{words}" unless refusals([path], *ALONE).empty?
         end
+      end
+
+      # codesign is asked of one file at a time only when it refuses any.
+      def refusals(files, *options)
+        return {} if files.empty? || !refusal(files, options)
+
+        files.to_h { |path| [path, refusal([path], options)] }.compact
       end
 
       # Signing again is safe: every run has --force, which replaces a signature
@@ -52,16 +63,8 @@ module Fledge
         end
       end
 
-      # What codesign says of each of +files+ whose signature, or a part's, it
-      # refuses. It is asked of one file at a time only when it refuses any.
-      private def refusals(files)
-        return {} unless refusal(files)
-
-        files.to_h { |path| [path, refusal([path])] }.compact
-      end
-
-      private def refusal(files)
-        run("--verify", "--strict", *files)
+      private def refusal(files, options)
+        run("--verify", *options, *files)
         nil
       rescue Error => e
         e.message

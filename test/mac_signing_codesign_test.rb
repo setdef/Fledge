@@ -36,7 +36,7 @@ class MacSigningCodesignTest < Minitest::Test
     answer = lambda do |*command|
       next command.drop(1).each { |path| File.binwrite(path, "signed\n", mode: "ab") if File.file?(path) } unless command.include?("--verify")
 
-      refused = command.drop(3).find(&refuses)
+      refused = command.drop(4).find(&refuses)
       raise Fledge::Error, "codesign failed (pid 1 exit 1):\n#{refused}: invalid Info.plist" if refused
     end
     recorded = recording_commands(answer:) { Fledge::MacSigning::Codesign.new(waits: [], teamless: false).sign(["--force"], files) }
@@ -66,6 +66,19 @@ class MacSigningCodesignTest < Minitest::Test
         "If your project has it, compile it again, or leave it out of the app.\n" \
         "codesign failed (pid 1 exit 1):\n#{watch}: invalid Info.plist", error.message
     end
+  end
+
+  # A file that is signed after a bundle's program breaks the bundle's seal, and
+  # leaves the program's signature valid.
+  def test_a_program_is_judged_without_the_bundle_around_it
+    program = write("watch", universal)
+    signs = lambda do |*command|
+      raise Fledge::Error, "a sealed resource is missing or invalid" if command.include?("--verify") && !command.include?("--ignore-resources")
+    end
+
+    recorded = recording_commands(answer: signs) { Fledge::MacSigning::Codesign.new(waits: [], teamless: false).sign(["--force"], [program]) }
+
+    assert_equal 2, recorded.runs.size
   end
 
   # test/integration/mac_signing_test.rb has the waits with the real codesign.

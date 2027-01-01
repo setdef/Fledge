@@ -20,7 +20,11 @@ module Fledge
 
     def sign_folder: (String folder) -> void
 
-    private def sign_code: (String folder) -> void
+    private def sign_contents: (String folder) -> Array[String]
+
+    private def warn_of: (String app, Array[String] programs) -> void
+
+    private def sign_code: (String folder) -> Array[String]
 
     private def say_unsigned: (Array[String] names) -> void
 

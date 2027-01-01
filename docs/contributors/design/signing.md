@@ -19,6 +19,7 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | `ProvisioningProfile`, `ProvisioningProfile::None` | what a profile allows, to which app and certificate, and until when |
 | `PropertyList` | reads a property list as untrusted input, and writes one |
 | `MacSigning::InsideOut`, `MacSigning::Place` | put the code of an app's inner bundles in the order to sign it in ([Bundles inside an app](#bundles-inside-an-app)) |
+| `MacSigning::Seals`, `MacSigning::LooseLink` | have `codesign` check the app's bundles once all of the app is signed, and say what it refuses ([Which verdicts stop a build](#which-verdicts-stop-a-build)) |
 | `MacSigning::GemFiles`, `MacSigning::GemFile` | find the `.gem` files of an app that have code in them, and put the signed code there ([The `.gem` files of an app](#the-gem-files-of-an-app)) |
 | `GemRewrite`, and its `Tar` and `Gzip` | change files in a `.gem`, and leave the rest as its author packed it |
 | `Notary`, `Notary::Log` | submits to Apple's notary service with `notarytool`, waits, and staples; reads Apple's issues, and says what to do about one inside an archive |
@@ -64,6 +65,22 @@ A gem or a project can have a bundle in it, such as a `.app` or a framework. cod
 codesign doesn't tell a bundle by its folder's name. A program is a bundle's when an `Info.plist` beside it, or in a `Resources` folder beside it, lists it as `CFBundleExecutable`, as in an app laid out as iOS has it, or a framework with no versions. Xcode writes some of these lists in binary form, which Fledge can't read. Then every file beside the list waits for the code in the folders beside it, and one named as the folder is signed last.
 
 Apple's `--deep` lost. It signs code only in the places where a bundle's code belongs, so a library in `Resources` would stay unsigned.
+
+## Which verdicts stop a build
+
+macOS on Apple silicon ends a program whose code doesn't fit its signature. It runs one whose bundle codesign refuses for a link, or for a broken seal (macOS 27.2.1, January 1, 2027). So codesign gets two questions:
+
+- **Is the file's signature valid, for each of its processors?** `MacSigning::Codesign` asks this of each file as soon as it is signed, with `--ignore-resources`, so that the rest of a bundle has no part in the answer. If the answer is no, the build stops.
+- **Does codesign accept each bundle?** `MacSigning::Seals` asks this once all of the app is signed, since code that is signed later changes a bundle. If the answer is no, the build warns and goes on. Apple may refuse such an app, and hasn't been asked about one.
+
+`--strict` alone refuses a link that leads out of a bundle or to nothing. A project or a gem can have such a link for good reasons of its own, and the app works. codesign's words aren't enough there: it stops at the first link to nothing, says `No such file or directory`, and gives no path. So `Seals` looks for the links in a bundle that codesign refused. It gives codesign's words when it finds none, or when codesign refuses the bundle without `--strict` too.
+
+Options that lost:
+
+- **One strict check of each file, as soon as it is signed.** Given a bundle's program, codesign judges the whole bundle, so a link stopped the build, and the message blamed the program.
+- **No `--strict` check at all.** The developer would learn of the link from Apple, if at all.
+- **A refused bundle stops a build with `--notarize`.** Nobody knows that Apple refuses it, and the build would keep the developer from finding out.
+- **The links looked for without asking codesign.** Fledge would have a copy of codesign's rule, and would warn of a link that codesign accepts.
 
 ## Universal files
 

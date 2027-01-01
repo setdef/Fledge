@@ -41,11 +41,11 @@ module Fledge
         nil
       end
 
-      # The folder of the libraries it ships: none.
       def gem_file(_gem)
         nil
       end
 
+      # The folder of the libraries it ships: none.
       def libraries
         nil
       end
@@ -117,8 +117,6 @@ module Fledge
       File.join(@folder, "ruby", "bin")
     end
 
-    # Whether the app was built with the repository of +gem+ at the same
-    # revision, with its submodules or without them alike.
     def gem_file(gem)
       path = File.join(@folder, gem_dir, "cache", gem.file_name)
       path if published[gem.lock_name] == gem.sha256 && File.file?(path)
@@ -137,6 +135,8 @@ module Fledge
       File.join(@folder, "app", App::LOCKFILES.fetch(name, "#{name}.lock"))
     end
 
+    # Whether the app was built with the repository of +gem+ at the same
+    # revision, with its submodules or without them alike.
     private def locks?(gem)
       locked.any? { |source| source.options["revision"] == gem.revision && (source.submodules ? true : false) == gem.submodules }
     end

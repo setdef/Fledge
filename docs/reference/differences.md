@@ -23,7 +23,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [What a gem's build writes for itself](#what-a-gems-build-writes-for-itself) | a compiled gem's folder has no `Makefile`, logs, objects, static archives, or debug symbols of its build, and no procedural macros or build scripts of its Rust crates | apps with a `Gemfile` |
 | [The gemspec](#the-gemspec) | the project's gemspec is the evaluated one, and none of its code runs | apps with a gemspec |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
-| [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
+| [RubyInstaller's start-up](#rubyinstallers-start-up) | Windows' DLL search leaves out `PATH`, `RUBY_DLL_PATH`, and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
 | [Ruby built from source on Windows](#ruby-built-from-source-on-windows) | `RubyInstaller` is not defined, nor `RubyVM::ZJIT`, nor `Integer::GMP_VERSION` without GMP, and `require "openssl"` sets `SSL_CERT_FILE` | Windows |
 | [The AppUserModelID](#the-appusermodelid) | the process has the app's identifier as its AppUserModelID | Windows |
 | [Documents opened on macOS](#documents-opened-on-macos) | `ARGV` ends with the documents the app was opened with | macOS, windowed apps that open files |
@@ -166,10 +166,10 @@ What to do: read a variable with `ENV["BUNDLE_GEMFILE"]`, which ignores case on 
 
 RubyInstaller's `ruby.exe` runs RubyInstaller's start-up as RubyGems loads, and the app runs none of it:
 
-- Windows looks for a DLL that's loaded by name in System32 and Ruby's folders. RubyInstaller's start-up also adds each folder of `RUBY_DLL_PATH`, and the `bin` folder of an MSYS2 it finds; the app adds neither.
+- Windows looks for a DLL that's loaded by name, or that a gem's extension needs, in System32 and the folder of the app's Ruby. It doesn't search `PATH`, even when your program or a gem adds a folder to it. Under `ruby main.rb`, it searches `PATH` unless the Ruby is RubyInstaller's. RubyInstaller's start-up also adds each folder of `RUBY_DLL_PATH`, and the `bin` folder of an MSYS2 it finds; the app adds neither.
 - RubyGems writes nothing into the app's gem folder, sets no `GEM_HOME`, and creates no `%ProgramData%\gemrc`.
 
-What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path.
+What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path. Load a DLL that a gem's extension needs that way before you require the gem ([The DLLs that a gem carries](../how-to/native-gems.md#windows-the-dlls-that-a-gem-carries)).
 
 ### Ruby built from source on Windows
 

@@ -179,7 +179,7 @@ If you write such a gem for macOS or Linux with glibc, require the gem that carr
 > [!WARNING]
 > fledge doesn't check the order in which a gem's Ruby loads its files. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
 
-For Linux with musl and for Windows, have the gem carry the library itself, or link it statically.
+For Linux with musl and for Windows, have the gem carry the library itself, or link it statically. On Windows, a gem that carries it also has to [load it by its path](#windows-the-dlls-that-a-gem-carries).
 
 ## Run paths
 
@@ -334,6 +334,67 @@ fledge copies each listed library into the app's `lib/shipped`, and points every
 
 > [!WARNING]
 > fledge doesn't know a library's license. Read the license of each one you list, and comply with it.
+
+## Windows: the DLLs that a gem carries
+
+When a gem's extension needs a DLL, where Windows looks for it depends on the Ruby:
+
+| Ruby | Besides System32 and Ruby's own folder, Windows looks in |
+| - | - |
+| RubyInstaller's, under `ruby main.rb` | the folders that a gem adds with `RubyInstaller::Runtime.add_dll_directory`, and not those in `PATH` ([RubyInstaller's guide](https://github.com/oneclick/rubyinstaller2/wiki/For-gem-developers#user-content-dll-loading)) |
+| another, such as Outfit's, under `ruby main.rb` | the folders in `PATH`, those that a gem adds to it among them |
+| the app's | no other folder |
+
+An app's Ruby doesn't define `RubyInstaller`, and Windows doesn't search `PATH` for it, so that no other program's DLL gets into the app. Windows doesn't look beside the extension either.
+
+> [!WARNING]
+> `fledge build` accepts a gem that carries the DLL its extension needs, and doesn't check that the gem's Ruby loads it. When the gem only adds a folder to `PATH`, the app stops as it requires the gem, with a `LoadError` that says `126: The specified module could not be found.`
+
+Windows gives an extension a DLL that's already loaded under the name it needs, so load the DLL by its absolute path first. This works under `ruby main.rb` too.
+
+If you write the gem, load the DLL before the extension. Here a gem `census` carries `tally.dll` beside its extension:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+# lib/census.rb
+
+# Wrong: in an app, Windows doesn't search PATH.
+# ENV["PATH"] = "#{File.expand_path("census", __dir__)};#{ENV["PATH"]}"
+
+# Right: Windows finds the DLL among those already loaded.
+if Gem.win_platform?
+  require "fiddle"
+  Fiddle.dlopen(File.expand_path("census/tally.dll", __dir__))
+end
+
+require "census/census"
+```
+<!-- SPDX-SnippetEnd -->
+
+Fiddle is a gem that Ruby carries, so list it in the gemspec with `spec.add_dependency "fiddle"`. When the DLL needs another DLL that the gem carries, load that one before it.
+
+If you use such a gem in your app, load its DLL yourself before you require the gem, and add `gem "fiddle"` to your `Gemfile`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+# main.rb
+if Gem.win_platform?
+  require "fiddle"
+  census = Gem.loaded_specs["census"].full_gem_path
+  Fiddle.dlopen(File.join(census, "lib/census/tally.dll"))
+end
+
+require "census"
+```
+<!-- SPDX-SnippetEnd -->
 
 ## Windows: the C++ runtime of a precompiled gem
 

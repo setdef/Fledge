@@ -3,7 +3,7 @@ module Fledge
     # The packages of MSYS2 that compiling gems takes on a Windows computer.
     class Msys2Packages
       LISTS: Hash[String, bool]
-      NAME: Regexp
+      PACKAGE: Regexp
 
       @prefix: String
       @tools: Array[String]

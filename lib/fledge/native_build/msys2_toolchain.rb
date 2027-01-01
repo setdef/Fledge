@@ -62,9 +62,11 @@ module Fledge
         "The gem's gemspec asks for MSYS2's #{packages.join(' and ')}, which #{(packages.size == 1) ? "isn't" : "aren't"} installed."
       end
 
-      # The line that installs +packages+ and passes over those installed.
+      # The line that installs +packages+ and passes over those installed. The
+      # shell would read the < or > of a version as a redirection.
       private def command(packages)
-        "  pacman -S --needed #{packages.uniq.join(' ')}"
+        words = packages.uniq.map { |package| package.match?(/[<>]/) ? "'#{package}'" : package }
+        "  pacman -S --needed #{words.join(' ')}"
       end
     end
   end

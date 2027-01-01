@@ -15,9 +15,11 @@ module Fledge
       # the environment that compiles for the computer.
       LISTS = { "msys2_dependencies" => false, "msys2_mingw_dependencies" => true }.freeze
 
-      # The name of a package. A build tells somebody to run a command with the
-      # names in it, and a gem's author wrote them, so nothing else gets there.
-      NAME = /\A[a-z0-9@_+][a-z0-9@._+-]*\z/i
+      # A package as pacman takes one: its name, and maybe the versions that
+      # will do, as in <tt>libusb>=1.0.21</tt>. A build tells somebody to run a
+      # command with these in it, and a gem's author wrote them, so nothing else
+      # gets there.
+      PACKAGE = /\A[a-z0-9@_+][a-z0-9@._+-]*(?:(?:[<>]=?|=)[a-z0-9][a-z0-9._+:~-]*)?\z/i
 
       # The packages that compile a gem for +computer+, a Fledge::Platform of
       # Windows.
@@ -44,10 +46,11 @@ module Fledge
         tools.map { |tool| (tool == "compiler") ? "#{@prefix}-toolchain" : tool }
       end
 
-      # The packages that a gem with +metadata+ asks for, by their whole names.
+      # The packages that a gem with +metadata+ asks for, by their whole names
+      # (PACKAGE).
       def asked_by(metadata)
         @lists.flat_map do |list, prefixed|
-          metadata[list].to_s.split.grep(NAME).map { |name| prefixed ? "#{@prefix}-#{name}" : name }
+          metadata[list].to_s.split.grep(PACKAGE).map { |name| prefixed ? "#{@prefix}-#{name}" : name }
         end
       end
 

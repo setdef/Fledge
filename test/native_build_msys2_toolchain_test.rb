@@ -123,9 +123,23 @@ class NativeBuildMsys2ToolchainTest < Minitest::Test
     assert_nil advice(POSTGRESQL), "an MSYS2 with no pacman"
   end
 
+  # A gemspec can ask for a version of a package, as RubyInstaller's guide
+  # shows, and pacman takes that as it stands. The shell of MSYS2 would read
+  # its < or > as a redirection, so the command quotes it.
+  def test_a_version_of_a_package_is_named_and_quoted_for_the_shell
+    usb = "mingw-w64-ucrt-x86_64-libusb>=1.0.21"
+    metadata = { "msys2_dependencies" => "bison<=3.8.2 flex=2.6.4-4 gawk>1:5 sed<5~rc.1", "msys2_mingw_dependencies" => "libusb>=1.0.21" }
+    quoted = "'bison<=3.8.2' flex=2.6.4-4 'gawk>1:5' 'sed<5~rc.1' '#{usb}'"
+
+    assert refusal({ "odd" => metadata }).end_with?("-toolchain #{quoted}")
+    pacman
+    assert_includes advice(metadata), "bison<=3.8.2 and flex=2.6.4-4 and"
+    assert advice({ "msys2_mingw_dependencies" => "libusb>=1.0.21" }).end_with?("\n  pacman -S --needed '#{usb}'")
+  end
+
   # Somebody runs the command, so a gem's author can't put another in it.
   def test_what_is_no_name_of_a_package_stays_out_of_the_command
-    message = refusal({ "odd" => { "msys2_dependencies" => "bison;calc $(calc) --config=x" } })
+    message = refusal({ "odd" => { "msys2_dependencies" => "bison;calc $(calc) --config=x a>=$(calc) b>=1'calc >calc c>= d>>e" } })
 
     assert message.end_with?("-toolchain")
     refute_includes message, "calc"

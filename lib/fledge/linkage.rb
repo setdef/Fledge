@@ -219,17 +219,8 @@ module Fledge
       dyld = Dyld.new(gem.files) if @os == "darwin"
       loaded = LoadedLibraries.new(@os, dependencies)
       gem.files.flat_map do |path, binary|
-        others = binary.program ? LoadedLibraries.new(@os, []) : loaded
-        needs = binary.needed.reject { |library| system?(library) || provided?(library) || (others.find(library) unless others.by_path?) }
-        refused = needs.group_by { |library| refusals_of(library, binary, others) }.flat_map do |refusals, libraries|
-          failures = libraries.filter_map do |library|
-            next unreached(path, library, dyld, gem) if dyld && gem.carried(library)
-
-            refusal(path, library, gem, others)
-          end
-          refusals.of(gem.label, path, failures)
-        end
         # Judged first all the same, since #unused counts what the file needs.
+        refused = refusals_for(path, gem, binary.program ? NothingLoaded.new : loaded, dyld)
         glibc = glibc_need(binary)
         glibc ? [@refusals.built_for_glibc(gem.label, path, glibc)] : refused
       end
@@ -356,11 +347,24 @@ module Fledge
       @system.provides?(library)
     end
 
-    # What words a refusal of +library+, which +binary+ needs: the one that
-    # tells of dependencies, when one of +others+ could have provided it. None
-    # can for a program.
-    private def refusals_of(library, binary, others)
-      (binary.program || !others.findable?(library)) ? @refusals : @borrowable_refusals
+    # Why the file of +gem+ at +path+ would not load, beside the libraries
+    # +others+ that its process has loaded, one sentence for each way.
+    private def refusals_for(path, gem, others, dyld)
+      needs = gem.files.fetch(path).needed.reject { |library| system?(library) || provided?(library) || (others.find(library) unless others.by_path?) }
+      needs.group_by { |library| refusals_of(library, others) }.flat_map do |refusals, libraries|
+        failures = libraries.filter_map do |library|
+          next unreached(path, library, dyld, gem) if dyld && gem.carried(library)
+
+          refusal(path, library, gem, others)
+        end
+        refusals.of(gem.label, path, failures)
+      end
+    end
+
+    # What words a refusal of +library+: the one that tells of dependencies,
+    # when one of +others+ could have provided it.
+    private def refusals_of(library, others)
+      others.findable?(library) ? @borrowable_refusals : @refusals
     end
 
     # How the file of +gem+ at +path+ would fail to load +library+
@@ -436,4 +440,5 @@ require_relative "linkage/dyld"
 require_relative "linkage/gem_binaries"
 require_relative "linkage/gem_file"
 require_relative "linkage/loaded_libraries"
+require_relative "linkage/nothing_loaded"
 require_relative "linkage/refusals"

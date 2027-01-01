@@ -1,0 +1,17 @@
+module Fledge
+  class Linkage
+    # What a program that a gem carries has loaded before its own libraries:
+    # nothing, since it starts in a process of its own, where no gem's Ruby has
+    # run. It answers as LoadedLibraries does.
+    class NothingLoaded
+      # Always +nil+.
+      def find: (String need) -> nil
+
+      # Always false: no gem's library would count.
+      def findable?: (String need) -> bool
+
+      # Always false: no Ruby code can load a library for the program.
+      def by_path?: () -> bool
+    end
+  end
+end

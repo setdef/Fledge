@@ -54,9 +54,11 @@ module Fledge
 
     private def system?: (String library) -> bool
 
-    private def refusals_of: (String library, Binary binary, LoadedLibraries others) -> Refusals
+    private def refusals_for: (String path, GemBinaries gem, LoadedLibraries | NothingLoaded others, Dyld? dyld) -> Array[String]
 
-    private def refusal: (String path, String library, GemBinaries gem, LoadedLibraries others) -> [Symbol, String]?
+    private def refusals_of: (String library, LoadedLibraries | NothingLoaded others) -> Refusals
+
+    private def refusal: (String path, String library, GemBinaries gem, LoadedLibraries | NothingLoaded others) -> [Symbol, String]?
 
     private def unprovided: (String library, bool compiled) -> [Symbol, String]?
 

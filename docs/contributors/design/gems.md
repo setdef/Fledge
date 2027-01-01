@@ -44,6 +44,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `Linkage::GemBinaries` | the compiled files of one gem that the app could load, read before any gem is judged |
 | `Linkage::AnotherRubysFiles` | which of a gem's compiled files are for another Ruby than the app's |
 | `Linkage::LoadedLibraries` | the libraries of some gems, by the name under which a system's loader finds one that a process has loaded |
+| `Linkage::NothingLoaded` | the same for a program that a gem carries, whose process has loaded nothing |
 | `Linkage::Refusals` | words what a build tells of a file that would not load, for each way that `Linkage` finds |
 | `Linkage::BorrowableRefusals` | words the same for a library that a dependency could have provided, and says so |
 | `Linkage::DllsToLoad` | which DLLs of a Windows app's gems have to be loaded before their extensions, and the warning that lists them |
@@ -369,7 +370,7 @@ Every desktop's loader gives a need the library already loaded under its name, b
 
 Two of the loaders know a loaded library by more names, which `Linkage` leaves out. glibc's also finds it by the name that an earlier search used, so a library with no SONAME can answer to its file's name (`_dl_name_match_p` in glibc 2.39's `elf/dl-misc.c`). Whether a search or a path loaded it depends on the gem's Ruby. dyld finds it by its install name whenever that equals the need, an absolute path included, but for a need that begins with `@loader_path/` or `@executable_path/`, which dyld expands first (`Loader::getLoader` in dyld-1378's `Loader.cpp`, and seen on macOS 27.2.1). An absolute path is a place on the computer that built the library, and a gem made to be shared has an `@rpath/` name.
 
-All of this is about the app's process. A program that a gem carries runs in one of its own, which begins with nothing loaded, so `Linkage` gives it a `LoadedLibraries` of no gems, and refuses a library that only a dependency carries. The program may still find it: on Windows, it inherits the app's `PATH` and [searches it](launcher.md#the-folders-windows-searches-for-dlls), and a gem's Ruby can add a folder there. `Linkage` can't see whether one does, and if none does, the program can't start on any computer, so the refusal stands.
+All of this is about the app's process. A program that a gem carries runs in one of its own, which begins with nothing loaded, so `Linkage` gives it a `NothingLoaded` in place of the `LoadedLibraries`, and refuses a library that only a dependency carries. The program may still find it: on Windows, it inherits the app's `PATH` and [searches it](launcher.md#the-folders-windows-searches-for-dlls), and a gem's Ruby can add a folder there. `Linkage` can't see whether one does, and if none does, the program can't start on any computer, so the refusal stands.
 
 Windows' loader also matches a loaded DLL, by its file name, so a need passes there when a dependency carries a DLL of that name. But requiring the dependency may not be enough: [Windows looks in no gem's folder for an app](launcher.md#the-folders-windows-searches-for-dlls), so something has to load each DLL by its path. Some gems' Ruby does, as Ferro's does from ferro-std 0.1.2 on, and some only adds a folder to `PATH`. `Linkage` can't tell which. The app has every file it needs and its developer can make it run, so the build warns in place of refusing. The warning says how to find out, because for a gem that loads its DLLs there is nothing to do.
 
@@ -383,7 +384,7 @@ So a need has three results: met, refused, or met on a condition that Fledge can
 
 `AppGems` knows which gem depends on which and `Linkage` knows the loaders, so `AppGems` has `Linkage` read every gem, then judges each beside those it depends on.
 
-A developer who forgot to declare a dependency learns of it only from the refusal. So where a declared dependency's library would count, `BorrowableRefusals` words the refusal, in place of `Refusals`: not for a program, and on macOS only for an `@rpath/` need. `LoadedLibraries` has the second of these rules, since it has the names, and `Linkage` has the first. Each of its refusals of a library that nothing provides lists the gem's dependencies among those that don't. Only the one for an ordinary library also says to depend on a gem that carries it: for the C++ runtimes of GCC and Microsoft, the refusal gives a way that doesn't need another gem to carry them.
+A developer who forgot to declare a dependency learns of it only from the refusal. So where a declared dependency's library would count, `BorrowableRefusals` words the refusal, in place of `Refusals`: not for a program, and on macOS only for an `@rpath/` need. `LoadedLibraries` has the second of these rules, since it has the names, and `NothingLoaded` has the first. Each of its refusals of a library that nothing provides lists the gem's dependencies among those that don't. Only the one for an ordinary library also says to depend on a gem that carries it: for the C++ runtimes of GCC and Microsoft, the refusal gives a way that doesn't need another gem to carry them.
 
 Options that lost:
 

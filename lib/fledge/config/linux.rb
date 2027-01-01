@@ -10,14 +10,14 @@ module Fledge
     # for what its own Ruby opens.
     #
     # A gem's compiled files may need only the libraries every Linux
-    # distribution has, Fledge's runtime ships, or the gem carries
-    # (Fledge::Linkage). A wrapper of a desktop library, such as a
-    # webview's of WebKitGTK and GTK, needs libraries a desktop's
-    # distribution provides and no gem should carry, as auditwheel's
-    # <tt>--exclude</tt> leaves a wheel's to the system and Tauri's
-    # <tt>.deb</tt> lists its own as dependencies. Listing one here lets
-    # the gems need it: <tt>fledge build</tt> refuses a library listed
-    # that no gem's compiled file needs from the system, a
+    # distribution has, Fledge's runtime ships, or the gem or one it
+    # depends on carries (Fledge::Linkage). A wrapper of a desktop
+    # library, such as a webview's of WebKitGTK and GTK, needs libraries
+    # a desktop's distribution provides and no gem should carry, as
+    # auditwheel's <tt>--exclude</tt> leaves a wheel's to the system and
+    # Tauri's <tt>.deb</tt> lists its own as dependencies. Listing one
+    # here lets the gems need it: <tt>fledge build</tt> refuses a library
+    # listed that no gem's compiled file needs from the system, a
     # <tt>.deb</tt> depends on the packages that provide those listed,
     # and the app's program says which one is missing on a computer that
     # lacks it, before Ruby starts.

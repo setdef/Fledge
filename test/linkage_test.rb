@@ -531,6 +531,36 @@ class LinkageTest < Minitest::Test
     assert_equal [1, 0], outcome(needing, { "lib/other.dll" => dll })
   end
 
+  # A gem compiled for several Rubies can have a DLL of one name for each.
+  # The app's Ruby can't load another's, whether it's of Microsoft's C++
+  # runtime, GCC's, or a gem's.
+  def test_a_dependencys_dll_for_another_ruby_gives_a_gem_nothing
+    other = Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll])
+    dll = Binaries.pe(needed: %w[KERNEL32.dll])
+    {
+      "libgmp-10.dll" => %w[libgmp-10.dll KERNEL32.dll],
+      "msvcp140.dll" => %w[MSVCP140.dll KERNEL32.dll],
+      "libstdc++-6.dll" => %w[libstdc++-6.dll libwinpthread-1.dll KERNEL32.dll],
+    }.each do |name, needed|
+      needing = { "lib/ext.so" => Binaries.pe(needed:) }
+      threads = { "lib/libwinpthread-1.dll" => dll }
+
+      assert_equal [1, 0], outcome(needing, { "lib/3.4/#{name}" => other }), name
+      assert_equal [0, 1], outcome(needing, { "lib/3.4/#{name}" => other, "lib/4.0/#{name}" => dll }.merge(threads)), name
+    end
+  end
+
+  # A gem's copy for another Ruby doesn't stand in for the one that a
+  # dependency carries for the app's, which has to be loaded first. Where
+  # the gem's is the only copy, the build accepts the gem without a word.
+  def test_a_gems_own_dll_for_another_ruby_leaves_the_need_to_a_dependency
+    other = Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll])
+    own = { "lib/ext.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]), "lib/3.4/libgmp-10.dll" => other }
+
+    assert_equal [0, 1], outcome(own, { "lib/libgmp-10.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) })
+    assert_equal [0, 0], outcome(own, {})
+  end
+
   # How many problems and warnings a gem of +files+ that depends on one of
   # +carried+ has on Windows.
   def outcome(files, carried, **)

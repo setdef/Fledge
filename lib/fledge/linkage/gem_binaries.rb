@@ -8,11 +8,19 @@ module Fledge
       end
 
       def carries?(library)
-        [*paths, *for_other_rubies].any? { |path| File.basename(path).casecmp?(File.basename(library)) }
+        named?(library, paths)
+      end
+
+      def carries_for_another_ruby?(library)
+        named?(library, for_other_rubies)
       end
 
       def sonames
         files.values.filter_map(&:soname)
+      end
+
+      private def named?(library, paths)
+        paths.any? { |path| File.basename(path).casecmp?(File.basename(library)) }
       end
     end
   end

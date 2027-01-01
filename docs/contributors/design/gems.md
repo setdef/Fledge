@@ -39,7 +39,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS, glibc, and libstdc++ a compiled file needs; extensions that built nothing; which built files ship |
 | `NativeBuild::CargoHost` | what Cargo built for the computer that compiles, which doesn't ship ([What Cargo builds to run](#what-cargo-builds-to-run)) |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
-| `Linkage::GemBinaries` | the compiled files of one gem that the app could load, read before any gem is judged |
+| `Linkage::GemBinaries` | the compiled files of one gem that the app could load, read before any gem is judged, and apart from them those for another Ruby |
 | `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
 | `VisualCRuntime` | copies the Visual C++ runtime's DLLs, and the DLLs they need, from System32 |
@@ -342,7 +342,7 @@ Options that lost:
 
 ## Judging compiled files
 
-Every compiled file the app's gems carry passes `Linkage` for the platform, judged as it ships, with [the run paths of other computers taken out](#the-run-paths-of-compiled-files). A file for another processor or another system is never judged, and provides nothing, since it is never loaded. In a Mac app that goes for a gem's files for iOS too, though both systems have dyld and its format. A needed library passes when the system provides it (a fixed list for each OS, and every DLL in `linkage/windows.yml`), the runtime ships it, the gem itself carries it, [a gem it depends on does](#libraries-that-a-dependency-carries), or `fledge.kdl` lists it (`system-libraries`, `carried-libraries`, `host-libraries`, `visual-c-runtime`). A git or path gem's compiled file may load a library from elsewhere in its folder (Lota's loads the libraries a task of its repository built under `tmp/`): `Linkage` takes the one the loader would, on macOS where dyld's run paths lead, on Linux the first in a folder the file's RUNPATH (or RPATH) lists, or else any of that name, which the gem's Ruby may load by its path first. The app carries the libraries taken, and leaves out the other files of their names. Everything else is a refusal, grouped one per file, with the `fledge.kdl` line that would allow it where one could. A need of GCC's C++ runtime on x64 Windows is refused with what its gem's developer can do instead: compile a gem that arrived compiled from its source, or change how the gem's build links. On macOS, `Linkage::Dyld` follows `@rpath` and `@loader_path` through the run paths of each file and of the files that load it, as dyld does, so a library the gem carries but no run path reaches is refused too.
+Every compiled file the app's gems carry passes `Linkage` for the platform, judged as it ships, with [the run paths of other computers taken out](#the-run-paths-of-compiled-files). A file for another processor or another system is never judged, and provides nothing, since it is never loaded. Nor is [one for another Ruby](#another-rubys-dlls) judged. In a Mac app that goes for a gem's files for iOS too, though both systems have dyld and its format. A needed library passes when the system provides it (a fixed list for each OS, and every DLL in `linkage/windows.yml`), the runtime ships it, the gem itself carries it, [a gem it depends on does](#libraries-that-a-dependency-carries), or `fledge.kdl` lists it (`system-libraries`, `carried-libraries`, `host-libraries`, `visual-c-runtime`). A git or path gem's compiled file may load a library from elsewhere in its folder (Lota's loads the libraries a task of its repository built under `tmp/`): `Linkage` takes the one the loader would, on macOS where dyld's run paths lead, on Linux the first in a folder the file's RUNPATH (or RPATH) lists, or else any of that name, which the gem's Ruby may load by its path first. The app carries the libraries taken, and leaves out the other files of their names. Everything else is a refusal, grouped one per file, with the `fledge.kdl` line that would allow it where one could. A need of GCC's C++ runtime on x64 Windows is refused with what its gem's developer can do instead: compile a gem that arrived compiled from its source, or change how the gem's build links. On macOS, `Linkage::Dyld` follows `@rpath` and `@loader_path` through the run paths of each file and of the files that load it, as dyld does, so a library the gem carries but no run path reaches is refused too.
 
 ### Libraries that a dependency carries
 
@@ -364,6 +364,16 @@ Options that lost:
 - **A refusal that `AppGems` lets pass.** It would have to tell by the words, or by a mark on them, which problems stop a build.
 - **A class for each system's loader.** Each would hold a rule of one line.
 - **A check of the whole app's files at once,** in place of each gem's. A need that only an unrelated gem meets would pass.
+
+### Another Ruby's DLLs
+
+A gem compiled for several Rubies has a DLL of one name for each, as ferro-rb_sys has for 4.0 and 4.1, and the app can load only its Ruby's. A file shows which Ruby it is for by the Ruby DLL it needs, and only `Linkage` knows which Ruby is the app's, from what the runtime provides. So `Linkage#read` sets another Ruby's files apart, as it leaves out another processor's, and a `GemBinaries` that is asked what it carries answers with what the app can load. They are set apart and not left out, because a DLL that the gem itself has only for another Ruby still counts as the gem's.
+
+Options that lost:
+
+- **A test of each file as `Linkage#problems` judges it.** It judges one gem and looks in others for a DLL, so it would have to test again each DLL it finds there.
+- **`Binary` with the answer.** A file has the name of the Ruby it needs, and not of the app's.
+- **The name of the folder, such as `4.1.0`.** It is a habit of gems' authors, and a gem's Ruby can choose by another.
 
 ### The oldest system a file runs on
 

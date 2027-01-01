@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `fledge build` accepts a gem for macOS, or for Linux with glibc, whose compiled file needs a library that a gem it depends on carries, as the gems that `ferro-kdl` 0.8.1 depends on do for one another ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)). When `fledge.kdl` lists such a library in `system-libraries`, `fledge build` refuses the entry as unused: remove it.
-- `fledge build` accepts a gem for Windows whose compiled file needs a DLL that a gem it depends on carries, and warns that the app stops unless each such DLL is loaded before the extension that needs it. An app with `ferro-kdl` 0.8.1 has to load them itself ([Windows: the DLLs that a gem's extension needs](docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs)).
+- `fledge build` accepts a gem for Windows whose compiled file needs a DLL that a gem it depends on carries for the app's Ruby, and warns that the app stops unless each such DLL is loaded before the extension that needs it. An app with `ferro-kdl` 0.8.1 has to load them itself ([Windows: the DLLs that a gem's extension needs](docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs)).
 
 ## [0.37.5] - 2027-01-01
 

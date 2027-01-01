@@ -439,14 +439,16 @@ module Fledge
 
     # How the file would fail to load +library+, which +gem+ doesn't carry
     # (#unprovided), or +nil+ when it wouldn't. On Windows, a DLL that one of
-    # +dependencies+ carries is not refused, but noted for #warnings.
+    # +dependencies+ carries for the app's Ruby is not refused, but noted for
+    # #warnings. One that only +gem+ itself carries, for another Ruby, is
+    # not refused either.
     private def refusal(library, gem, dependencies)
       refused = unprovided(library, gem.compiled)
-      carrier = dependencies.find { |dependency| dependency.carries?(library) } if refused && @os.start_with?("windows")
-      return refused unless carrier
+      return refused unless refused && @os.start_with?("windows")
 
-      @borrowed.add(library, carrier.name)
-      nil
+      carrier = dependencies.find { |dependency| dependency.carries?(library) }
+      @borrowed.add(library, carrier.name) if carrier
+      refused unless carrier || gem.carries_for_another_ruby?(library)
     end
 
     # How the file would fail to load +library+, which nothing provides:

@@ -226,7 +226,7 @@ module Fledge
 
           refusal(path, library, gem, others)
         end
-        refusals.group_by(&:first).map { |kind, found| @refusals.public_send(kind, gem.label, path, found.map(&:last)) }
+        @refusals.of(gem.label, path, refusals)
       end
     end
 

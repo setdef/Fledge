@@ -10,6 +10,11 @@ module Fledge
       # +os+ is the system the app is for (Fledge::Platform#libraries).
       def initialize: (String os) -> void
 
+      # What the file at +path+ gets for +failures+, each a way to fail (the
+      # name of a method here) and the library that fails that way: one refusal
+      # for each way.
+      def of: (String label, String path, Array[[Symbol, String | Carried]] failures) -> Array[String]
+
       # Why the file at +path+ would not load +libraries+, which nothing
       # provides: one refusal for the file, which names the gem and the
       # file once, since its advice is the same for every library.

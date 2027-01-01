@@ -9,6 +9,10 @@ module Fledge
         @os = os
       end
 
+      def of(label, path, failures)
+        failures.group_by(&:first).map { |way, found| public_send(way, label, path, found.map(&:last)) }
+      end
+
       def unprovided(label, path, libraries)
         needed = LibraryList.new(libraries)
         them = needed.them

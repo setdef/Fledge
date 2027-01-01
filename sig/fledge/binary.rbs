@@ -17,9 +17,10 @@ module Fledge
     attr_reader architectures: Array[String]
     attr_reader systems: Array[String]
     attr_reader program: bool
+    attr_reader extension_names: Array[String]
 
     def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, symbol_versions: Hash[String, String],
-      subsystem: Integer?, soname: String?, architectures: Array[String], systems: Array[String], program: bool) -> instance
+      subsystem: Integer?, soname: String?, architectures: Array[String], systems: Array[String], program: bool, extension_names: Array[String]) -> instance
 
 
     def self.format_of: (String bytes) -> Symbol?

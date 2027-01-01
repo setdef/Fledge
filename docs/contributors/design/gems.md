@@ -472,7 +472,7 @@ The options weighed:
 
 ### Reading PE in Ruby
 
-`Binary` takes of a PE file the DLLs its import and delay import tables name, its processor, and its subsystem. `PortableExecutable` reads the headers, sections, and data directories, for `Binary::Pe` and for `WindowsResources::Executable`, which rewrites a program and so refuses what reading passes by, such as a signature after the last section. `Binary::Pe` bounds what a file can make it do: at most the 96 sections Windows loads, a capped number of table entries, and a capped name. A file that begins with `MZ` and has no byte of zero among its first 64 is text, not a program.
+`Binary` takes of a PE file the DLLs its import and delay import tables name, its processor, its subsystem, and, from its export table, the functions that start a Ruby extension. `PortableExecutable` reads the headers, sections, and data directories, for `Binary::Pe` and for `WindowsResources::Executable`, which rewrites a program and so refuses what reading passes by, such as a signature after the last section. `Binary::Pe` bounds what a file can make it do: at most the 96 sections Windows loads, a capped number of table entries, and a capped name. An export table that it can't read doesn't refuse the file, which may load all the same: Ruby can't find a function there, so the file is no extension. A file that begins with `MZ` and has no byte of zero among its first 64 is text, not a program.
 
 The options weighed:
 

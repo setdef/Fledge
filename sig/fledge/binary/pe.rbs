@@ -8,6 +8,9 @@ module Fledge
       NAME: Integer
       IMPORTS: Hash[Symbol, Integer]
       DELAYED: Hash[Symbol, Integer]
+      EXPORTS: Hash[Symbol, Integer]
+      EXPORTED: Integer
+      INIT: String
 
       class Unsound < StandardError
       end
@@ -19,6 +22,8 @@ module Fledge
       private def self.assemblies: (String bytes) -> Array[String]
 
       private def self.names: (String bytes, PortableExecutable headers, Hash[Symbol, Integer] table) -> Array[String]
+
+      private def self.extension_names: (String bytes, PortableExecutable headers) -> Array[String]
 
       private def self.from_address: (PortableExecutable headers, Integer address) -> Integer
 

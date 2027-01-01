@@ -45,7 +45,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :symbol_versions, :subsystem, :soname, :architectures, :systems, :program)
+  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :symbol_versions, :subsystem, :soname, :architectures, :systems, :program, :extension_names)
     ##
     # :attr_reader: format
     # The file's format: <tt>:elf</tt>, <tt>:macho</tt>, <tt>:pe</tt>, or
@@ -119,6 +119,14 @@ module Fledge
     # position-independent program has a shared object's e_type, and a
     # library that can also be started, such as glibc's <tt>libc.so.6</tt>,
     # asks for a loader too, so neither shows it alone.
+
+    ##
+    # :attr_reader: extension_names
+    # The names by which Ruby could load a PE file as an extension: NAME for
+    # each function <tt>Init_NAME</tt> that it exports. Ruby calls that
+    # function in the extension <tt>NAME.so</tt>, and can't load one that
+    # lacks it (+dln_load_and_init+ in Ruby 4.1.0's +dln.c+). Empty for other
+    # formats.
 
     # The oldest glibc an ELF file runs on: the newest <tt>GLIBC_X.Y</tt>
     # symbol version it needs, or +nil+.
@@ -279,7 +287,7 @@ module Fledge
 
     def self.archive # :nodoc:
       new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,
-        soname: nil, architectures: [], systems: [], program: false)
+        soname: nil, architectures: [], systems: [], program: false, extension_names: [])
     end
 
     # What the file of +bytes+, called +name+, in +format+, says, or +nil+

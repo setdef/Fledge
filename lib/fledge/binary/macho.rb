@@ -47,7 +47,7 @@ module Fledge
             assemblies: [], macos_minimum: newest(parts, "darwin", :LC_VERSION_MIN_MACOSX), symbol_versions: {}, subsystem: nil,
             soname: parts.filter_map { |part| soname(part) }.first, architectures: processors,
             systems: parts.flat_map { |part| systems(part) }.uniq,
-            program: parts.any? { |part| part.filetype == :execute })
+            program: parts.any? { |part| part.filetype == :execute }, extension_names: [])
         end
       end
 

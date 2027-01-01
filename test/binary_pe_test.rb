@@ -17,11 +17,15 @@ class BinaryPeTest < Minitest::Test
   RVA = 0x1000
   RAW = 0x400
 
+  # Where in that section the export table is.
+  EXPORTS = 0x160
+
   # A DLL whose import table lists +imports+ and whose delay import table
   # lists +delayed+, each imported function by ordinal alone. With +plus+
   # false it is a 32-bit one, and with +addresses+ its delay table gives
-  # addresses, as the oldest linkers' did, and not offsets in the image.
-  def self.dll(imports: [], delayed: [], plus: true, addresses: false)
+  # addresses, as the oldest linkers' did, and not offsets in the image. It
+  # exports functions named +exports+.
+  def self.dll(imports: [], delayed: [], plus: true, addresses: false, exports: [])
     base = 0x1000_0000
     data = "\0".b * 0x400
     names = 0x200
@@ -39,6 +43,8 @@ class BinaryPeTest < Minitest::Test
       at = place.call(name)
       data[0x100 + (index * 32), 32] = [addresses ? 0 : 1, addresses ? base + at : at, 0, 0, 0, 0, 0, 0].pack("V8")
     end
+    data[EXPORTS + 24, 12] = [exports.size, 0, RVA + EXPORTS + 40].pack("V3")
+    data[EXPORTS + 40, exports.size * 4] = exports.map { |name| place.call(name) }.pack("V*")
     optional = plus ? 240 : 224
     out = "\0".b * RAW
     out[0, 2] = "MZ".b
@@ -49,6 +55,7 @@ class BinaryPeTest < Minitest::Test
     out[OPTIONAL + 68, 2] = [3].pack("v")
     out[OPTIONAL + (plus ? 108 : 92), 4] = [16].pack("V")
     directories = OPTIONAL + (plus ? 112 : 96)
+    out[directories, 8] = [RVA + EXPORTS, 40].pack("VV") unless exports.empty?
     out[directories + 8, 8] = [RVA, (imports.size + 1) * 20].pack("VV") unless imports.empty?
     out[directories + (13 * 8), 8] = [RVA + 0x100, (delayed.size + 1) * 32].pack("VV") unless delayed.empty?
     out[OPTIONAL + optional, 40] = [".idata".b, data.bytesize, RVA, data.bytesize, RAW].pack("a8VVVV").ljust(40, "\0".b)
@@ -83,6 +90,34 @@ class BinaryPeTest < Minitest::Test
 
   def test_a_delay_table_of_addresses_is_read_as_offsets_are
     assert_equal %w[KERNEL32.dll libxml2-16.dll USER32.dll], read(dll(plus: false, addresses: true)).needed
+  end
+
+  # Ruby calls Init_NAME in the extension NAME.so, so a file that exports no
+  # such function is none.
+  def test_a_file_has_an_extensions_name_for_each_init_function_that_it_exports
+    assert_equal %w[census tally], read(dll(exports: %w[Init_census Init_tally Initialize census_Init_x])).extension_names
+    assert_equal %w[census], read(dll(plus: false, exports: %w[Init_census])).extension_names
+    assert_empty read(dll(exports: %w[census])).extension_names
+    assert_empty read(dll).extension_names
+  end
+
+  # Such a file was never an extension, and may still load.
+  def test_an_export_table_that_cant_be_read_has_no_names_and_refuses_nothing
+    bytes = dll(exports: %w[Init_census])
+    {
+      "no names" => patch(bytes, RAW + EXPORTS + 24, 0, "V"),
+      "more names than a table can have" => patch(bytes, RAW + EXPORTS + 24, 0xffff_ffff, "V"),
+      "more names than it has" => patch(bytes, RAW + EXPORTS + 24, 0xffff, "V"),
+      "a table outside every section" => patch(bytes, OPTIONAL + 112, 0x90_0000, "V"),
+      "names outside every section" => patch(bytes, RAW + EXPORTS + 32, 0x90_0000, "V"),
+      "a name outside every section" => patch(bytes, RAW + EXPORTS + 40, 0x90_0000, "V"),
+    }.each do |what, damaged|
+      assert_allocates_at_most(100_000, what) do
+        found = read(damaged)
+
+        assert_equal [[], %w[KERNEL32.dll libxml2-16.dll USER32.dll]], [found.extension_names, found.needed], what
+      end
+    end
   end
 
   # A signature follows the last section, which rewriting a program would

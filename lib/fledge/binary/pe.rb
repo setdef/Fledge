@@ -25,6 +25,17 @@ module Fledge
       IMPORTS = { directory: 1, size: 20, name: 12 }.freeze
       DELAYED = { directory: 13, size: 32, name: 4 }.freeze
 
+      # The export table: its data directory, and where in it the count of its
+      # names and the address of their table are.
+      EXPORTS = { directory: 0, count: 24, names: 32 }.freeze
+
+      # The most names an export table can have, since each has a 16-bit
+      # ordinal.
+      EXPORTED = 65_536
+
+      # What the name of the function that starts a Ruby extension begins with.
+      INIT = "Init_"
+
       # Why a file is damaged.
       class Unsound < StandardError # :nodoc:
       end
@@ -50,7 +61,8 @@ module Fledge
         Binary.new(format: :pe, needed: (names(bytes, headers, IMPORTS) + names(bytes, headers, DELAYED)).uniq, rpaths: [], assemblies: assemblies(bytes),
           macos_minimum: nil, symbol_versions: {}, subsystem: headers.read(headers.optional + 68, "v"), soname: nil,
           architectures: [MACHINES.fetch(machine) { "machine 0x#{machine.to_s(16)}" }], systems: [],
-          program: headers.read(headers.signature + 22, "v").nobits?(DLL))
+          program: headers.read(headers.signature + 22, "v").nobits?(DLL),
+          extension_names: extension_names(bytes, headers))
       end
 
       # The assemblies the file's manifest names: a manifest is XML that a
@@ -77,6 +89,24 @@ module Fledge
           found << name_at(bytes, offset(headers, at))
         end
         raise Unsound, "a table of the DLLs it imports has no end"
+      end
+
+      # NAME for each function <tt>Init_NAME</tt> that the file exports. Nothing
+      # can find a function by its name in a table that can't be read, so such a
+      # file has none, and may still load.
+      private_class_method def self.extension_names(bytes, headers) # :nodoc:
+        address = headers.directory(EXPORTS.fetch(:directory)).first
+        return [] if address.zero?
+
+        table = offset(headers, address)
+        count = headers.read(table + EXPORTS.fetch(:count), "V")
+        return [] if count.zero? || count > EXPORTED
+
+        names = offset(headers, headers.read(table + EXPORTS.fetch(:names), "V"))
+        places = Array.new(count) { |index| offset(headers, headers.read(names + (index * 4), "V")) }
+        places.select { |place| bytes.byteslice(place, INIT.bytesize) == INIT }.map { |place| name_at(bytes, place).delete_prefix(INIT) }
+      rescue Unsound
+        []
       end
 
       # The offset in the image of +address+, which a delay import table

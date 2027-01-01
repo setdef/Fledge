@@ -53,7 +53,7 @@ module Fledge
           Binary.new(format: :elf, needed: dynamic ? needed(dynamic) : [], rpaths: dynamic ? run_paths(dynamic) : [], assemblies: [],
             macos_minimum: nil, symbol_versions: dynamic ? symbol_versions(dynamic) : {}, subsystem: nil,
             soname:, architectures: [machine(elf)], systems: [],
-            program: soname.nil? && !elf.segment_by_type(:interp).nil?)
+            program: soname.nil? && !elf.segment_by_type(:interp).nil?, extension_names: [])
         end
       end
 

@@ -5,7 +5,6 @@ module Fledge
       DLL: Integer
       SECTIONS: Integer
       ENTRIES: Integer
-      NAME: Integer
       IMPORTS: Hash[Symbol, Integer]
       DELAYED: Hash[Symbol, Integer]
       EXPORTS: Hash[Symbol, Integer]
@@ -17,19 +16,13 @@ module Fledge
 
       def self.binary: (String bytes, String name) -> Binary?
 
-      private def self.read: (String bytes, PortableExecutable headers) -> Binary
+      private def self.read: (String bytes, Image image) -> Binary
 
       private def self.assemblies: (String bytes) -> Array[String]
 
-      private def self.names: (String bytes, PortableExecutable headers, Hash[Symbol, Integer] table) -> Array[String]
+      private def self.names: (Image image, Hash[Symbol, Integer] table) -> Array[String]
 
-      private def self.extension_names: (String bytes, PortableExecutable headers) -> Array[String]
-
-      private def self.from_address: (PortableExecutable headers, Integer address) -> Integer
-
-      private def self.offset: (PortableExecutable headers, Integer address) -> Integer
-
-      private def self.name_at: (String bytes, Integer offset) -> String
+      private def self.extension_names: (Image image) -> Array[String]
     end
   end
 end

@@ -47,7 +47,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `Linkage::Refusals` | words what a build tells of a file that would not load, for each way that `Linkage` finds |
 | `Linkage::BorrowableRefusals` | words the same for a library that a dependency could have provided, and says so |
 | `Linkage::DllsToLoad` | which DLLs of a Windows app's gems have to be loaded before their extensions, and the warning that lists them |
-| `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
+| `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `Binary::Pe::Image`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
 | `VisualCRuntime` | copies the Visual C++ runtime's DLLs, and the DLLs they need, from System32 |
 | `GemExecutables`, `GemWrapper` | write the gems' executables as the app's RubyGems writes them, without running its Ruby ([Executables](#executables)) |
@@ -490,7 +490,7 @@ The options weighed:
 
 ### Reading PE in Ruby
 
-`Binary` takes of a PE file the DLLs its import and delay import tables name, its processor, its subsystem, and, from its export table, the functions that start a Ruby extension. `PortableExecutable` reads the headers, sections, and data directories, for `Binary::Pe` and for `WindowsResources::Executable`, which rewrites a program and so refuses what reading passes by, such as a signature after the last section. `Binary::Pe` bounds what a file can make it do: at most the 96 sections Windows loads, a capped number of table entries, and a capped name. An export table that it can't read doesn't refuse the file, which may load all the same: Ruby can't find a function there, so the file is no extension. A file that begins with `MZ` and has no byte of zero among its first 64 is text, not a program.
+`Binary` takes of a PE file the DLLs its import and delay import tables name, its processor, its subsystem, and, from its export table, the functions that start a Ruby extension. `PortableExecutable` reads the headers, sections, and data directories, for `Binary::Pe::Image`, which finds where in the file an address of a table leads, and for `WindowsResources::Executable`, which rewrites a program and so refuses what reading passes by, such as a signature after the last section. `Binary::Pe` bounds what a file can make it do: at most the 96 sections Windows loads, a capped number of table entries, and a capped name. An export table that it can't read doesn't refuse the file, which may load all the same: Ruby can't find a function there, so the file is no extension. A file that begins with `MZ` and has no byte of zero among its first 64 is text, not a program.
 
 The options weighed:
 

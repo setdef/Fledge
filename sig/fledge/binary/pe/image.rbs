@@ -1,0 +1,34 @@
+module Fledge
+  class Binary
+    module Pe
+      class Image
+        NAME: Integer
+
+        @bytes: String
+        @headers: PortableExecutable
+
+        def initialize: (String bytes) -> void
+
+        def section_count: () -> Integer
+
+        def machine: () -> Integer
+
+        def characteristics: () -> Integer
+
+        def subsystem: () -> Integer
+
+        def table: (Integer directory) -> Integer?
+
+        def place: (Integer address) -> Integer
+
+        def relative: (Integer address) -> Integer
+
+        def read: (Integer place, String format) -> Integer
+
+        def begins?: (Integer place, String prefix) -> bool
+
+        def name: (Integer place) -> String
+      end
+    end
+  end
+end

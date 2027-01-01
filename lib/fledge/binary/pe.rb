@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "../error"
-require_relative "../portable_executable"
 
 module Fledge
   class Binary
@@ -16,9 +15,8 @@ module Fledge
       # The most sections Windows loads a file with.
       SECTIONS = 96
 
-      # The most entries an import table is read for, and the longest name.
+      # The most entries an import table is read for.
       ENTRIES = 4096
-      NAME = 512
 
       # The import and delay import tables: their data directories, the
       # size of an entry, and where in it the DLL's name is.
@@ -46,23 +44,22 @@ module Fledge
         bytes = bytes.b
         return unless bytes.byteslice(0, 64).to_s.include?("\0")
 
-        headers = PortableExecutable.new(bytes) { |why| raise Unsound, "it #{why}" }
-        raise Unsound, "it has more sections than Windows loads" if headers.read(headers.signature + 6, "v") > SECTIONS
+        image = Image.new(bytes)
+        raise Unsound, "it has more sections than Windows loads" if image.section_count > SECTIONS
 
-        read(bytes, headers)
+        read(bytes, image)
       rescue Unsound => e
         raise Error, "#{name} is a damaged PE file: #{e.message}"
       rescue
         raise Error, "#{name} is a damaged PE file: its headers or tables don't fit one another"
       end
 
-      private_class_method def self.read(bytes, headers) # :nodoc:
-        machine = headers.read(headers.signature + 4, "v")
-        Binary.new(format: :pe, needed: (names(bytes, headers, IMPORTS) + names(bytes, headers, DELAYED)).uniq, rpaths: [], assemblies: assemblies(bytes),
-          macos_minimum: nil, symbol_versions: {}, subsystem: headers.read(headers.optional + 68, "v"), soname: nil,
+      private_class_method def self.read(bytes, image) # :nodoc:
+        machine = image.machine
+        Binary.new(format: :pe, needed: (names(image, IMPORTS) + names(image, DELAYED)).uniq, rpaths: [], assemblies: assemblies(bytes),
+          macos_minimum: nil, symbol_versions: {}, subsystem: image.subsystem, soname: nil,
           architectures: [MACHINES.fetch(machine) { "machine 0x#{machine.to_s(16)}" }], systems: [],
-          program: headers.read(headers.signature + 22, "v").nobits?(DLL),
-          extension_names: extension_names(bytes, headers))
+          program: image.characteristics.nobits?(DLL), extension_names: extension_names(image))
       end
 
       # The assemblies the file's manifest names: a manifest is XML that a
@@ -74,19 +71,16 @@ module Fledge
 
       # The DLLs the entries of +table+ name, up to the one with no name,
       # which closes it.
-      private_class_method def self.names(bytes, headers, table) # :nodoc:
-        address = headers.directory(table.fetch(:directory)).first
-        return [] if address.zero?
-
-        start = offset(headers, address)
+      private_class_method def self.names(image, table) # :nodoc:
+        start = image.table(table.fetch(:directory)) or return []
         found = [] # : Array[String]
         ENTRIES.times do |index|
           entry = start + (index * table.fetch(:size))
-          at = headers.read(entry + table.fetch(:name), "V")
-          return found if at.zero?
+          address = image.read(entry + table.fetch(:name), "V")
+          return found if address.zero?
 
-          at = from_address(headers, at) if table == DELAYED && headers.read(entry, "V").even?
-          found << name_at(bytes, offset(headers, at))
+          address = image.relative(address) if table == DELAYED && image.read(entry, "V").even?
+          found << image.name(image.place(address))
         end
         raise Unsound, "a table of the DLLs it imports has no end"
       end
@@ -94,43 +88,19 @@ module Fledge
       # NAME for each function <tt>Init_NAME</tt> that the file exports. Nothing
       # can find a function by its name in a table that can't be read, so such a
       # file has none, and may still load.
-      private_class_method def self.extension_names(bytes, headers) # :nodoc:
-        address = headers.directory(EXPORTS.fetch(:directory)).first
-        return [] if address.zero?
-
-        table = offset(headers, address)
-        count = headers.read(table + EXPORTS.fetch(:count), "V")
+      private_class_method def self.extension_names(image) # :nodoc:
+        table = image.table(EXPORTS.fetch(:directory)) or return []
+        count = image.read(table + EXPORTS.fetch(:count), "V")
         return [] if count.zero? || count > EXPORTED
 
-        names = offset(headers, headers.read(table + EXPORTS.fetch(:names), "V"))
-        places = Array.new(count) { |index| offset(headers, headers.read(names + (index * 4), "V")) }
-        places.select { |place| bytes.byteslice(place, INIT.bytesize) == INIT }.map { |place| name_at(bytes, place).delete_prefix(INIT) }
+        names = image.place(image.read(table + EXPORTS.fetch(:names), "V"))
+        places = Array.new(count) { |index| image.place(image.read(names + (index * 4), "V")) }
+        places.select { |place| image.begins?(place, INIT) }.map { |place| image.name(place).delete_prefix(INIT) }
       rescue Unsound
         []
-      end
-
-      # The offset in the image of +address+, which a delay import table
-      # of the oldest kind gives in place of one.
-      private_class_method def self.from_address(headers, address) # :nodoc:
-        base = headers.plus? ? headers.read(headers.optional + 24, "Q<") : headers.read(headers.optional + 28, "V")
-        address - base
-      end
-
-      # Where in the file the image holds +address+.
-      private_class_method def self.offset(headers, address) # :nodoc:
-        section = headers.sections.find { |each| address >= each.address && address < each.address + each.raw_size }
-        raise Unsound, "it points outside its sections" unless section
-
-        section.raw + (address - section.address)
-      end
-
-      private_class_method def self.name_at(bytes, offset) # :nodoc:
-        held = bytes.byteslice(offset, NAME).to_s
-        length = held.index("\0")
-        raise Unsound, "the name of a DLL it imports has no end" unless length&.positive?
-
-        held.byteslice(0, length).to_s.force_encoding(Encoding::UTF_8).scrub
       end
     end
   end
 end
+
+require_relative "pe/image"

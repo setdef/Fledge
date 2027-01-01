@@ -7,7 +7,8 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | Piece | Role |
 | - | - |
 | `Signing.for` | picks the signer for a platform from the CLI's options: `MacSigning`, `WindowsSigning`, `SignCommand`, or none, and refuses an option the platform can't use |
-| `MacSigning` | runs `codesign` with the hardened runtime, a timestamp, and entitlements; signs folders, bundles, and disk images |
+| `MacSigning` | decides what of an app is signed, in which order, and with which options: the hardened runtime, a timestamp, and entitlements; signs folders, bundles, and disk images |
+| `MacSigning::Codesign` | runs `codesign`, and runs it again when Apple's timestamp server doesn't answer ([Retries](#retries)) |
 | `MacSigning::Certificate` | asks `codesign` for the certificate of an identity, and its team |
 | `Entitlements`, `Entitlements::Grant` | read a project's entitlements file, and work out what the app's code is signed to be allowed ([What a Mac app is allowed](#what-a-mac-app-is-allowed)) |
 | `Entitlements::Obstacles` | why macOS wouldn't open the app with them |
@@ -126,7 +127,7 @@ Options that lost:
 
 ## Retries
 
-Apple's timestamp service and `hdiutil` fail now and then for reasons outside the build. `MacSigning` retries `codesign` after 5, 10, 20, and 40 seconds when its output reports a timestamp failure, and nothing else. Every other failure fails the build at once, with the tool's words.
+Apple's timestamp service and `hdiutil` fail now and then for reasons outside the build. `MacSigning::Codesign` runs `codesign` again after 5, 10, 20, and 40 seconds when its output reports a timestamp failure, and nothing else. Every other failure fails the build at once, with the tool's words.
 
 ## Traps
 

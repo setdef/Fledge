@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "tmpdir"
-require_relative "command"
 require_relative "notary"
 require_relative "property_list"
 
@@ -59,17 +58,6 @@ module Fledge
     # provisioning profile (Apple's TN3125, "Profile location").
     PROFILE = "embedded.provisionprofile"
 
-    # What codesign prints when Apple's timestamp server did not answer
-    # or sent no timestamp: the Security framework's descriptions of
-    # errSecTimestampServiceNotAvailable and errSecTimestampMissing
-    # (<Security/SecBase.h>), the two VS Code signs again for.
-    TIMESTAMP_FAILURES = ["The timestamp service is not available.", "A timestamp was expected but was not found."].freeze
-
-    # The seconds to wait before each run of codesign after the first
-    # while it fails with one of TIMESTAMP_FAILURES, as Defold waits:
-    # five runs in all.
-    WAITS = [5, 10, 20, 40].freeze
-
     # The identity codesign signs with: a name or SHA-1 hash in the
     # keychain, or "-" for an ad hoc signature.
     attr_reader :identity
@@ -84,11 +72,11 @@ module Fledge
     # code gets the entitlements of +grant+, a Fledge::Entitlements::Grant,
     # or else ENTITLEMENTS. It says on +log+ which gems' authors signed a
     # <tt>.gem</tt> file that it changed.
-    def initialize(identity, waits: WAITS, notary: nil, grant: nil, log: nil)
+    def initialize(identity, waits: Codesign::WAITS, notary: nil, grant: nil, log: nil)
       @log = log
       @grant = grant
       @identity = identity
-      @waits = waits
+      @codesign = Codesign.new(waits:, teamless: !grant.nil?)
       @notary = notary
     end
 
@@ -173,7 +161,7 @@ module Fledge
     # Signs the disk image at +path+, after the bundle in it, as
     # notarization asks of an image it staples a ticket to.
     def sign_image(path)
-      codesign("--force", "--sign", @identity, *timestamp, path)
+      @codesign.run("--force", "--sign", @identity, *timestamp, path)
     end
 
     # Whether the file at +path+ is a program of the console app in
@@ -186,7 +174,7 @@ module Fledge
     # codesign's further +options+.
     private def sign(files, entitlements, *options)
       with_list(entitlements) do |list|
-        files.each_slice(100) { |slice| codesign(*code_options(list), *options, *slice) }
+        files.each_slice(100) { |slice| @codesign.run(*code_options(list), *options, *slice) }
       end
     end
 
@@ -202,29 +190,6 @@ module Fledge
       end
     end
 
-    # Runs codesign with +arguments+, and again after each of the waits
-    # while it fails with one of TIMESTAMP_FAILURES. Signing again is
-    # safe: every run has --force, which replaces a signature already
-    # made.
-    private def codesign(*)
-      waits = @waits
-      begin
-        Command.run("codesign", *, install: INSTALL)
-      rescue Error => e
-        wait, *waits = waits
-        raise told(e) unless wait && TIMESTAMP_FAILURES.any? { |failure| e.message.include?(failure) }
-
-        sleep(wait)
-        retry
-      end
-    end
-
-    # +error+ without a team's identifier, for a project with entitlements or
-    # a provisioning profile.
-    private def told(error)
-      @grant ? Error.new(Certificate.teamless(error.message)) : error
-    end
-
     # codesign's request for a secure timestamp from Apple's server, but
     # for an ad hoc signature, which has no certificate to stamp.
     private def timestamp
@@ -234,5 +199,6 @@ module Fledge
 end
 
 require_relative "mac_signing/certificate"
+require_relative "mac_signing/codesign"
 require_relative "mac_signing/gem_files"
 require_relative "mac_signing/inside_out"

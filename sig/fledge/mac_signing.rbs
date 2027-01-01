@@ -3,11 +3,9 @@ module Fledge
     ENTITLEMENTS: String
     INSTALL: String
     PROFILE: String
-    TIMESTAMP_FAILURES: Array[String]
-    WAITS: Array[Integer]
 
     @identity: String
-    @waits: Array[Integer]
+    @codesign: Codesign
     @notary: Notary?
     @grant: Entitlements::Grant?
     @log: CLI::_Output?
@@ -37,10 +35,6 @@ module Fledge
     private def sign: (Array[String] files, Entitlements::values? entitlements, *String options) -> void
 
     private def with_list: (Entitlements::values? entitlements) { (String path) -> void } -> void
-
-    private def codesign: (*String arguments) -> String
-
-    private def told: (Error error) -> Error
 
     private def timestamp: () -> Array[String]
   end

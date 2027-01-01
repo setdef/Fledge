@@ -1,0 +1,25 @@
+module Fledge
+  class MacSigning
+    # Apple's codesign, as a signer runs it.
+    class Codesign
+      TIMESTAMP_FAILURES: Array[String]
+
+      # The seconds to wait before each run after the first while Apple's
+      # timestamp server doesn't answer.
+      WAITS: Array[Integer]
+
+      @waits: Array[Integer]
+      @teamless: bool
+
+      # +teamless+ is whether its errors leave out the identifier of a team, as
+      # for a project with entitlements or a provisioning profile.
+      def initialize: (waits: Array[Integer], teamless: bool) -> void
+
+      # Runs codesign with +arguments+, and again after each of the waits while
+      # it fails with one of TIMESTAMP_FAILURES.
+      def run: (*String arguments) -> String
+
+      private def told: (Error error) -> Error
+    end
+  end
+end

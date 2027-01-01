@@ -2,5 +2,5 @@
 
 module Fledge
   # The gem's version, following Semantic Versioning.
-  VERSION = "0.37.8"
+  VERSION = "0.37.9"
 end

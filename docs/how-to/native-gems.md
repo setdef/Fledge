@@ -173,13 +173,17 @@ A gem's compiled file can need a shared library that another gem carries, as `fe
 | Windows | a gem it depends on carries, when the DLL's file name is the name that the file needs, in any case, and the DLL isn't for another Ruby. A DLL that needs another Ruby's DLL, such as `x64-ucrt-ruby340.dll`, can't load in the app. fledge also [warns](#windows-the-dlls-that-a-gems-extension-needs), since the app runs only when Ruby code loads the DLL first. |
 | Linux with musl | a gem it depends on carries, when the library's file name is the name that the file needs, in the same case |
 
-A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system. For a program that a gem carries, such as an `.exe`, no other gem's library counts, a dependency's included: the program runs in a process of its own, where no gem's Ruby has loaded a library.
+A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system. For a program that a gem carries, such as an `.exe`, no other gem's library counts, a dependency's included.
+
+The program runs in a process of its own, which doesn't have the libraries that Ruby loaded in the app's. It may find a dependency's library another way: Windows searches `PATH` for the DLLs that a program needs, and a gem's Ruby can add a folder there before it starts the program. fledge can't tell whether that happens, so it refuses the gem. Build the gem so that it carries the library where the program finds it, or links it statically.
 
 When fledge refuses a gem for a library that another gem carries, list that gem in the refused gem's gemspec with `add_dependency`. The message says so for each library that fledge would accept from a dependency. On macOS, those are the ones that the file needs by a name that begins with `@rpath/`.
 
 If you write such a gem for macOS or Linux, require the gem that carries the library before your extension. Once Ruby has loaded the library, the system's loader gives it to each file that needs that name, whichever folder it is in.
 
-On Linux with musl, have an extension of the gem that carries the library need it too, and give that extension a run path to the library's folder, such as `$ORIGIN`. musl's loader knows a library by its file name only when the loader itself found the file, so a library that Ruby code opened by its path answers no other file's need.
+Give the library the kind of name that fledge looks for: a SONAME on Linux with glibc, and an install name that begins with `@rpath/` on macOS. The loaders also find a loaded library by other names, which fledge doesn't accept: glibc's by the file name that it searched for, and macOS's by an install name that is an absolute path.
+
+On Linux with musl, have an extension of the gem that carries the library need it too, and give that extension a run path to the library's folder, such as `$ORIGIN`. musl's loader knows a library by its file name only when the loader itself found the file, so it doesn't give other files a library that Ruby code opened by its path.
 
 > [!WARNING]
 > fledge doesn't check how a gem's Ruby loads its files, or in which order. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
@@ -388,7 +392,7 @@ fledge build: warning: Windows doesn't look in gems' folders for the DLLs that t
 ```
 <!-- SPDX-SnippetEnd -->
 
-The warning lists every DLL that has to be loaded for such a gem, the gem's own among them, each after the DLLs that it needs. It leaves out a gem that needs only DLLs of its own, since fledge can't tell whether the gem loads them.
+The warning lists every DLL that has to be loaded for such a gem, the gem's own among them, each after the DLLs that it needs. It leaves out a gem that needs only DLLs of its own, since fledge can't tell whether the gem loads them. It also leaves out what a gem's program needs, such as an `.exe`, because Ruby can't load a DLL for another process. It can list a DLL that only such a program's DLL needs, since fledge can't tell which process loads that one.
 
 Windows gives an extension a DLL that's already loaded under the name it needs, so load the DLL by its absolute path first. This works under `ruby main.rb` too.
 

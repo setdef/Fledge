@@ -77,6 +77,8 @@ For a DLL that a gem's extension needs, Windows searches System32 and the runtim
 
 A program or a gem can still add a folder with `AddDllDirectory`.
 
+The limit is the process's. A program that the app starts inherits `PATH`, and Windows searches it for that program's DLLs as usual.
+
 ## The runtime's `ruby`
 
 A program that starts `RbConfig.ruby` on its program file, to restart itself or run a sibling program, would get a bare Ruby without the app's gems. `ruby_main.c` calls `fledge_relaunch` first: when the first argument is a file that one of the app's programs runs, according to the `fledge.cfg` two folders up, it executes that program's launcher instead, with the rest of the arguments. Any other script, or an option before the script, runs as plain `ruby`. On Windows, `windows_relaunch.c` finds the launcher by a mark compiled into it, so that it runs no other program in the folder in the launcher's place.

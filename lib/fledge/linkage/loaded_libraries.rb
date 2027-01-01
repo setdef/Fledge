@@ -35,7 +35,9 @@ module Fledge
       # Loader.cpp, lines 797 to 808). musl's loader goes by the name of the
       # file that its search found (the shortname in musl 1.2.5's
       # ldso/dynlink.c, lines 1111 to 1116). Windows goes by the file's name
-      # too, in any case.
+      # too, in any case. glibc's loader and dyld find a library by other names
+      # as well, which don't count (docs/contributors/design/gems.md,
+      # "Libraries that a dependency carries").
       private def name_of(path, binary)
         case @os
         when "linux" then binary.soname

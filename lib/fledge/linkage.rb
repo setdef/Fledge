@@ -198,8 +198,9 @@ module Fledge
     # copy of the library included. This check takes that order for granted.
     # Where that isn't enough (LoadedLibraries#by_path?), a need that only one
     # of their libraries answers is one that #warnings tells of. A program
-    # runs in a process of its own, where no gem's Ruby has loaded a library,
-    # so there they answer nothing.
+    # runs in a process of its own, where no gem's Ruby has loaded a library.
+    # Whether it finds one of theirs another way, as by +PATH+ on Windows, this
+    # check can't see, so theirs don't count for it.
     #
     # === Example
     #
@@ -367,8 +368,8 @@ module Fledge
     # it. The libraries of +others+, the gems it depends on, come last, since
     # one that is asked for here has to be loaded by its path, and the app
     # needs no warning of a library that it has otherwise. What a gem carries
-    # is noted for #warnings, but for a program, which no Ruby code can load a
-    # library for.
+    # is noted for #warnings, but not what a program needs, since Ruby code
+    # can't load a library into the program's process.
     private def refusal(path, library, gem, others)
       found = gem.carried(library) || LoadedLibraries.new(@os, [gem]).find(library)
       refused = unprovided(library, gem.compiled) unless found

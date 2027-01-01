@@ -724,7 +724,7 @@ class LinkageTest < Minitest::Test
   end
 
   # A program runs in a process of its own, where no gem's Ruby has loaded
-  # anything, so it finds only what its gem carries. The library beside it in
+  # anything, so only what its gem carries counts. The library beside it in
   # its gem, which the app's process loads, finds a dependency's as ever.
   def test_a_dependencys_library_answers_no_need_of_a_program
     raylib_elf = { "lib/libraylib.so.600" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") }
@@ -752,6 +752,10 @@ class LinkageTest < Minitest::Test
 
     assert_equal [1, 0], outcome({ "bin/tool.exe" => program }, { "lib/libgmp-10.dll" => dll })
     assert_equal [0, 0], outcome({ "bin/tool.exe" => program, "bin/libgmp-10.dll" => dll }, {})
+
+    # No file says whether the app or the program loads a DLL of the gem's.
+    beside = Binaries.pe(needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll])
+    assert_equal [0, 1], outcome({ "bin/tool.exe" => program, "bin/libgmp-10.dll" => beside }, { "lib/libxml2-16.dll" => dll })
 
     linkage = Fledge::Linkage.new(os: "windows")
     tool = linkage.read("tool 1.0.0", { **extension, "bin/tool.exe" => program, "bin/libgmp-10.dll" => dll }, name: "tool")

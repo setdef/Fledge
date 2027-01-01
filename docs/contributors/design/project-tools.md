@@ -276,8 +276,8 @@ When Cutter has published a version, its release job starts a run with `workflow
 
 | The other run | How it ends |
 | - | - |
-| plans after the version was made, such as a push's run that waited in `trunk`'s concurrency group | It cancels itself before it plans. |
-| is a push's, and was checking a commit that came after one version when Cutter made the next | The run that made the next version cancels it, and reuses each check that it finished on the same files. |
+| plans after the version was made, such as a push's run that waited in `trunk`'s concurrency group | It cancels itself before it plans, if the version's run is still going. Otherwise it does its checks. |
+| is a push's, and was checking a commit that came after one version when Cutter made the next | The run that made the next version cancels it. Of the checks that it finished on the same files, the version's run reuses those that leave a record of their pass ([which ones don't](#which-commits-could-have-broken-a-check)), and does the others again. |
 
 A commit that came after the version is checked by its own run, also while the version is being checked. When the version's run fails, the build cop takes the version back and starts a run on the branch, which has every commit of the canceled run.
 

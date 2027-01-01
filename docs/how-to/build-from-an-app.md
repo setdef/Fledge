@@ -69,21 +69,27 @@ pins = gems.map { |gem| "gem \"#{gem.name}\", \"#{gem.version}\"\n" }
 engines = "source \"https://rubygems.org\"\n\n#{pins.sort.join}"
 File.write(gemfile, engines) unless File.file?(gemfile)
 
-# Bundler writes Gemfile.lock when it is missing or older than the Gemfile.
+# The SHA-256 of each of the engine's gems, as the engine's project has it.
+sums = File.read(File.join(__dir__, "Gemfile.lock")).scan(/^  (\S+ \(\S+\)) (sha256=\h+)$/)
+# A lockfile's text with those on their gems' lines, or with none, given names.
+with_sums = lambda do |text, gems = sums|
+  gems.reduce(text) { |lock, (gem, sum)| lock.sub(/^  #{Regexp.escape(gem)}( sha256=\h+)?$/) { "  #{gem} #{sum}".rstrip } }
+end
+
+# Bundler writes Gemfile.lock when it is missing, is older than the Gemfile, or
+# lacks one of those SHA-256s, as after a run that stopped.
 lockfile = File.join(game, "Gemfile.lock")
-unless FileUtils.uptodate?(lockfile, [gemfile])
+lock = File.file?(lockfile) ? File.read(lockfile) : ""
+unless FileUtils.uptodate?(lockfile, [gemfile]) && lock == with_sums.(lock)
   alone = File.read(gemfile) == engines
-  FileUtils.rm_f(lockfile) if alone
+  # Bundler stops at a signed .gem file when Gemfile.lock has the published SHA-256.
+  without = with_sums.(lock, sums.map(&:first))
+  File.write(lockfile, without) if alone && without != lock
   Dir.mktmpdir do |empty|
     env = { "BUNDLE_NO_BUILD_EXTENSION" => "1", "XDG_CACHE_HOME" => empty }
     system(env, fledge, "bundle", *(alone ? %w[install --local --no-cache] : %w[lock]), chdir: game, exception: true)
   end
-
-  # The SHA-256 of each of the engine's gems, as the engine's project has it.
-  sums = File.read(File.join(__dir__, "Gemfile.lock")).scan(/^  (\S+ \(\S+\)) (sha256=\h+)$/)
-  lock = File.read(lockfile)
-  sums.each { |gem, sum| lock.sub!(/^  #{Regexp.escape(gem)}( sha256=\h+)?$/) { "  #{gem} #{sum}" } }
-  File.write(lockfile, lock)
+  File.write(lockfile, with_sums.(File.read(lockfile)))
 end
 
 system(fledge, "build", "--out", out, game, exception: true)
@@ -116,7 +122,7 @@ The game's `fledge.kdl` starts from nothing, so write in it what the engine's ow
 
 - **`install --local --no-cache`** locks the engine's gems alone, and doesn't ask a server. With `--no-cache`, Bundler leaves `vendor/cache` as it is. Without it, Bundler looks for the `.gem` file of each gem to put there, and stops at one that Ruby carries, such as `erb`, which `irb` depends on.
 - **`lock`** locks the gems that a person added too, with the SHA-256 that RubyGems.org gives for each. It doesn't install gems or hash their files, so the SHA-256 of a gem that no server has stays empty.
-- **The engine's SHA-256s** then replace what Bundler wrote for the engine's gems. In a signed Mac app, a gem that came compiled has [another SHA-256 than the one its author published](signing.md#the-gem-files-in-a-signed-mac-app). The published one is in the engine's `Gemfile.lock`, so the game's `Gemfile.lock` agrees with RubyGems.org, and stays right when you sign the next version of the engine. `fledge build` takes such a gem from the engine, and says so.
+- **The engine's SHA-256s** then replace what Bundler wrote for the engine's gems. In a signed Mac app, a gem that came compiled has [another SHA-256 than the one its author published](signing.md#the-gem-files-in-a-signed-mac-app). The published one is in the engine's `Gemfile.lock`, so the game's `Gemfile.lock` agrees with RubyGems.org, and stays right when you sign the next version of the engine. `fledge build` takes such a gem from the engine, and says so. Before `install`, the script takes the engine's SHA-256s out of the game's `Gemfile.lock`, since Bundler would stop at the signed file. The rest of the file stays, such as a platform that a person added.
 - **`XDG_CACHE_HOME`** gives Bundler an empty folder to install in. Bundler writes the SHA-256 only of a gem that it installs, and in the person's cache it could find the gem installed already, or another build of it.
 - **`BUNDLE_NO_BUILD_EXTENSION`** has Bundler compile nothing. Bundler says that a gem's extensions were not built, which is no fault: `fledge build` sees to them.
 
@@ -149,6 +155,8 @@ gem "rainbow"
 <!-- SPDX-SnippetEnd -->
 
 The next build asks RubyGems.org for it, writes `Gemfile.lock` again, and keeps the gem's file in the person's cache, in `~/.cache/fledge/gems`, so later builds don't download it. The engine's gems stay at the engine's versions, since the script writes each one's version in the `Gemfile`. When a new version of the engine has other versions, write those lines again.
+
+A game whose `Gemfile` has the engine's gems alone, and whose `Gemfile.lock` has a platform from [`lock --add-platform`](#build-for-another-system), needs a server when a compiled gem of the engine changes version. Until then, the build stops with `Your current platform (arm64-darwin-25) is not included in the lockfile's platforms`, since `install --local` has this computer's build of the gem alone. With a network, have the engine run `fledge bundle lock` in the game's folder, which keeps the platform. With no network, delete the game's `Gemfile.lock`, and add the platform again later.
 
 > [!WARNING]
 > When RubyGems.org has a gem of the same name and version as one of the engine's, with other contents, Bundler stops with `Bundler found mismatched checksums` once a person adds a gem to a game that has a `Gemfile.lock`. Give a gem that you don't publish a name that no gem on RubyGems.org has.

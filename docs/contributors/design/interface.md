@@ -122,6 +122,8 @@ A Fledge inside an app locks the app's gems for a new project, and some of them 
 
 It runs `bundle install --local` for the app's gems alone, and `bundle lock` once a person has added a gem. `bundle install` would hash the app's files, and stop at one that a server has with another SHA-256. `bundle lock` hashes none: it takes the server's SHA-256, and leaves empty that of a gem that the server lacks, which the app's `Gemfile.lock` has.
 
+Before `install`, the script takes the app's SHA-256s out of a project's `Gemfile.lock`, since Bundler would check the app's signed files against them. It decides whether to run Bundler by what the lockfile holds as well as by its time: `install` writes it before it is done, so a run that failed or was killed leaves one that is newer than the `Gemfile`. A lockfile with every SHA-256 of the app's in place is a finished one.
+
 The options that lost, the first three by trials with Bundler 4.1.4:
 
 - **`bundle lock --local`,** for a project with no network: it doesn't look in `vendor/cache`.
@@ -129,6 +131,9 @@ The options that lost, the first three by trials with Bundler 4.1.4:
 - **The app's gems as a source of their own,** which Bundler's `mirror` setting sends to a `file:` index in the app: the app's bytes win over a server's. It takes an index, which a gem that Ruby doesn't carry writes, and Bundler then downloads the whole index of RubyGems.org too.
 - **A gem server of Fledge's on the loopback interface:** `bundle lock` alone would take every platform's checksum from it, and nothing would be installed. It is a server and an index format to carry.
 - **A Bundler plugin of Fledge's:** each project would have to install it, and its hooks would have to change what Bundler documents nowhere.
+- **Deleting the lockfile before `install`:** it takes with it the platforms that a person added.
+- **`disable_checksum_validation` for the `install`:** it turns a check off in a script that developers copy, and Bundler then records no SHA-256.
+- **Giving a failed run's lockfile an old time:** a killed script doesn't get to do it.
 - **Fledge writing the lockfile:** a second writer of Bundler's format, and [the lockfile is the truth](gems.md#the-lockfile-is-the-truth).
 
 The guide's script gives `fledge bundle` an empty `XDG_CACHE_HOME`. In a cache that other projects share, Bundler takes a gem installed there before the one in `vendor/cache`, even another build of it, such as a compiled one from a server where the app has the source.

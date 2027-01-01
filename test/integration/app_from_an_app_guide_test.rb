@@ -4,31 +4,125 @@ require_relative "../test_helper"
 require "open3"
 require "rubygems/package"
 
-# What the script of docs/how-to/build-from-an-app.md has Bundler do with the
-# gems of an engine.
+# The script of docs/how-to/build-from-an-app.md, run by this Ruby with this
+# Ruby's Bundler in place of the engine's fledge, which builds nothing here.
+# The engine's Gemfile.lock has a published SHA-256 that its .gem file doesn't,
+# as in a signed Mac app.
 class AppFromAnAppGuideTest < Minitest::Test
   GUIDE = File.join(File.expand_path("../..", __dir__), "docs", "how-to", "build-from-an-app.md")
 
+  PUBLISHED = { "erb (6.1.0)" => "e" * 64, "page (1.0.0)" => "a" * 64 }.freeze
+
+  # Stands in for fledge: runs Bundler as fledge bundle does, with its gems in
+  # the cache, and writes each command to the file CALLS names. STOP ends the
+  # script as soon as Bundler has, as a kill would.
+  FLEDGE = <<~'RUBY'
+    require "fileutils"
+    require "tmpdir"
+    require "rubygems/package"
+
+    gem_file = ENV.fetch("ENGINE_GEM")
+    spec = Gem::Package.new(gem_file).spec
+    spec.define_singleton_method(:cache_file) { gem_file }
+    Gem.define_singleton_method(:loaded_specs) { { spec.name => spec } }
+
+    module Kernel
+      alias_method :real_system, :system
+
+      private def system(*words, **options)
+        env = words.first.is_a?(Hash) ? words.shift : {}
+        return true unless words[1] == "bundle"
+
+        File.write(ENV.fetch("CALLS"), "#{words.drop(2).join(' ')}\n", mode: "a")
+        env = env.merge("BUNDLE_PATH" => File.join(env.fetch("XDG_CACHE_HOME"), "gems"))
+        done = real_system(env, Gem.ruby, "-S", "bundle", *words.drop(2), **options)
+        exit!(1) if ENV["STOP"]
+        done
+      end
+    end
+  RUBY
+
+  def setup
+    @dir = Dir.mktmpdir
+    @game = File.join(@dir, "game")
+    FileUtils.mkdir_p([@game, File.join(@dir, "engine", "app")])
+    File.write(File.join(@dir, "fledge.rb"), FLEDGE)
+    File.write(File.join(@dir, "engine", "app", "main.rb"), File.read(GUIDE)[/^```ruby\n(.*?)^```$/m, 1])
+    File.write(File.join(@dir, "engine", "app", "Gemfile.lock"), "CHECKSUMS\n#{PUBLISHED.map { |gem, sum| "  #{gem} sha256=#{sum}\n" }.join}")
+    write_gem
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
   # Ruby has no .gem file of a default gem, such as erb, which irb depends on.
-  def test_bundler_locks_an_engines_gem_that_depends_on_a_default_gem
-    words = File.read(GUIDE)[/alone \? %w\[([^\]]+)\]/, 1].split
-    Dir.mktmpdir do |game|
-      write_gem(FileUtils.mkdir_p(File.join(game, "vendor", "cache")).first)
-      File.write(File.join(game, "Gemfile"), "source \"https://rubygems.org\"\n\ngem \"page\", \"1.0.0\"\n")
-      env = { "BUNDLE_GEMFILE" => nil, "BUNDLE_APP_CONFIG" => nil, "BUNDLE_PATH" => File.join(game, "installed"), "BUNDLE_FROZEN" => nil }
+  def test_the_script_locks_an_engines_gem_that_depends_on_a_default_gem
+    play
 
-      output, status = Bundler.with_unbundled_env { Open3.capture2e(env, "bundle", *words, chdir: game) }
+    assert_equal published, sums
+    play
+    assert_equal ["install --local --no-cache"], calls
+  end
 
-      assert_predicate status, :success?, output
+  def test_the_script_locks_again_after_a_run_that_ended_between_bundler_and_the_checksums
+    _, status = run_script("STOP" => "1")
+    refute_predicate status, :success?
+    refute_equal published, sums
+
+    play
+
+    assert_equal published, sums
+    assert_equal 2, calls.size
+  end
+
+  def test_the_script_keeps_a_platform_that_a_person_added_to_the_lockfile
+    play
+    File.write(lockfile, File.read(lockfile).sub("PLATFORMS\n", "PLATFORMS\n  s390x-linux\n"))
+    File.utime(Time.now + 2, Time.now + 2, File.join(@game, "Gemfile"))
+
+    play
+
+    assert_includes File.read(lockfile), "\n  s390x-linux\n"
+    assert_equal published, sums
+    assert_equal 2, calls.size
+  end
+
+  private def play
+    output, status = run_script
+
+    assert_predicate status, :success?, output
+  end
+
+  private def run_script(extra = {})
+    env = {
+      "BUNDLE_GEMFILE" => nil,
+      "BUNDLE_APP_CONFIG" => nil,
+      "BUNDLE_PATH" => nil,
+      "BUNDLE_FROZEN" => nil,
+      "ENGINE_GEM" => File.join(@dir, "page-1.0.0.gem"),
+      "CALLS" => File.join(@dir, "calls"),
+    }
+    Bundler.with_unbundled_env do
+      Open3.capture2e(env.merge(extra), Gem.ruby, "-r", File.join(@dir, "fledge.rb"), File.join(@dir, "engine", "app", "main.rb"),
+        @game, File.join(@dir, "games"))
     end
   end
 
-  private def write_gem(folder)
+  private def lockfile = File.join(@game, "Gemfile.lock")
+
+  private def calls = File.readlines(File.join(@dir, "calls"), chomp: true)
+
+  private def published = PUBLISHED.map { |gem, sum| "  #{gem} sha256=#{sum}" }
+
+  private def sums = File.read(lockfile)[/^CHECKSUMS\n((?:  .*\n)*)/, 1].lines(chomp: true).reject { |line| line.start_with?("  bundler ") }
+
+  private def write_gem
     spec = Gem::Specification.new("page", "1.0.0") do |gem|
       gem.summary = "A page"
       gem.authors = ["Ada"]
       gem.add_dependency("erb")
     end
-    Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Dir.chdir(folder) { Gem::Package.build(spec, true) } }
+    Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Dir.chdir(@dir) { Gem::Package.build(spec, true) } }
   end
 end

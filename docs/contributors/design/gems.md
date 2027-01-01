@@ -387,9 +387,13 @@ Options that lost:
 
 A gem compiled for several Rubies has a DLL of one name for each, as ferro-rb_sys has for 4.0 and 4.1, and the app can load only its Ruby's. A file shows which Ruby it is for by the Ruby DLL it needs, and only `Linkage` knows which Ruby is the app's, from what the runtime provides. So `Linkage#read` leaves out another Ruby's files, as it does another processor's, and a `GemBinaries` that is asked what it carries answers with what the app can load. A gem that has the DLL only for another Ruby is refused as one that has none.
 
+A file can also need another Ruby only through a DLL of its gem. Then it could be the other Ruby's, or it could be the app's in a gem that lacks a DLL. The gem's other files tell which: when it has one of the same name that the app can load, that is the one for the app's Ruby. So `Linkage::AnotherRubysFiles` looks at all of a gem's files together, as `Dyld` does. `Linkage` asks it again each time it takes a library from the rest of a git or path gem's folder, since what it took can be what a file lacked.
+
 Options that lost:
 
-- **A test of each file as `Linkage#problems` judges it.** It judges one gem and looks in others for a DLL, so it would have to test again each DLL it finds there.
+- **A test of each file as `Linkage#problems` judges it.** It judges one gem and looks in others for a DLL, so it would have to test again each DLL it finds there. To tell whether another file of the name can load, it would have to judge that one first.
+- **`GemBinaries` with every file, and a mark on those for another Ruby.** Everything that asks it for a file would have to ask about the mark too, and one that forgets takes a DLL that the app can't load.
+- **No refusal when a need is met only for another Ruby.** A gem that lacks the DLL for the app's Ruby would pass, and the app would stop.
 - **`Binary` with the answer.** A file has the name of the Ruby it needs, and not of the app's.
 - **The name of the folder, such as `4.1.0`.** It is a habit of gems' authors, and a gem's Ruby can choose by another.
 

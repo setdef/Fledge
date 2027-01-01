@@ -635,6 +635,25 @@ class LinkageTest < Minitest::Test
     assert_equal [0, 0], outcome(visual_c, {}, visual_c_runtime: "local")
   end
 
+  # A gem compiled for several Rubies may have a file that needs another
+  # Ruby's DLL only through a DLL of the gem's. The app loads the file of that
+  # name that is for its Ruby, if one is.
+  def test_a_file_that_needs_another_ruby_through_a_dll_of_its_gem_is_not_judged
+    other = Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll])
+    needing = Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll])
+    plain = Binaries.pe(needed: %w[KERNEL32.dll])
+    through = { "lib/3.4/ext.so" => needing, "lib/3.4/libgmp-10.dll" => other }
+    further = {
+      "lib/3.4/ext.so" => needing,
+      "lib/3.4/libgmp-10.dll" => Binaries.pe(needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll]),
+      "lib/3.4/libxml2-16.dll" => other,
+    }
+
+    assert_equal [0, 0], outcome(through.merge("lib/4.0/ext.so" => plain), {})
+    assert_equal [0, 0], outcome(further.merge("lib/4.0/ext.so" => needing, "lib/4.0/libgmp-10.dll" => plain), {})
+    assert_equal [2, 0], outcome(through.merge("lib/4.0/ext.so" => needing), {})
+  end
+
   # A git or path gem's copy for another Ruby gives its files nothing, so a
   # copy for the app's Ruby elsewhere in the folder is the one they load.
   # What another Ruby's file needs is never looked for there, unless the

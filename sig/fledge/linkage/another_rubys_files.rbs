@@ -1,24 +1,35 @@
 module Fledge
   class Linkage
-    # Of the compiled files of one gem, those built for another Ruby than the
-    # app's, which the app never loads, as a gem precompiled for several Ruby
-    # versions has one for each (<tt>lib/nokogiri/3.4/nokogiri.so</tt>).
+    # Of the compiled files of one gem, those for another Ruby than the app's,
+    # which the app never loads, as a gem precompiled for several Ruby versions
+    # has one for each (<tt>lib/nokogiri/3.4/nokogiri.so</tt>).
+    #
+    # A file shows its Ruby by the Ruby's DLL that it needs. One that needs
+    # another Ruby only through a DLL of its gem could also be the gem's fault:
+    # the gem may lack the DLL for the app's Ruby. So it counts as another
+    # Ruby's only when the gem has a file of its name that the app can load.
     class AnotherRubysFiles
       RUBY_DLL: Regexp
 
       @binaries: Hash[String, Binary]
-      @held: Set[String]
+      @copies: Hash[String, Array[String]]
+      @elsewhere: Set[String]
 
       # The files +binaries+ of a gem, by path, which may also load the
       # libraries named +elsewhere+: those of the app's runtime, its Ruby's DLL
       # among them, and those in the rest of the gem's folder.
       def initialize: (Hash[String, Binary] binaries, Array[String] elsewhere) -> void
 
-      # The paths of the files for another Ruby: each needs the DLL of a Ruby,
-      # which neither the gem nor anything +elsewhere+ has.
+      # The paths of the files for another Ruby.
       def paths: () -> Array[String]
 
       private def needs_another?: (String path) -> bool
+
+      private def with_those_that_need: (Array[String] unloadable) -> Array[String]
+
+      private def names_needed: (String path) -> Array[String]
+
+      private def name_of: (String path) -> String
     end
   end
 end

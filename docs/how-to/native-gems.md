@@ -369,7 +369,7 @@ An app's Ruby doesn't define `RubyInstaller`, and Windows doesn't search `PATH` 
 > [!WARNING]
 > `fledge build` accepts a gem when the gem, or one it depends on, carries the DLL its extension needs, and doesn't check that Ruby code loads the DLL. When the gems only add a folder to `PATH`, the app stops as it requires the first of them, with a `LoadError` that says `126: The specified module could not be found.`
 
-fledge refuses a gem when every DLL with the name that its extension needs is for another Ruby, whether the gem carries it or one it depends on does. Use a version of the gem that has the DLL for your app's Ruby.
+fledge refuses a gem when every DLL with the name that its extension needs is for another Ruby, whether the gem carries it or one it depends on does. Use a version of the gem that has the DLL for your app's Ruby. When the gem also has an extension of the same name that your app's Ruby can load, fledge doesn't check the one that can't.
 
 fledge warns when a gem needs a DLL that another gem carries. Here the extension of the gem `census` needs `tally.dll` of the gem `tally`, which it depends on, and `households.dll`, which `census` carries:
 

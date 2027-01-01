@@ -203,10 +203,8 @@ module Fledge
     # gem for every platform carries one library for each and loads its own
     # (<tt>lib/libraylib.aarch64.so</tt> beside
     # <tt>lib/libraylib.x86_64.so</tt>), and so is one for another system.
-    # A file that needs another Ruby's DLL is built for that Ruby, as a gem
-    # precompiled for several Ruby versions ships one file for each
-    # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby never
-    # loads it, so it is left out too.
+    # So is one for another Ruby (AnotherRubysFiles), which the runtime's Ruby
+    # never loads.
     #
     # +beside+ holds the other files of the gem's folder, by path, each as
     # a proc that reads its bytes: a git or path gem's compiled files may

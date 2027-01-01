@@ -39,6 +39,19 @@ class MacSigningUniversalFileTest < Minitest::Test
     assert_equal universal(ARM + ("signed" * 1000), INTEL), File.binread(@path)
   end
 
+  # A gem's program can come without write permission, and the app has it as the
+  # gem does.
+  def test_a_file_that_nobody_may_write_gets_its_parts_back_and_keeps_its_mode
+    File.binwrite(@path, universal(ARM, INTEL))
+    File.chmod(0o555, @path)
+    mode = File.stat(@path).mode
+
+    Fledge::MacSigning::UniversalFile.at(@path).change_parts { |parts| File.binwrite(parts.first, "signed" * 1000, mode: "ab") }
+
+    assert_equal universal(ARM + ("signed" * 1000), INTEL), File.binread(@path)
+    assert_equal mode, File.stat(@path).mode
+  end
+
   def test_a_table_that_asks_for_gigabytes_between_parts_gets_none
     bytes = universal(ARM, INTEL)
     bytes[24, 4] = [31].pack("N")

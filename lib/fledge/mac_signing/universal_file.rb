@@ -31,7 +31,7 @@ module Fledge
           whole = File.binread(@path)
           parts = Binary::Macho.files(whole, @path).each_with_index.map { |part, index| place(part.serialize, File.join(work, index.to_s)) }
           yield parts
-          File.binwrite(@path, join(whole, parts.map { |part| File.binread(part) }))
+          rewrite(join(whole, parts.map { |part| File.binread(part) }))
         end
       end
 
@@ -46,6 +46,15 @@ module Fledge
           joined[row + 8, 8] = [joined.bytesize, part.bytesize].pack("N2")
           joined << part
         end
+      end
+
+      # A gem or a project can have a program that nobody may write, and the app
+      # keeps it so.
+      private def rewrite(bytes)
+        mode = File.stat(@path).mode
+        File.chmod(mode | 0o200, @path)
+        File.binwrite(@path, bytes)
+        File.chmod(mode, @path)
       end
 
       private def place(bytes, folder)

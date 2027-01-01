@@ -95,7 +95,8 @@ class FixtureBuilder
     soname = spec[:soname] ? ["-soname", spec.fetch(:soname)] : []
     runpath = spec[:runpath] ? ["--enable-new-dtags", "-rpath", spec.fetch(:runpath)] : []
     runpath = ["--disable-new-dtags", "-rpath", spec.fetch(:rpath)] if spec[:rpath]
-    run(tool("ld.lld"), "-shared", "--no-as-needed", "--hash-style=gnu", *soname, *runpath, object, *stubs, "-o", output)
+    kind = spec[:program] ? ["-pie", "--entry", "fledge_fixture", "--dynamic-linker", spec.fetch(:program)] : ["-shared"]
+    run(tool("ld.lld"), *kind, "--no-as-needed", "--hash-style=gnu", *soname, *runpath, object, *stubs, "-o", output)
   end
 
   # A shared object named +library+ that defines +symbols+, the last of
@@ -127,6 +128,7 @@ class FixtureBuilder
     run(tool("clang"), "--target=#{cpu}-apple-#{spec.fetch(:platform)}#{spec.fetch(:minos)}", "-c", source(dir, needed.size), "-o", object)
     stubs = needed.each_with_index.map { |library, index| tbd(dir, library, index, "#{cpu}-#{spec.fetch(:platform)}") }
     kind = spec[:install_name] ? ["-dylib", "-install_name", spec.fetch(:install_name)] : ["-bundle"]
+    kind = ["-execute", "-e", "_fledge_fixture"] if spec[:program]
     rpaths = spec.fetch(:rpaths, []).flat_map { |rpath| ["-rpath", rpath] }
     run(tool("lld"), "-flavor", "darwin", "-arch", cpu, *kind, "-platform_version", spec.fetch(:platform), spec.fetch(:minos),
       spec.fetch(:minos), *rpaths, object, *stubs, "-o", output)

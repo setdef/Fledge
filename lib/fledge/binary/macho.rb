@@ -46,7 +46,8 @@ module Fledge
           Binary.new(format: :macho, needed: parts.flat_map { |part| needed(part) }.uniq, rpaths: parts.flat_map { |part| run_paths(part) },
             assemblies: [], macos_minimum: newest(parts, "darwin", :LC_VERSION_MIN_MACOSX), symbol_versions: {}, subsystem: nil,
             soname: parts.filter_map { |part| soname(part) }.first, architectures: processors,
-            systems: parts.flat_map { |part| systems(part) }.uniq)
+            systems: parts.flat_map { |part| systems(part) }.uniq,
+            program: parts.any? { |part| part.filetype == :execute })
         end
       end
 

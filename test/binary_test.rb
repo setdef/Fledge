@@ -42,6 +42,24 @@ class BinaryTest < Minitest::Test
     assert_nil one(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib])).soname
   end
 
+  # A system starts a program in a process of its own, where nothing else
+  # is loaded. An ELF program is a position-independent one, whose e_type is
+  # a library's, and a library with a SONAME may be one that can also be
+  # started, as glibc's libc.so.6 can.
+  def test_tells_a_program_from_a_library
+    program = -> (bytes) { one(bytes).program }
+
+    assert program.call(Binaries.elf(needed: %w[libraylib.so.600 libc.so.6], program: "/lib64/ld-linux-x86-64.so.2"))
+    assert program.call(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @rpath/libraylib.600.dylib], program: true))
+    %w[console windows].each { |kind| assert program.call(Binaries.pe(needed: %w[KERNEL32.dll], program: kind)) }
+
+    refute program.call(Binaries.elf(needed: %w[libc.so.6]))
+    refute program.call(Binaries.elf(needed: %w[libc.so.6], soname: "libray.so", program: "/lib64/ld-linux-x86-64.so.2"))
+    refute program.call(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
+    refute program.call(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@rpath/libraylib.600.dylib"))
+    refute program.call(Binaries.pe(needed: %w[KERNEL32.dll]))
+  end
+
   # Where Linux's loader looks for the libraries an ELF file needs: the
   # folders its RUNPATH names, in order, as the linker wrote them.
   def test_reads_the_folders_an_elf_files_run_path_names

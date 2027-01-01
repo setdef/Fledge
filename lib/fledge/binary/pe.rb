@@ -9,6 +9,10 @@ module Fledge
       # A header's Machine, by Fledge::Platform#cpu's names.
       MACHINES = { 0x8664 => "x86_64", 0xaa64 => "aarch64", 0x14c => "i386", 0x1c4 => "arm" }.freeze
 
+      # The bit of a header's Characteristics that says the file is a DLL
+      # (IMAGE_FILE_DLL).
+      DLL = 0x2000
+
       # The most sections Windows loads a file with.
       SECTIONS = 96
 
@@ -45,7 +49,8 @@ module Fledge
         machine = headers.read(headers.signature + 4, "v")
         Binary.new(format: :pe, needed: (names(bytes, headers, IMPORTS) + names(bytes, headers, DELAYED)).uniq, rpaths: [], assemblies: assemblies(bytes),
           macos_minimum: nil, symbol_versions: {}, subsystem: headers.read(headers.optional + 68, "v"), soname: nil,
-          architectures: [MACHINES.fetch(machine) { "machine 0x#{machine.to_s(16)}" }], systems: [])
+          architectures: [MACHINES.fetch(machine) { "machine 0x#{machine.to_s(16)}" }], systems: [],
+          program: headers.read(headers.signature + 22, "v").nobits?(DLL))
       end
 
       # The assemblies the file's manifest names: a manifest is XML that a

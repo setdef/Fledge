@@ -31,6 +31,8 @@ module Binaries
   # needs (from libc.so.6 and libstdc++.so.6, as each names its own), the SONAME it gives itself and its RUNPATH, or the older RPATH, if any, for Mach-O the platform
   # and oldest version it is built for, for a dylib rather than a
   # bundle its install name, and its run paths, if any,
+  # for a program rather than a library, the loader an ELF file asks for,
+  # or true for Mach-O,
   # for ELF, too, the symbols it takes from elsewhere beside those of its
   # libraries, those it takes weakly, and those it defines,
   # for PE the DLLs it delay-loads and whether it is a console or a GUI
@@ -141,6 +143,13 @@ needed: [
     { format: "elf", needed: [], imports: %w[renameat2 statx] },
     { format: "elf", needed: [], weak: %w[renameat2] },
     { format: "elf", needed: [], exports: %w[renameat2] },
+    { format: "elf", needed: %w[libraylib.so.600 libc.musl-x86_64.so.1] },
+    { format: "elf", needed: %w[libc.musl-x86_64.so.1], soname: "libray.so" },
+    { format: "elf", needed: %w[libraylib.so.600 libc.musl-x86_64.so.1], program: "/lib/ld-musl-x86_64.so.1" },
+    { format: "elf", needed: %w[libraylib.so.600 libc.so.6], program: "/lib64/ld-linux-x86-64.so.2" },
+    { format: "elf", needed: %w[libc.so.6], soname: "libray.so", program: "/lib64/ld-linux-x86-64.so.2" },
+    { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib @rpath/libraylib.600.dylib], program: true },
+    { format: "pe", needed: %w[libgmp-10.dll KERNEL32.dll], program: "console" },
   ].freeze
 
   # The processor each format's files are for unless a spec names
@@ -160,17 +169,20 @@ needed: [
   # +versions+, such as "GLIBC_2.34", whose SONAME is +soname+ (none
   # when +nil+), and whose RUNPATH is +runpath+ (none when +nil+), or
   # whose older RPATH is +rpath+, that takes the symbols +imports+ and,
-  # weakly, +weak+, and defines +exports+, followed by +payload+.
-  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil, rpath: nil, imports: nil, weak: nil, exports: nil)
-    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath:, rpath:, imports:, weak:, exports: }.compact, payload)
+  # weakly, +weak+, and defines +exports+, followed by +payload+. With
+  # +program+, the path of its dynamic loader, it is a position-independent
+  # program.
+  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil, rpath: nil, imports: nil, weak: nil, exports: nil, program: nil)
+    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath:, rpath:, imports:, weak:, exports:, program: }.compact, payload)
   end
 
   # A Mach-O bundle for +cpu+ (arm64 unless given: x86_64) that loads
   # +needed+, built for +platform+ (macos or ios) +minos+ and later,
   # followed by +payload+; with an +install_name+, a dylib that names
-  # itself so; and with the run paths +rpaths+, if any.
-  def self.macho(needed: [], payload: "", minos: "14.0", platform: "macos", install_name: nil, cpu: nil, rpaths: nil)
-    file({ format: "macho", needed:, minos:, platform:, install_name:, cpu:, rpaths: }.compact, payload)
+  # itself so; with +program+, a program; and with the run paths +rpaths+,
+  # if any.
+  def self.macho(needed: [], payload: "", minos: "14.0", platform: "macos", install_name: nil, cpu: nil, rpaths: nil, program: nil)
+    file({ format: "macho", needed:, minos:, platform:, install_name:, cpu:, rpaths:, program: }.compact, payload)
   end
 
   # A PE DLL for +cpu+ (x86_64 unless given: aarch64), or a +program+
@@ -194,7 +206,8 @@ needed: [
   # The file name of +spec+'s file in DIR.
   def self.name(spec)
     spec = normalize(spec)
-    extension = { "elf" => "so", "macho" => spec[:install_name] ? "dylib" : "bundle", "pe" => spec[:program] ? "exe" : "dll" }.fetch(spec.fetch(:format))
+    extension = "exe" if spec[:program]
+    extension ||= { "elf" => "so", "macho" => spec[:install_name] ? "dylib" : "bundle", "pe" => "dll" }.fetch(spec.fetch(:format))
     "#{spec.fetch(:format)}-#{Digest::SHA256.hexdigest(spec.sort.to_h.inspect)[0, 12]}.#{extension}"
   end
 

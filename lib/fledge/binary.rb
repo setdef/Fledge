@@ -45,7 +45,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :symbol_versions, :subsystem, :soname, :architectures, :systems)
+  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :symbol_versions, :subsystem, :soname, :architectures, :systems, :program)
     ##
     # :attr_reader: format
     # The file's format: <tt>:elf</tt>, <tt>:macho</tt>, <tt>:pe</tt>, or
@@ -109,6 +109,16 @@ module Fledge
     # Fledge::Platform#os gives them (+darwin+, +ios+), or by the number
     # Apple gives one Fledge does not name; empty for a file that does not
     # say, and for other formats.
+
+    ##
+    # :attr_reader: program
+    # Whether the file is a program, which its system starts in a process
+    # of its own, and not a library, which a process loads: a PE file whose
+    # header doesn't say DLL, a Mach-O file of the type MH_EXECUTE, or an
+    # ELF file that asks for a dynamic loader and has no SONAME. A
+    # position-independent program has a shared object's e_type, and a
+    # library that can also be started, such as glibc's <tt>libc.so.6</tt>,
+    # asks for a loader too, so neither shows it alone.
 
     # The oldest glibc an ELF file runs on: the newest <tt>GLIBC_X.Y</tt>
     # symbol version it needs, or +nil+.
@@ -269,7 +279,7 @@ module Fledge
 
     def self.archive # :nodoc:
       new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,
-        soname: nil, architectures: [], systems: [])
+        soname: nil, architectures: [], systems: [], program: false)
     end
 
     # What the file of +bytes+, called +name+, in +format+, says, or +nil+

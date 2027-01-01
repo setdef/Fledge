@@ -10,6 +10,8 @@ module MachO
 
     def header: () -> Headers::MachHeader
 
+    def filetype: () -> Symbol
+
     def command: (Symbol name) -> Array[LoadCommands::_Command]
 
     def rpaths: () -> Array[String]

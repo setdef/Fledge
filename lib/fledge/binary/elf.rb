@@ -49,9 +49,11 @@ module Fledge
       # says.
       def self.binary(bytes, name)
         reading(bytes, name) do |elf, dynamic|
+          soname = dynamic && named(dynamic.tag_by_type(:soname))
           Binary.new(format: :elf, needed: dynamic ? needed(dynamic) : [], rpaths: dynamic ? run_paths(dynamic) : [], assemblies: [],
             macos_minimum: nil, symbol_versions: dynamic ? symbol_versions(dynamic) : {}, subsystem: nil,
-            soname: dynamic && named(dynamic.tag_by_type(:soname)), architectures: [machine(elf)], systems: [])
+            soname:, architectures: [machine(elf)], systems: [],
+            program: soname.nil? && !elf.segment_by_type(:interp).nil?)
         end
       end
 

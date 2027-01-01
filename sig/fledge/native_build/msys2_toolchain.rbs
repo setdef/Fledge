@@ -1,0 +1,27 @@
+module Fledge
+  class NativeBuild
+    # What a Windows computer compiles gems with.
+    class Msys2Toolchain
+      @packages: Msys2Packages
+      @find: ^() -> String?
+      @msys2: String?
+
+      def initialize: (Msys2Packages packages, find: ^() -> String?) -> void
+
+      # The folder of the computer's MSYS2, or +nil+.
+      def msys2: () -> String?
+
+      # Refuses gems to compile when there is no MSYS2.
+      def check: (Hash[locked_gem, package] packages) -> void
+
+      # What to say after a gem failed to compile.
+      def advice: (Hash[String, String] missing, Hash[String, String] metadata) -> String?
+
+      private def without_msys2: (Hash[String, Hash[String, String]] gems) -> String
+
+      private def uninstalled: (Array[String] packages) -> String
+
+      private def command: (Array[String] packages) -> String
+    end
+  end
+end

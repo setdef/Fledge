@@ -1,9 +1,12 @@
 module Fledge
   class NativeBuild
     module Toolchain
-      def self.missing: (compiler: String, make: String) -> Array[String]
+      def self.missing: (compiler: String, make: String) -> Hash[String, String]
 
-      def self.advice: (Array[String] missing, Platform platform) -> String?
+      def self.advice: (Hash[String, String] missing, Platform platform) -> String?
+
+      # That this computer lacks +missing+, for a person.
+      def self.lack: (Hash[String, String] missing) -> String
 
       private def self.install: (Platform platform) -> String
 

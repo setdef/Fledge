@@ -8,18 +8,24 @@ module Fledge
       @env: Runtimes::_Env
       @prefix: String
       @glibc: String?
+      @toolchain: Msys2Toolchain | SystemToolchain
       @ruby: String?
 
-      def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, env: Runtimes::_Env, ?prefix: String, ?glibc: String?) -> void
+      def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, env: Runtimes::_Env, ?prefix: String, ?glibc: String?, ?msys2: ^() -> String?) -> void
 
       # What compiles, for a person.
       def name: () -> String
 
-      def check: () -> void
+      def check: (Hash[locked_gem, package] packages) -> void
+
+      private def check_glibc: () -> void
 
       def run: (Array[Plan::job] jobs, ?source: String) -> Array[Hash[String, String | Array[String]]]
 
       private def cross?: () -> bool
+
+      # The packages of MSYS2 that a build on +computer+ takes.
+      private def packages_of: (Platform computer) -> Msys2Packages
 
       private def failed: (String result) -> Error
 

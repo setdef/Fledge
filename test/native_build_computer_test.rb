@@ -18,7 +18,7 @@ class NativeBuildComputerTest < Minitest::Test
   Compiles = Data.define(:home) do
     def name = "a stand-in"
 
-    def check = nil
+    def check(_packages) = nil
 
     def run(_jobs)
       folders = %w[gem extensions].map { |folder| File.join(home, folder) }
@@ -64,6 +64,27 @@ class NativeBuildComputerTest < Minitest::Test
   # The modes of the programs that a build on +computer+ leaves.
   def modes(computer)
     shipped(computer).select { |entry| entry.path == "bin/shell" }.map(&:mode)
+  end
+
+  # What is asked, before any gem compiles, of the gems that do: +asked+ gets them.
+  Refuses = Data.define(:home, :asked) do
+    def check(packages)
+      asked.concat(packages.keys.map(&:name))
+      raise Fledge::Error, "not here"
+    end
+  end
+
+  # A gem that is kept compiled gets compiled all the same when another
+  # needs it.
+  def test_the_computer_is_asked_about_every_gem_that_gets_compiled
+    extension = { extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "" } }
+    gems = { "kept" => extension, "unneeded" => extension, "plain" => {}, "wanted" => extension.merge(dependencies: { "kept" => ">= 0", "plain" => ">= 0" }) }
+    packages = gems.to_h { |name, options| [Locked.new(name), Fledge::GemPackage.new(FakeGem.build(@dir, name, "1.0.0", **options).path)] }
+    ruby = Refuses.new(@dir, [])
+    build = Fledge::NativeBuild.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Runtimes.new, work: @dir, log: StringIO.new, ruby:)
+
+    assert_raises(Fledge::Error) { build.call(packages, build_args: {}, only: [Locked.new("wanted")]) }
+    assert_equal %w[kept wanted], ruby.asked
   end
 
   # A Windows disk doesn't record that a file is executable.

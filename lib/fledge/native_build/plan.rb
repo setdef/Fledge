@@ -27,6 +27,12 @@ module Fledge
         order.to_h { |gem| [gem, job(gem, needed: needed.include?(gem.name))] }
       end
 
+      # The package of each gem that gets compiled, by gem: the wanted ones, and
+      # those with an extension that one of them needs.
+      def compiled
+        order.to_h { |gem| [gem, @packages.fetch(gem)] }.select { |_, package| package.extensions? }
+      end
+
       # The gems to install for the build, each after the gems it depends on:
       # every gem with an extension, and the gems that any of them needs,
       # which its extconf.rb may require (rb_sys, or

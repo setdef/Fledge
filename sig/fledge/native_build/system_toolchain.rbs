@@ -1,0 +1,20 @@
+module Fledge
+  class NativeBuild
+    # What a computer with macOS or Linux compiles gems with.
+    class SystemToolchain < Data
+      # The Platform of the computer.
+      attr_reader platform: Platform
+
+      def self.new: (Platform platform) -> instance
+
+      # No MSYS2.
+      def msys2: () -> nil
+
+      # Does nothing.
+      def check: (Hash[locked_gem, package] packages) -> void
+
+      # What to say after a gem failed to compile.
+      def advice: (Hash[String, String] missing, Hash[String, String] metadata) -> String?
+    end
+  end
+end

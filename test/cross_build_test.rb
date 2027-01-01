@@ -559,9 +559,11 @@ class CrossBuildTest < Minitest::Test
   # llvm-mingw comes first, whose tools unpack the system's files.
   def test_a_gem_for_linux_compiles_on_another_computer
     root = compiled_project("one" => {})
+    msys2 = File.join(@dir, "msys64")
+    Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
 
     { "arm64-darwin-25" => "x86_64-linux", "aarch64-linux" => "x86_64-linux", "x86_64-linux" => "x86_64-linux-musl", "x64-mingw-ucrt" => "x86_64-linux" }.each do |host, target|
-      _, err, status = cross(root, target, host:)
+      _, err, status = cross(root, target, host:, env: { "MSYS2_PATH" => msys2 })
 
       assert_equal 1, status
       assert_match(/has no llvm-mingw-\S+: copy it there from https:\S+\. It is llvm-mingw \d+ \(\d+\.\d MB\), which compiles gems for Windows and Linux/, err)

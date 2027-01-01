@@ -7,7 +7,10 @@ require_relative "../error"
 require_relative "../archive"
 require_relative "../config/additional_license_obligations"
 require_relative "../linux_floor"
-require_relative "toolchain"
+require_relative "msys2"
+require_relative "msys2_packages"
+require_relative "msys2_toolchain"
+require_relative "system_toolchain"
 
 module Fledge
   class NativeBuild
@@ -20,8 +23,11 @@ module Fledge
       # under +work+ when it first runs, its output going to +log+, in an
       # environment made from +env+, less what the Ruby installed at
       # +prefix+ (default: the one running Fledge) added to it. +glibc+ is
-      # this computer's, which has to be new enough for the runtime's Ruby.
-      def initialize(platform:, runtimes:, work:, log:, env:, prefix: RbConfig::CONFIG.fetch("prefix"), glibc: LinuxFloor.local_glibc)
+      # this computer's, which has to be new enough for the runtime's Ruby, and
+      # +msys2+ answers the folder of a Windows computer's MSYS2, or +nil+.
+      def initialize(platform:, runtimes:, work:, log:, env:, prefix: RbConfig::CONFIG.fetch("prefix"), glibc: LinuxFloor.local_glibc,
+        msys2: -> { Msys2.find(env.to_h, topdir: prefix) }
+      )
         @platform = platform
         @runtimes = runtimes
         @work = work
@@ -29,6 +35,7 @@ module Fledge
         @env = env
         @prefix = prefix
         @glibc = glibc
+        @toolchain = platform.windows? ? Msys2Toolchain.new(packages_of(platform), find: msys2) : SystemToolchain.new(platform)
         @ruby = nil # : String?
       end
 
@@ -37,9 +44,17 @@ module Fledge
         "the runtime's Ruby"
       end
 
+      # Raises Fledge::Error when this computer can't compile +packages+ (by
+      # gem), whatever is in them, so that nobody waits for a runtime or a
+      # compiler to learn it.
+      def check(packages)
+        check_glibc
+        @toolchain.check(packages)
+      end
+
       # Raises Fledge::Error when this computer's glibc is older than the runtime's Ruby
       # needs, which would otherwise end as a gem that did not compile.
-      def check
+      private def check_glibc
         glibc = @glibc
         floor = @runtimes.linux_floor(@platform)
         return if glibc.nil? || floor.nil? || floor.runs_on?(glibc)
@@ -57,7 +72,7 @@ module Fledge
         result = File.join(@work, "result.json")
         script = File.join(@work, "build.rb")
         File.write(script, source)
-        File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result, "developers_ruby" => @prefix, "cross" => cross? }))
+        File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result, "msys2" => @toolchain.msys2, "cross" => cross? }))
         status = Open3.popen2e(env, ruby, script, plan) do |_, output, thread|
           output.each_line { |line| @log.puts line }
           thread.value
@@ -72,19 +87,22 @@ module Fledge
         false
       end
 
+      # The packages of MSYS2 that a build on +computer+, a Windows one, takes.
+      private def packages_of(computer)
+        Msys2Packages.compiling(computer)
+      end
+
       # The error of a run that failed: that an extension did not compile,
       # or, when SCRIPT wrote the
       # gem whose extension did not compile, a GemError that names it. The
       # build's output, which RubyGems' own error message holds, is already
-      # in the log. A compiler or make that SCRIPT found missing is said
-      # last, with how to install it (Toolchain).
+      # in the log. What the computer lacks is said last, with how to install
+      # it.
       private def failed(result)
         written = JSON.parse(File.read(result))
         return Error.new(failure(nil, {})) unless written.is_a?(Hash)
 
-        gem = written["failed"]
-        message = [failure(gem, written), Toolchain.advice(Array(written["missing"]), @platform)].compact.join("\n")
-        gem ? GemError.new(message, gems: [written["name"].to_s]) : Error.new(message)
+        GemError.new([failure(written["failed"], written), @toolchain.advice(written.fetch("missing"), written.fetch("metadata"))].compact.join("\n"), gems: [written["name"].to_s])
       rescue SystemCallError, JSON::ParserError
         Error.new(failure(nil, {}))
       end
@@ -98,7 +116,7 @@ module Fledge
       # Unpacks the runtime, once, and returns the path of its Ruby.
       private def prepare
         @ruby ||= begin
-          check
+          check_glibc
           unpack(@platform, "ruby")
         end
       end

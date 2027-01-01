@@ -17,8 +17,8 @@ module Fledge
     # NativeBuild::SCRIPT contains this file, so that the runtime's Ruby
     # asks with the compiler its RbConfig names and the PATH the build had.
     module Toolchain
-      # What of the C +compiler+ and +make+, each a command as a shell
-      # would read it, doesn't run here, as a message names it.
+      # Which of the C +compiler+ and +make+, each a command as a shell
+      # would read it, don't run here: the command of each, by which it is.
       #
       # === Example
       #
@@ -27,17 +27,18 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::NativeBuild::Toolchain.missing(compiler: "gcc", make: "make") # => ["C compiler (gcc)", "make"]
+      #   Fledge::NativeBuild::Toolchain.missing(compiler: "gcc", make: "make") # => { "compiler" => "gcc", "make" => "make" }
       #--
       # SPDX-SnippetEnd
       #++
       def self.missing(compiler:, make:)
-        { "C compiler (#{compiler})" => compiler, make => make }.reject { |_, command| runs?(command) }.keys
+        { "compiler" => compiler, "make" => make }.reject { |_, command| runs?(command) }
       end
 
-      # What to say after a build for +platform+ failed on a computer that
-      # lacks +missing+ (#missing), and how to get it there, or +nil+ when
-      # it lacks nothing.
+      # What to say after a build for +platform+, macOS or a Linux, failed on a
+      # computer that lacks +missing+ (#missing), and how to get it there, or
+      # +nil+ when it lacks nothing. On Windows, MSYS2 has both
+      # (Msys2Toolchain#advice).
       #
       # === Example
       #
@@ -47,23 +48,26 @@ module Fledge
       # SPDX-License-Identifier: MIT-0
       #++
       #   platform = Fledge::Platform.find("arm64-darwin")
-      #   Fledge::NativeBuild::Toolchain.advice(["make"], platform) # => "This computer has no make, which ..."
+      #   Fledge::NativeBuild::Toolchain.advice({ "make" => "make" }, platform) # => "This computer has no make, which ..."
       #--
       # SPDX-SnippetEnd
       #++
       def self.advice(missing, platform)
         return if missing.empty?
 
-        "This computer has no #{missing.join(' and no ')}, which compiling a gem's extension needs. #{install(platform)}"
+        "#{lack(missing)} #{install(platform)}"
+      end
+
+      # That this computer lacks +missing+ (#missing), for a person.
+      def self.lack(missing)
+        names = missing.map { |tool, command| (tool == "compiler") ? "C compiler (#{command})" : command }
+        "This computer has no #{names.join(' and no ')}, which compiling a gem's extension needs."
       end
 
       # How to get a C compiler and +make+ on a computer of +platform+.
       private_class_method def self.install(platform)
         case platform.os
         when "darwin" then "Install Xcode's command line tools, which have both, with xcode-select --install, then build again."
-        when "windows"
-          "Install MSYS2 from https://msys2.org/, run pacman -S make #{Msys2::ENVIRONMENTS.fetch(platform.name).fetch(:package_prefix)}-toolchain " \
-            "in its shell, then build again. With RubyInstaller's Ruby, ridk install does both."
         else
           command = platform.musl? ? "apk add build-base on Alpine" : "apt-get install build-essential on Debian and Ubuntu, or dnf install gcc make on Fedora"
           "Install your distribution's C compiler and make, such as with #{command}, then build again."

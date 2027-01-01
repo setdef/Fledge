@@ -84,7 +84,7 @@ module Fledge
 
       # Raises Fledge::Error when gems for the target can't compile here,
       # which has to be known before the compilers are downloaded.
-      def check
+      def check(packages)
         @runtimes.check_computer(@platform, @target)
         super
       end
@@ -103,6 +103,10 @@ module Fledge
 
       private def cross?
         true
+      end
+
+      private def packages_of(computer)
+        Msys2Packages.cross_compiling(computer)
       end
 
       # Unpacks the runtimes of this computer and the target, once.

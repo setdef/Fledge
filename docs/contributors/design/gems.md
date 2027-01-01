@@ -24,7 +24,9 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild::Plan` | the gems that a build installs or compiles, in order, and the job of each that the script does |
 | `NativeBuild::CrossRuby`, `::TargetRuby`, `::CrossTools`, `::Sought` | the same script on the same Ruby, for another platform: the environment it runs in, what each Ruby loads first, the compilers, and what is said of the libraries a gem looked for ([Compiling for another platform](#compiling-for-another-platform)) |
 | `LlvmMingw`, `LinuxSystemFiles` | download and unpack llvm-mingw, and the files of a Linux that a gem compiles against, once for a cache |
-| `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
+| `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and on macOS and Linux what to install when one doesn't |
+| `NativeBuild::SystemToolchain`, `::Msys2Toolchain` | what this computer compiles gems with, on macOS and Linux and on Windows: whether it can, and what to say when a gem fails ([What a Windows computer lacks](#what-a-windows-computer-lacks)) |
+| `NativeBuild::Msys2Packages` | which packages of MSYS2 a build or a gem takes, and which of them are missing |
 | `VendoredGems` | finds, among gems compiled earlier, those that do for a build, and says why it passes over another ([Compiled gems kept in a project](#compiled-gems-kept-in-a-project)) |
 | `VendoredGems::Folder` | the compiled gems a project keeps in `vendor/fledge`, a file for each |
 | `VendoredGems::Origin`, `VendoredGems::Record` | what a gem was compiled from and for, and one gem's file |
@@ -109,9 +111,28 @@ On a phone, `AppGems` marks each extension's folder as built, so RubyGems loads 
 
 `NativeBuild` unpacks the runtime into the work folder, writes a plan of jobs as JSON, and runs a script on the runtime's `ruby` that installs each gem with `Gem::Installer`, or builds a git or path gem's extensions with `Gem::Ext::Builder`, and writes back where each landed. The gems compile as `gem install` compiles them, with the runtime's `rbconfig`, headers, and libraries, so their compiled files link what the app has. Dependencies compile first, in order, so an extension that builds against another gem finds it. No Bundler is set up there, so RubyGems alone finds them: a git or path gem that another gem needs is also copied into the build's gem folder, as if it had been installed. `Bundle#gems_for` leaves out a gem in the project that has nothing to build, so `AppGems` adds it for the build when an extension needs it.
 
-The script's environment is the developer's minus `RUBY*`, `GEM_*`, `BUNDLE_*`, and `BUNDLER_*`, with `GEM_HOME` the work folder, the runtime's `pkgconfig` and headers first on the search paths and the developer's Ruby's taken off them, and `MACOSX_DEPLOYMENT_TARGET` set to [the oldest macOS the app runs on](#the-oldest-macos-an-app-runs-on). On Windows, the script puts RubyInstaller's MSYS2 toolchain on `PATH`, as `gem install` does, and on x64 Windows and musl Linux [GCC's runtime where a link finds it](#gccs-runtime-on-x64-windows-and-musl-linux).
+The script's environment is the developer's minus `RUBY*`, `GEM_*`, `BUNDLE_*`, and `BUNDLER_*`, with `GEM_HOME` the work folder, the runtime's `pkgconfig` and headers first on the search paths and the developer's Ruby's taken off them, and `MACOSX_DEPLOYMENT_TARGET` set to [the oldest macOS the app runs on](#the-oldest-macos-an-app-runs-on). On Windows, the script puts the toolchain of the MSYS2 that `Msys2Toolchain` found on `PATH`, as `gem install` does, and on x64 Windows and musl Linux [GCC's runtime where a link finds it](#gccs-runtime-on-x64-windows-and-musl-linux).
 
 A git or path gem compiles in a copy of its folder (`GemFolder#copy_to`), since a build may need files the gemspec doesn't list, such as a submodule's sources. The copy leaves out `.git` and build output: CMake refuses to configure a build tree copied from elsewhere, and `gem install` builds with none there. The copy keeps each file's modification time, so that after the build, `BuiltFiles` tells what the build wrote by size and time, and reads only that; for a server gem it compares bytes, since `Gem::Installer` writes every file it unpacks. `BuiltFiles` keeps what the build left that the package didn't hold, so a gem whose build writes files outside its extension folder ships them where its Ruby looks, less [what a build writes for itself](#what-a-build-writes-for-itself); of a build tree the build left, it keeps only what Ruby may load. A path gem inside the project keeps what its build tree holds too, whatever git ignores there.
+
+### What a Windows computer lacks
+
+`Msys2Toolchain` looks for MSYS2 in Fledge's process, before a runtime is unpacked or llvm-mingw downloaded, and the script gets the folder that it found. Without MSYS2 no gem compiles, so none has failed, and the message lists them all. `Plan#compiled` answers which they are, since a gem that is [kept compiled](#gems-of-the-app-that-fledge-is-in) is compiled again when one that isn't needs it.
+
+With MSYS2, the script writes the metadata of the gem that failed beside the tools that don't run, and Fledge's process asks that MSYS2's pacman which of the packages in it are missing. Packages are told of only once a gem has failed, since a gem can compile without one that its gemspec lists, as sqlite3 does with the SQLite that it compiles.
+
+The metadata is the gem author's text, and it ends up in a command that somebody runs, so `Msys2Packages` passes over what can't be a package's name.
+
+A build for another platform takes only `make` and a shell from MSYS2, so it never tells of a gem's packages.
+
+Options that lost:
+
+- **The script finds MSYS2, and tells Fledge that there is none.** Fledge would still have to word the list, and a build for another platform would download llvm-mingw first.
+- **Each gem compiled without MSYS2, to see which fail.** One could compile with another compiler on `PATH`, and link that one's libraries.
+- **A list in Fledge of the packages that gems need.** It would become wrong as gems change, and gemspecs have it.
+- **The package worked out from what the gem's `extconf.rb` looked for.** A library's name isn't its package's: `pq` is in `postgresql`. pacman can look up a file only after it has downloaded its lists of files.
+- **Every package that the gemspec lists, without asking pacman.** Somebody who has them would take them for the cause.
+- **Installing the packages, as RubyInstaller does.** A build would change the developer's computer without asking.
 
 ### The oldest macOS an app runs on
 

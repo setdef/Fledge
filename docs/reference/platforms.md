@@ -166,7 +166,7 @@ Xcode's command line tools (`xcode-select --install`): `codesign` signs, `hdiuti
 ### Windows
 
 - The Windows SDK's `signtool`, for `--sign`: `winget install Microsoft.WindowsSDK.10.0.26100`.
-- MSYS2's toolchain, for a gem compiled from source, as RubyInstaller's installer with the devkit or its `ridk install` sets it up.
+- MSYS2's toolchain, for a gem compiled from source, as RubyInstaller's installer with the devkit or its `ridk install` sets it up. [Windows without MSYS2](../how-to/native-gems.md#windows-without-msys2) says what you can build when you don't have it.
 - Microsoft's [Visual C++ Redistributable for x64](https://aka.ms/vc14/vc_redist.x64.exe), on ARM64 Windows too, for a [windowed Mac app](#a-mac-app-built-on-linux-or-windows), since rcodesign, which seals it, needs the redistributable's `VCRUNTIME140.dll`, and Fledge ships none of Microsoft's files. A build that can't run rcodesign stops before it writes the app.
 
 The runtime brings the rest: Fledge's launchers and NSIS, which writes a setup program for either Windows processor.

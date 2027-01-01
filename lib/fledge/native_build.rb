@@ -91,9 +91,10 @@ module Fledge
     # operating_system.rb does before it installs a gem with extensions
     # (NativeBuild::Msys2, which needs no RubyInstaller in the runtime), and
     # on Windows and musl Linux it puts GCC's static runtime where the
-    # gems' links find it (NativeBuild::GccRuntime). When a build fails, or
-    # no MSYS2 is found, the result says which of the C compiler and make
-    # don't run (NativeBuild::Toolchain). It begins with those modules'
+    # gems' links find it (NativeBuild::GccRuntime). When a build fails,
+    # the result says which of the C compiler and make don't run
+    # (NativeBuild::Toolchain), and has the gem's metadata, which can list
+    # packages of MSYS2 (NativeBuild::Msys2Packages). It begins with those modules'
     # source, which MSYS2, GCC_RUNTIME, and TOOLCHAIN name.
     SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) + File.read(TOOLCHAIN) + <<~RUBY
       require "json"
@@ -101,25 +102,16 @@ module Fledge
       require "rubygems/ext"
       plan = JSON.parse(File.read(ARGV.fetch(0)))
       home = plan.fetch("home")
-      missing = lambda do
-        Fledge::NativeBuild::Toolchain.missing(compiler: RbConfig::CONFIG.fetch("CC"), make: ENV["MAKE"] || ENV["make"] || "make")
-      end
       cross = plan.fetch("cross")
       computer = CROSS_COMPILING || RUBY_PLATFORM
       if computer.end_with?("-mingw-ucrt")
-        begin
-          tools = ENV["PATH"].to_s.split(File::PATH_SEPARATOR).first
-          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: computer, ruby_bin: RbConfig::CONFIG.fetch("bindir"),
-            topdir: plan.fetch("developers_ruby")))
-          if cross
-            ENV.update("PATH" => [tools, ENV.fetch("PATH")].join(File::PATH_SEPARATOR), "PKG_CONFIG_PATH" => nil)
-          else
-            Fledge::NativeBuild::GccRuntime.copy(ENV.fetch("RI_DEVKIT"), platform: computer, lib: RbConfig::CONFIG.fetch("libdir"))
-          end
-        rescue RuntimeError => e
-          warn e.message
-          File.write(plan.fetch("result"), JSON.generate("missing" => missing.call))
-          exit 1
+        tools = ENV["PATH"].to_s.split(File::PATH_SEPARATOR).first
+        ENV.update(Fledge::NativeBuild::Msys2.variables(ENV.to_h, root: plan.fetch("msys2"), platform: computer,
+          ruby_bin: RbConfig::CONFIG.fetch("bindir")))
+        if cross
+          ENV.update("PATH" => [tools, ENV.fetch("PATH")].join(File::PATH_SEPARATOR), "PKG_CONFIG_PATH" => nil)
+        else
+          Fledge::NativeBuild::GccRuntime.copy(plan.fetch("msys2"), platform: computer, lib: RbConfig::CONFIG.fetch("libdir"))
         end
       elsif !cross && computer.end_with?("-linux-musl")
         lib = RbConfig::CONFIG.fetch("libdir")
@@ -159,7 +151,9 @@ module Fledge
         { "gem_dir" => spec.full_gem_path, "extension_dir" => spec.extension_dir, "sought" => looked_for.call }
       rescue Gem::Ext::BuildError => e
         warn e.message unless cross
-        File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name, "missing" => missing.call,
+        missing = Fledge::NativeBuild::Toolchain.missing(compiler: RbConfig::CONFIG.fetch("CC"), make: ENV["MAKE"] || ENV["make"] || "make")
+        File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name, "missing" => missing,
+          "metadata" => building.metadata,
           "output" => e.message.dup.force_encoding(Encoding::UTF_8).scrub, "sought" => looked_for.call))
         exit 1
       end
@@ -242,8 +236,9 @@ module Fledge
       wanted = packages.select { |gem, package| package.extensions? && only.include?(gem) }
       return packages if wanted.empty?
 
-      @ruby.check
-      jobs = Plan.new(packages, wanted:, home:, build_args:).jobs
+      plan = Plan.new(packages, wanted:, home:, build_args:)
+      @ruby.check(plan.compiled)
+      jobs = plan.jobs
       @log.puts "Compiling #{wanted.keys.join(', ')} for #{@platform} with #{@ruby.name}"
       results = @ruby.run(jobs.values)
       compiled = {} # : Hash[locked_gem, CompiledGem]

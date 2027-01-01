@@ -27,10 +27,12 @@ module Fledge
       def name: () -> String
 
       # Refuses a build that can't compile for the target here.
-      def check: () -> void
+      def check: (Hash[locked_gem, package] packages) -> void
 
       # The variables a build runs with, aimed at the target.
       def env: () -> Hash[String, String?]
+
+      private def packages_of: (Platform computer) -> Msys2Packages
 
       private def target_ruby: (String prefix) -> Hash[String, String?]
 

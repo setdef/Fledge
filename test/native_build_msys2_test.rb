@@ -105,21 +105,13 @@ class NativeBuildMsys2Test < Minitest::Test
     end
   end
 
-  def test_no_msys2_says_where_to_get_one
-    error = assert_raises(RuntimeError) do
-      MSYS2.environment({}, platform: "x64-mingw-ucrt", ruby_bin: "C:/r/bin", **only)
-    end
-
-    assert_equal MSYS2::MISSING, error.message
-  end
-
   # The variables RubyInstaller's start-up sets for UCRT64, with the
   # runtime's bin, the environment's, and MSYS2's own first on PATH.
   def test_the_environment_of_an_x64_build
     Dir.mktmpdir do |dir|
       root = msys2(dir)
-      env = { "MSYS2_PATH" => root, "PATH" => "C:\\Windows", "TMP" => "C:\\Temp" }
-      found = MSYS2.environment(env, platform: "x64-mingw-ucrt", ruby_bin: "C:/r/bin", **only,
+      env = { "PATH" => "C:\\Windows", "TMP" => "C:\\Temp" }
+      found = MSYS2.variables(env, root:, platform: "x64-mingw-ucrt", ruby_bin: "C:/r/bin",
         locale: -> (_bin) { "en_US.UTF-8\n" })
 
       win = root.tr("/", "\\")

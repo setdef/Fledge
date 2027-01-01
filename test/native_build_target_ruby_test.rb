@@ -137,20 +137,18 @@ class NativeBuildTargetRubyTest < Minitest::Test
 
   # NativeBuild's script puts MSYS2's tools on PATH for a Windows computer,
   # whatever the gems are compiled for.
-  def test_the_build_script_on_a_windows_computer_finds_msys2_for_another_platform
+  def test_the_build_script_on_a_windows_computer_uses_msys2_for_another_platform
     File.open(File.join(@dir, "target.rb"), "a") { |file| file.puts "RbConfig::CONFIG['arch'] = 'x86_64-linux'" }
     windows = File.join(@dir, "windows.rb")
     File.write(windows, "Object.send(:remove_const, :RUBY_PLATFORM)\nRUBY_PLATFORM = 'x64-mingw-ucrt'\n")
     msys2 = File.join(@dir, "msys64")
-    Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
     plan = File.join(@dir, "plan.json")
-    File.write(plan, JSON.generate("home" => @dir, "cross" => true, "jobs" => [], "developers_ruby" => @dir, "result" => File.join(@dir, "result.json")))
+    File.write(plan, JSON.generate("home" => @dir, "cross" => true, "jobs" => [], "msys2" => msys2, "result" => File.join(@dir, "result.json")))
 
     script = File.join(@dir, "script.rb")
     File.write(script, Fledge::NativeBuild::SCRIPT)
 
-    found = answer("load #{script.dump}\nputs JSON.generate(ENV['RI_DEVKIT'])", options: "-r#{windows} ", env: { "MSYS2_PATH" => msys2 },
-      arguments: [plan])
+    found = answer("load #{script.dump}\nputs JSON.generate(ENV['RI_DEVKIT'])", options: "-r#{windows} ", arguments: [plan])
 
     assert_equal msys2.tr("/", "\\"), found
   end

@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On a Windows computer without MSYS2, `fledge build` stops before it compiles anything or downloads a compiler, lists every gem of the app that has to be compiled, and says how to get MSYS2 and which packages to install. When a C compiler and `make` were on `PATH`, it said only that a gem's extension did not compile ([Windows without MSYS2](docs/how-to/native-gems.md#windows-without-msys2)).
+- When a gem doesn't compile on a Windows computer with MSYS2, `fledge build` says which packages that the gem's gemspec asks for aren't installed, and the command that installs them. It no longer says to install MSYS2 when only the compiler or `make` is missing ([Compile from source](docs/how-to/native-gems.md#compile-from-source)).
+
 ## [0.37.9] - 2027-01-01
 
 ### Changed

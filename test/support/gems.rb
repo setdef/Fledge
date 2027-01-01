@@ -22,7 +22,7 @@ module FakeGem
   # paths under exe/ get mode 0755.
   def self.build(directory, name, version = "1.0.0", platform: "ruby", licenses: ["MIT"],
     files: { "lib/#{name}.rb" => "# #{name}\n", "LICENSE.txt" => "#{name} is MIT\n" },
-    extensions: [], required_ruby_version: nil, dependencies: {}, executables: [], plugin: false
+    extensions: [], required_ruby_version: nil, dependencies: {}, executables: [], plugin: false, metadata: {}
   )
     source = File.join(directory, "source-#{name}-#{version}-#{platform}")
     FileUtils.mkdir_p(source)
@@ -44,6 +44,7 @@ module FakeGem
       s.extensions = extensions
       s.bindir = "exe"
       s.executables = executables
+      s.metadata = metadata
       s.required_ruby_version = required_ruby_version if required_ruby_version
       dependencies.each { |dependency, requirement| s.add_dependency(dependency, requirement) }
     end

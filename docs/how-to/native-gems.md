@@ -20,10 +20,35 @@ Ruby carries some gems with extensions, such as `fiddle`. An app gets the versio
 
 When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops. When your computer's C compiler or `make` doesn't run, fledge says so after that line, with what to install.
 
+On Windows, fledge also says which packages of MSYS2 the gem's gemspec asks for and your MSYS2 lacks, with the command that installs them. A gemspec lists them in its metadata, as `msys2_mingw_dependencies` and `msys2_dependencies`. RubyInstaller installs those packages when it installs the gem, and fledge doesn't. A gem can need a package that its gemspec doesn't list, so read the compiler's output too.
+
 > [!WARNING]
 > Some gems' `extconf.rb` skips the build and exits successfully when a library it needs is missing. The app would then carry the gem without its extension, and fail when the program requires it. fledge warns when a gem that lists an extension leaves no shared library: read the build's output above the warning, and install what it names.
 
 Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux or Windows, [compile its gems once on a Mac](compile-once-on-a-mac.md). For a Windows app and a Linux app, `fledge build` also [compiles them on another computer](#compile-for-another-platform).
+
+### Windows without MSYS2
+
+On a Windows computer without MSYS2, fledge builds an app when none of its gems has to be compiled there: each is Ruby alone, or `Gemfile.lock` locks [its precompiled build](#use-a-precompiled-build) for the app's platform. That goes for [an app for another platform](#compile-for-another-platform) too. For an Android project, a gem that has to be compiled [needs MSYS2 or Git for Windows](phones.md#gems-with-extensions) only when its build runs a shell.
+
+fledge can't compile a gem there for a Windows or a Linux app, even when a C compiler and `make` are on `PATH`. It stops before it compiles anything, and lists every gem of the app that has to be compiled:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge build
+fledge build: This computer has no MSYS2, which Fledge compiles gems with on Windows. These gems of the app have to be compiled:
+fledge build:   fast_blank 1.0.1
+fledge build:   pg 1.7.1 (its gemspec asks for MSYS2's mingw-w64-ucrt-x86_64-postgresql)
+fledge build: Install MSYS2 from https://msys2.org/, or with ridk install if your Ruby is RubyInstaller's. Then run this in MSYS2's shell, and build again:
+fledge build:   pacman -S --needed make mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-postgresql
+```
+<!-- SPDX-SnippetEnd -->
+
+To build the app without MSYS2, lock a precompiled build of each gem in the list, or build it on a Mac or Linux with [`--target`](#compile-for-another-platform).
 
 <a id="compile-for-windows-on-another-computer"></a>
 

@@ -107,8 +107,7 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
   # Ruby is a stand-in that loads the script it is given with this
   # process's Ruby, and which holds the pkg-config and include folders of
   # the libraries its Ruby was built with when +libraries+ is true.
-  def runtime_with_a_ruby(dir, libraries: true)
-    platform = Fledge::Platform.local
+  def runtime_with_a_ruby(dir, libraries: true, platform: Fledge::Platform.local)
     top = File.join(dir, "runtime", "fledge-runtime")
     prefix = platform.windows? ? File.join(top, "ruby") : top
     StandInProgram.write(File.join(prefix, "bin", platform.executable("ruby")), "$0 = ARGV.shift\nload $0\n")
@@ -235,31 +234,46 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
     end
   end
 
-  def test_a_computer_with_no_compiler_or_make_is_told_so_last_with_what_to_install
+  def test_a_computer_with_no_compiler_or_make_is_told_so_with_what_to_install
     Dir.mktmpdir do |dir|
       platform, error = stubborn_build(dir)
 
-      missing = ["C compiler (#{RbConfig::CONFIG.fetch('CC')})", "make"]
-      assert_equal Fledge::NativeBuild::Toolchain.advice(missing, platform), error.message.lines.last
+      missing = { "compiler" => RbConfig::CONFIG.fetch("CC"), "make" => "make" }
+      assert_includes error.message, Fledge::NativeBuild::Toolchain.lack(missing)
+      assert_includes error.message, platform.windows? ? "pacman -S --needed #{packages.fetch(:package_prefix)}-toolchain make" : "Install "
     end
   end
 
-  # On Windows with no MSYS2, the run stops before any gem, so its failure
-  # names none.
-  def test_a_tool_missing_before_any_gem_was_built_is_said_after_the_runs_failure
+  def packages = Fledge::NativeBuild::Msys2::ENVIRONMENTS.fetch(Fledge::Platform.local.name)
+
+  # No runtime is there, so a check that waited for one would say so.
+  def test_a_windows_computer_with_no_msys2_is_refused_before_a_runtime_is_looked_for
+    windows = Fledge::Platform.find("x64-mingw-ucrt")
+    [nil, "C:/msys64"].each do |msys2|
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: windows, runtimes: StandInRuntimes.new(nil), work: "/work", log: StringIO.new, env: {},
+        glibc: nil, msys2: -> { msys2 })
+
+      msys2 ? assert_nil(ruby.check({})) : assert_raises(Fledge::GemError) { ruby.check({}) }
+    end
+  end
+
+  # The gem's gemspec says which packages of MSYS2 it needs, and MSYS2's pacman
+  # which of them it lacks.
+  def test_a_windows_computer_whose_msys2_lacks_a_package_is_told_which
     Dir.mktmpdir do |dir|
-      platform, runtimes = runtime_with_a_ruby(dir)
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log: StringIO.new, env: ENV.to_h, glibc: nil)
-      source = <<~RUBY
-        require "json"
-        File.write(JSON.parse(File.read(ARGV.fetch(0))).fetch("result"), JSON.generate("missing" => ["make"]))
-        exit 1
-      RUBY
+      platform, runtimes = runtime_with_a_ruby(dir, platform: Fledge::Platform.find("x64-mingw-ucrt"))
+      msys2 = File.join(dir, "msys64")
+      Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
+      StandInProgram.write(File.join(msys2, "usr", "bin", "pacman.exe"), "puts ARGV.drop(1)\nexit 127\n")
+      gem = FakeGem.build(dir, "stubborn", "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise \"no\"\n" },
+        metadata: { "msys2_mingw_dependencies" => "postgresql" })
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log: StringIO.new, env: ENV.to_h, glibc: nil,
+        msys2: -> { msys2 })
 
-      error = assert_raises(Fledge::Error) { ruby.run([], source:) }
+      error = assert_raises(Fledge::GemError) { ruby.run([{ "gem" => gem.path, "build_args" => [] }]) }
 
-      failure = "a gem's extension did not compile for #{platform}; the compiler's output is above\n"
-      assert_equal [failure, Fledge::NativeBuild::Toolchain.advice(["make"], platform)], error.message.lines
+      assert_equal "gem stubborn-1.0.0's extension did not compile for x64-mingw-ucrt; the compiler's output is above\n", error.message.lines.first
+      assert_includes error.message, "asks for MSYS2's mingw-w64-ucrt-x86_64-postgresql, which isn't installed."
     end
   end
 

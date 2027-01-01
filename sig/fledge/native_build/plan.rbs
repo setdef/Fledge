@@ -16,6 +16,9 @@ module Fledge
       # Each gem's job, in the order to do them.
       def jobs: () -> Hash[locked_gem, job]
 
+      # The package of each gem that gets compiled.
+      def compiled: () -> Hash[locked_gem, package]
+
       private def order: () -> Array[locked_gem]
 
       private def job: (locked_gem gem, needed: boolish) -> job

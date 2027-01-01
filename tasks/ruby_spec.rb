@@ -211,7 +211,7 @@ class RubySpec
   private def msys2_environment
     msys2 = Fledge::NativeBuild::Msys2
     root = msys2.find(ENV.to_h, topdir: File.dirname(File.dirname(RbConfig.ruby))) or
-      raise "#{msys2::MISSING}\noptional's specs of the C API compile extensions with it."
+      raise "MSYS2 could not be found, which optional's specs of the C API compile extensions with. Install it from https://msys2.org/"
     folders = [File.join(root, msys2::ENVIRONMENTS.fetch(platform.name).fetch(:folder), "bin"), File.join(root, "usr", "bin")].map { |folder| msys2.windows(folder) }
     msys2.variables(ENV.to_h, root:, platform: platform.name, ruby_bin: folders.last).except("TMP", "LANG", "PATH").merge("PATH" => folders.join(";"))
   end

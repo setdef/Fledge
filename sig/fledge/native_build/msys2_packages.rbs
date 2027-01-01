@@ -1,0 +1,30 @@
+module Fledge
+  class NativeBuild
+    # The packages of MSYS2 that compiling gems takes on a Windows computer.
+    class Msys2Packages
+      LISTS: Hash[String, bool]
+      NAME: Regexp
+
+      @prefix: String
+      @tools: Array[String]
+      @lists: Hash[String, bool]
+
+      # The packages that compile a gem for +computer+.
+      def self.compiling: (Platform computer) -> Msys2Packages
+
+      # Those that compile one for another platform on +computer+.
+      def self.cross_compiling: (Platform computer) -> Msys2Packages
+
+      def initialize: (Platform computer, tools: Array[String], lists: Hash[String, bool]) -> void
+
+      # The packages that have +tools+.
+      def having: (?Array[String] tools) -> Array[String]
+
+      # The packages that a gem with +metadata+ asks for.
+      def asked_by: (Hash[String, String] metadata) -> Array[String]
+
+      # Those of them that the MSYS2 at +root+ lacks.
+      def lacking: (Hash[String, String] metadata, root: String) -> Array[String]
+    end
+  end
+end

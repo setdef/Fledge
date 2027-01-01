@@ -5,9 +5,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-SnippetCopyrightText: 2007-2020, RubyInstaller Team
 # SPDX-SnippetComment: The places MSYS2 is looked for, in their order, the
-#   variables set for a gem's build, and the message when none is found,
-#   from RubyInstaller::Build::Msys2Installation (iterate_msys_paths,
-#   msys_apps_envvars, with_msys_install_hint, and enable_msys_apps) in
+#   variables set for a gem's build, from
+#   RubyInstaller::Build::Msys2Installation (iterate_msys_paths,
+#   msys_apps_envvars, and enable_msys_apps) in
 #   rubyinstaller2's lib/ruby_installer/build/msys2_installation.rb at
 #   92a692c, rewritten as functions of what they read, for the Rubies
 #   Fledge builds, which carry no RubyInstaller. The registry is read
@@ -35,9 +35,6 @@ module Fledge
     # This file is part of NativeBuild::SCRIPT, which the runtime's Ruby
     # runs.
     module Msys2
-      # What the build says when no MSYS2 is found, as RubyInstaller says it.
-      MISSING = "MSYS2 could not be found. Please run 'ridk install'\nor download and install MSYS2 manually from https://msys2.org/"
-
       # The MSYS2 environment that compiles for each Windows platform: its
       # folder, its CPU, and its packages' name prefix.
       ENVIRONMENTS = {
@@ -55,20 +52,6 @@ module Fledge
         "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
         "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
       ].freeze
-
-      # The variables to set in +env+ for a gem of +platform+ to build
-      # with the first MSYS2 found, its +PATH+ starting with +ruby_bin+.
-      # +installed+ answers the installer's recorded folders, +scoop+
-      # Scoop's MSYS2, and +locale+ the output of MSYS2's
-      # <tt>locale -uU</tt> from its <tt>usr\bin</tt>, or +nil+; +topdir+
-      # and +drives+ are as for find. Raises with MISSING when no MSYS2 is
-      # found.
-      def self.environment(env, platform:, ruby_bin:, topdir:, drives: DRIVES, installed: installed_msys2s,
-        scoop: method(:scoop), locale: method(:locale)
-      )
-        root = find(env, topdir:, drives:, installed:, scoop:) or raise MISSING
-        variables(env, root:, platform:, ruby_bin:, locale:)
-      end
 
       # The first folder that holds an MSYS2, in the order the module
       # describes, with +topdir+ the folder of the developer's Ruby and

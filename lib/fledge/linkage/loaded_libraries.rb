@@ -10,7 +10,7 @@ module Fledge
         @files = {} # : Hash[String, GemFile]
         gems.each do |gem|
           gem.files.each do |path, binary|
-            name = name_of(path, binary)
+            name = name_of(path, binary) unless binary.program
             @files[name] ||= gem.file(path) if name
           end
         end

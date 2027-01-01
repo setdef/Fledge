@@ -258,7 +258,9 @@ module Fledge
     # in the process (LoadedLibraries) before it looks at any file, +gem+'s
     # copy of the library included. This check takes that order for granted.
     # Where that isn't enough (LoadedLibraries#by_path?), a need that only one
-    # of their libraries answers is one that #warnings tells of.
+    # of their libraries answers is one that #warnings tells of. A program
+    # runs in a process of its own, where no gem's Ruby has loaded a library,
+    # so there they answer nothing.
     #
     # === Example
     #
@@ -275,8 +277,9 @@ module Fledge
     #++
     def problems(gem, dependencies = [])
       dyld = Dyld.new(gem.files) if @os == "darwin"
-      others = LoadedLibraries.new(@os, dependencies)
+      loaded = LoadedLibraries.new(@os, dependencies)
       gem.files.flat_map do |path, binary|
+        others = binary.program ? LoadedLibraries.new(@os, []) : loaded
         glibc = glibc_need(binary)
         next [@refusals.built_for_glibc(gem.label, path, glibc)] if glibc
 
@@ -422,12 +425,13 @@ module Fledge
     # it. The libraries of +others+, the gems it depends on, come last, since
     # one that is asked for here has to be loaded by its path, and the app
     # needs no warning of a library that it has otherwise. What a gem carries
-    # is noted for #warnings.
+    # is noted for #warnings, but for a program, which no Ruby code can load a
+    # library for.
     private def refusal(path, library, gem, others)
       found = gem.carried(library) || LoadedLibraries.new(@os, [gem]).find(library)
       refused = unprovided(library, gem.compiled) unless found
       found ||= others.find(library) if refused
-      @dlls_to_load.add(gem.file(path), found) if found
+      @dlls_to_load.add(gem.file(path), found) if found && !gem.files.fetch(path).program
       refused unless found
     end
 

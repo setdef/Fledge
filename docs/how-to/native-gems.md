@@ -173,7 +173,7 @@ A gem's compiled file can need a shared library that another gem carries, as `fe
 | Windows | a gem it depends on carries, when the DLL's file name is the name that the file needs, in any case, and the DLL isn't for another Ruby. A DLL that needs another Ruby's DLL, such as `x64-ucrt-ruby340.dll`, can't load in the app. fledge also [warns](#windows-the-dlls-that-a-gems-extension-needs), since the app runs only when Ruby code loads the DLL first. |
 | Linux with musl | a gem it depends on carries, when the library's file name is the name that the file needs, in the same case |
 
-A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system.
+A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system. For a program that a gem carries, such as an `.exe`, no other gem's library counts, a dependency's included: the program runs in a process of its own, where no gem's Ruby has loaded a library.
 
 If you write such a gem for macOS or Linux, require the gem that carries the library before your extension. Once Ruby has loaded the library, the system's loader gives it to each file that needs that name, whichever folder it is in.
 

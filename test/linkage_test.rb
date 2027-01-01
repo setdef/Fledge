@@ -669,6 +669,49 @@ class LinkageTest < Minitest::Test
     assert_includes linkage.unused.join, "lists libraylib.so.600, which none of the gems' compiled files needs"
   end
 
+  # A program runs in a process of its own, where no gem's Ruby has loaded
+  # anything, so it finds only what its gem carries. The library beside it in
+  # its gem, which the app's process loads, finds a dependency's as ever.
+  def test_a_dependencys_library_answers_no_need_of_a_program
+    raylib_elf = { "lib/libraylib.so.600" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") }
+    glibc = { needed: %w[libraylib.so.600 libc.so.6] }
+    musl = { needed: %w[libraylib.so.600 libc.musl-x86_64.so.1] }
+    dylib = { needed: %w[/usr/lib/libSystem.B.dylib @rpath/libraylib.600.dylib] }
+    {
+      "linux" => [Binaries.elf(**glibc, program: "/lib64/ld-linux-x86-64.so.2"), Binaries.elf(**glibc), raylib_elf],
+      "linux-musl" => [Binaries.elf(**musl, program: "/lib/ld-musl-x86_64.so.1"), Binaries.elf(**musl), raylib_elf],
+      "darwin" => [Binaries.macho(**dylib, program: true), Binaries.macho(**dylib), raylib_macho("@rpath")],
+    }.each do |os, (program, library, carried)|
+      found = beside_dependency(os, { "bin/show" => program, "lib/raygui.so" => library }, carried)
+
+      assert_equal 1, found.size, "#{os}: #{found.join("\n")}"
+      assert_includes found.first, "raygui 1.0.0's bin/show needs ", os
+    end
+  end
+
+  def test_a_dependencys_dll_answers_no_need_of_a_program_and_the_warning_lists_none_for_one
+    program = Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll], program: "console")
+    dll = Binaries.pe(needed: %w[KERNEL32.dll])
+    extension = { "lib/ext.so" => Binaries.pe(needed: %w[MSVCP140.dll KERNEL32.dll]) }
+
+    assert_equal [1, 0], outcome({ "bin/tool.exe" => program }, { "lib/libgmp-10.dll" => dll })
+    assert_equal [0, 0], outcome({ "bin/tool.exe" => program, "bin/libgmp-10.dll" => dll }, {})
+
+    linkage = Fledge::Linkage.new(os: "windows")
+    tool = linkage.read("tool 1.0.0", { **extension, "bin/tool.exe" => program, "bin/libgmp-10.dll" => dll }, name: "tool")
+    assert_empty linkage.problems(tool, [linkage.read("carrier 1.0.0", { "lib/msvcp140.dll" => dll }, name: "carrier")])
+    assert_equal ["msvcp140.dll of carrier"], linkage.warnings.map { |warning| warning[/that need it: (.*?)\. To load/, 1] }
+  end
+
+  # No process loads a program, whatever its file is called.
+  def test_a_program_that_a_dependency_carries_answers_no_need
+    needing = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.musl-x86_64.so.1]) }
+    library = Binaries.elf(needed: %w[libc.musl-x86_64.so.1], soname: "libray.so")
+    program = Binaries.elf(needed: %w[libraylib.so.600 libc.musl-x86_64.so.1], program: "/lib/ld-musl-x86_64.so.1")
+
+    assert_equal [0, 1], [library, program].map { |file| beside_dependency("linux-musl", needing, { "bin/libraylib.so.600" => file }).size }
+  end
+
   # What is wrong with a gem of +files+ that depends on one of +carried+.
   def beside_dependency(os, files, carried, **)
     linkage = Fledge::Linkage.new(os:, **)

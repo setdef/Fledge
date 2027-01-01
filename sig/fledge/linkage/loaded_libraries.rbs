@@ -2,7 +2,8 @@ module Fledge
   class Linkage
     # The libraries of some gems, by the name under which the system's loader
     # finds each once a process has loaded it. The loader gives a need the
-    # library loaded under its name, before it looks at any file.
+    # library loaded under its name, before it looks at any file. A program of
+    # a gem isn't among them, since no process loads one.
     #
     # The systems differ in that name. They also differ in what a gem's Ruby
     # has to do for its libraries to be loaded (#by_path?). Whether it does so,

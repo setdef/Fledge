@@ -45,7 +45,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :symbol_versions, :subsystem, :soname, :architectures)
+  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :symbol_versions, :subsystem, :soname, :architectures, :systems)
     ##
     # :attr_reader: format
     # The file's format: <tt>:elf</tt>, <tt>:macho</tt>, <tt>:pe</tt>, or
@@ -102,6 +102,13 @@ module Fledge
     # reader's own name for one Fledge does not name: one for most files,
     # one for each slice of a universal Mach-O file, and none for a static
     # archive. A file's code runs only in a process of one of them.
+
+    ##
+    # :attr_reader: systems
+    # The systems a Mach-O file says it was built for, by the names
+    # Fledge::Platform#os gives them (+darwin+, +ios+), or by the number
+    # Apple gives one Fledge does not name; empty for a file that does not
+    # say, and for other formats.
 
     # The oldest glibc an ELF file runs on: the newest <tt>GLIBC_X.Y</tt>
     # symbol version it needs, or +nil+.
@@ -240,9 +247,29 @@ module Fledge
       architectures.empty? || architectures.include?(cpu)
     end
 
+    # Whether a process on the system +os+ (Fledge::Platform#os) could load
+    # the file: when it was built for that system, or does not say for
+    # which. dyld refuses a file built for another of Apple's systems.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   binary.systems               # => ["ios"]
+    #   binary.for_system?("darwin") # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def for_system?(os)
+      systems.empty? || systems.include?(os)
+    end
+
     def self.archive # :nodoc:
       new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,
-        soname: nil, architectures: [])
+        soname: nil, architectures: [], systems: [])
     end
 
     # What the file of +bytes+, called +name+, in +format+, says, or +nil+

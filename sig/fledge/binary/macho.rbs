@@ -5,8 +5,8 @@ module Fledge
       CPUS: Hash[Symbol, String]
       COMMANDS: Integer
       DYLIB_COMMANDS: Array[Symbol]
-      MACOS: Array[Integer]
-      IOS: Array[Integer]
+      SYSTEMS: Hash[Integer, String]
+      OLDER_SYSTEMS: Hash[Symbol, String]
 
       class Unsound < StandardError
       end
@@ -33,7 +33,9 @@ module Fledge
 
       private def self.soname: (MachO::MachOFile part) -> String?
 
-      private def self.newest: (Array[MachO::MachOFile] parts, Array[Integer] platforms, Symbol? older) -> String?
+      private def self.systems: (MachO::MachOFile part) -> Array[String]
+
+      private def self.newest: (Array[MachO::MachOFile] parts, String system, Symbol? older) -> String?
     end
   end
 end

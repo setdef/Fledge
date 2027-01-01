@@ -45,7 +45,7 @@ module Fledge
         machine = headers.read(headers.signature + 4, "v")
         Binary.new(format: :pe, needed: (names(bytes, headers, IMPORTS) + names(bytes, headers, DELAYED)).uniq, rpaths: [], assemblies: assemblies(bytes),
           macos_minimum: nil, symbol_versions: {}, subsystem: headers.read(headers.optional + 68, "v"), soname: nil,
-          architectures: [MACHINES.fetch(machine) { "machine 0x#{machine.to_s(16)}" }])
+          architectures: [MACHINES.fetch(machine) { "machine 0x#{machine.to_s(16)}" }], systems: [])
       end
 
       # The assemblies the file's manifest names: a manifest is XML that a

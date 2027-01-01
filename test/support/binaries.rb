@@ -78,6 +78,7 @@ needed: [
     { format: "elf", needed: %w[libraylib.so.600 libc.so.6] },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@rpath/libraylib.600.dylib" },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib @rpath/libraylib.600.dylib] },
+    { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@rpath/libraylib.600.dylib", platform: "ios" },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@loader_path/libraylib.600.dylib" },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib @loader_path/libraylib.600.dylib] },
     { format: "pe", needed: %w[libgmp-10.dll KERNEL32.dll] },

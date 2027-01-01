@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge build` no longer counts a library that a gem carries for iOS as one that a macOS app's files can load.
+
 ## [0.37.4] - 2026-12-31
 
 ### Changed

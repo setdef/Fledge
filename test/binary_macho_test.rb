@@ -105,6 +105,21 @@ class BinaryMachoTest < Minitest::Test
     assert_nil read(bytes).macos_minimum
   end
 
+  # dyld loads a file only into a process for a system the file says it was
+  # built for, which an older deployment target has the linker say in
+  # another command.
+  def test_the_systems_a_file_was_built_for_are_read_from_either_command
+    bytes = library
+    start = 32
+    start += bytes.unpack1("V", offset: start + 4) until bytes.unpack1("V", offset: start) == 0x32
+
+    assert_equal ["darwin"], read(bytes).systems
+    assert_equal ["ios"], read(Binaries.macho(minos: "17.0", platform: "ios")).systems
+    assert_equal ["platform 11"], read(patch(bytes, start + 8, 11, "V")).systems
+    assert_equal ["ios"], read(patch(bytes, start, 0x25, "V")).systems
+    assert_empty read(patch(bytes, start, 0x7fff, "V")).systems
+  end
+
   def test_a_file_cut_short_anywhere_is_refused_by_name_or_read_whole
     bytes = library
     whole = read(bytes)

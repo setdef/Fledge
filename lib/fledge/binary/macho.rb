@@ -23,9 +23,14 @@ module Fledge
       # (Apple's mach-o/loader.h).
       DYLIB_COMMANDS = %i[LC_LOAD_DYLIB LC_LOAD_WEAK_DYLIB LC_REEXPORT_DYLIB LC_LAZY_LOAD_DYLIB LC_LOAD_UPWARD_DYLIB].freeze
 
-      # LC_BUILD_VERSION's platforms (mach-o/loader.h).
-      MACOS = [1].freeze
-      IOS = [2, 7].freeze
+      # The system each of LC_BUILD_VERSION's platforms is (mach-o/loader.h),
+      # as Fledge::Platform#os names it: macOS, and iOS on a phone and in the
+      # Simulator.
+      SYSTEMS = { 1 => "darwin", 2 => "ios", 7 => "ios" }.freeze
+
+      # The commands that name the system in files linked for its older
+      # versions, in LC_BUILD_VERSION's place.
+      OLDER_SYSTEMS = { LC_VERSION_MIN_MACOSX: "darwin", LC_VERSION_MIN_IPHONEOS: "ios", LC_VERSION_MIN_TVOS: "tvos", LC_VERSION_MIN_WATCHOS: "watchos" }.freeze
 
       # Why a file is damaged, in this reader's words. What ruby-macho raises
       # says where in itself it stopped, which tells a developer nothing.
@@ -39,14 +44,15 @@ module Fledge
           next Binary.archive unless parts
 
           Binary.new(format: :macho, needed: parts.flat_map { |part| needed(part) }.uniq, rpaths: parts.flat_map { |part| run_paths(part) },
-            assemblies: [], macos_minimum: newest(parts, MACOS, :LC_VERSION_MIN_MACOSX), symbol_versions: {}, subsystem: nil,
-            soname: parts.filter_map { |part| soname(part) }.first, architectures: processors)
+            assemblies: [], macos_minimum: newest(parts, "darwin", :LC_VERSION_MIN_MACOSX), symbol_versions: {}, subsystem: nil,
+            soname: parts.filter_map { |part| soname(part) }.first, architectures: processors,
+            systems: parts.flat_map { |part| systems(part) }.uniq)
         end
       end
 
       # The oldest iOS the file says it runs on, as MAJOR.MINOR, or +nil+.
       def self.ios_minimum(bytes, name)
-        reading(bytes.b, name) { |parts, _| parts && newest(parts, IOS, nil) }
+        reading(bytes.b, name) { |parts, _| parts && newest(parts, "ios", nil) }
       end
 
       # Every part of the file, as ruby-macho reads it, for an edit: none
@@ -114,11 +120,16 @@ module Fledge
         command && text(command.name)
       end
 
-      # The newest version the parts say they need of +platforms+, by an
+      private_class_method def self.systems(part) # :nodoc:
+        built = part.command(:LC_BUILD_VERSION).map { |command| SYSTEMS.fetch(command.platform) { "platform #{command.platform}" } }
+        built + OLDER_SYSTEMS.filter_map { |command, system| system if part.command(command).any? }
+      end
+
+      # The newest version the parts say they need of +system+, by an
       # LC_BUILD_VERSION's minos or by the older command +older+.
-      private_class_method def self.newest(parts, platforms, older) # :nodoc:
+      private_class_method def self.newest(parts, system, older) # :nodoc:
         versions = parts.flat_map do |part|
-          built = part.command(:LC_BUILD_VERSION).filter_map { |command| command.minos if platforms.include?(command.platform) }
+          built = part.command(:LC_BUILD_VERSION).filter_map { |command| command.minos if SYSTEMS[command.platform] == system }
           older ? built + part.command(older).map(&:version) : built
         end
         newest = versions.max or return nil

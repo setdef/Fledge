@@ -15,9 +15,10 @@ module Fledge
     attr_reader subsystem: Integer?
     attr_reader soname: String?
     attr_reader architectures: Array[String]
+    attr_reader systems: Array[String]
 
     def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, symbol_versions: Hash[String, String],
-      subsystem: Integer?, soname: String?, architectures: Array[String]) -> instance
+      subsystem: Integer?, soname: String?, architectures: Array[String], systems: Array[String]) -> instance
 
 
     def self.format_of: (String bytes) -> Symbol?
@@ -29,6 +30,8 @@ module Fledge
     def glibc_minimum: () -> String?
 
     def for?: (String cpu) -> bool
+
+    def for_system?: (String os) -> bool
 
     # The Binary of a static archive, which links nothing and says nothing.
     def self.archive: () -> Binary

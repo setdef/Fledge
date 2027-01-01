@@ -51,7 +51,7 @@ module Fledge
         reading(bytes, name) do |elf, dynamic|
           Binary.new(format: :elf, needed: dynamic ? needed(dynamic) : [], rpaths: dynamic ? run_paths(dynamic) : [], assemblies: [],
             macos_minimum: nil, symbol_versions: dynamic ? symbol_versions(dynamic) : {}, subsystem: nil,
-            soname: dynamic && named(dynamic.tag_by_type(:soname)), architectures: [machine(elf)])
+            soname: dynamic && named(dynamic.tag_by_type(:soname)), architectures: [machine(elf)], systems: [])
         end
       end
 

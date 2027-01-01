@@ -567,6 +567,16 @@ class LinkageTest < Minitest::Test
     assert_empty problems("linux", { "vendor/win/ext.dll" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) })
   end
 
+  # dyld loads a file only into a process for the platform it was built
+  # for, so an iOS library that a gem carries provides nothing to its macOS files.
+  def test_a_mach_o_file_for_ios_provides_nothing_on_macos
+    needs = { "lib/raygui.dylib" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @rpath/libraylib.600.dylib]) }
+    library = -> (platform) { Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@rpath/libraylib.600.dylib", platform:) }
+
+    assert_empty problems("darwin", needs.merge("macos/libraylib.dylib" => library.call("macos")))
+    assert_equal 1, problems("darwin", needs.merge("ios/libraylib.dylib" => library.call("ios"))).size
+  end
+
   # fledge android project lists the gems whose files it refuses, and no
   # others.
   def test_only_a_gem_whose_file_would_not_load_on_a_phone_is_refused

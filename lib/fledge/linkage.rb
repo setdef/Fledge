@@ -17,8 +17,8 @@ module Fledge
   #
   # This class reads each compiled file of a gem in the format of the
   # target's own loader, ELF, Mach-O, or PE, since a loader loads no other
-  # (Fledge::Binary, with the build computer's tools), and, of those for
-  # the app's processor, which alone its process loads, names every
+  # (Fledge::Binary), and, of those for the app's system and processor,
+  # which alone its process loads, names every
   # library one of them needs that neither the target's operating system,
   # nor Fledge's runtime, nor the gem itself provides.
   # What the operating system provides is SYSTEM_LIBRARIES, and on Linux
@@ -284,10 +284,10 @@ module Fledge
     end
 
     # Of +files+ (paths and bytes), those in the format of the system's
-    # loader and for the app's processor, read.
+    # loader, and for that system and the app's processor, read.
     private def loadable(files)
       found = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == Binary::LOADED_BY.fetch(@os) }
-      Binary.parse(found).select { |_, binary| native?(binary) }
+      Binary.parse(found).select { |_, binary| native?(binary) && binary.for_system?(@os) }
     end
 
     # +binaries+, with each file of +beside+ that one of them loads, and

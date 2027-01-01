@@ -341,9 +341,9 @@ When a gem's extension needs a DLL, where Windows looks for it depends on the Ru
 
 | Ruby | Besides System32 and Ruby's own folder, Windows looks in |
 | - | - |
-| RubyInstaller's, under `ruby main.rb` | the folders that a gem adds with `RubyInstaller::Runtime.add_dll_directory`, and not those in `PATH` ([RubyInstaller's guide](https://github.com/oneclick/rubyinstaller2/wiki/For-gem-developers#user-content-dll-loading)) |
+| RubyInstaller's, under `ruby main.rb` | the folders that a gem adds with `RubyInstaller::Runtime.add_dll_directory`, and those that `RUBY_DLL_PATH` lists when Ruby starts, but not those in `PATH` ([RubyInstaller's guide](https://github.com/oneclick/rubyinstaller2/wiki/For-gem-developers#user-content-dll-loading)) |
 | another, such as Outfit's, under `ruby main.rb` | the folders in `PATH`, those that a gem adds to it among them |
-| the app's | no other folder |
+| the app's | the folders that your program or a gem adds with Windows' `AddDllDirectory`, but not those in `PATH` |
 
 An app's Ruby doesn't define `RubyInstaller`, and Windows doesn't search `PATH` for it, so that no other program's DLL gets into the app. Windows doesn't look beside the extension either.
 
@@ -388,7 +388,7 @@ If you use such a gem in your app, load its DLL yourself before you require the 
 # main.rb
 if Gem.win_platform?
   require "fiddle"
-  census = Gem.loaded_specs["census"].full_gem_path
+  census = Gem::Specification.find_by_name("census").full_gem_path
   Fiddle.dlopen(File.join(census, "lib/census/tally.dll"))
 end
 

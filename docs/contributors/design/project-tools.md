@@ -224,7 +224,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job (a leg)
 | `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a run that publishes a release; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `judging_run.rb` | whether the run is one by which Cutter's build cop judges a commit, in which every leg does every check ([Runs by which the build cop judges a commit](#runs-by-which-the-build-cop-judges-a-commit)) |
-| `covering_run.rb` | whether another run covers this one's checks, in which case this one cancels itself ([Runs that another run covers](#runs-that-another-run-covers)) |
+| `covering_run.rb` | the runs whose checks the run of a version covers, this one or others, which `ci.yml` then cancels ([Runs that another run covers](#runs-that-another-run-covers)) |
 | `red_branch.rb` | whether a branch is red, as Cutter judges it |
 | `proving_branches.rb` | the branches whose green runs and passes a run goes by ([Runs on a release branch](#runs-on-a-release-branch)) |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
@@ -272,17 +272,24 @@ Options that lost:
 
 ### Runs that another run covers
 
-When Cutter has published a version, its release job starts a run with `workflow_dispatch` for what waited ([What a run does](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/release.md#what-a-run-does)). A push's run of the same commits can be waiting in `trunk`'s concurrency group then, and it starts when the run that published ends. Cutter makes one version at a time, so the run whose `prepare` job comes first makes the next version and releases it. The other's makes none, yet it would do every check of a release.
+When Cutter has published a version, its release job starts a run with `workflow_dispatch` for what waited ([What a run does](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/release.md#what-a-run-does)). A push's run can have the same commits to check. Cutter makes one version at a time, and the run whose `prepare` job makes it does every check of a release on each commit in it. The other run would repeat them and release nothing, so it is canceled (`covering_run.rb`):
 
-So a run whose `prepare` job made no version looks for the run that is checking the newest one (`covering_run.rb`), and cancels itself before it plans when that version has its commit. A commit that came after the version is checked by its own run, also while the version is being checked. When the version's run fails, the build cop takes the version back and starts a run on the branch, which has every commit of the canceled run.
+| The other run | How it ends |
+| - | - |
+| plans after the version was made, such as a push's run that waited in `trunk`'s concurrency group | It cancels itself before it plans. |
+| is a push's, and was checking a commit that came after one version when Cutter made the next | The run that made the next version cancels it, and reuses each check that it finished on the same files. |
 
-A run whose commit is in the version does its checks all the same when:
+A commit that came after the version is checked by its own run, also while the version is being checked. When the version's run fails, the build cop takes the version back and starts a run on the branch, which has every commit of the canceled run.
+
+A run whose commit is in the version goes on all the same when:
 
 - **`workflow_dispatch` started it on a red branch,** since [the build cop may judge a commit by it](#runs-by-which-the-build-cop-judges-a-commit). The cop can take a version back while the version's run goes on, and the run that it starts then can be of the commit before its revert;
-- **somebody runs it again,** which is how to have the checks of a canceled run done;
+- **`workflow_dispatch` started it, and it was past its plan when the version was made,** since nothing shows then whether the build cop started it;
+- **it made an earlier version,** which it may still be publishing;
+- **it runs again,** as when the build cop runs its failed jobs again, or a person wants the checks of a canceled run done;
 - **GitHub doesn't answer, or doesn't cancel it.**
 
-The run has to end as canceled. The plan compares later runs with the newest green one, and Cutter takes a green run for proof that the branch passes, so a run that passed with its checks left out would hide what it never checked. Both pass over a canceled run, as they do over one that a newer push replaced.
+A covered run has to end as canceled. The plan compares later runs with the newest green one, and Cutter takes a green run for proof that the branch passes, so a run that passed with its checks left out would hide what it never checked. Both pass over a canceled run, as they do over one that a newer push replaced.
 
 Options that lost:
 

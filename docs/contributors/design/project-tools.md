@@ -272,21 +272,13 @@ Options that lost:
 
 ### Runs that another run covers
 
-When Cutter has published a version, its release job starts a run with `workflow_dispatch` for what waited ([What a run does](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/release.md#what-a-run-does)). A push's run of the same commits can be waiting in `trunk`'s concurrency group then, and it starts when the run that published ends. Cutter makes one version at a time, so the run whose `prepare` job comes first makes the next version and releases it. The other's makes none, yet it would do every check of a release. So would the run of a push that comes while that version is being checked, since `trunk`'s group is free again.
+When Cutter has published a version, its release job starts a run with `workflow_dispatch` for what waited ([What a run does](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/release.md#what-a-run-does)). A push's run of the same commits can be waiting in `trunk`'s concurrency group then, and it starts when the run that published ends. Cutter makes one version at a time, so the run whose `prepare` job comes first makes the next version and releases it. The other's makes none, yet it would do every check of a release.
 
-So a run whose `prepare` job made no version looks for a run that covers it (`covering_run.rb`), and cancels itself before it plans:
+So a run whose `prepare` job made no version looks for the run that is checking the newest one (`covering_run.rb`), and cancels itself before it plans when that version has its commit. A commit that came after the version is checked by its own run, also while the version is being checked. When the version's run fails, the build cop takes the version back and starts a run on the branch, which has every commit of the canceled run.
 
-| The run's commit | What covers it |
-| - | - |
-| is in the version being checked | the run that made the version |
-| comes after the version, and lists something new in the changelog | the run that Cutter starts once the version is out |
-| comes after the version, and lists nothing new | no run, so it does its checks: Cutter starts none for a commit that it wouldn't release |
+A run whose commit is in the version does its checks all the same when:
 
-If the version doesn't come out, the build cop takes it back and starts a run on the branch, which has the canceled run's commits too. A run does its checks all the same when:
-
-- **the branch is red,** since its commit may be the repair, or the build cop may have started it to judge a commit;
-- **the run that made the version has failed once,** for the same reason, so a release that took a second attempt can still cost a second run's checks;
-- **a person is about to tag its commit,** since [that commit's run has to pass](#100) before the tag exists;
+- **`workflow_dispatch` started it on a red branch,** since [the build cop may judge a commit by it](#runs-by-which-the-build-cop-judges-a-commit). The cop can take a version back while the version's run goes on, and the run that it starts then can be of the commit before its revert;
 - **somebody runs it again,** which is how to have the checks of a canceled run done;
 - **GitHub doesn't answer, or doesn't cancel it.**
 
@@ -295,9 +287,8 @@ The run has to end as canceled. The plan compares later runs with the newest gre
 Options that lost:
 
 - **One concurrency group for all of a branch's runs.** A push's run would replace one that the build cop started and that waits. The run for what waited would start only when the run that published has ended, about 2 minutes after the release, and after a release that took a second attempt, it would wait for a push's whole run.
-- **Having the run that Cutter started cancel the push's.** The next push's run would then start at once, beside it, and do every check of what Cutter releases a run later.
 - **A job that waits for the other run and passes or fails as it does.** It holds a runner for as long as that run takes.
-- **A change to Cutter, so that it starts no run while a push's waits.** That release would start about 2 minutes later too, and a push during a run that Cutter started would still have a run beside it.
+- **A change to Cutter, so that it starts no run while a push's waits.** That release would start about 2 minutes later too.
 
 ### Runs on a release branch
 

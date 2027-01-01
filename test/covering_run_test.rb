@@ -5,105 +5,69 @@ require "yaml"
 require_relative "../tasks/covering_run"
 
 # Which runs of ci.yml leave their checks to another (tasks/covering_run.rb),
-# with stand-ins for GitHub's API and git. Every run here is one whose
-# prepare job made no version: 0.2.0 is the newest that Cutter made, and run
-# 7 made it.
+# with a stand-in for GitHub's API. Every run here is one whose prepare job
+# didn't make a version: 0.2.0 is the newest that Cutter made, and run 7 made it.
 class CoveringRunTest < Minitest::Test
   MADE = "a" * 40
   HEAD = "b" * 40
-  DATED = "## [Unreleased]\n\n## [0.2.0] - 2027-01-01\n\n### Fixed\n\n- A fault.\n"
-  ADDED = DATED.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n\n- A later fault.\n")
+  BOT = "41898282+github-actions[bot]@users.noreply.github.com"
+  RELEASE = "chore: release v0.2.0\n\nhttps://github.com/setdef/Fledge/actions/runs/7 made this commit."
+  EARLIER = "chore: release v0.1.0\n\nhttps://github.com/setdef/Fledge/actions/runs/5 made this commit."
+  MOVE = "chore: move a pin"
 
-  # GitHub's answers by path. +going+ is run 7, +place+ how the run's commit
-  # stands to Cutter's, +later+ the messages of the commits between the two,
-  # +ended+ the conclusion of the branch's newest finished run.
+  # GitHub's answers by path and query, so that a request for anything else
+  # raises. +going+ is run 7, +place+ how the run's commit stands to Cutter's,
+  # +ended+ the conclusion of the branch's newest finished run, and +messages+
+  # those of the bot's commits, newest first.
   class GitHub
-    def initialize(going: {}, place: "behind", later: [], tags: [], ended: "success", message: nil, encoding: "base64")
-      @going = { "status" => "in_progress", "run_attempt" => 1, "head_branch" => "trunk", "html_url" => "https://example.com/7" }.merge(going)
-      @place = place
-      @later = later
-      @tags = tags
-      @ended = ended
-      @encoding = encoding
-      @message = message || "chore: release v0.2.0\n\nhttps://github.com/setdef/Fledge/actions/runs/7 made this commit."
+    def initialize(going: {}, place: "behind", ended: "success", messages: [RELEASE, EARLIER])
+      made = { "status" => "in_progress", "head_branch" => "trunk", "html_url" => "https://example.com/7" }.merge(going)
+      commits = messages.map { |message| { "sha" => (message == RELEASE) ? MADE : "c" * 40, "commit" => { "message" => message } } }
+      finished = { "event" => "push", "conclusion" => ended, "run_attempt" => 1, "html_url" => "https://example.com/6" }
+      @answers = {
+        ["commits", { sha: "trunk", author: BOT, per_page: 50 }] => commits,
+        ["actions/runs/7", {}] => made,
+        ["compare/#{MADE}...#{HEAD}", { per_page: 1, page: 2 }] => { "status" => place },
+        ["actions/workflows/ci.yml/runs", { branch: "trunk", status: "completed", per_page: 50 }] => { "workflow_runs" => [finished] },
+      }
     end
 
-    def get(path, **)
-      {
-        "commits" => [{ "sha" => MADE, "commit" => { "message" => @message } }],
-        "actions/runs/7" => @going,
-        "compare/#{MADE}...#{HEAD}" => { "status" => @place, "commits" => @later.map { |message| { "commit" => { "message" => message } } } },
-        "contents/CHANGELOG.md" => { "encoding" => @encoding, "content" => [DATED].pack("m") },
-        "git/matching-refs/tags/v0.2.0" => @tags.map { |tag| { "ref" => "refs/tags/#{tag}" } },
-        "actions/workflows/ci.yml/runs" => { "workflow_runs" => [{ "event" => "push", "conclusion" => @ended, "run_attempt" => 1, "html_url" => "https://example.com/6" }] },
-      }.fetch(path)
-    end
+    def get(path, **query) = @answers.fetch([path, query])
   end
 
   # Both runs hold one commit, and the one that made the version checks it,
-  # whichever of the two began first.
+  # whichever of the two a push started.
   def test_the_run_that_made_a_version_covers_the_commits_in_it
-    %w[behind identical].each do |place|
-      assert_equal "https://example.com/7 checks v0.2.0, which has this run's commit in it", reason(place:)
+    %w[push workflow_dispatch].product(%w[behind identical]).each do |event, place|
+      assert_equal "https://example.com/7 checks v0.2.0, which has this run's commit in it", reason(event:, place:)
     end
   end
 
-  # Cutter starts a run for what the changelog lists once the version is out.
-  def test_what_waits_for_a_version_to_come_out_is_left_to_the_run_that_cutter_starts_then
-    assert_equal "https://example.com/7 checks v0.2.0, and Cutter starts a run once that is out, to release what this run's commit lists in the changelog", reason(place: "ahead", changelog: ADDED)
+  def test_a_commit_that_came_after_the_version_is_checked_by_its_own_run
+    assert_nil reason(place: "ahead")
+    assert_nil reason(place: "diverged")
   end
 
-  # No run follows by itself for a commit that Cutter wouldn't release.
-  def test_a_commit_that_lists_nothing_new_is_checked_by_its_own_run
-    assert_nil reason(place: "ahead", changelog: DATED)
-  end
-
-  # A rebase can leave an entry under Unreleased that the version has.
-  def test_an_entry_that_the_version_has_too_is_nothing_new
-    assert_nil reason(place: "ahead", changelog: DATED.sub("## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n\n- A fault.\n"))
-  end
-
-  def test_a_changelog_too_large_for_githubs_answer_is_no_empty_one
-    error = assert_raises(RuntimeError) { reason(place: "ahead", changelog: ADDED, encoding: "none") }
-
-    assert_includes error.message, "no text for CHANGELOG.md"
-  end
-
-  # Cutter looks for what waits once, after it makes the tag.
-  def test_a_commit_pushed_when_the_version_is_out_is_checked_by_its_own_run
-    assert_nil reason(place: "ahead", changelog: ADDED, tags: %w[v0.2.0])
-    refute_nil reason(place: "ahead", changelog: ADDED, tags: %w[v0.2.0-rc.1])
-  end
-
-  # The cop starts a run once it has taken a version back.
-  def test_a_commit_after_the_version_was_taken_back_is_checked_by_its_own_run
-    assert_nil reason(place: "ahead", changelog: ADDED, later: ["revert: chore: release v0.2.0\n\nThis reverts commit #{MADE}.\n"])
-    refute_nil reason(place: "ahead", changelog: ADDED, later: ["revert: another\n\nThis reverts commit #{HEAD}.\n"])
-  end
-
-  def test_a_commit_that_shares_no_line_of_history_with_the_version_is_checked_by_its_own_run
-    assert_nil reason(place: "diverged", changelog: ADDED)
-  end
-
-  # It may be over, have failed once, or be another branch's.
-  def test_only_a_first_attempt_that_goes_on_for_the_same_branch_covers_a_run
-    [{ "status" => "completed" }, { "run_attempt" => 2 }, { "head_branch" => "release/0.1" }].each { |going| assert_nil reason(going:) }
-    refute_nil reason(going: { "status" => "queued" })
-  end
-
-  # The run may have the repair, or be one by which the cop judges a commit.
-  def test_every_run_on_a_red_branch_does_its_checks
-    assert_nil reason(ended: "failure")
-  end
-
-  # A person waits for that commit's run before tagging it.
-  def test_the_run_of_a_commit_that_a_person_will_tag_does_its_checks
-    assert_nil reason(subject: "chore: release 1.0.0")
+  # The same bot commits the moves of pins and the licensing record.
+  def test_what_else_the_bot_commits_hides_no_version
+    refute_nil reason(messages: [MOVE, RELEASE, EARLIER])
   end
 
   def test_a_branch_where_cutter_made_no_version_has_no_covering_run
-    assert_nil reason(message: "chore: record v0.1.1 in the changelog")
-    assert_nil reason(message: "chore: release v0.2.0")
+    assert_nil reason(messages: [MOVE, "chore: record v0.1.1 in the changelog", "chore: release v0.2.0"])
+    assert_nil reason(messages: [])
+  end
+
+  def test_only_a_run_that_goes_on_for_the_same_branch_covers_another
+    [{ "status" => "completed" }, { "head_branch" => "release/0.1" }].each { |going| assert_nil reason(going:) }
+    refute_nil reason(going: { "status" => "queued" })
+  end
+
+  # The version has the commit, whatever turned the branch red, but the build
+  # cop may judge the commit by a run that it started.
+  def test_on_a_red_branch_only_a_run_that_was_started_there_does_its_checks_all_the_same
+    assert_nil reason(event: "workflow_dispatch", ended: "failure")
+    refute_nil reason(event: "push", ended: "failure")
   end
 
   # A version of its own makes a run the one that covers others, and a person
@@ -127,15 +91,8 @@ class CoveringRunTest < Minitest::Test
     assert_equal "write", plan.dig("permissions", "actions")
   end
 
-  private def reason(changelog: DATED, subject: "fix: a fault", **)
-    git = lambda do |*arguments|
-      {
-        %w[rev-parse HEAD] => "#{HEAD}\n",
-        %w[log -1 --format=%s] => "#{subject}\n",
-        %w[show HEAD:CHANGELOG.md] => changelog,
-      }.fetch(arguments)
-    end
-    CoveringRun.new(github: GitHub.new(**), git:, branch: "trunk").reason
+  private def reason(event: "push", **)
+    CoveringRun.new(github: GitHub.new(**), event:, branch: "trunk", commit: HEAD).reason
   end
 
   private def plan = YAML.safe_load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true).dig("jobs", "plan")

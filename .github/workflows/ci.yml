@@ -47,9 +47,8 @@
 # passed for one that did its work: a run on a bisect/ branch, or one
 # started with workflow_dispatch on a red branch (tasks/judging_run.rb).
 #
-# A run that releases nothing, while another checks the same commits for a
-# release, or is sure to, cancels itself before its plan
-# (tasks/covering_run.rb).
+# A run whose commit is in a version that another run is checking cancels
+# itself before its plan (tasks/covering_run.rb).
 #
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind

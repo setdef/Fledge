@@ -64,8 +64,6 @@ module Fledge
       private def took_out: (Array[String] removed) -> String
 
       private def loader_path: (String path, String target) -> String
-
-      private def list: (Array[String] names) -> String
     end
   end
 end

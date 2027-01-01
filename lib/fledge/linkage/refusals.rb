@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "library_list"
+
 module Fledge
   class Linkage
     class Refusals # :nodoc:
@@ -8,10 +10,11 @@ module Fledge
       end
 
       def unprovided(label, path, libraries)
-        them = libraries.one? ? "it" : "them"
-        problem = "#{label}'s #{path} needs #{list(libraries)}, which neither #{@os}, nor Fledge's runtime, nor the gem itself provides, so " \
+        needed = LibraryList.new(libraries)
+        them = needed.them
+        problem = "#{label}'s #{path} needs #{needed}, which neither #{@os}, nor Fledge's runtime, nor the gem itself provides, so " \
           "the app could not load #{them} on another computer. Build the gem so that it carries " \
-          "#{libraries.one? ? 'the library' : 'the libraries'}, or links #{them} statically"
+          "#{needed.the_libraries}, or links #{them} statically"
         case Binary::LOADED_BY.fetch(@os)
         when :elf
           "#{problem}, or, when every computer the app goes to has #{them} from its Linux distribution, list " \
@@ -31,21 +34,22 @@ module Fledge
       end
 
       def android(label, path, libraries)
-        them = libraries.one? ? "it" : "them"
-        "#{label}'s #{path} needs #{list(libraries)}, which neither Android, nor Fledge's runtime, nor the app's own native " \
-          "libraries provide, so the app could not load #{them} on a phone. Build the gem so that it carries " \
-          "#{libraries.one? ? 'the library' : 'the libraries'}, or links #{them} statically."
+        needed = LibraryList.new(libraries)
+        "#{label}'s #{path} needs #{needed}, which neither Android, nor Fledge's runtime, nor the app's own native " \
+          "libraries provide, so the app could not load #{needed.them} on a phone. Build the gem so that it carries " \
+          "#{needed.the_libraries}, or links #{needed.them} statically."
       end
 
       def android_host(label, path, libraries)
-        them = libraries.one? ? "it" : "them"
+        them = LibraryList.new(libraries).them
         android(label, path, libraries).delete_suffix(".") + ", or, when the app's host adds #{them} through " \
           "its own Gradle dependencies, list #{them} in fledge.kdl as android { host-libraries #{libraries.map(&:inspect).join(' ')} }."
       end
 
       def visual_c(label, path, libraries)
-        "#{label}'s #{path} needs #{list(libraries)}, of Microsoft's Visual C++ runtime, which Windows does not include, so the app could " \
-          "not load #{libraries.one? ? 'it' : 'them'} on a computer without the Visual C++ Redistributable. Write " \
+        needed = LibraryList.new(libraries)
+        "#{label}'s #{path} needs #{needed}, of Microsoft's Visual C++ runtime, which Windows does not include, so the app could " \
+          "not load #{needed.them} on a computer without the Visual C++ Redistributable. Write " \
           "#{Config::AdditionalLicenseObligations::BLOCK_VISUAL_C} in fledge.kdl to copy the runtime from this computer into the app, under the " \
           "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
           "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT)."
@@ -64,26 +68,27 @@ module Fledge
 
       def unreached(label, path, found)
         searched = found.first.searched
-        them = found.one? ? "it" : "them"
-        "#{label}'s #{path} needs #{list(found.map(&:library))}, which the gem carries at #{found.flat_map(&:copies).join(', ')}, but " \
-          "none of the run paths dyld would search for #{them} (#{searched.empty? ? 'it has none' : searched.join(', ')}) " \
-          "leads there, so the app could not load #{them} on another computer.#{took_out(found.flat_map(&:removed).uniq)} Give the file a run " \
-          "path that does, such as #{list(found.map { |entry| loader_path(path, entry.folder) }.uniq)} (install_name_tool -add_rpath), or " \
+        needed = LibraryList.new(found.map(&:library))
+        "#{label}'s #{path} needs #{needed}, which the gem carries at #{found.flat_map(&:copies).join(', ')}, but " \
+          "none of the run paths dyld would search for #{needed.them} (#{searched.empty? ? 'it has none' : searched.join(', ')}) " \
+          "leads there, so the app could not load #{needed.them} on another computer.#{took_out(found.flat_map(&:removed).uniq)} Give the file a run " \
+          "path that does, such as #{LibraryList.new(found.map { |entry| loader_path(path, entry.folder) }.uniq)} (install_name_tool -add_rpath), or " \
           "build the gem so that it has one."
       end
 
       def unplaced(label, path, found)
-        many = found.size > 1
-        carried = found.map { |entry| "#{File.basename(entry.library)} at #{entry.copies.join(', ')}" }
-        "#{label}'s #{path} needs #{list(found.map(&:library))}, which #{many ? 'are' : 'is'} not there: the gem carries " \
-          "#{list(carried)}, so the app could not load #{many ? 'them' : 'it'} on another computer. Build the gem so that the file names " \
-          "#{many ? 'them' : 'the library'} where #{many ? 'they are' : 'it is'}, such as " \
-          "#{list(found.map { |entry| loader_path(path, entry.copies.first.to_s) })}."
+        needed = LibraryList.new(found.map(&:library))
+        carried = LibraryList.new(found.map { |entry| "#{File.basename(entry.library)} at #{entry.copies.join(', ')}" })
+        reached = LibraryList.new(found.map { |entry| loader_path(path, entry.copies.first.to_s) })
+        "#{label}'s #{path} needs #{needed}, which #{needed.are} not there: the gem carries #{carried}, so the app could not load " \
+          "#{needed.them} on another computer. Build the gem so that the file names #{needed.the_libraries} where " \
+          "#{needed.they_are}, such as #{reached}."
       end
 
       private def gcc_need(label, path, libraries)
-        "#{label}'s #{path} needs #{list(libraries)}, of GCC's C++ runtime, which MSYS2 has and neither Windows nor Fledge's runtime " \
-          "does, so the app could not load #{libraries.one? ? 'it' : 'them'} on another computer."
+        needed = LibraryList.new(libraries)
+        "#{label}'s #{path} needs #{needed}, of GCC's C++ runtime, which MSYS2 has and neither Windows nor Fledge's runtime " \
+          "does, so the app could not load #{needed.them} on another computer."
       end
 
       # The sentence that says Fledge took +removed+ out of a file's run
@@ -92,7 +97,7 @@ module Fledge
       private def took_out(removed)
         return "" if removed.empty?
 
-        " Fledge took #{list(removed)} out of its run paths, because a run path that isn't relative to the file (@loader_path) leads " \
+        " Fledge took #{LibraryList.new(removed)} out of its run paths, because a run path that isn't relative to the file (@loader_path) leads " \
           "to a different folder on each computer the app goes to."
       end
 
@@ -101,13 +106,6 @@ module Fledge
       private def loader_path(path, target)
         relative = Pathname(target).relative_path_from(Pathname(File.dirname(path))).to_s
         (relative == ".") ? "@loader_path" : "@loader_path/#{relative}"
-      end
-
-      # "a", "a and b", or "a, b, and c".
-      private def list(names)
-        return names.first.to_s if names.one?
-
-        (names.size == 2) ? names.join(" and ") : "#{names.first(names.size - 1).join(', ')}, and #{names.last}"
       end
     end
   end

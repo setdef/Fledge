@@ -1,0 +1,28 @@
+module Fledge
+  class Linkage
+    # The libraries that a message names, and the words that stand for them in
+    # it, which differ for one library and for several.
+    class LibraryList
+      @names: Array[String]
+
+      def initialize: (Array[String] names) -> void
+
+      # "a", "a and b", or "a, b, and c".
+      def to_s: () -> String
+
+      # "it" or "them".
+      def them: () -> String
+
+      # "is" or "are".
+      def are: () -> String
+
+      # "it is" or "they are".
+      def they_are: () -> String
+
+      # "the library" or "the libraries".
+      def the_libraries: () -> String
+
+      private def one_or_many: (String one, String many) -> String
+    end
+  end
+end

@@ -116,6 +116,16 @@ class LinkageTest < Minitest::Test
     assert_equal 1, refused.size, refused.join("\n")
   end
 
+  def test_a_dylib_that_is_not_where_a_file_names_it_is_refused_with_where_it_is
+    found = problems("darwin", {
+      **raygui_macho("@loader_path"),
+      "vendor/libraylib.600.dylib" => raylib_macho("@loader_path").values.first,
+    })
+
+    assert_equal 1, found.size, found.join("\n")
+    assert_includes found.first, "@loader_path/libraylib.600.dylib, which is not there: the gem carries libraylib.600.dylib at vendor/libraylib.600.dylib"
+  end
+
   # A file that needs several libraries nothing provides is one entry,
   # naming the gem and the file once, then the libraries, and the
   # advice once, as the same file needs every one of them rebuilt.

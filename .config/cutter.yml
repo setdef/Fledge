@@ -15,6 +15,10 @@
 winget:
   package: setdef.Fledge
   account: setdef-bot
+# Cutter runs this once it has dated the changelog, and commits nothing when
+# it fails: a conflict's marker in a dated section would stay there, since
+# nobody edits one.
+record-command: ruby tasks/conflict_markers.rb "$CUTTER_CHANGELOG"
 version-files:
   - path: lib/fledge/version.rb
     kind: version.rb

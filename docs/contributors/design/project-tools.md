@@ -15,6 +15,7 @@
 | `check_steps.rb`, `chosen_tests.rb` | the steps of that check, each a command: the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, and Alibi; and each unit test file the change calls for, but the slow ones ([What each lint reads](#what-each-lint-reads), [Which unit tests the check runs](#which-unit-tests-the-check-runs)) |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
 | `released_notes.rb` | the check that a push changes no released version's notes in `CHANGELOG.md`. A section put back as the commit that dated it wrote it passes, which `fast_check.rb` finds in git's history, so that a wrong edit that reached `trunk` can be undone |
+| `conflict_markers.rb` (`rake lint:conflicts`, `.config/cutter.yml`) | the check that no merge conflict's markers are left in a file ([Conflict markers](#conflict-markers)) |
 | `lint_files.rb`, `ruby_header.rb`, `rbs_parity.rb` | the lint tasks: which files each linter reads, the Ruby header's form, and that every public method has an RBS signature |
 | `parallel_runs.rb` | runs a CI leg's tests, or its builds of apps, in one process per CPU, the test files split by their seconds on trunk (`test/durations.yml`, which `test_durations.rb` writes from trunk's logs, or from a computer's own run of the unit tests with `--platform`), and the tests that need the desktop to themselves one at a time after the rest; runs the check's steps at once within its time limit; and prints each process's output whole when it ends |
 | `process_tree.rb` | starts a command in a process group of its own, and ends it and everything it started when the run that started it is stopped |
@@ -106,6 +107,18 @@ A lint reads the changed files alone wherever a change to one file can't change 
 Windows limits a command to 32,767 characters, so a list of files that would make one longer than 8,000 also has a tool read everything.
 
 Rejected: Steep's daemon, which keeps a process running after the check, and leaving types to CI.
+
+### Conflict markers
+
+`git diff --check` finds the lines that Git writes around the two sides of a conflict, and the check before a push refuses a push that adds one, in any file that Git takes for text. A line of exactly seven `=`, as under a Markdown heading, counts as one. A file that has to hold such a line, such as a fixture, gets a `conflict-marker-size` other than 7 in `.gitattributes`. Git also uses that attribute for the length of the markers it writes in the file.
+
+Cutter dates `CHANGELOG.md` before the run's first check, and nobody edits a dated section. So Cutter runs the same program on the changelog as its [`record-command`](https://github.com/setdef/Cutter/blob/ec38976c760b32d377d7d2c183455b301c24d24a/docs/reference/settings.md#record-command), and when that fails, it doesn't commit a release, and files an issue.
+
+Rejected:
+
+- **A pattern of Fledge's own for the lines.** It would need a list of the files that may have them, where Git has an attribute.
+- **Failing on whatever `git diff --check` reports.** It also reports whitespace, such as the two spaces that break a line in Markdown.
+- **Leaving the changelog to the check before a push.** A push without the hook, or one whose check ran out of time, would still have its section dated.
 
 ### Files git doesn't track
 

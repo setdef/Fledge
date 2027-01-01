@@ -8,7 +8,8 @@
 # configuration or version changes), the shape of a Ruby file's header
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
 # clang-format; that no released version's notes change
-# (tasks/released_notes.rb); then usage lint when the Usage spec changes, REUSE, Alibi, Steep
+# (tasks/released_notes.rb), and that no merge conflict's markers are left
+# (tasks/conflict_markers.rb); then usage lint when the Usage spec changes, REUSE, Alibi, Steep
 # and the RBS checks when typed code changes (over the changed files of
 # lib/ alone where no signature does), RDoc's coverage when
 # documented code changes; and the unit test files the change calls for
@@ -31,6 +32,7 @@ task :check, [:base] do |_task, arguments|
   require_relative "check_steps"
   require_relative "check_time"
   require_relative "chosen_tests"
+  require_relative "conflict_markers"
   require_relative "fast_check"
   require_relative "released_notes"
   require_relative "ruby_header"
@@ -52,6 +54,7 @@ task :check, [:base] do |_task, arguments|
       # The gate's lint:fix rewrites a header the check leaves be, and the
       # step "Fail if the gate changed a file" then fails the run.
       failures.concat(RubyHeader.check(root, check.present))
+      failures.concat(ConflictMarkers.check(root, since: check.base))
 
       changelog = File.join(root, ReleasedNotes::CHANGELOG)
       if check.changed.include?(ReleasedNotes::CHANGELOG)

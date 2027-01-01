@@ -88,6 +88,7 @@ class RuntimeProof
     Rakefile
     fledge.gemspec
     tasks/*.rake
+    tasks/conflict_markers.rb
     tasks/lint_files.rb
     tasks/ruby_header.rb
     tasks/test_tiers.rb

@@ -2,6 +2,7 @@
 
 require "rubycritic/rake_task"
 require "inch/rake"
+require_relative "conflict_markers"
 require_relative "lint_files"
 require_relative "ruby_header"
 
@@ -51,7 +52,7 @@ namespace :lint do
   task docs: %w[safe_rdoc_coverage rubycritic reuse:lint]
   task code: %w[rubocop rubycritic]
   task licenses: %w[reuse:lint]
-  task all: %w[docs code licenses rbs workflows shell c usage:lint alibi]
+  task all: %w[docs code licenses rbs workflows shell c usage:lint alibi conflicts]
 
   # actionlint runs shellcheck over each step's script only when it finds
   # it, and passes without a word when it does not, so a missing shellcheck
@@ -91,6 +92,12 @@ namespace :lint do
     abort "❌ lint:alibi needs alibi on PATH; mise install puts it there" unless LintFiles.which("alibi")
 
     Bundler.with_unbundled_env { sh "alibi" }
+  end
+
+  desc "Check that no file git tracks has a merge conflict's markers left in it"
+  task :conflicts do
+    problems = ConflictMarkers.check(Dir.pwd)
+    abort "❌ #{problems.join("\n❌ ")}" unless problems.empty?
   end
 
   namespace :fix do

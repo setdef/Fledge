@@ -134,9 +134,6 @@ module Fledge
     # that Fledge compiles has them linked in (NativeBuild::GccRuntime).
     GCC_RUNTIME = /\A(?:libstdc\+\+-6|libgcc_s_seh-1|libwinpthread-1)\.dll\z/i
 
-    # A Windows Ruby's DLL, such as x64-ucrt-ruby410.dll.
-    RUBY_DLL = /\A[\w-]*-ruby\d+\.dll\z/i
-
     # A library a file names that the gem carries, for a refusal: the
     # name, where the gem carries it, the run paths the file has, and the
     # folder one would have to lead to (empty for a name relative to the
@@ -243,7 +240,7 @@ module Fledge
     #++
     def read(label, files, name: label, beside: {}, removed: {}, compiled: false)
       binaries, libraries = with_beside(loadable(files), beside)
-      files = binaries.reject { |_, binary| another_ruby?(binary, binaries.keys) }
+      files = binaries.except(*AnotherRubysFiles.new(binaries, @provided).paths)
       GemBinaries.new(name:, label:, files:, libraries:, removed:, compiled:)
     end
 
@@ -401,15 +398,6 @@ module Fledge
       cpu.nil? || binary.for?(cpu)
     end
 
-    # Whether +binary+, one of the files of a gem at +paths+, is built for
-    # another Ruby than the app's: it needs a Ruby's DLL that neither the
-    # runtime nor the gem has.
-    private def another_ruby?(binary, paths)
-      binary.needed.any? do |library|
-        library.match?(RUBY_DLL) && !provided?(library) && paths.none? { |path| File.basename(path).casecmp?(library) }
-      end
-    end
-
     # Whether the runtime ships +library+.
     private def provided?(library)
       @provided.include?(File.basename(library).downcase)
@@ -486,6 +474,7 @@ module Fledge
   end
 end
 
+require_relative "linkage/another_rubys_files"
 require_relative "linkage/dlls_to_load"
 require_relative "linkage/dyld"
 require_relative "linkage/gem_binaries"

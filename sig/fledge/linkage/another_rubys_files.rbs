@@ -1,0 +1,23 @@
+module Fledge
+  class Linkage
+    # Of the compiled files of one gem, those built for another Ruby than the
+    # app's, which the app never loads, as a gem precompiled for several Ruby
+    # versions has one for each (<tt>lib/nokogiri/3.4/nokogiri.so</tt>).
+    class AnotherRubysFiles
+      RUBY_DLL: Regexp
+
+      @binaries: Hash[String, Binary]
+      @held: Set[String]
+
+      # The files +binaries+ of a gem, by path, in an app whose runtime ships
+      # the libraries named +provided+, its Ruby's DLL among them.
+      def initialize: (Hash[String, Binary] binaries, Array[String] provided) -> void
+
+      # The paths of the files for another Ruby: each needs the DLL of a Ruby,
+      # which neither the runtime nor the gem has.
+      def paths: () -> Array[String]
+
+      private def needs_another?: (String path) -> bool
+    end
+  end
+end

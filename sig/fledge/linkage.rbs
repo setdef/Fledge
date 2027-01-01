@@ -16,7 +16,6 @@ module Fledge
     VISUAL_C_RUNTIME: Regexp
     GCC_RUNTIME: Regexp
     GLIBC: Regexp
-    RUBY_DLL: Regexp
 
     @system: Array[Regexp]
     @dlls: Set[String]
@@ -52,8 +51,6 @@ module Fledge
     private def found_beside: (String path, Binary binary, String library, Hash[String, ^() -> String] beside) -> Array[String]
 
     private def native?: (Binary binary) -> bool
-
-    private def another_ruby?: (Binary binary, Array[String] paths) -> bool
 
     private def provided?: (String library) -> bool
 

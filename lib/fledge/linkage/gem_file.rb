@@ -2,7 +2,7 @@
 
 module Fledge
   class Linkage
-    class GemFile < Data.define(:gem, :name) # :nodoc:
+    class GemFile < Data.define(:gem, :name, :extension) # :nodoc:
       def to_s
         "#{name} of #{gem}"
       end

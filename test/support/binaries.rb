@@ -35,8 +35,9 @@ module Binaries
   # or true for Mach-O,
   # for ELF, too, the symbols it takes from elsewhere beside those of its
   # libraries, those it takes weakly, and those it defines,
-  # for PE the DLLs it delay-loads and whether it is a console or a GUI
-  # program rather than a DLL.
+  # for PE the DLLs it delay-loads, the functions it exports beside
+  # fledge_fixture, and whether it is a console or a GUI program rather
+  # than a DLL.
   CATALOG = [
     { format: "elf", needed: %w[libc.so.6] },
     { format: "elf", needed: [] },
@@ -151,6 +152,10 @@ needed: [
     { format: "elf", needed: %w[libc.so.6], soname: "libray.so", program: "/lib64/ld-linux-x86-64.so.2" },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib @rpath/libraylib.600.dylib], program: true },
     { format: "pe", needed: %w[libgmp-10.dll KERNEL32.dll], program: "console" },
+    { format: "pe", needed: %w[core.so KERNEL32.dll] },
+    { format: "pe", needed: %w[core.dll KERNEL32.dll] },
+    { format: "pe", needed: %w[core.so libgmp-10.dll KERNEL32.dll] },
+    { format: "pe", needed: %w[libxml2-16.dll KERNEL32.dll], exports: %w[Init_core] },
   ].freeze
 
   # The processor each format's files are for unless a spec names
@@ -188,10 +193,10 @@ needed: [
 
   # A PE DLL for +cpu+ (x86_64 unless given: aarch64), or a +program+
   # for the console or windows subsystem, that imports +needed+ and
-  # delay-loads +delayed+, followed by +payload+ (where a test can put an
-  # embedded manifest).
-  def self.pe(needed: [], payload: "", delayed: [], program: nil, cpu: nil)
-    file({ format: "pe", needed:, delayed:, program:, cpu: }.compact, payload)
+  # delay-loads +delayed+ and exports the functions +exports+, followed by
+  # +payload+ (where a test can put an embedded manifest).
+  def self.pe(needed: [], payload: "", delayed: [], program: nil, cpu: nil, exports: nil)
+    file({ format: "pe", needed:, delayed:, program:, cpu:, exports: }.compact, payload)
   end
 
   # The processor +spec+'s file is for.

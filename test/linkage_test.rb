@@ -9,6 +9,9 @@ require_relative "support/binaries"
 # test/integration/linkage_mach_o_test.rb has Xcode's clang link the
 # Mach-O files dyld's run paths are judged by.
 class LinkageTest < Minitest::Test
+  # The DLLs that a warning lists.
+  LISTED = /that need it: (.*?)\. To load/
+
   def problems(os, files, provided: [])
     judge(Fledge::Linkage.new(os:, provided:), "linked 1.0.0", files)
   end
@@ -583,7 +586,35 @@ class LinkageTest < Minitest::Test
 
     assert_empty [[alone], [census, [tally]], [tally]].flat_map { |gem, dependencies = []| linkage.problems(gem, dependencies) }
     assert_equal ["libgmp-10.dll of tally, libxml2-16.dll of tally, MSVCP140.dll of census"],
-      linkage.warnings.map { |warning| warning[/that need it: (.*?)\. To load them in time/, 1] }
+      linkage.warnings.map { |warning| warning[LISTED, 1] }
+  end
+
+  # Ruby loads a gem's extension by its path as that gem is required, so
+  # requiring the gem is enough, and what that extension needs of its own gem
+  # is for the gem to load. A DLL that Ruby can't load so is listed, whatever
+  # its file is called: one without the function that starts an extension, and
+  # one that isn't called .so.
+  def test_the_extension_of_a_dependency_needs_no_loading
+    needing_core = { "lib/ext.so" => Binaries.pe(needed: %w[core.so KERNEL32.dll]) }
+    core = { "lib/core.so" => Binaries.pe(needed: %w[libxml2-16.dll KERNEL32.dll], exports: %w[Init_core]), "lib/libxml2-16.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) }
+
+    assert_equal [0, 0], outcome(needing_core, core)
+    assert_equal [0, 1], outcome(needing_core, core.merge("lib/core.so" => Binaries.pe(needed: %w[KERNEL32.dll])))
+    assert_equal [0, 1], outcome({ "lib/ext.so" => Binaries.pe(needed: %w[core.dll KERNEL32.dll]) }, core.transform_keys { |path| path.sub("core.so", "core.dll") })
+  end
+
+  # The warning leaves the dependency's extension out of the DLLs to load, and
+  # what only that extension needs, whether the gem's file needs it or another
+  # of the dependency's DLLs does.
+  def test_the_warning_of_another_dll_leaves_out_the_extension_of_a_dependency
+    plain = Binaries.pe(needed: %w[KERNEL32.dll])
+    core = { "lib/core.so" => Binaries.pe(needed: %w[libxml2-16.dll KERNEL32.dll], exports: %w[Init_core]), "lib/libxml2-16.dll" => plain }
+    needing_both = { "lib/ext.so" => Binaries.pe(needed: %w[core.so libgmp-10.dll KERNEL32.dll]) }
+    needing_gmp = { "lib/ext.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) }
+
+    assert_equal ["libgmp-10.dll of carrier"], listed(needing_both, core.merge("lib/libgmp-10.dll" => plain))
+    assert_equal ["libgmp-10.dll of carrier"], listed(needing_gmp, core.merge("lib/libgmp-10.dll" => Binaries.pe(needed: %w[core.so KERNEL32.dll])))
+    assert_equal ["libxml2-16.dll of ext, core.so of ext, libgmp-10.dll of carrier"], listed(needing_both.merge(core), { "lib/libgmp-10.dll" => plain })
   end
 
   # Two DLLs that need each other are both listed, though no order of them
@@ -689,6 +720,14 @@ class LinkageTest < Minitest::Test
       taken.call({ "lib/3.4/ext.so" => other }, { "tmp/libother.dll" => dll, "tmp/x64-ucrt-ruby340.dll" => dll })
   end
 
+  # The DLLs that each warning lists for a gem +ext+ of +files+ that depends on
+  # a gem +carrier+ of +carried+.
+  def listed(files, carried)
+    linkage = Fledge::Linkage.new(os: "windows")
+    assert_empty linkage.problems(linkage.read("ext 1.0.0", files, name: "ext"), [linkage.read("carrier 1.0.0", carried, name: "carrier")])
+    linkage.warnings.map { |warning| warning[LISTED, 1] }
+  end
+
   # How many problems and warnings a gem of +files+ that depends on one of
   # +carried+ has on Windows.
   def outcome(files, carried, **)
@@ -760,7 +799,7 @@ class LinkageTest < Minitest::Test
     linkage = Fledge::Linkage.new(os: "windows")
     tool = linkage.read("tool 1.0.0", { **extension, "bin/tool.exe" => program, "bin/libgmp-10.dll" => dll }, name: "tool")
     assert_empty linkage.problems(tool, [linkage.read("carrier 1.0.0", { "lib/msvcp140.dll" => dll }, name: "carrier")])
-    assert_equal ["msvcp140.dll of carrier"], linkage.warnings.map { |warning| warning[/that need it: (.*?)\. To load/, 1] }
+    assert_equal ["msvcp140.dll of carrier"], linkage.warnings.map { |warning| warning[LISTED, 1] }
   end
 
   # No process loads a program, whatever its file is called.

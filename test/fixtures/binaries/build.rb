@@ -149,7 +149,7 @@ class FixtureBuilder
     object = File.join(dir, "fixture.o")
     helper = spec.fetch(:delayed).empty? ? "" : "void *__delayLoadHelper2(void *a, void *b) { return 0; }\n"
     entry = spec.fetch(:program) ? "int fledge_entry(void) { return 0; }\n" : ""
-    code = source(dir, libraries.size, "__declspec(dllimport) void %s(void);")
+    code = source(dir, libraries.size, "__declspec(dllimport) void %s(void);", spec)
     File.write(code, File.read(code) + helper + entry)
     cpu = Binaries.cpu(spec)
     run(tool("clang"), "--target=#{cpu}-pc-windows-msvc", "-c", code, "-o", object)
@@ -160,7 +160,7 @@ class FixtureBuilder
       File.join(dir, "import-#{index}.lib")
     end
     kind = spec.fetch(:program) ? ["/subsystem:#{spec.fetch(:program)}", "/entry:fledge_entry"] : ["/dll", "/noentry"]
-    run(tool("lld"), "-flavor", "link", *kind, "/machine:#{PE_MACHINES.fetch(cpu).last}", "/nodefaultlib", "/Brepro", "/export:fledge_fixture", "/implib:#{File.join(dir, 'fixture.lib')}", object, *imports,
+    run(tool("lld"), "-flavor", "link", *kind, "/machine:#{PE_MACHINES.fetch(cpu).last}", "/nodefaultlib", "/Brepro", *["fledge_fixture", *spec.fetch(:exports, [])].map { |name| "/export:#{name}" }, "/implib:#{File.join(dir, 'fixture.lib')}", object, *imports,
       *spec.fetch(:delayed).map { |library| "/delayload:#{library}" }, "/out:#{output}")
   end
 end

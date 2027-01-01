@@ -379,7 +379,7 @@ musl's loader knows a library by its file's name only when its search found the 
 
 So a need has three results: met, refused, or met on a condition that Fledge can't check. A refusal is one gem's, and `Linkage#problems` returns it, since `AppGems` tells which gems it refused. A condition is the whole app's, so `Linkage` keeps it until every gem is judged, as it keeps which of the distribution's libraries and of the Visual C++ runtime's DLLs the gems need. Only a need that would be refused otherwise borrows a DLL, so the build doesn't warn of one that the runtime or `visual-c-runtime` gives the app.
 
-`Linkage::DllsToLoad` knows which DLLs have to be loaded, and words the one warning for them all. `Linkage` tells it which file needs which DLL, of the same gem or another, wherever a gem's file meets the need. From that it finds the gems that need another's DLL, and follows what their files need, from DLL to DLL. A dependency's DLL can need another of its own gem, which nobody would load if the warning were silent about it, though that gem needs nothing of any other. The DLLs come in the order that loads them, since someone who loads them by hand needs that order. What a program needs isn't noted, as nobody can load it for the program. What a DLL needs always is, though only a program may load that DLL, since no file says which process does.
+`Linkage::DllsToLoad` knows which DLLs have to be loaded, and words the one warning for them all. `Linkage` tells it which file needs which DLL, of the same gem or another, wherever a gem's file meets the need. From that it finds the gems that need another's DLL, and follows what their files need, from DLL to DLL. A dependency's DLL can need another of its own gem, which nobody would load if the warning were silent about it, though that gem needs nothing of any other. The DLLs come in the order that loads them, since someone who loads them by hand needs that order. It leaves out [the extension of a dependency](#a-dll-that-is-a-gems-extension), and doesn't follow what that one needs. What a program needs isn't noted, as nobody can load it for the program. What a DLL needs always is, though only a program may load that DLL, since no file says which process does.
 
 `AppGems` knows which gem depends on which and `Linkage` knows the loaders, so `AppGems` has `Linkage` read every gem, then judges each beside those it depends on.
 
@@ -405,6 +405,23 @@ Options that lost:
 - **`Binary` answering the name.** Windows and musl go by the file's name, which a `Binary` doesn't have, and glibc and musl know one file by two names.
 - **The gem's own libraries and its dependencies' in one `LoadedLibraries`.** A macOS gem's copy that no run path reaches would then pass, as though something had loaded it.
 - **A check of the whole app's files at once,** in place of each gem's. A need that only an unrelated gem meets would pass.
+
+### A DLL that is a gem's extension
+
+A gem's extension can need the extension of a gem it depends on, as gtk3's needs glib2's `glib2.so`. Ruby loads that one by its path when the gem is required, so requiring the dependency is enough, as on macOS and Linux, and a warning of it would be noise. Whatever it needs in turn is its gem's to load.
+
+A file is an extension when Ruby could load it as one: its name ends with `.so`, and it exports the function `Init_NAME` that Ruby looks up for that name. `Binary` has the names of those functions, since they are in the file, and `GemBinaries` compares them with the file's name, since it has the paths. `DllsToLoad` decides what the answer means, because that depends on whose files it lists DLLs for: a gem's own extension stays in its list, since requiring a dependency doesn't load it.
+
+181 Windows builds of gems on RubyGems.org have 967 libraries, and the rule finds the 443 that are extensions and no other.
+
+Options that lost:
+
+- **The name alone.** sassc 2.4.0 has a `libsass.so` for Windows that it opens with FFI. The app would stop over such a DLL without a warning.
+- **The function alone.** Ruby doesn't require a `.dll`, so one with the function, as Cargo writes a Rust extension before it is renamed, still has to be loaded.
+- **A need of Ruby's DLL.** 48 of those libraries need it and aren't extensions, such as `ferro_rb_sys_dylib.dll`, which something has to load by its path.
+- **The gem's require paths.** A DLL can be in them beside the extension, as Ferro's are, and an extension that the gem's Ruby requires by its path can be outside them.
+- **The gemspec's `extensions`.** A precompiled gem's gemspec lists none.
+- **The answer in `LoadedLibraries`,** which would then not find such a file. `Linkage` would refuse the gem that needs it.
 
 ### Another Ruby's DLLs
 

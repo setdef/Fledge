@@ -11,9 +11,11 @@ module Fledge
 
       def warnings: () -> Array[String]
 
-      private def needed_by_borrowers: () -> Array[GemFile]
+      private def dlls_of_borrowers: () -> Array[GemFile]
 
-      private def in_order: (Array[GemFile] dlls, Set[GemFile] reached) -> Array[GemFile]
+      private def in_order: (GemFile file, String gem, Set[GemFile] reached) -> Array[GemFile]
+
+      private def needs_of: (GemFile file, String gem) -> Array[GemFile]
     end
   end
 end

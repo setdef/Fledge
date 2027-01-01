@@ -11,6 +11,11 @@ module Fledge
     # is met on a condition that the gems' Ruby or the program has to keep,
     # which Fledge can't check, and can only tell whoever builds the app.
     #
+    # Ruby loads a gem's extension by its path as it requires the gem. So the
+    # extension of a gem that another depends on is loaded in time once that
+    # gem is required first, which this takes for granted, as Linkage#problems
+    # does. What the extension itself needs is then loaded too.
+    #
     # A gem that needs no other gem's DLL may load those it carries itself,
     # which Fledge can't tell. So the warning lists one of them only when the
     # files of a gem that does need another's lead to it.
@@ -29,7 +34,7 @@ module Fledge
 
       # The one warning that names every DLL to load, or none.
       def warnings
-        dlls = in_order(needed_by_borrowers, Set.new)
+        dlls = dlls_of_borrowers
         return [] if dlls.empty?
 
         them = dlls.one? ? "it" : "them"
@@ -38,16 +43,24 @@ module Fledge
         [warning]
       end
 
-      # What the files of each gem that needs another's DLL need.
-      private def needed_by_borrowers
-        borrowers = @needs.filter_map { |file, dlls| file.gem if dlls.any? { |dll| dll.gem != file.gem } }
-        @needs.select { |file, _| borrowers.include?(file.gem) }.values.flatten
+      # What has to be loaded for each gem that needs another's DLL, each DLL
+      # once and after those it needs.
+      private def dlls_of_borrowers
+        borrowers = @needs.keys.select { |file| needs_of(file, file.gem).any? { |dll| dll.gem != file.gem } }.to_set(&:gem)
+        reached = Set.new # : Set[GemFile]
+        @needs.keys.select { |file| borrowers.include?(file.gem) }.flat_map { |file| in_order(file, file.gem, reached) }
       end
 
-      # +dlls+ and all that they need in turn, each after those it needs and
-      # once, but for those already in +reached+.
-      private def in_order(dlls, reached)
-        dlls.flat_map { |dll| reached.add?(dll) ? [*in_order(@needs.fetch(dll, []), reached), dll] : [] }
+      # What +file+ needs and all that those need in turn, when it is loaded for
+      # +gem+, but for those already in +reached+.
+      private def in_order(file, gem, reached)
+        needs_of(file, gem).flat_map { |dll| reached.add?(dll) ? [*in_order(dll, gem, reached), dll] : [] }
+      end
+
+      # The DLLs that +file+ needs, but for the extensions of the gems that
+      # +gem+ depends on.
+      private def needs_of(file, gem)
+        @needs.fetch(file, []).reject { |dll| dll.extension && dll.gem != gem }
       end
     end
   end

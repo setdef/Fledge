@@ -170,7 +170,7 @@ A gem's compiled file can need a shared library that another gem carries, as `fe
 | - | - |
 | Linux with glibc | a gem it depends on carries, when the library's SONAME is the name that the file needs |
 | macOS | a gem it depends on carries, when the library's install name is the name that the file needs, and that name begins with `@rpath/` |
-| Windows | a gem it depends on carries, when the DLL's file name is the name that the file needs, in any case, and the DLL isn't for another Ruby. A DLL that needs another Ruby's DLL, such as `x64-ucrt-ruby340.dll`, can't load in the app. fledge also [warns](#windows-the-dlls-that-a-gems-extension-needs), since the app runs only when Ruby code loads the DLL first. |
+| Windows | a gem it depends on carries, when the DLL's file name is the name that the file needs, in any case, and the DLL isn't for another Ruby. A DLL that needs another Ruby's DLL, such as `x64-ucrt-ruby340.dll`, can't load in the app. Unless the DLL is the extension of the gem that carries it, fledge also [warns](#windows-the-dlls-that-a-gems-extension-needs), since the app runs only when Ruby code loads the DLL first. |
 | Linux with musl | a gem it depends on carries, when the library's file name is the name that the file needs, in the same case |
 
 A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system. For a program that a gem carries, such as an `.exe`, no other gem's library counts, a dependency's included.
@@ -188,7 +188,7 @@ On Linux with musl, have an extension of the gem that carries the library need i
 > [!WARNING]
 > fledge doesn't check how a gem's Ruby loads its files, or in which order. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
 
-On Windows that isn't enough: the gem that carries the DLL also has to [load it by its path](#windows-the-dlls-that-a-gems-extension-needs).
+On Windows that is enough only when the DLL is the extension of the gem that you require, which Ruby loads by its path. The gem that carries any other DLL also has to [load it by its path](#windows-the-dlls-that-a-gems-extension-needs).
 
 ## Run paths
 
@@ -379,7 +379,7 @@ An app's Ruby doesn't define `RubyInstaller`, and Windows doesn't search `PATH` 
 
 fledge refuses a gem when every DLL with the name that its extension needs is for another Ruby, whether the gem carries it or one it depends on does. Use a version of the gem that has the DLL for your app's Ruby. When the gem also has an extension of the same name that your app's Ruby can load, fledge doesn't check the one that can't.
 
-fledge warns when a gem needs a DLL that another gem carries. Here the extension of the gem `census` needs `tally.dll` of the gem `tally`, which it depends on, and `households.dll`, which `census` carries:
+fledge warns when a gem needs a DLL that another gem carries, other than that gem's extension. Here the extension of the gem `census` needs `tally.dll` of the gem `tally`, which it depends on, and `households.dll`, which `census` carries:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -392,7 +392,7 @@ fledge build: warning: Windows doesn't look in gems' folders for the DLLs that t
 ```
 <!-- SPDX-SnippetEnd -->
 
-The warning lists every DLL that has to be loaded for such a gem, the gem's own among them, each after the DLLs that it needs. It leaves out a gem that needs only DLLs of its own, since fledge can't tell whether the gem loads them. It also leaves out what a gem's program needs, such as an `.exe`, because Ruby can't load a DLL for another process. It can list a DLL that only such a program's DLL needs, since fledge can't tell which process loads that one.
+The warning lists every DLL that has to be loaded for such a gem, the gem's own among them, each after the DLLs that it needs. It leaves out the extension of a gem that another depends on, such as `tally.so`, and the DLLs that only that extension needs: Ruby loads the extension when your gem or program requires `tally`. It leaves out a gem that needs only DLLs of its own, since fledge can't tell whether the gem loads them. It also leaves out what a gem's program needs, such as an `.exe`, because Ruby can't load a DLL for another process. It can list a DLL that only such a program's DLL needs, since fledge can't tell which process loads that one.
 
 Windows gives an extension a DLL that's already loaded under the name it needs, so load the DLL by its absolute path first. This works under `ruby main.rb` too.
 

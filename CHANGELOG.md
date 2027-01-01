@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge build` for Windows doesn't warn that a gem needs the extension of a gem it depends on, as `gtk3`'s extension needs `glib2.so`. Requiring that gem loads it.
+
 ## [0.37.8] - 2027-01-01
 
 ### Added

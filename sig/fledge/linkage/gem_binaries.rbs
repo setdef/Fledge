@@ -34,6 +34,8 @@ module Fledge
       # The one of #files that has the file name of +library+, in any case, or
       # +nil+.
       def carried: (String library) -> GemFile?
+
+      private def extension?: (String path) -> bool
     end
   end
 end

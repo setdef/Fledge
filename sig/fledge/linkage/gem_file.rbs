@@ -9,7 +9,11 @@ module Fledge
       # The file's name, as the gem spells it.
       attr_reader name: String
 
-      def self.new: (gem: String, name: String) -> instance
+      # Whether Ruby can load the file as an extension, by its path, as it
+      # requires the gem.
+      attr_reader extension: bool
+
+      def self.new: (gem: String, name: String, extension: bool) -> instance
 
       # What a message calls the file.
       def to_s: () -> String

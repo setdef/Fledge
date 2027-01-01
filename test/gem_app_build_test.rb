@@ -332,6 +332,32 @@ class GemAppBuildTest < Minitest::Test
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
   end
 
+  # A project has one list for both kinds of Linux. Every distribution with
+  # glibc has libstdc++.so.6, and one with musl may lack it, so a project that
+  # builds for both has to list it. On glibc the app is the one that a project
+  # without the entry gets, and another library that nothing needs is refused.
+  def test_a_listed_library_that_every_glibc_linux_has_lets_an_app_build_for_both_linuxes
+    glibc = Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.24 CXXABI_1.3.11 GLIBC_2.2.5])
+    musl = Binaries.elf(needed: %w[libstdc++.so.6 libc.musl-x86_64.so.1])
+    gems = { "x86_64-linux-gnu" => glibc, "x86_64-linux-musl" => musl }.map do |platform, binary|
+      FakeGem.build(@gems, "cplus", platform:, files: { "lib/cplus.so" => binary })
+    end
+    root = project(dependencies: { "cplus" => ">= 0" }, locked: gems)
+    listing = -> (*libraries) { File.write(File.join(root, "fledge.kdl"), "linux {\n    system-libraries #{libraries.map(&:inspect).join(' ')}\n}\n") }
+    listing.call("libstdc++.so.6")
+
+    checked = %w[x86_64-linux x86_64-linux-musl].to_h do |target|
+      _, err, status = build(root, "--target", target)
+      assert_equal 0, status, err
+      [target, File.read(File.join(@dir, "dist/MyApp-#{target}/fledge.cfg"))[/^system_libraries = (.*)$/, 1]]
+    end
+    assert_equal({ "x86_64-linux" => nil, "x86_64-linux-musl" => "libstdc++.so.6" }, checked)
+
+    listing.call("libstdc++.so.6", "libgtk-3.so.0")
+    _, err, status = build(root, "--target", "x86_64-linux")
+    assert_equal [1, %w[libgtk-3.so.0]], [status, err.scan(/system-libraries lists (\S+),/).flatten]
+  end
+
   # A gem's compiled file may load a library that a gem it depends on
   # carries, directly or through another gem, and not one of a gem that only
   # the app depends on. On Windows the build also warns, once, since the

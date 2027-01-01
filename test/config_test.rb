@@ -572,6 +572,15 @@ class ConfigTest < Minitest::Test
     assert_equal [], Fledge::Config.none.system_libraries("linux")
   end
 
+  # A library that every Linux with glibc has is listed for musl's sake, so
+  # only an app for musl asks its distribution for it.
+  def test_a_listed_library_that_every_glibc_linux_has_is_asked_of_musl_alone
+    config = load(%(linux {\n    system-libraries "libgcc_s.so.1" "libgtk-3.so.0" "libz.so.1"\n}\n))
+
+    assert_equal %w[libgtk-3.so.0], config.system_libraries("linux")
+    assert_equal %w[libgcc_s.so.1 libgtk-3.so.0 libz.so.1], config.system_libraries("linux-musl")
+  end
+
   # ADR 111: a project opts in once, for every platform, and #false is no
   # way to say it hasn't: a project that hasn't opted in writes nothing.
   def test_a_project_opts_in_for_every_platform_with_one_node

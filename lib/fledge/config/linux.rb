@@ -22,6 +22,10 @@ module Fledge
     # and the app's program says which one is missing on a computer that
     # lacks it, before Ruby starts.
     #
+    # The list is for Linux with glibc and for Linux with musl. A library
+    # that every Linux with glibc has is in it for musl's sake, so a build
+    # for glibc goes as if it weren't there (Config#system_libraries).
+    #
     # A gem over GObject introspection, as each of ruby-gnome's is, also
     # loads a typelib, a file of data that describes a library's
     # interface, by its namespace and version while the app runs.

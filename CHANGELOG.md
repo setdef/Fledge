@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- One `fledge.kdl` builds an app for Linux with glibc and for Linux with musl when `system-libraries` lists a library that every Linux with glibc has, such as `libgcc_s.so.1` ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)). 0.37.7 refused the entry as unused in a build for glibc.
+
 ## [0.37.7] - 2027-01-01
 
 ### Fixed

@@ -404,6 +404,20 @@ Options that lost:
 
 `Linkage#unused` refuses a listed library nothing needs, so `fledge.kdl` can't carry stale entries.
 
+### A listed library that every Linux with glibc has
+
+A project has one `system-libraries` list for glibc and musl, and a library that musl may lack is often one that every Linux with glibc has, such as `libgcc_s.so.1`. `Config#system_libraries` leaves those out when a build for glibc asks it, and `Linkage::System` tells it which they are. So `Linkage`, `fledge.cfg`, the `.deb`, and the `.rpm` all get the list that they would get without the entry, and the app is the same.
+
+On musl, `Config` leaves nothing out, so `Linkage#unused` refuses an entry for what every Linux with musl has. No app for glibc needs such an entry: its compiled files never need musl's C library, and every Linux with glibc has zlib too.
+
+Options that lost:
+
+- **`Linkage#unused` passing over such an entry.** It is the smallest change, and only the refusal would go. The app for glibc would still look for the library when it starts, whether or not a file of the app needs it, and the `.rpm` would ask for it. A build of the `.deb` on a computer with no `dpkg-shlibdeps` would ask the developer for a package in `deb-depends`, for a library that only musl lacks.
+- **Each caller leaving them out.** There are four, and one that forgets gives an app that the other three don't describe.
+- **`Config::Linux` leaving them out as it reads the file.** It has no platform then, and musl needs the entries.
+- **A question to `Linkage` itself.** Reading `fledge.kdl` would load all that judges and reads compiled files, for a question about a name.
+- **A list for each C library in `fledge.kdl`.** A project would write GTK's libraries twice, for a difference that Fledge already has in a list.
+
 ## Reading compiled files
 
 `Binary` reads files' formats by their first bytes, and reads ELF, Mach-O, and PE files in Ruby, so a file gets the same verdict, in the same words, wherever the app is built. A universal Mach-O file and a Java class file begin with the same four bytes, so `Binary.format_of` reads the word after them too: a universal file counts its parts there (at most 44), and a class file gives its version, which is 45 or more. A class file is no Mach-O file, so `RunPaths` and signing leave it as it is, while a damaged Mach-O file stops the build.

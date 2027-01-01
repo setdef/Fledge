@@ -411,9 +411,14 @@ module Fledge
     end
 
     def system_libraries(system) # :nodoc:
-      return [] unless %w[linux linux-musl].include?(system)
-
-      linux&.system_libraries || []
+      listed = linux&.system_libraries || []
+      case system
+      when "linux"
+        glibc = Linkage::System.new(system)
+        listed.reject { |library| glibc.provides?(library) }
+      when "linux-musl" then listed
+      else []
+      end
     end
 
     # The typelibs the project's gems load from the system on +os+
@@ -757,3 +762,4 @@ require_relative "config/phone"
 require_relative "config/program"
 require_relative "config/ruby"
 require_relative "config/windows"
+require_relative "linkage/system"

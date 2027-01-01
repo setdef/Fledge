@@ -311,6 +311,8 @@ linux {
 
 On a Linux with musl that lacks the library, the app says so when it starts, and exits with status 72. On Alpine, install it with `apk add libgcc`.
 
+The entry can stay in `fledge.kdl` when you build the app for Linux with glibc. Every Linux with glibc has `libgcc_s.so.1`, so that build passes over the entry, and its app is the same as without it. [`linux`](../reference/fledge-kdl.md#linux) says which entries a build for glibc passes over.
+
 ## macOS: the oldest macOS
 
 Fledge's macOS apps run on macOS 26.0 and later. fledge compiles gems with `MACOSX_DEPLOYMENT_TARGET=26.0`, and refuses a compiled file that needs a newer macOS, naming the file, whether fledge compiled it or the gem came with it.

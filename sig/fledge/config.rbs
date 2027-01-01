@@ -56,8 +56,11 @@ module Fledge
     def for_program: (Config::Program program) -> Config
 
     # The libraries the project's gems load from the system on +system+
-    # (Fledge::Platform#libraries): on +linux+ and +linux-musl+, those its
-    # +linux+ node lists (Config::Linux), and none elsewhere.
+    # (Fledge::Platform#libraries), and that an app there has to ask its
+    # distribution for: on +linux-musl+, those its +linux+ node lists
+    # (Config::Linux); on +linux+, those but the ones that every Linux with
+    # glibc has (Fledge::Linkage::System), which a project lists for
+    # its app for musl; and none elsewhere.
     #
     # === Example
     #

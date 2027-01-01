@@ -144,6 +144,7 @@ needed: [
     { format: "elf", needed: [], weak: %w[renameat2] },
     { format: "elf", needed: [], exports: %w[renameat2] },
     { format: "elf", needed: %w[libraylib.so.600 libc.musl-x86_64.so.1] },
+    { format: "elf", needed: %w[libstdc++.so.6 libc.musl-x86_64.so.1] },
     { format: "elf", needed: %w[libc.musl-x86_64.so.1], soname: "libray.so" },
     { format: "elf", needed: %w[libraylib.so.600 libc.musl-x86_64.so.1], program: "/lib/ld-musl-x86_64.so.1" },
     { format: "elf", needed: %w[libraylib.so.600 libc.so.6], program: "/lib64/ld-linux-x86-64.so.2" },

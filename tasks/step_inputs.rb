@@ -197,6 +197,7 @@ class StepInputs
     lib/fledge/{archive,config,download,identity,mac_bundle,nsis,runtime_join,runtimes,windows_resources}/**/*
     lib/fledge/{code_resources,file_lock,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
     lib/fledge/{ruby_choice,runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
+    lib/fledge/linkage/{system.rb,windows.yml}
     lib/fledge/assembly/record.rb
     lib/fledge/rcodesign.yml
   ].freeze
@@ -215,6 +216,7 @@ class StepInputs
     lib/fledge/{archive,config,download,identity,nsis,runtime_join,runtimes,windows_resources}/**/*
     lib/fledge/{file_lock,license_expression,license_policy,linux_floor,long_path,portable_executable}.rb
     lib/fledge/{ruby_choice,runtime_contents,runtime_join,runtimes,sbom,windows_resources}.rb
+    lib/fledge/linkage/{system.rb,windows.yml}
   ].freeze
 
   # What has one system compile a C gem and a C++ gem for another, which

@@ -1,0 +1,71 @@
+module Fledge
+  class Linkage
+    # What a build tells whoever builds an app of a gem's file that would not
+    # load, and what they can do. Each method is one way to fail. It takes what
+    # a message calls the gem, the file's path in the gem's folder, and the
+    # libraries that the file can't load for that reason.
+    class Refusals
+      @os: String
+
+      # +os+ is the system the app is for (Fledge::Platform#libraries).
+      def initialize: (String os) -> void
+
+      # Why the file at +path+ would not load +libraries+, which nothing
+      # provides: one refusal for the file, which names the gem and the
+      # file once, since its advice is the same for every library.
+      def unprovided: (String label, String path, Array[String] libraries) -> String
+
+      # Why the file at +path+, which needs +library+ of glibc, would not
+      # load on musl Linux: once for the file, since what else it needs is
+      # no matter while it was built for glibc, and with advice a
+      # developer on musl can follow, which listing the library under
+      # <tt>linux { system-libraries }</tt> is not. Bundler's
+      # +force_ruby_platform+ is its Gemfile option for installing a gem
+      # from its source in place of a build for a platform
+      # (<tt>bundler/man/gemfile.5.ronn</tt> in Bundler 4.0.20, lines 261
+      # to 263).
+      def built_for_glibc: (String label, String path, String library) -> String
+
+      # Why the file at +path+ would not load +libraries+ on an Android
+      # phone, for the names no host's library could have there (not
+      # glibc's <tt>libc.so.6</tt>, say, which no host can add).
+      def android: (String label, String path, Array[String] libraries) -> String
+
+      # As #android, for names a host's library could have there
+      # (Config::Phone::LIBRARY), with the key by which the project lists
+      # them as its host's (Config::Phone#host_libraries).
+      def android_host: (String label, String path, Array[String] libraries) -> String
+
+      # Why the file at +path+ would not load +libraries+, DLLs of the
+      # Visual C++ runtime, when the project chose no way for the app to
+      # come by them.
+      def visual_c: (String label, String path, Array[String] libraries) -> String
+
+      # Why the file at +path+, which came compiled, would not load
+      # +libraries+, DLLs of GCC's C++ runtime.
+      def gcc: (String label, String path, Array[String] libraries) -> String
+
+      # The same for a file that Fledge compiled, whose link did not search
+      # the folder that holds GCC's static libraries (NativeBuild::GccRuntime).
+      def gcc_compiled: (String label, String path, Array[String] libraries) -> String
+
+      # Why dyld would not search where the gem carries +found+: for each,
+      # the library the file at +path+ names by <tt>@rpath/</tt>, where
+      # the gem carries it, the run paths the file has, and the folder one
+      # would have to lead to.
+      def unreached: (String label, String path, Array[Carried] found) -> String
+
+      # Why dyld would not find +found+: for each, the library the file at
+      # +path+ names relative to itself and where the gem carries it.
+      def unplaced: (String label, String path, Array[Carried] found) -> String
+
+      private def gcc_need: (String label, String path, Array[String] libraries) -> String
+
+      private def took_out: (Array[String] removed) -> String
+
+      private def loader_path: (String path, String target) -> String
+
+      private def list: (Array[String] names) -> String
+    end
+  end
+end

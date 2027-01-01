@@ -40,6 +40,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild::CargoHost` | what Cargo built for the computer that compiles, which doesn't ship ([What Cargo builds to run](#what-cargo-builds-to-run)) |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
 | `Linkage::GemBinaries` | the compiled files of one gem that the app could load, read before any gem is judged, and apart from them those for another Ruby |
+| `Linkage::Refusals` | words what a build tells of a file that would not load, for each way that `Linkage` finds |
 | `Linkage::DllsToLoad` | which DLLs of a Windows app's gems have to be loaded before their extensions, and the warning that lists them |
 | `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |

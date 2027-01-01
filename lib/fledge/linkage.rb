@@ -179,6 +179,7 @@ module Fledge
       @cpu = cpu
       @dlls = SYSTEM_DLLS.fetch(os, Set.new)
       @os = os
+      @refusals = Refusals.new(os)
       @provided = provided.map(&:downcase)
       @declared = system
       @needed = [] # : Array[String]
@@ -279,7 +280,7 @@ module Fledge
       loaded = dependencies.flat_map(&:sonames)
       gem.files.flat_map do |path, binary|
         glibc = glibc_need(binary)
-        next [built_for_glibc(gem.label, path, glibc)] if glibc
+        next [@refusals.built_for_glibc(gem.label, path, glibc)] if glibc
 
         needs = binary.needed.reject { |library| system?(library) || provided?(library) || loaded_by_name?(library, loaded) }
         refusals = needs.filter_map do |library|
@@ -287,7 +288,7 @@ module Fledge
 
           refusal(path, library, gem, dependencies) unless loaded_by_name?(library, gem.sonames)
         end
-        refusals.group_by(&:first).map { |kind, found| __send__(kind, gem.label, path, found.map(&:last)) }
+        refusals.group_by(&:first).map { |kind, found| @refusals.public_send(kind, gem.label, path, found.map(&:last)) }
       end
     end
 
@@ -468,43 +469,16 @@ module Fledge
       end
       return if @shipped.include?(File.basename(library))
 
-      return [library.match?(Config::Phone::LIBRARY) ? :refuse_android_host : :refuse_android, library] if @os == "android"
+      return [library.match?(Config::Phone::LIBRARY) ? :android_host : :android, library] if @os == "android"
 
       if library.match?(VISUAL_C_RUNTIME)
         @visual_c << library if @visual_c_runtime
-        return @visual_c_runtime ? nil : [:refuse_visual_c, library]
+        return @visual_c_runtime ? nil : [:visual_c, library]
       end
 
-      return [compiled ? :refuse_gcc_compiled : :refuse_gcc, library] if @os == "windows" && library.match?(GCC_RUNTIME)
+      return [compiled ? :gcc_compiled : :gcc, library] if @os == "windows" && library.match?(GCC_RUNTIME)
 
-      [:refuse_unprovided, library]
-    end
-
-    # "a", "a and b", or "a, b, and c".
-    private def list(names)
-      return names.first.to_s if names.one?
-
-      (names.size == 2) ? names.join(" and ") : "#{names.first(names.size - 1).join(', ')}, and #{names.last}"
-    end
-
-    # Why the file at +path+ would not load +libraries+, which nothing
-    # provides: one refusal for the file, which names the gem and the
-    # file once, since its advice is the same for every library.
-    private def refuse_unprovided(label, path, libraries)
-      them = libraries.one? ? "it" : "them"
-      problem = "#{label}'s #{path} needs #{list(libraries)}, which neither #{@os}, nor Fledge's runtime, nor the gem itself provides, so " \
-        "the app could not load #{them} on another computer. Build the gem so that it carries " \
-        "#{libraries.one? ? 'the library' : 'the libraries'}, or links #{them} statically"
-      case Binary::LOADED_BY.fetch(@os)
-      when :elf
-        "#{problem}, or, when every computer the app goes to has #{them} from its Linux distribution, list " \
-          "#{them} in fledge.kdl as linux { system-libraries #{libraries.map(&:inspect).join(' ')} }."
-      when :macho
-        "#{problem}, or, if you may distribute #{them}, list #{them} in fledge.kdl as " \
-          "#{Config::AdditionalLicenseObligations.block("libraries #{libraries.map { |library| File.basename(library).inspect }.join(' ')}")} to have the app ship " \
-          "#{them} from this computer."
-      else "#{problem}."
-      end
+      [:unprovided, library]
     end
 
     # On musl Linux, the first library of GLIBC that +binary+ needs and
@@ -513,71 +487,6 @@ module Fledge
       return unless @os == "linux-musl"
 
       binary.needed.find { |library| library.match?(GLIBC) && !@declared.include?(library) }
-    end
-
-    # Why the file at +path+, which needs +library+ of glibc, would not
-    # load on musl Linux: once for the file, since what else it needs is
-    # no matter while it was built for glibc, and with advice a
-    # developer on musl can follow, which listing the library under
-    # <tt>linux { system-libraries }</tt> is not. Bundler's
-    # +force_ruby_platform+ is its Gemfile option for installing a gem
-    # from its source in place of a build for a platform
-    # (<tt>bundler/man/gemfile.5.ronn</tt> in Bundler 4.0.20, lines 261
-    # to 263).
-    private def built_for_glibc(label, path, library)
-      "#{label}'s #{path} needs #{library}, of glibc, so it was built for Linux with glibc, and could not load on Linux with " \
-        "musl, which has no glibc. Use a build of the gem for musl Linux, or, if the gem's source compiles here, have Bundler " \
-        "install the gem from its source, with force_ruby_platform: true on its line in the Gemfile."
-    end
-
-    # Why the file at +path+ would not load +libraries+ on an Android
-    # phone, for the names no host's library could have there (not
-    # glibc's <tt>libc.so.6</tt>, say, which no host can add).
-    private def refuse_android(label, path, libraries)
-      them = libraries.one? ? "it" : "them"
-      "#{label}'s #{path} needs #{list(libraries)}, which neither Android, nor Fledge's runtime, nor the app's own native " \
-        "libraries provide, so the app could not load #{them} on a phone. Build the gem so that it carries " \
-        "#{libraries.one? ? 'the library' : 'the libraries'}, or links #{them} statically."
-    end
-
-    # As #refuse_android, for names a host's library could have there
-    # (Config::Phone::LIBRARY), with the key by which the project lists
-    # them as its host's (Config::Phone#host_libraries).
-    private def refuse_android_host(label, path, libraries)
-      them = libraries.one? ? "it" : "them"
-      refuse_android(label, path, libraries).delete_suffix(".") + ", or, when the app's host adds #{them} through " \
-        "its own Gradle dependencies, list #{them} in fledge.kdl as android { host-libraries #{libraries.map(&:inspect).join(' ')} }."
-    end
-
-    # Why the file at +path+ would not load +libraries+, DLLs of the
-    # Visual C++ runtime, when the project chose no way for the app to
-    # come by them.
-    private def refuse_visual_c(label, path, libraries)
-      "#{label}'s #{path} needs #{list(libraries)}, of Microsoft's Visual C++ runtime, which Windows does not include, so the app could " \
-        "not load #{libraries.one? ? 'it' : 'them'} on a computer without the Visual C++ Redistributable. Write " \
-        "#{Config::AdditionalLicenseObligations::BLOCK_VISUAL_C} in fledge.kdl to copy the runtime from this computer into the app, under the " \
-        "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
-        "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT)."
-    end
-
-    # Why the file at +path+, which came compiled, would not load
-    # +libraries+, DLLs of GCC's C++ runtime.
-    private def refuse_gcc(label, path, libraries)
-      "#{gcc_need(label, path, libraries)} The gem arrived compiled: have fledge build compile it from its source, which links " \
-        "GCC's runtime into it, with force_ruby_platform: true on its line in the Gemfile."
-    end
-
-    # The same for a file that Fledge compiled, whose link did not search
-    # the folder that holds GCC's static libraries (NativeBuild::GccRuntime).
-    private def refuse_gcc_compiled(label, path, libraries)
-      "#{gcc_need(label, path, libraries)} fledge build puts GCC's static libraries in the folder where a build that mkmf writes " \
-        "looks first, RbConfig::CONFIG[\"libdir\"], and this gem's build doesn't look there: have its link search that folder, or " \
-        "link GCC's runtime statically."
-    end
-
-    private def gcc_need(label, path, libraries)
-      "#{label}'s #{path} needs #{list(libraries)}, of GCC's C++ runtime, which MSYS2 has and neither Windows nor Fledge's runtime " \
-        "does, so the app could not load #{libraries.one? ? 'it' : 'them'} on another computer."
     end
 
     # How dyld would not find +library+, which the file at +path+ names
@@ -590,52 +499,10 @@ module Fledge
 
       copies = gem.paths.select { |copy| File.basename(copy).casecmp?(File.basename(library)) }
       none = [] # : Array[String]
-      return [:refuse_unplaced, Carried.new(library, copies, none, "", none)] unless library.start_with?("@rpath/")
+      return [:unplaced, Carried.new(library, copies, none, "", none)] unless library.start_with?("@rpath/")
 
       folder = copies.first.to_s.delete_suffix("/#{library.delete_prefix('@rpath/')}")
-      [:refuse_unreached, Carried.new(library, copies, dyld.run_paths(path), folder, gem.removed.fetch(path, []))]
-    end
-
-    # Why dyld would not search where the gem carries +found+: for each,
-    # the library the file at +path+ names by <tt>@rpath/</tt>, where
-    # the gem carries it, the run paths the file has, and the folder one
-    # would have to lead to.
-    private def refuse_unreached(label, path, found)
-      searched = found.first.searched
-      them = found.one? ? "it" : "them"
-      "#{label}'s #{path} needs #{list(found.map(&:library))}, which the gem carries at #{found.flat_map(&:copies).join(', ')}, but " \
-        "none of the run paths dyld would search for #{them} (#{searched.empty? ? 'it has none' : searched.join(', ')}) " \
-        "leads there, so the app could not load #{them} on another computer.#{took_out(found.flat_map(&:removed).uniq)} Give the file a run " \
-        "path that does, such as #{list(found.map { |entry| loader_path(path, entry.folder) }.uniq)} (install_name_tool -add_rpath), or " \
-        "build the gem so that it has one."
-    end
-
-    # The sentence that says Fledge took +removed+ out of a file's run
-    # paths, or none: each leads to a folder that is not relative to the
-    # file, so it leads somewhere else on every computer the app goes to.
-    private def took_out(removed)
-      return "" if removed.empty?
-
-      " Fledge took #{list(removed)} out of its run paths, because a run path that isn't relative to the file (@loader_path) leads " \
-        "to a different folder on each computer the app goes to."
-    end
-
-    # Why dyld would not find +found+: for each, the library the file at
-    # +path+ names relative to itself and where the gem carries it.
-    private def refuse_unplaced(label, path, found)
-      many = found.size > 1
-      carried = found.map { |entry| "#{File.basename(entry.library)} at #{entry.copies.join(', ')}" }
-      "#{label}'s #{path} needs #{list(found.map(&:library))}, which #{many ? 'are' : 'is'} not there: the gem carries " \
-        "#{list(carried)}, so the app could not load #{many ? 'them' : 'it'} on another computer. Build the gem so that the file names " \
-        "#{many ? 'them' : 'the library'} where #{many ? 'they are' : 'it is'}, such as " \
-        "#{list(found.map { |entry| loader_path(path, entry.copies.first.to_s) })}."
-    end
-
-    # +target+, a path in the gem's folder, as the file at +path+ reaches
-    # it from <tt>@loader_path</tt>.
-    private def loader_path(path, target)
-      relative = Pathname(target).relative_path_from(Pathname(File.dirname(path))).to_s
-      (relative == ".") ? "@loader_path" : "@loader_path/#{relative}"
+      [:unreached, Carried.new(library, copies, dyld.run_paths(path), folder, gem.removed.fetch(path, []))]
     end
   end
 end
@@ -644,3 +511,4 @@ require_relative "linkage/dlls_to_load"
 require_relative "linkage/dyld"
 require_relative "linkage/gem_binaries"
 require_relative "linkage/gem_file"
+require_relative "linkage/refusals"

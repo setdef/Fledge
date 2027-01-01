@@ -29,6 +29,7 @@ module Fledge
     @visual_c_runtime: String?
     @visual_c: Array[String]
     @dlls_to_load: DllsToLoad
+    @refusals: Refusals
 
     def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?visual_c_runtime: String?, ?shipped: Array[String]) -> void
 
@@ -66,34 +67,8 @@ module Fledge
 
     private def unprovided: (String library, bool compiled) -> [Symbol, String]?
 
-    private def list: (Array[String] names) -> String
-
-    private def refuse_unprovided: (String label, String path, Array[String] libraries) -> String
-
     private def glibc_need: (Binary binary) -> String?
 
-    private def built_for_glibc: (String label, String path, String library) -> String
-
-    private def refuse_android: (String label, String path, Array[String] libraries) -> String
-
-    private def refuse_android_host: (String label, String path, Array[String] libraries) -> String
-
-    private def refuse_visual_c: (String label, String path, Array[String] libraries) -> String
-
-    private def refuse_gcc: (String label, String path, Array[String] libraries) -> String
-
-    private def refuse_gcc_compiled: (String label, String path, Array[String] libraries) -> String
-
-    private def gcc_need: (String label, String path, Array[String] libraries) -> String
-
     private def unreached: (String path, String library, Dyld dyld, GemBinaries gem) -> [Symbol, Carried]?
-
-    private def refuse_unreached: (String label, String path, Array[Carried] found) -> String
-
-    private def took_out: (Array[String] removed) -> String
-
-    private def refuse_unplaced: (String label, String path, Array[Carried] found) -> String
-
-    private def loader_path: (String path, String target) -> String
   end
 end

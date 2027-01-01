@@ -88,6 +88,19 @@ class MacSigningGemFilesIntegrationTest < Minitest::Test
     end
   end
 
+  # An iOS app's layout has the program beside the folders that it seals, and
+  # so have some frameworks.
+  def test_a_bundle_without_a_contents_folder_is_sealed_with_the_code_in_it_signed
+    code = { "Swift.app/Swift" => CODE, "Swift.app/Frameworks/a.dylib" => CODE, "Swift.app/z.dylib" => CODE }
+    ["Info.plist", "Resources/Info.plist"].each do |list|
+      _, gems = built(code.merge("Swift.app/#{list}" => PLIST), *SIGN)
+
+      out, status = Open3.capture2e("codesign", "--verify", "--strict", File.join(gems, "gems/swift-1.0.0-arm64-darwin/Swift.app/Swift"))
+      assert_predicate status, :success?, out
+      FileUtils.rm_rf(File.join(@dir, "dist"))
+    end
+  end
+
   # codesign gives every part of a universal program the signature of one
   # part's Info.plist, as rb-fsevent's program has one of its own in each.
   def test_each_part_of_a_universal_program_verifies_in_the_app_and_in_the_gem_file

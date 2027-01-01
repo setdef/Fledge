@@ -3,19 +3,38 @@ module Fledge
     # The order in which an app's files of code are signed, so that each
     # bundle's signature seals its files as they stay.
     module InsideOut
-      APP: Regexp
-      FRAMEWORK: Regexp
-
       # The files of +files+ that are in no bundle's place for programs, in any
       # order, and those that are, in the order to sign them in: an inner bundle
       # before the one around it, and a bundle's other programs before its own.
       def self.sort: (Array[String] files) -> [Array[String], Array[String]]
+    end
 
-      private def self.main?: (MatchData place) -> bool
+    # A file of code called +name+ that is where the bundle at +bundle+ has its
+    # programs.
+    class Place < Data
+      APP: Regexp
+      FRAMEWORK: Regexp
+      LISTS: Array[String]
 
-      private def self.main: (String bundle) -> PropertyList::value
+      attr_reader bundle: String
+      attr_reader name: String
 
-      private def self.named: (String bundle) -> String
+      def self.new: (bundle: String, name: String) -> instance
+
+      # The place of the file at +path+, or +nil+ when no bundle has its programs
+      # there.
+      def self.of: (String path) -> Place?
+
+      # How many folders the bundle is in.
+      def depth: () -> Integer
+
+      # Whether the file is the bundle's own program, by the bundle's
+      # <tt>Info.plist</tt>, or else by the bundle's name.
+      def main?: () -> bool
+
+      private def listed: () -> PropertyList::value?
+
+      private def named: () -> String
     end
   end
 end

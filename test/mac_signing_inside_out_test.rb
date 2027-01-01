@@ -43,6 +43,34 @@ class MacSigningInsideOutTest < Minitest::Test
       sorted("A.app/Contents/MacOS/Main", "A.app/Contents/MacOS/A", "A.app/Contents/MacOS/Z")
   end
 
+  # An iOS app's layout, and that of a framework with no versions: the program
+  # is beside the list, or beside the folder that has it.
+  def test_a_bundle_without_a_contents_folder_is_signed_after_the_code_in_it
+    ["Info.plist", "Resources/Info.plist"].each do |list|
+      FileUtils.mkdir_p(File.dirname(File.join(@dir, "A.app", list)))
+      File.write(File.join(@dir, "A.app", list), "<plist><dict><key>CFBundleExecutable</key><string>Main</string></dict></plist>")
+
+      assert_equal [%w[A.app/Frameworks/x.dylib bin/ruby], %w[A.app/z.dylib A.app/Main]],
+        sorted("A.app/Main", "A.app/Frameworks/x.dylib", "A.app/z.dylib", "bin/ruby"), list
+      FileUtils.rm_rf(File.join(@dir, "A.app"))
+    end
+  end
+
+  # A file at the top of a Mac app is no program of the app's, whatever its name.
+  def test_code_beside_an_apps_contents_folder_is_signed_first
+    info("A.app", "<plist><dict/></plist>")
+
+    assert_equal [["A.app/A"], ["A.app/Contents/MacOS/A"]], sorted("A.app/Contents/MacOS/A", "A.app/A")
+  end
+
+  def test_a_frameworks_library_is_its_program_when_no_list_says
+    version = "F.framework/Versions/A"
+    FileUtils.mkdir_p(File.join(@dir, version, "Resources"))
+    File.write(File.join(@dir, version, "Resources/Info.plist"), "bplist00")
+
+    assert_equal [[], ["#{version}/Z.dylib", "#{version}/F"]], sorted("#{version}/F", "#{version}/Z.dylib")
+  end
+
   # Xcode writes the list in binary.
   def test_a_bundle_whose_list_does_not_say_has_a_program_of_its_own_name
     ["bplist00", "<plist><dict/></plist>"].each do |text|

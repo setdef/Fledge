@@ -39,6 +39,8 @@ With no identity, fledge signs a windowed app's bundle ad hoc, which lets it run
 
 fledge signs every file of code in the app with the hardened runtime, a secure timestamp, and [entitlements](#macos-give-the-app-entitlements), then the app's bundle, then its disk image. When Apple's timestamp service doesn't answer, fledge asks it again, waiting 5, 10, 20, and 40 seconds, before it fails the build with `codesign`'s words.
 
+fledge then has `codesign` check each signature, for every processor that the file has code for. When one isn't valid, the build stops before it sends the app to Apple, and says which file it is, what `codesign` says of it, and what you can do.
+
 ## macOS: give the app entitlements
 
 An entitlement is a key in an app's signature by which macOS allows the app something, or holds it to something, such as the App Sandbox. To give your app one:

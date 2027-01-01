@@ -88,6 +88,37 @@ class MacSigningGemFilesIntegrationTest < Minitest::Test
     end
   end
 
+  # codesign gives every part of a universal program the signature of one
+  # part's Info.plist, as rb-fsevent's program has one of its own in each.
+  def test_each_part_of_a_universal_program_verifies_in_the_app_and_in_the_gem_file
+    _, gems = built({ "bin/watch" => universal(x86_64: "intel", arm64: "arm"), "bin/once" => universal(x86_64: nil, arm64: "arm") }, *SIGN)
+    installed = File.join(gems, "gems/swift-1.0.0-arm64-darwin/bin")
+    %w[watch once].each { |name| assert hardened?(File.join(installed, name)), name }
+    signed = files(installed)
+
+    pristine(gems)
+
+    assert_equal signed, files(installed)
+    File.chmod(0o755, File.join(installed, "watch"))
+    assert_equal [0, "arm\n"], Open3.capture2e("arch", "-arm64", File.join(installed, "watch")).then { |out, status| [status.exitstatus, out] }
+  end
+
+  # A program with a part for each processor that +parts+ has, which says
+  # which it is, and with the Info.plist that is given for the part embedded.
+  def universal(**parts)
+    thin = parts.map do |processor, name|
+      source, list, path = %w[c plist out].map { |type| File.join(@dir, "#{processor}.#{type}") }
+      File.write(source, "#include <stdio.h>\nint main(void) { puts(\"#{name}\"); return 0; }\n")
+      File.write(list, PLIST.sub("Swift", name.to_s))
+      embedded = name ? ["-Wl,-sectcreate,__TEXT,__info_plist,#{list}"] : []
+      Fledge::Command.run("clang", "-arch", processor.to_s, "-mmacosx-version-min=14.0", source, *embedded, "-o", path, install: "")
+      path
+    end
+    path = File.join(@dir, "universal")
+    Fledge::Command.run("lipo", "-create", *thin, "-output", path, install: "")
+    File.binread(path)
+  end
+
   # The installed copy has lost a run path that the author's file has.
   def test_gem_pristine_leaves_signed_code_where_the_build_took_a_run_path_out
     _, gems = built({ "lib/swift.bundle" => Binaries.macho(needed: ["/usr/lib/libSystem.B.dylib"], rpaths: %w[@loader_path/a /opt/b]) }, *SIGN)

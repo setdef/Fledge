@@ -8,6 +8,8 @@ module Fledge
       # timestamp server doesn't answer.
       WAITS: Array[Integer]
 
+      UNSOUND: String
+
       @waits: Array[Integer]
       @teamless: bool
 
@@ -15,9 +17,18 @@ module Fledge
       # for a project with entitlements or a provisioning profile.
       def initialize: (waits: Array[Integer], teamless: bool) -> void
 
+      # Signs +files+ with codesign's +options+, and each part of a universal
+      # file by itself when codesign refuses the signature that it gave the
+      # whole. Raises Error for a file whose signature it still refuses.
+      def sign: (Array[String] options, Array[String] files) -> void
+
       # Runs codesign with +arguments+, and again after each of the waits while
       # it fails with one of TIMESTAMP_FAILURES.
       def run: (*String arguments) -> String
+
+      private def refusals: (Array[String] files) -> Hash[String, String]
+
+      private def refusal: (Array[String] files) -> String?
 
       private def told: (Error error) -> Error
     end

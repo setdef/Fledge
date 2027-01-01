@@ -1,0 +1,26 @@
+module Fledge
+  class MacSigning
+    # A file of code with a part for each of several processors.
+    class UniversalFile
+      HEADER: Integer
+      ROW: Integer
+      MOST_ALIGNED: Integer
+
+      @path: String
+
+      # The one at +path+, or +nil+ for anything else there, such as a bundle.
+      def self.at: (String path) -> UniversalFile?
+
+      def initialize: (String path) -> void
+
+      # Yields the path of each part, in a file of its own, and puts what is
+      # there after the block in the parts' place. Raises Error for a file that
+      # is damaged.
+      def change_parts: () { (Array[String] parts) -> void } -> void
+
+      private def join: (String whole, Array[String] parts) -> String
+
+      private def place: (String bytes, String folder) -> String
+    end
+  end
+end

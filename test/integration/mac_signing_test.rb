@@ -13,11 +13,12 @@ require_relative "../support/binaries"
 # runs the real codesign, which signs ad hoc, and the real
 # Fledge::Command runs both.
 class MacSigningTest < Minitest::Test
-  # A codesign that counts its runs in COUNT, fails with FAILURE for the
+  # A codesign that counts its runs that sign in COUNT, fails with FAILURE for the
   # first FAILS of them, as codesign does, naming the file, and otherwise
   # is /usr/bin/codesign.
   CODESIGN = <<~SH
     #!/bin/sh
+    if [ "$1" = "--verify" ]; then exec /usr/bin/codesign "$@"; fi
     count=$(( $(cat "$COUNT" 2>/dev/null || echo 0) + 1 ))
     echo "$count" > "$COUNT"
     if [ "$count" -le "$FAILS" ]; then

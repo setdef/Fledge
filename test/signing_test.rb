@@ -116,6 +116,8 @@ class SigningTest < Minitest::Test
     Dir.mktmpdir do |dir|
       given = {}
       recording_commands(answer: lambda { |*command|
+        next "" if command.include?("--verify")
+
         list = command.fetch(command.index("--entitlements") + 1)
         command.drop(command.index("--entitlements") + 2).grep(%r{\A/|\A[A-Z]:}).each do |file|
           given[file.delete_prefix("#{dir}/")] = (list == Fledge::MacSigning::ENTITLEMENTS) ? :fledges : Fledge::PropertyList.read(File.binread(list))

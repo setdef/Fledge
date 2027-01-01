@@ -39,12 +39,14 @@ class MacSigningGemFilesTest < Minitest::Test
 
   def contents(built, **) = Fledge::GemPackage.new(carried(built, **)).contents
 
-  # Signs the app, and gives each run of codesign's files.
+  # Signs the app, and gives each run of codesign that signs.
   def sign(identity = "-", grant: nil)
     recorded = recording_commands(answer: lambda { |*command|
+      next "" if command.include?("--verify")
+
       command.drop(command.index("--entitlements") + 2).each { |path| seal(path) }
     }) { Fledge::MacSigning.new(identity, log: @log, grant:).sign_folder(@app) }
-    recorded.runs
+    recorded.runs.reject { |command| command.include?("--verify") }
   end
 
   # codesign signs a bundle whose program it is given.
@@ -160,7 +162,7 @@ class MacSigningGemFilesTest < Minitest::Test
     swift = install("swift", { "swift" => CODE, "x" => "1" })
     File.write(installed(swift, "x"), "2")
     lists = []
-    recording_commands(answer: -> (*command) { lists << Fledge::PropertyList.read(File.binread(command.fetch(command.index("--entitlements") + 1))) }) do
+    recording_commands(answer: -> (*command) { command.include?("--verify") || lists.push(Fledge::PropertyList.read(File.binread(command.fetch(command.index("--entitlements") + 1)))) }) do
       Fledge::MacSigning.new("-", grant: Grant.new({ "code" => true }, { "program" => true }, %w[swift])).sign_folder(@app)
     end
 

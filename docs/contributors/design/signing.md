@@ -8,7 +8,8 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | - | - |
 | `Signing.for` | picks the signer for a platform from the CLI's options: `MacSigning`, `WindowsSigning`, `SignCommand`, or none, and refuses an option the platform can't use |
 | `MacSigning` | decides what of an app is signed, in which order, and with which options: the hardened runtime, a timestamp, and entitlements; signs folders, bundles, and disk images |
-| `MacSigning::Codesign` | runs `codesign`, and runs it again when Apple's timestamp server doesn't answer ([Retries](#retries)) |
+| `MacSigning::Codesign` | runs `codesign`, and runs it again when Apple's timestamp server doesn't answer ([Retries](#retries)); has it check each signature it made |
+| `MacSigning::UniversalFile` | takes a file for several processors apart, and puts it together again ([Universal files](#universal-files)) |
 | `MacSigning::Certificate` | asks `codesign` for the certificate of an identity, and its team |
 | `Entitlements`, `Entitlements::Grant` | read a project's entitlements file, and work out what the app's code is signed to be allowed ([What a Mac app is allowed](#what-a-mac-app-is-allowed)) |
 | `Entitlements::Obstacles` | why macOS wouldn't open the app with them |
@@ -61,6 +62,20 @@ Options that lost:
 A gem or a project can have a bundle in it, such as a `.app` or a framework. codesign signs the whole bundle when it is given the bundle's program, and seals each file in it as it is then. Code in the bundle that is signed later breaks that seal, and codesign refuses a bundle that has unsigned code where code belongs. So `MacSigning` signs every other file first, in batches, and then each bundle, the innermost first, one at a time.
 
 Apple's `--deep` lost. It signs code only in the places where a bundle's code belongs, so a library in `Resources` would stay unsigned.
+
+## Universal files
+
+A universal file has a part for each of several processors, and a program outside a bundle can have an `Info.plist` embedded in each part. codesign reads the list of one part, and signs every part as if it had that one. Where another part has a different list, or none, its signature is invalid, and codesign exits with 0 all the same. rb-fsevent 0.11.2's `fsevent_watch` is such a program. When the part that codesign reads has no list, every part verifies. So does the program of a bundle, whose list is the bundle's (macOS 27.2.1, January 1, 2027).
+
+So `MacSigning::Codesign` has codesign verify what it signed. It signs each part of a universal file that fails in a file of its own, puts the parts back, and has the whole verified again. A file that still fails stops the build, since Apple could refuse it once the app is sent, and macOS on somebody else's Mac. Each file is verified before the bundle around it is signed, because a file changed after that would break the bundle's seal. The code in a `.gem` goes the same way.
+
+Options that lost:
+
+- **Every universal file signed by its parts.** Fledge would take apart and join files that codesign signs well.
+- **The embedded lists compared before codesign runs.** Fledge would have a copy of codesign's rule for which part it reads, and nobody would notice when Apple changes it. The signatures would still have to be verified, since files can fail for other reasons.
+- **One list for all parts, or the arm64 part alone.** Either changes more of an author's file than its signature.
+- **Apple's `lipo` to take files apart and join them.** It comes with Xcode's command line tools, which nobody needs for an app whose gems are all published compiled. codesign comes with macOS.
+- **ruby-macho's `FatFile` to join them.** It sorts the parts, and leaves the version of pointer authentication out of what the file's table says of an arm64e part. `UniversalFile` keeps both as codesign wrote them.
 
 ## The `.gem` files of an app
 

@@ -25,6 +25,7 @@ module Fledge
   # proves the rest on any Mac. When Apple's timestamp server does not
   # answer, codesign is run again after a wait, a few times, and any
   # other failure, such as an identity the keychain lacks, fails at once.
+  # codesign then verifies each signature, and one that isn't valid fails too.
   #
   # A signer given a Fledge::Notary (<tt>fledge build --notarize</tt>)
   # carries it to the build, which has Apple notarize what was signed.
@@ -174,7 +175,7 @@ module Fledge
     # codesign's further +options+.
     private def sign(files, entitlements, *options)
       with_list(entitlements) do |list|
-        files.each_slice(100) { |slice| @codesign.run(*code_options(list), *options, *slice) }
+        files.each_slice(100) { |slice| @codesign.sign([*code_options(list), *options], slice) }
       end
     end
 
@@ -202,3 +203,4 @@ require_relative "mac_signing/certificate"
 require_relative "mac_signing/codesign"
 require_relative "mac_signing/gem_files"
 require_relative "mac_signing/inside_out"
+require_relative "mac_signing/universal_file"

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.8] - 2027-01-01
+
 ### Added
 
 - `fledge build` warns when your app gets a gem that Fledge wrote for another app, such as `gem "fledge"` in the default group. Such a gem puts a whole app and a second Ruby in yours, and its library can't be required. The warning says what to do ([A gem that holds a whole app](docs/how-to/gem-sources.md#a-gem-that-holds-a-whole-app)).
@@ -1122,7 +1124,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.7...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.8...HEAD
+[0.37.8]: https://github.com/setdef/Fledge/releases/tag/v0.37.8
 [0.37.7]: https://github.com/setdef/Fledge/releases/tag/v0.37.7
 [0.37.6]: https://github.com/setdef/Fledge/releases/tag/v0.37.6
 [0.37.5]: https://github.com/setdef/Fledge/releases/tag/v0.37.5

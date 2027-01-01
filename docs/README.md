@@ -1,6 +1,6 @@
 # Fledge's documentation
 
-Fledge builds a Ruby program into an app that people without Ruby can run, for macOS, Windows, Linux, iOS, and Android. These pages describe Fledge 0.37.4 for the developers who ship apps with it. [The documentation site](https://fledge.setdef.com/docs/) has them for `trunk` and, from the first release after 0.34.0, for the newest release of each minor version.
+Fledge builds a Ruby program into an app that people without Ruby can run, for macOS, Windows, Linux, iOS, and Android. These pages describe Fledge 0.37.5 for the developers who ship apps with it. [The documentation site](https://fledge.setdef.com/docs/) has them for `trunk` and, from the first release after 0.34.0, for the newest release of each minor version.
 
 ## Start here
 

@@ -106,6 +106,8 @@ module Fledge
     # beside its extension and which no one runs or loads. Signs the same
     # files in the <tt>.gem</tt> file of each of the app's gems, since Apple's
     # notary service looks inside it, and +gem pristine+ installs from it.
+    # A bundle among them, such as a gem's <tt>.app</tt>, is signed after the
+    # code in it, which its signature seals.
     #
     # === Example
     #
@@ -128,9 +130,11 @@ module Fledge
 
     private def sign_code(folder)
       files = Signing.code_files(folder, :macho).reject { |path| MacSigning.object_file?(path) }
+      files, bundled = InsideOut.sort(files)
       programs, code = files.partition { |path| program?(path, folder) }
       sign(code, @grant&.code)
       sign(programs, @grant&.program)
+      bundled.each { |path| sign([path], @grant&.code) }
     end
 
     # Says which of the app's gems, +names+, lost what their authors signed
@@ -231,3 +235,4 @@ end
 
 require_relative "mac_signing/certificate"
 require_relative "mac_signing/gem_files"
+require_relative "mac_signing/inside_out"

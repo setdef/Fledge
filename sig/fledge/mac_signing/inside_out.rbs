@@ -1,0 +1,21 @@
+module Fledge
+  class MacSigning
+    # The order in which an app's files of code are signed, so that each
+    # bundle's signature seals its files as they stay.
+    module InsideOut
+      APP: Regexp
+      FRAMEWORK: Regexp
+
+      # The files of +files+ that are in no bundle's place for programs, in any
+      # order, and those that are, in the order to sign them in: an inner bundle
+      # before the one around it, and a bundle's other programs before its own.
+      def self.sort: (Array[String] files) -> [Array[String], Array[String]]
+
+      private def self.main?: (MatchData place) -> bool
+
+      private def self.main: (String bundle) -> PropertyList::value
+
+      private def self.named: (String bundle) -> String
+    end
+  end
+end

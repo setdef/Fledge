@@ -74,6 +74,20 @@ class MacSigningGemFilesIntegrationTest < Minitest::Test
     assert_predicate status, :success?, out
   end
 
+  # A bundle's signature seals the code in the bundle, so that code is signed
+  # first, whatever its name.
+  def test_a_bundle_in_a_gem_is_sealed_with_the_code_in_it_signed
+    library = "Swift.app/Contents/Resources/swift.dylib"
+    _, gems = built({ "Swift.app/Contents/MacOS/Swift" => CODE, "Swift.app/Contents/Info.plist" => PLIST, library => CODE }, *SIGN)
+    unpacked = Fledge::GemPackage.new(File.join(gems, "cache/swift-1.0.0-arm64-darwin.gem")).on_disk(File.join(@dir, "unpacked"))
+
+    [File.join(gems, "gems/swift-1.0.0-arm64-darwin"), unpacked].each do |folder|
+      assert hardened?(File.join(folder, library))
+      out, status = Open3.capture2e("codesign", "--verify", "--strict", "--deep", File.join(folder, "Swift.app"))
+      assert_predicate status, :success?, out
+    end
+  end
+
   # The installed copy has lost a run path that the author's file has.
   def test_gem_pristine_leaves_signed_code_where_the_build_took_a_run_path_out
     _, gems = built({ "lib/swift.bundle" => Binaries.macho(needed: ["/usr/lib/libSystem.B.dylib"], rpaths: %w[@loader_path/a /opt/b]) }, *SIGN)

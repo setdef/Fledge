@@ -16,6 +16,7 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | `Entitlements::Variables` | fills in Xcode's variables in the file's values |
 | `ProvisioningProfile`, `ProvisioningProfile::None` | what a profile allows, to which app and certificate, and until when |
 | `PropertyList` | reads a property list as untrusted input, and writes one |
+| `MacSigning::InsideOut` | puts the code of an app's inner bundles in the order to sign it in ([Bundles inside an app](#bundles-inside-an-app)) |
 | `MacSigning::GemFiles`, `MacSigning::GemFile` | find the `.gem` files of an app that have code in them, and put the signed code there ([The `.gem` files of an app](#the-gem-files-of-an-app)) |
 | `GemRewrite`, and its `Tar` and `Gzip` | change files in a `.gem`, and leave the rest as its author packed it |
 | `Notary`, `Notary::Log` | submits to Apple's notary service with `notarytool`, waits, and staples; reads Apple's issues, and says what to do about one inside an archive |
@@ -53,6 +54,12 @@ Options that lost:
 - **`security cms -D`** to open a profile, which only a Mac has.
 - **Reading the certificate with `security find-identity`.** It lists every identity of the person's, and Fledge would match a name to one of them by rules that are `codesign`'s.
 - **Entitlements as nodes of `fledge.kdl`.** Their values are strings, lists, and dictionaries, and Apple's pages and Xcode show them as a property list, which a developer can copy.
+
+## Bundles inside an app
+
+A gem or a project can have a bundle in it, such as a `.app` or a framework. codesign signs the whole bundle when it is given the bundle's program, and seals each file in it as it is then. Code in the bundle that is signed later breaks that seal, and codesign refuses a bundle that has unsigned code where code belongs. So `MacSigning` signs every other file first, in batches, and then each bundle, the innermost first, one at a time.
+
+Apple's `--deep` lost. It signs code only in the places where a bundle's code belongs, so a library in `Resources` would stay unsigned.
 
 ## The `.gem` files of an app
 

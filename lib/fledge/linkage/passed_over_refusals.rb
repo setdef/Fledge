@@ -22,9 +22,9 @@ module Fledge
       # Files that one dependency has to change in the same way are one
       # sentence, as the copies of a DLL for other Rubies are.
       private def passed_over(needs)
-        found = needs.flat_map { |need| @loaded.passed_over(need).map { |file| [file.path, [file.label, *advice(file, need)]] } }
-        found.group_by(&:last).map do |(label, fault, remedy), files|
-          "The gem depends on #{label}, but fledge doesn't accept its #{LibraryList.new(files.map(&:first))}#{fault}. Or #{remedy}."
+        found = needs.flat_map { |need| @loaded.passed_over(need).map { |file| [file, advice(file, need)] } } # : Array[[PassedOver, [String, String]]]
+        found.group_by { |file, (fault, remedy)| [file.label, fault, remedy] }.map do |(label, fault, remedy), files|
+          "The gem depends on #{label}, but fledge doesn't accept its #{LibraryList.new(files.map { |file, _| file.path })}#{fault}. Or #{remedy}."
         end
       end
 

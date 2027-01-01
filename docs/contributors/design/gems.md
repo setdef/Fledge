@@ -411,7 +411,7 @@ Options that lost:
 
 ### A dependency's library that doesn't count
 
-A dependency can have a library with the needed file name that `Linkage` doesn't accept. To say "depend on a gem that carries it" would then be wrong, since the gem does, and its developer would look for the fault in the wrong place. So the refusal names the file, why it doesn't count, and what would make it count.
+A dependency can have a library with the needed file name that `Linkage` doesn't accept. To say "depend on a gem that carries it" would then be wrong, since the gem does, and its developer would look for the fault in the wrong place. So the refusal says which file it is, why it doesn't count, and what would make it count.
 
 `LoadedLibraries#passed_over` finds those libraries, because the rule by which one counts is there: what it passes over can't drift from what it finds. It gives facts, as `PassedOver` values, and `PassedOverRefusals` has the words, so a change to a message leaves the rule alone. Its sentences follow whichever refusal the library gets, a C++ runtime's or that of a copy in the gem that no run path reaches too, since the file name can match in any of them. A program gets none, because no change to the dependency's library would make it count.
 

@@ -12,6 +12,10 @@ module Fledge
       # the file's gem depends on.
       def initialize: (String os, LoadedLibraries | NothingLoaded loaded) -> void
 
+      # As Refusals#of, each refusal with a sentence or more for the libraries
+      # passed over.
+      def of: (String label, String path, Array[[Symbol, String | Carried]] failures) -> Array[String]
+
       private def passed_over: (Array[String] needs) -> Array[String]
 
       private def advice: (PassedOver file, String need) -> [String, String]

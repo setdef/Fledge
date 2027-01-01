@@ -195,7 +195,7 @@ Notarizing sends the app to Apple, which checks it and issues a ticket. fledge s
    ```
    <!-- SPDX-SnippetEnd -->
 
-Notarizing needs the network. fledge submits the disk image, or, in a zip archive, the bundle when the app has no disk image or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Apple also looks inside an archive that the app holds, such as a `.zip` in your project, where fledge signs nothing. When an issue is inside one, fledge says which, and how to sign the code in it. fledge does sign the code in [the `.gem` files of the app's gems](#the-gem-files-in-a-signed-mac-app), but not an object file (`.o`) there, or code in an archive inside a gem. When an issue is inside a `.gem` file, fledge says which, and what you can do about the gem. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
+Notarizing needs the network. fledge submits the disk image, or, in a zip archive, the bundle when the app has no disk image or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Apple also looks inside an archive that the app holds, such as a `.zip` in your project, where fledge signs nothing. When an issue is inside one, fledge says which, and how to sign the code in it. In an app with `build-tools`, fledge does sign the code in [the `.gem` files of its gems](#the-gem-files-in-a-signed-mac-app), but not an object file (`.o`) there, or code in an archive inside a gem. When an issue is inside a `.gem` file, fledge says which, and what you can do about the gem. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
 
 To check the result:
 
@@ -211,7 +211,9 @@ $ spctl --assess --type execute --verbose "dist/Cool App-arm64-darwin/Cool App.a
 
 ## The `.gem` files in a signed Mac app
 
-An app has the `.gem` file of each gem that came from a gem server, in the `cache` folder beside the gems. `gem pristine` installs a gem again from there, and `Gem::Specification#cache_file` gives the file's path. Apple looks inside these files too, and refuses an app for compiled code there that you didn't sign. So with `--sign`, fledge signs the code in them as it signs the rest of the app's. You change nothing in the `Gemfile` for it, whether a gem was published compiled, as `nokogiri` and `sqlite3` are, or has one compiled program in it.
+This section is about an app with [`build-tools`](../reference/fledge-kdl.md#build-tools). Any other app [doesn't have these files](../reference/differences.md#the-gems-gem-files), so `gem pristine` run in it installs a gem's published code, which doesn't have your signature.
+
+An app that makes others has the `.gem` file of each of its gems, in the `cache` folder beside the gems, and gives them to the apps that it makes. Apple looks inside these files too, and refuses an app for compiled code there that you didn't sign. So with `--sign`, fledge signs the code in them as it signs the rest of the app's. You change nothing in the `Gemfile` for it, whether a gem was published compiled, as `nokogiri` and `sqlite3` are, or has one compiled program in it.
 
 A `.gem` file with such code differs from the one that its author published:
 
@@ -227,7 +229,7 @@ Your app finds its gems, their versions, and their files as it does without `--s
 - **Somebody who checks a file's SHA-256.** It isn't the one that the gem server gives, and it changes with each build, since a signature has the time in it. The published SHA-256 is in the app's `app/Gemfile.lock`.
 - **Somebody who wants the gem itself.** Get it from its gem server, and don't publish the file from the app: it's the author's gem with your signature on its code.
 - **Somebody who runs `gem pristine` in the app.** It puts back code that you signed. It compiles a gem that has an extension again, with that Mac's compiler, and you didn't sign what that makes.
-- **An app that builds other apps.** [Build an app from another app](build-from-an-app.md) has a script that works with these files.
+- **The program of your app.** [Build an app from another app](build-from-an-app.md) has a script that works with these files.
 
 ## Windows: sign with a certificate in your store
 
@@ -308,7 +310,7 @@ fledge build
 
 In a Windows app, on every system, fledge signs each `.exe`, `.dll`, and `.so` first. Then each installer is signed as fledge writes it: the setup program's uninstaller, then the setup program, then the MSIX package. So the files inside each installer are signed before the installer seals them.
 
-On macOS, fledge signs the code inside the bundle, the code in its gems' [`.gem` files](#the-gem-files-in-a-signed-mac-app) too, then any console programs the bundle holds beside the app, then the bundle, then the disk image.
+On macOS, fledge signs the code inside the bundle, the code in the [`.gem` files](#the-gem-files-in-a-signed-mac-app) of an app with `build-tools` too, then any console programs the bundle holds beside the app, then the bundle, then the disk image.
 
 ## What signing doesn't do
 

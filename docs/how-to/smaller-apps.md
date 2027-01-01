@@ -1,6 +1,6 @@
 # Make your app smaller
 
-An app that `fledge build` writes holds three things: the runtime, a copy of the project, and the project's gems. This guide covers each way to keep the copy and the gems to what your program needs, and what each way costs. The runtime ships whole, as [What you can't leave out](#what-you-cant-leave-out) says.
+An app that `fledge build` writes holds three things: the runtime, a copy of the project, and the project's gems. This guide covers each way to keep the copy and the gems to what your program needs, and what each way costs. You can't leave out a part of Ruby, as [What you can't leave out](#what-you-cant-leave-out) says.
 
 The examples carry on with the `greet` project from [the tutorial](../tutorial.md): a `main.rb` that prints a green greeting with Rainbow, a `Gemfile` with `rainbow` in it, and a `fledge.kdl` with `name "greet"` in it. The commands and output are from x86-64 Linux.
 
@@ -111,4 +111,6 @@ $ BUNDLE_WITHOUT=tools fledge build
 
 ## What you can't leave out
 
-Every app holds the whole runtime for its platform: Ruby, its standard library, and the default and bundled gems it comes with. fledge has no way to leave any of them out. A gem in your `Gemfile.lock` that the runtime has at the same version ships once, as the runtime's.
+Every app has Ruby, its standard library, and the default and bundled gems it comes with. fledge has no way to leave any of them out. A gem in your `Gemfile.lock` that the runtime has at the same version ships once, as the runtime's.
+
+fledge already leaves out what an app doesn't run: the [`.gem` file of each gem](../reference/differences.md#the-gems-gem-files), and the headers and static libraries that only compiling gems needs. [`build-tools`](../reference/fledge-kdl.md#build-tools) puts the `.gem` files in, with Fledge, so set it only for an app that makes others.

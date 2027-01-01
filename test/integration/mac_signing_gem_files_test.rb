@@ -5,7 +5,8 @@ require_relative "../support/binaries"
 require_relative "../support/gem_app_build"
 require "open3"
 
-# The .gem files of an app that fledge build signs, with the real codesign,
+# The .gem files of an app that makes others (build-tools) and that fledge build
+# signs, with the real codesign,
 # and with the gem pristine of this Ruby. test/mac_signing_gem_files_test.rb
 # covers the rest without a Mac. It signs with the certificate that CI makes, in
 # FLEDGE_TEST_SIGN_IDENTITY, whose signatures have their time in them, or else ad
@@ -30,12 +31,13 @@ class MacSigningGemFilesIntegrationTest < Minitest::Test
     super if @dir
   end
 
-  # Builds an app that locks a gem with +files+, and gives the gem and the
-  # folder that the app has its gems in.
+  # Builds an app that makes others and locks a gem with +files+, and gives the
+  # gem and the folder that the app has its gems in.
   def built(files, *options)
     gem = FakeGem.build(@gems, "swift", platform: "arm64-darwin", files:)
     root = project(dependencies: { "swift" => ">= 0" }, locked: [gem])
-    _, @err, status = build(root, *options, host: "arm64-darwin-25")
+    File.write(File.join(root, "fledge.kdl"), "build-tools #true\n")
+    _, @err, status = build(root, *options, host: "arm64-darwin-25", fledge: Tool.new)
     assert_equal 0, status, @err
     [gem, File.dirname(Dir.glob(File.join(@dir, "dist/**/cache/swift-*.gem")).first, 2)]
   end

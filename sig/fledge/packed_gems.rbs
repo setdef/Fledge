@@ -1,0 +1,7 @@
+module Fledge
+  module PackedGems
+    FILES: String
+
+    def self.unpacked_too: (String runtime) -> Array[String]
+  end
+end

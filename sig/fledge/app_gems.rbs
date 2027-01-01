@@ -63,6 +63,10 @@ module Fledge
     # What says where the app has the files that #for compiled, or +nil+.
     attr_reader manifests: VendoredGems::Manifests?
 
+    # The entries of the .gem files of the gems from a gem server, for an app
+    # that makes others.
+    def gem_files: (String gem_dir) -> Array[Entry]
+
     private def manifests_of: (Hash[locked_gem, package] packages, Platform platform, RuntimeContents runtime, Array[String] paths) -> VendoredGems::Manifests
 
     attr_reader shipped_dlls: Hash[String, String]

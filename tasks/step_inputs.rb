@@ -69,6 +69,7 @@ class StepInputs
   ANDROID_PROJECT = [
     "lib/fledge/mobile_project.rb",
     "lib/fledge/mobile_project/**/*",
+    "lib/fledge/packed_gems.rb",
     "lib/fledge/templates/android/**/*",
     "lib/fledge/project_files.rb",
     "lib/fledge/project_files/**/*",

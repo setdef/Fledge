@@ -1065,6 +1065,8 @@ build-tools #true
 
 On every system, the folder gets Fledge itself, in `tools/fledge`, with its gems and notices, which runs on the app's Ruby. The app runs `tools/fledge/fledge`, or `tools\fledge\fledge.exe` on Windows, with any command of Fledge's.
 
+The app also has the `.gem` file of each of its gems, yours and those that came with Ruby, which [no other app has](differences.md#the-gems-gem-files). A phone's app gets neither Fledge nor these files, since it can't build apps.
+
 Fledge is in the app before the app is signed, so the app's signature covers it. Only the `fledge` app of a release can build an app with `build-tools`: a Fledge run from its source lacks the notices of the Rust code in its gems, and is refused. An app that the app's Fledge builds has a `tools` folder only when its own project sets `build-tools`.
 
 ### What a build takes from the app

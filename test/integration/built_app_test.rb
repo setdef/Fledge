@@ -859,14 +859,16 @@ class BuiltAppTest < Minitest::Test
   # bundle exec gives; and with fiddle in the Gemfile, from the runtime's
   # gems again, at the version it carries, which the build does not
   # fetch. The lockfile takes that version and its checksum from the
-  # .gem the runtime keeps in its cache.
+  # .gem the runtime keeps in its cache, and the app doesn't have.
   def test_a_bundled_gem_loads_as_under_bundle_exec_with_and_without_a_gemfile
     Dir.mktmpdir do |dir|
       program = "begin\n  require \"fiddle\"\n  puts \"fiddle \#{Fiddle::VERSION}\"\nrescue LoadError => e\n  puts \"\#{e.class}: \#{e.message}\"\nend\n"
       plain = bundled_gem_project(dir, "plain", program)
       app = build_and_unpack(dir, plain)
-      gem = Dir.glob(File.join(File.dirname(app), "**", "cache", "fiddle-*.gem")).first
+      runtime = File.join(@runtimes, Fledge::Runtimes.file_name(@platform))
+      gem = Fledge::Archive.names(runtime).grep(%r{/cache/fiddle-[^/]+\.gem\z}).first
       refute_nil gem, "the runtime keeps no fiddle .gem in its cache"
+      assert_empty Dir.glob("**/cache/*.gem", base: File.dirname(app)), "the app has each gem unpacked alone"
       version = File.basename(gem, ".gem").delete_prefix("fiddle-")
       out, err, status = run_app({ "HOME" => dir }, app)
       assert_equal ["fiddle #{version}\n", "", 0], [out, err, status.exitstatus], "no Gemfile"
@@ -876,10 +878,19 @@ class BuiltAppTest < Minitest::Test
       assert_equal ["LoadError: cannot load such file -- fiddle\n", 0], [out, status.exitstatus], "a Gemfile without fiddle: #{err}"
       assert_includes err, "fiddle used to be loaded from the standard library, but is not part of the default gems since Ruby 4.0.0."
 
-      with = bundled_gem_project(dir, "with", program, gems: { "fiddle" => [version, Digest::SHA256.file(gem).hexdigest] })
+      with = bundled_gem_project(dir, "with", program, gems: { "fiddle" => [version, Digest::SHA256.hexdigest(Fledge::Archive.read(runtime, gem))] })
       out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, with))
       assert_equal ["fiddle #{version}\n", "", 0], [out, err, status.exitstatus], "a Gemfile with fiddle"
     end
+  end
+
+  # Licenses have a runtime hold source in notices, a .gem file among it on
+  # Windows.
+  def test_an_app_has_every_file_of_the_runtimes_notices
+    notices = Fledge::Archive.names(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).map { |name| name.split("/", 2).last.to_s }.grep(%r{\Anotices/.*[^/]\z})
+
+    refute_empty notices
+    assert_empty notices.reject { |path| File.exist?(File.join(File.dirname(app), path)) }
   end
 
   # A project in +dir+ named +name+ whose main.rb is +program+, with a

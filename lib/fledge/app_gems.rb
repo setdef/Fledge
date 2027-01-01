@@ -251,6 +251,13 @@ module Fledge
     # in the app (VendoredGems::Manifests): +nil+ before #for, and for a phone.
     attr_reader :manifests
 
+    # The entries of the <tt>.gem</tt> files of the gems that #for took from a
+    # gem server, in the app's gem folder +gem_dir+, for an app that makes
+    # others: the Fledge in it takes them from there, and so can its program.
+    def gem_files(gem_dir)
+      @packages.values.filter_map { |package| package.gem_file(gem_dir) if package.is_a?(GemPackage) }
+    end
+
     # The manifests of the compiled gems among +packages+, whose app has files
     # at +paths+.
     private def manifests_of(packages, platform, runtime, paths)

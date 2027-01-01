@@ -3,6 +3,7 @@
 require "fileutils"
 require_relative "../archive"
 require_relative "../error"
+require_relative "../packed_gems"
 require_relative "../runtime_contents"
 
 module Fledge
@@ -18,9 +19,11 @@ module Fledge
       RUBYS_OWN_LIBRARY = /\A(?:libruby.*-static|lib.*-ruby.*\.dll)\.a\z/
 
       # Unpacks the runtime archive at +path+ into +work+, for
-      # +platform+'s app whose programs are named +app_names+.
-      def initialize(path, platform:, app_names:, work:, links: true)
+      # +platform+'s app whose programs are named +app_names+, and which makes
+      # others when +makes_apps+ is true.
+      def initialize(path, platform:, app_names:, work:, links: true, makes_apps: false)
         @path = path
+        @makes_apps = makes_apps
         @platform = platform
         @app_names = app_names
         unpacked = Archive.unpack(path, into: File.join(work, "runtime"), except: links ? [] : link_names)
@@ -52,15 +55,17 @@ module Fledge
 
       # Moves everything the app holds of the runtime, which is all of it
       # but its launchers, its tools folder, the description of its
-      # Ruby that fledge build reads (RuntimeContents::DESCRIPTION), and
-      # what it holds for compiling gems (#for_compiling), into +folder+,
+      # Ruby that fledge build reads (RuntimeContents::DESCRIPTION),
+      # what it holds for compiling gems (#for_compiling), and the .gem files
+      # that only an app that makes others needs (PackedGems), into +folder+,
       # once nothing of the app's could collide with it. Returns the
       # entries of what it moved, by their paths in +folder+, with the mode
       # and the link each has in the archive.
       def move_into(folder)
         FileUtils.mkdir_p(folder)
         left_out = for_compiling.map { |path| path.delete_prefix("#{@top}/") }
-        FileUtils.rm_rf(for_compiling)
+        left_out += PackedGems.unpacked_too(@top) unless @makes_apps
+        FileUtils.rm_rf(left_out.map { |path| File.join(@top, path) })
         names = held
         names.each { |name| FileUtils.mv(File.join(@top, name), File.join(folder, name)) }
         entries_under(names).reject { |entry| left_out.any? { |path| entry.path == path || entry.path.start_with?("#{path}/") } }

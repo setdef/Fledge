@@ -36,7 +36,7 @@ A project's [`ruby`](../../reference/fledge-kdl.md#ruby) node is a `RubyChoice`.
 | Ruby's description | `RUBY_DESCRIPTION`, which the build reads and the app doesn't carry |
 | notices | `notices`, with the sources of LGPL components, written by the [license audit](license-audit.md) |
 
-`Assembly::RuntimeFolder` moves all of it into the app except the launchers (which it copies once per program), `tools`, `RUBY_DESCRIPTION`, and what only compiling gems needs: other libraries' headers, static libraries other than `libruby-static`, and `pkgconfig`.
+`Assembly::RuntimeFolder` moves all of it into the app except the launchers (which it copies once per program), `tools`, `RUBY_DESCRIPTION`, what only compiling gems needs (other libraries' headers, static libraries other than `libruby-static`, and `pkgconfig`), and, unless the app makes others, [the `.gem` files of Ruby's gems](gems.md#one-copy-of-each-gem).
 
 ## Where each platform's Ruby comes from
 

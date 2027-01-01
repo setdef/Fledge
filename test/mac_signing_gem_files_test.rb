@@ -29,7 +29,9 @@ class MacSigningGemFilesTest < Minitest::Test
   def install(name, files, under: "", platform: "arm64-darwin")
     built = FakeGem.build(@dir, name, platform:, files:)
     yield built if block_given?
-    Fledge::GemPackage.new(built.path).entries("#{under}lib/ruby/gems/4.1.0+5").each { |entry| entry.write_into(@app) }
+    package = Fledge::GemPackage.new(built.path)
+    gems = "#{under}lib/ruby/gems/4.1.0+5"
+    [*package.entries(gems), package.gem_file(gems)].each { |entry| entry.write_into(@app) }
     built
   end
 

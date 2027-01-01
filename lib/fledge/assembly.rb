@@ -502,7 +502,7 @@ module Fledge
     # The runtime, unpacked into +work+.
     private def runtime_folder(work)
       app_names = [@app.name, *@app.programs.map(&:name)].uniq
-      RuntimeFolder.new(@runtime, platform: @platform, app_names:, work:, links: @disk.keeps_links?)
+      RuntimeFolder.new(@runtime, platform: @platform, app_names:, work:, links: @disk.keeps_links?, makes_apps: @app.config.build_tools || false)
     end
 
     # Adds Fledge to the tools folder in +contents+, for an app that sets

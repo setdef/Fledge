@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fledge/assembly/fledge_tool"
 require_relative "gems"
 require_relative "loopback_server"
 require "stringio"
@@ -10,6 +11,11 @@ require "stringio"
 # builds for Linux, and test/integration/gem_app_windows_build_test.rb
 # for Windows on Windows, with the real Windows runtime's launchers.
 module GemAppBuild
+  # The Fledge of a build whose app gets no copy of it.
+  class Tool < Fledge::Assembly::FledgeTool::Absent
+    def check = nil
+  end
+
   def setup
     @dir = Dir.mktmpdir
     FileUtils.mkdir_p(File.join(@dir, ".git"))
@@ -73,7 +79,7 @@ module GemAppBuild
     assert_equal "# foo\n", File.read(File.join(gems, "gems/foo-1.0.0/lib/foo.rb"))
     assert_path_exists File.join(gems, "gems/bar-2.0.0/lib/bar.rb")
     assert_path_exists File.join(gems, "gems/native-1.0.0-#{native.platform}/lib/native.rb")
-    assert_equal File.binread(native.path), File.binread(File.join(gems, "cache/native-1.0.0-#{native.platform}.gem"))
+    assert_empty Dir.glob("**/*.gem", base: File.join(@dir, folder)), "a gem is in the app once, unpacked"
     spec = Gem::Specification.load(File.join(gems, "specifications/foo-1.0.0.gemspec"))
     assert_equal ["foo", "1.0.0", ["bar"]], [spec.name, spec.version.to_s, spec.dependencies.map(&:name)]
     assert_equal "require_relative '../gems/foo-1.0.0/lib/rubygems_plugin.rb'\n", File.read(File.join(gems, "plugins/foo_plugin.rb"))

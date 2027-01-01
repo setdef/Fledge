@@ -27,7 +27,8 @@ class GemPackageTest < Minitest::Test
     # gem build takes each file's mode from the disk, and a Windows disk
     # keeps no executable bit, so a gem built there has none to keep.
     assert_equal Gem.win_platform? ? 0o644 : 0o755, entries.fetch("#{gems}/gems/tool-1.2.0/exe/tool").mode
-    assert_equal File.binread(built.path), entries.fetch("#{gems}/cache/tool-1.2.0.gem").content
+    refute_includes entries.keys, "#{gems}/cache/tool-1.2.0.gem", "the .gem file is for an app that makes others"
+    assert_equal ["#{gems}/cache/tool-1.2.0.gem", File.binread(built.path)], package.gem_file(gems).then { |entry| [entry.path, entry.content] }
     assert_equal "require_relative '../gems/tool-1.2.0/lib/rubygems_plugin.rb'\n", entries.fetch("#{gems}/plugins/tool_plugin.rb").content
     refute(entries.keys.any? { |path| path.include?("/bin/") }, "no executables for a shell")
 

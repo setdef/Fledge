@@ -157,6 +157,35 @@ class AssemblyTest < Minitest::Test
     end
   end
 
+  RUBYS_GEMS = "lib/ruby/gems/4.1.0+5"
+
+  # The source of a gem, which a license has the runtime hold.
+  GEM_SOURCE = "notices/outfit/sources/ruby/gems/rdoc-7.0.4.gem"
+
+  # The gems of a Ruby: rdoc, unpacked and as the .gem file it came in, and
+  # odd, which has only its .gem file; and what the runtime has in notices.
+  def rubys_gems(under = "")
+    gems = %w[gems/rdoc-7.0.4/lib/rdoc.rb cache/rdoc-7.0.4.gem cache/odd-1.0.gem].map { |path| "#{under}#{RUBYS_GEMS}/#{path}" }
+    [*gems, GEM_SOURCE].map { |path| Fledge::Entry.file(path, "x") }
+  end
+
+  def test_an_app_has_a_gem_of_rubys_unpacked_alone_and_all_of_the_runtimes_notices
+    Fledge::Platform.names.map { |name| Fledge::Platform.find(name) }.each do |platform|
+      under = platform.windows? ? "ruby/" : ""
+      Dir.mktmpdir do |dir|
+        archive = FakeRuntime.write(dir, platform, extra: rubys_gems(under))
+        folder = Fledge::Assembly::RuntimeFolder.new(archive, platform:, app_names: ["Hello"], work: File.join(dir, "work"))
+
+        moved = folder.move_into(File.join(dir, "app")).map(&:path)
+
+        [moved, tree(File.join(dir, "app"))].each do |paths|
+          assert_equal ["#{under}#{RUBYS_GEMS}/cache/odd-1.0.gem", GEM_SOURCE].sort, paths.grep(/\.gem\z/).sort, platform
+          assert_includes paths, "#{under}#{RUBYS_GEMS}/gems/rdoc-7.0.4/lib/rdoc.rb"
+        end
+      end
+    end
+  end
+
   # A disk may keep no executable bit, as NTFS keeps none, so the modes
   # and links the archive gives the runtime's files are those the
   # runtime's archive lists, wherever the files are moved.

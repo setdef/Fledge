@@ -43,7 +43,7 @@ module Fledge
 
       private def build: (App app, ProjectFiles project, Platform platform, String out, Signing::signer? signing) -> void
 
-      private def manifests: (App app, AppGems? gems, Platform platform, Runtimes runtimes, RuntimeContents contents) -> Array[Entry]
+      private def for_its_fledge: (App app, AppGems? gems, Platform platform, Runtimes runtimes, RuntimeContents contents) -> Array[Entry]
 
 
 

@@ -24,6 +24,8 @@ module Fledge
 
     def entries: (String gem_dir) -> Array[Entry]
 
+    def gem_file: (String gem_dir) -> Entry
+
     def contents: () -> Hash[String, String]
 
     def holds?: (String path, GemFolder copy) -> bool

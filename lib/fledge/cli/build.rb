@@ -247,7 +247,7 @@ module Fledge
           native = @workshop.reusing(@workshop.compiler(app, runtimes, work, platform:), runtimes, contents, work)
           gems = gems_for(app, project, runtimes, work, @cross.compiler(native, kept:), reusing: !@cross.cross?)
           files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) { |warning| warn_of(warning) } } : [] # : Array[Entry]
-          files += manifests(app, gems, platform, runtimes, contents)
+          files += for_its_fledge(app, gems, platform, runtimes, contents)
           gems&.notes&.each { |note| @err.puts note }
           store&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| warn_of(warning) }
@@ -260,11 +260,13 @@ module Fledge
         end
       end
 
-      # What says, in an +app+ that sets build-tools, where it has the compiled
-      # files of +gems+, for the Fledge in it.
-      private def manifests(app, gems, platform, runtimes, contents)
+      # What an +app+ that sets build-tools has of +gems+ for the Fledge in it:
+      # their .gem files, and what says where it has their compiled files.
+      private def for_its_fledge(app, gems, platform, runtimes, contents)
         found = gems&.manifests if app.config.build_tools
-        found ? found.entries(@workshop.ruby(platform, runtimes, contents)) : []
+        return [] unless gems && found
+
+        [*gems.gem_files(contents.gem_dir), *found.entries(@workshop.ruby(platform, runtimes, contents))]
       end
 
       # Says what the project's accept-additional-license-obligations

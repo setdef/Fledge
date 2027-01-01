@@ -11,6 +11,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | Difference | What your code sees in the app | Where |
 | - | - | - |
 | [The program's path](#the-programs-path) | `$0`, `__FILE__`, and `$PROGRAM_NAME` are absolute paths | every platform |
+| [The gems' `.gem` files](#the-gems-gem-files) | `Gem::Specification#cache_file` returns the path of a file that isn't there, and `gem pristine` downloads it | every platform |
 | [The person's Ruby settings](#the-persons-ruby-settings) | `RUBYOPT`, `RUBY_YJIT_ENABLE`, and the like are in `ENV` but changed nothing at boot, so `$VERBOSE` is `false` under `RUBYOPT=-W0` | desktops |
 | [The gem folders](#the-gem-folders) | `Gem.path` and `Gem.dir` name the runtime's gem folder alone | desktops |
 | [Fledge's RubyGems defaults](#fledges-rubygems-defaults) | `$LOADED_FEATURES` lists `rubygems/defaults/operating_system.rb` | macOS, Linux, phones |
@@ -54,6 +55,40 @@ puts "usage: #{File.basename($0)} NAME" if ARGV.empty?
 <!-- SPDX-SnippetEnd -->
 
 What to do: compare `__FILE__` with `$0` to tell whether a file is the program, take `File.basename($0)` for its name, and find the project's files from `__dir__`.
+
+### The gems' `.gem` files
+
+RubyGems keeps the `.gem` file that it installed each gem from, in the `cache` folder beside the gems. An app has each gem unpacked and doesn't have that file, whether the gem is yours or came with Ruby. Only a desktop app with [`build-tools`](fledge-kdl.md#build-tools) has the files.
+
+Your program finds each gem, its version, its files, and its license as it does under `ruby main.rb`. It sees a difference in these:
+
+- **`Gem::Specification#cache_file`** returns the path where the file would be, and no file is there.
+- **`gem pristine`** downloads the file from RubyGems.org, or from the servers that the person gave RubyGems, and installs the gem again. With no network, or for a gem that none of those servers has, it says `Skipped rainbow-3.1.1, it was not found from cache and remote sources`, leaves the gem as it is, and exits with status 0. For `rdoc` and `nkf`, at the versions that Ruby carries, RubyGems.org has other files than Ruby's, and `gem pristine` installs those.
+- **`gem unpack`** downloads the file too, and fails without it. `bundle pristine` doesn't download it, and says that it doesn't exist. `gem check` reports it missing for every gem.
+- **Files that only Ruby's `.gem` files have.** Ruby doesn't install every file of a gem that it carries, so some were in the `.gem` file alone, such as the C headers in `ext` of `bigdecimal`, `fiddle`, and `nkf`. An app doesn't have them.
+
+What to do: if your program reads a gem's `.gem` file, put the file in your project. Run `fledge bundle cache`, which writes the files to `vendor/cache`, and copy the ones that your program reads to another folder, such as `gem-files`, since [`vendor/cache` doesn't ship](built-app.md#the-projects-files). Then read them from there:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+spec = Gem.loaded_specs["rainbow"]
+
+# Wrong: the app has no file at this path.
+file = spec.cache_file
+
+# Right: the copy in your project.
+file = File.join(__dir__, "gem-files", File.basename(spec.cache_file))
+```
+<!-- SPDX-SnippetEnd -->
+
+For `gem pristine` with no network, copy the file to `spec.cache_file` before you run it, in an app whose folder the person can write.
+
+> [!WARNING]
+> Don't ship the `.gem` file of a gem that has compiled code in a Mac app that you notarize. Apple looks inside it, and fledge doesn't sign the code in your project's archives ([macOS: notarize](../how-to/signing.md#macos-notarize)).
 
 ## Every desktop
 

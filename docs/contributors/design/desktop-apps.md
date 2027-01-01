@@ -7,7 +7,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | Piece | Role |
 | - | - |
 | `Assembly` | builds one app: the folder, `fledge.cfg`, the launchers, signing, installers, packages, notarizing, and the archive, removing everything it wrote if any step fails |
-| `Assembly::RuntimeFolder` | an unpacked runtime: its launchers, its tools folder, and the files that move into the app, less what the runtime holds only for compiling gems |
+| `Assembly::RuntimeFolder` | an unpacked runtime: its launchers, its tools folder, and the files that move into the app, less what the runtime holds only for compiling gems and [the `.gem` files](gems.md#one-copy-of-each-gem) that only an app that makes others needs |
 | `Assembly::FledgeTool` | puts Fledge and its gems in an app's `tools` folder, for `build-tools` ([Fledge in an app](#fledge-in-an-app)) |
 | `DefaultContents` | refuses an app, or a phone's project, that holds what only the opt-in may bring ([License audit](license-audit.md#what-an-app-without-the-opt-in-may-hold)) |
 | `MacBundle` | a windowed Mac app's bundle: `Info.plist`, links in `Contents/MacOS`, the icon, and the signature, which [Signing](signing.md#sealing-a-mac-bundle-ad-hoc) makes |
@@ -377,5 +377,5 @@ Options that lost:
 ## What this part doesn't do
 
 - Give a console app an installer but a `.deb` and an `.rpm`, or a Linux app a signature.
-- Change the runtime's files. An app is the runtime's files as released, plus what the build adds beside them.
+- Change the runtime's files. An app is the runtime's files as released, less those that `RuntimeFolder` leaves behind, plus what the build adds beside them.
 - Make an app update itself.

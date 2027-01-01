@@ -66,7 +66,7 @@ greet-x86_64-linux/
 
 The app holds Ruby's headers so that a program can compile with `mkmf` where the computer has a compiler, as it can under `ruby`. fledge leaves out the rest of what the runtime holds for compiling gems.
 
-The `cache` folder beside the gems has the `.gem` file of each gem that came from a gem server, which `gem pristine` and `Gem::Specification#cache_file` read. Each is the file that the server gave, except in a Mac app built with `--sign`, where [the code in it has your signature](../how-to/signing.md#the-gem-files-in-a-signed-mac-app).
+An app has each gem once, unpacked. It doesn't have the `.gem` file that the gem came in, which RubyGems keeps in the `cache` folder beside the gems, whether the gem is yours or came with Ruby. [The gems' `.gem` files](differences.md#the-gems-gem-files) says what that changes for a program, and what to do if yours needs one. An app with [`build-tools`](fledge-kdl.md#build-tools) has all of the files, since it gives them to the apps that it makes. `fledge build` leaves `notices` whole, and a Windows app has a `.gem` file there: the source of `win32ole`, part of which Ruby has under the Artistic License. Outfit puts it there for that license.
 
 ### The project's files
 
@@ -188,3 +188,19 @@ The command of a gem, an npm package, or a wheel can also [exit with 126 or 127]
 The `notices` folder holds the licenses and notices of everything in the runtime: Ruby, its libraries, Fledge's launcher, and the tools it carries. Its notices list the runtime alone; your app's code and gems are yours to license, and to give notices for. `NOTICES.txt` gives the address of the release that the app's ruby came from.
 
 An app on the opt-in runtime also holds, in `notices`, the source of each component Outfit rules "opt-in only", with a `BUILD.txt` that says how it was built. [The licensing page](licensing.md#components-that-only-an-opt-in-runtime-contains) lists each one's folder. Fledge's and Outfit's releases publish the same source. Fledge's release also publishes each runtime's software bill of materials, as SPDX.
+
+An app has two bills of materials, and each describes what its author released, not the app:
+
+| File | What it lists |
+| - | - |
+| `notices/sbom.spdx.json` | each file that Fledge added to the ruby for the runtime |
+| `notices/outfit/sbom.spdx.json` | each file of the ruby, as Outfit released it |
+
+When you compare them with the app's files, expect these differences:
+
+- They list files that the app doesn't have: the [`.gem` files](differences.md#the-gems-gem-files) of Ruby's gems, and what the runtime holds for compiling gems, such as static libraries.
+- Outfit's lists its own `bin/ruby`, which Fledge replaces.
+- In an app that you sign, compiled files have another SHA-256.
+- Neither lists your project or its gems.
+
+`fledge build` doesn't edit either for what it leaves out. So Outfit's is the file that its release has, and Fledge's is too, unless your project [chose another ruby](fledge-kdl.md#ruby), which Fledge's then refers to.

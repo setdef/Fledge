@@ -24,9 +24,11 @@ module Fledge
   # entries rather than files: the gem's files in
   # <tt>gems/FULL_NAME/</tt> (Gem::Package#extract_files), its
   # specification in <tt>specifications/</tt> (Gem::Installer#write_spec),
-  # the <tt>.gem</tt> itself in <tt>cache/</tt>
-  # (Gem::Installer#write_cache_file), and a loader in <tt>plugins/</tt> for
-  # each RubyGems plugin it carries (Gem::Installer#generate_plugins). It
+  # and a loader in <tt>plugins/</tt> for
+  # each RubyGems plugin it carries (Gem::Installer#generate_plugins). The
+  # <tt>.gem</tt> itself, which Gem::Installer#write_cache_file puts in
+  # <tt>cache/</tt>, is an entry apart (#gem_file), for an app that makes
+  # others. It
   # writes no executables in <tt>bin/</tt>, which only a shell uses and
   # which would name the Ruby that built the app. It verifies the file
   # first, as Gem::Package#verify does, says whether it has an extension
@@ -212,7 +214,7 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   package.entries("lib/ruby/gems/4.1.0+5").map(&:path).last
-    #   # => "lib/ruby/gems/4.1.0+5/cache/i18n-1.15.2.gem"
+    #   # => "lib/ruby/gems/4.1.0+5/specifications/i18n-1.15.2.gemspec"
     #--
     # SPDX-SnippetEnd
     #++
@@ -223,9 +225,26 @@ module Fledge
         Entry.directory(installed),
         *@files.map { |entry| entry.with(path: "#{installed}/#{entry.path}") },
         Entry.file("#{gem_dir}/specifications/#{full_name}.gemspec", specification),
-        Entry.file("#{gem_dir}/cache/#{spec.file_name}", File.binread(@path)),
         *plugins(gem_dir, installed),
       ]
+    end
+
+    # The entry of the <tt>.gem</tt> file where RubyGems keeps it in the gem
+    # folder +gem_dir+, a path relative to the built app.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.gem_file("lib/ruby/gems/4.1.0+5").path # => "lib/ruby/gems/4.1.0+5/cache/i18n-1.15.2.gem"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def gem_file(gem_dir)
+      Entry.file("#{gem_dir}/cache/#{spec.file_name}", File.binread(@path))
     end
 
     # What the linkage check reads: every file in the gem (#contents),

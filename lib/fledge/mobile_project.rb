@@ -10,6 +10,7 @@ require_relative "entry"
 require_relative "error"
 require_relative "mobile_extensions"
 require_relative "mobile_platform"
+require_relative "packed_gems"
 require_relative "project_files"
 
 module Fledge
@@ -213,6 +214,7 @@ module Fledge
       FileUtils.cp_r(File.join(TEMPLATES, system), project, preserve: true)
       built = @built = @extensions&.call(tree)
       left = built ? built.left : [] # : Array[Entry]
+      FileUtils.rm(PackedGems.unpacked_too(tree).map { |path| File.join(tree, path) })
       place_runtime(tree, project)
       place_extensions(project) if @built
       root = File.join(project, ROOT)

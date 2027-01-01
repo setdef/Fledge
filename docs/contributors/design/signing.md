@@ -32,7 +32,7 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 
 Signing seals files, so it comes after everything that changes them, and before everything that packs them:
 
-1. **The app folder.** Assembly signs once every file is in place: every Mach-O file that isn't an object file on macOS; every PE `.exe`, `.dll`, and `.so` on Windows. Files are signed in batches, in a stable order. On macOS, the code in the app's `.gem` files is signed in the same step.
+1. **The app folder.** Assembly signs once every file is in place: every Mach-O file that isn't an object file on macOS; every PE `.exe`, `.dll`, and `.so` on Windows. Files are signed in batches, in a stable order. On macOS, the code in the `.gem` files of an app with `build-tools` is signed in the same step.
 2. **The Mac bundle.** `MacBundle#finish` puts the provisioning profile in the bundle, signs the bundle's resources, then the console programs it holds, then the bundle itself with the app's identifier. With no identity, it signs the bundle ad hoc.
 3. **The installers.** The disk image is signed after `hdiutil` writes it. The uninstaller is signed and then the setup program, the first by a command that makensis runs as it writes them ([A file's name and the shell](#a-files-name-and-the-shell)). An MSIX package is signed after it is written.
 4. **Notarizing,** after the installers and before the archive: the disk image, or else the bundle, or else the folder, zipped with `ditto`. Stapling changes the bundle and the image, so the archive packs the stapled ones.
@@ -98,7 +98,7 @@ Options that lost:
 
 ## The `.gem` files of an app
 
-Apple's notary service opens the `.gem` file of each gem and judges the code in it, so `MacSigning#sign_folder` signs that code too. It does so once the app's files are in place, and before a bundle's signature seals them. That is where the signer, its entitlements, and its retries are, and the runtime's `.gem` files are in place by then too. A gem for every platform can have a compiled program in it, so what counts is the bytes in the file, not the gem's platform.
+Only an app with `build-tools` [has these files](gems.md#one-copy-of-each-gem). Apple's notary service opens each and judges the code in it, so `MacSigning#sign_folder` signs that code too. It does so once the app's files are in place, and before a bundle's signature seals them. That is where the signer, its entitlements, and its retries are, and the runtime's `.gem` files are in place by then too. A gem for every platform can have a compiled program in it, so what counts is the bytes in the file, not the gem's platform.
 
 `GemFile#place` decides what is signed for a `.gem`:
 

@@ -128,6 +128,24 @@ class AppAroundTest < Minitest::Test
     refute_includes err, "Engine's"
   end
 
+  # The Fledge in an app gives them to the apps that it makes, and the app's
+  # program copies them into a project for Bundler.
+  def test_an_app_that_makes_others_keeps_the_gem_files_and_one_that_it_makes_has_none
+    rubys = %w[gems/rdoc-7.0.4/lib/rdoc.rb cache/rdoc-7.0.4.gem].map { |path| Fledge::Entry.file("#{GEM_DIR}/#{path}", "x") }
+    FakeRuntime.write(@runtimes, Fledge::Platform.find("arm64-darwin"), extra: rubys)
+    greet = source("greet")
+    plain = FakeGem.build(@gems, "plain")
+    folder = engine(greet, plain)
+
+    assert_equal %w[greet-1.0.0.gem plain-1.0.0.gem rdoc-7.0.4.gem], Dir.children(File.join(folder, GEM_DIR, "cache")).sort
+    assert_equal File.binread(plain.path), File.binread(File.join(folder, GEM_DIR, "cache", plain.file_name))
+
+    status, err = build_in(folder, app("game", greet, plain))
+
+    assert_equal 0, status, err
+    assert_empty Dir.glob("**/*.gem", base: File.join(@dir, "dist/Game-arm64-darwin"))
+  end
+
   # Changes the app's file of +gem+ at +folder+ as a build that signs does.
   def sign(folder, gem)
     Fledge::GemRewrite.new(File.join(folder, GEM_DIR, "cache", gem.file_name)).write({ "lib/swift.bundle" => "#{MACHO}signed" })

@@ -46,6 +46,30 @@ class MobileBuildTest < Minitest::Test
       "whose licenses and sources are in the app's notices folder\n", err
   end
 
+  # A phone's app makes no other app, whatever build-tools says of the
+  # project's apps for desktops.
+  def test_a_phones_project_has_no_gem_file_of_a_gem_that_it_has_unpacked
+    %w[ios android].each do |name|
+      under = (name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "OutfittedRuby.xcframework/#{slice}/" } : [""]
+      files = %w[gems/rdoc-7.0.4/lib/rdoc.rb cache/rdoc-7.0.4.gem cache/odd-1.0.gem]
+      extra = [*under.product(files).map { |folder, path| "#{folder}lib/ruby/gems/4.1.0+5/#{path}" }, "notices/outfit/sources/ruby/gems/rdoc-7.0.4.gem"]
+        .map { |path| Fledge::Entry.file(path, "x") }
+      FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find(name), extra:)
+      plain = FakeGem.build(@gems, "plain")
+      root = gem_project(dependencies: { "plain" => ">= 0" }, locked: [plain], platforms: ["ruby"])
+      File.write(File.join(root, "fledge.kdl"), "build-tools #true\n", mode: "a")
+
+      _, err, status = build(name, root)
+
+      assert_equal 0, status, err
+      held = Dir.glob("**/lib/ruby/gems/**/*", base: File.join(@dir, "dist/MyApp-#{name}"))
+      assert_equal under.size, held.grep(/rdoc\.rb\z/).size
+      assert_includes held, "fledge/lib/ruby/gems/4.1.0+5/gems/plain-1.0.0/lib/plain.rb"
+      assert_equal ["odd-1.0.gem"], held.grep(/\.gem\z/).map { |path| File.basename(path) }.uniq
+      assert_path_exists File.join(@dir, "dist/MyApp-#{name}/fledge/notices/outfit/sources/ruby/gems/rdoc-7.0.4.gem"), "notices stays whole"
+    end
+  end
+
   def test_an_android_project_holds_the_runtime_the_app_and_its_identity
     root = script_app(<<~KDL, icons: Fledge::Icon::ANDROID.values)
       name "Bob's & Co"

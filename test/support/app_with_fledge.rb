@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "fledge/assembly/fledge_tool"
 require_relative "gem_app_build"
 require_relative "git_repos"
 require_relative "vendored"
@@ -16,11 +15,6 @@ module AppWithFledge
   MAC = "arm64-darwin-25"
   ENGINE = "Engine-arm64-darwin"
   GEM_DIR = "lib/ruby/gems/4.1.0+5"
-
-  # The Fledge of a build whose app gets no copy of it.
-  class Tool < Fledge::Assembly::FledgeTool::Absent
-    def check = nil
-  end
 
   # The gem +name+, whose extension no build here compiles.
   def source(name, version = "1.0.0", files: {}, **)

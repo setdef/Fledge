@@ -74,6 +74,12 @@ Options that lost: a hand-written list of libraries for each ruby, as `outfit_lg
 
 Two other ways were weighed. Merging Outfit's notices and SBOM into Fledge's would give one file of each, but would rewrite Outfit's documents, so nobody could check them against Outfit's release, and Fledge would carry code to merge SPDX documents. Auditing Outfit's files with Fledge's map again would need an entry for every component Outfit compiles in, a copy of what Outfit's audit already keeps.
 
+## What the bills of materials describe
+
+An app holds both bills as the runtime has them. Each describes what was released, and not the app: `Assembly::RuntimeFolder` and `MobileProject` leave files behind that they list, such as headers, static libraries, and [the `.gem` files of Ruby's gems](gems.md#one-copy-of-each-gem). The app still has every license text: each gem's license files are among those that Ruby unpacks (compared by bytes for every gem with a `.gem` file in Outfit's 1.5.0 rubies for arm64 macOS, x86_64 Linux, x64 Windows, iOS, and Android, January 1, 2027), and the notices refer to those.
+
+`DefaultContents` and `Sbom` read packages and the files of tools from the bills, and never whether a listed file is in the app.
+
 ## Components that only an opt-in runtime has
 
 A component whose license Outfit rules "opt-in only" needs no mark in `runtime/licenses.yml`: the audit fails a default runtime that holds one, with rule `policy`. libfuse, linked into AppImage's runtime, and NSIS's source are such components. `optin_only` marks a component that Outfit's ruling doesn't reach, because its own license is ruled "both", and that is part of one that is opt-in only: AppImage's runtime itself, each other library linked into it, and its source. A default runtime that holds any of its files, or has it compiled into one, fails with the rule `optin-only`. `SourceBundle` leaves both kinds out of a default runtime's `notices/sources/`, which every app copies, so a default Linux runtime has no `-lgpl-sources` bundle and no `notices/sources/`. The page and `runtime/audited.yml` read these components from the map, since no default runtime holds them.

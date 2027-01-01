@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An app has each gem once, unpacked, without the `.gem` file that it came in, and you do nothing for it. For a console app with `nokogiri` and `rainbow` on macOS, the archive is 22.5 MB, from 33.7 MB. This matters to a program that reads `Gem::Specification#cache_file`, and to somebody who runs `gem pristine` in an app with no network, or for a gem that no server has ([The gems' `.gem` files](docs/reference/differences.md#the-gems-gem-files)). An app with `build-tools` keeps the files, for the apps that it makes.
+
 ## [0.37.10] - 2027-01-01
 
 ### Changed

@@ -143,7 +143,7 @@ module Fledge
 
     # The paths in the git or path gem's folder +folder+ (a
     # Fledge::GemFolder) of the copies of the libraries at +libraries+
-    # (those its compiled files load, Fledge::Linkage#libraries), which an
+    # (those its compiled files load, Fledge::Linkage::GemBinaries#libraries), which an
     # app leaves out: each file or link of the same name as a library, or
     # as a link on the way to it, elsewhere in the folder, as in a
     # dependency's build tree beside the library it installed, and each

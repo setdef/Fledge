@@ -45,7 +45,8 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   package = Fledge::GemPackage.new("sqlite3-2.10.2-x86_64-linux-gnu.gem")
-  #   Fledge::Linkage.new(os: "linux").problems("sqlite3 2.10.2", package.contents) # => []
+  #   linkage = Fledge::Linkage.new(os: "linux")
+  #   linkage.problems(linkage.read("sqlite3 2.10.2", package.contents)) # => []
   #--
   # SPDX-SnippetEnd
   #++
@@ -182,7 +183,6 @@ module Fledge
       @needed = [] # : Array[String]
       @visual_c_runtime = visual_c_runtime
       @visual_c = [] # : Array[String]
-      @libraries = {} # : Hash[String, Array[String]]
     end
 
     # The DLLs of Microsoft's Visual C++ runtime that the files #problems
@@ -194,30 +194,25 @@ module Fledge
       @visual_c.uniq(&:downcase)
     end
 
-    # Why the gem whose files are +files+ (paths relative to its folder,
-    # and their bytes), named +label+, would not load where the app goes,
-    # one sentence for each file and each way it would fail, which
-    # names the file once and every library that fails that way, or
-    # none.
+    # Reads the compiled files of the gem named +label+ among +files+ (paths
+    # relative to its folder, and their bytes) that the app's process could
+    # load, for #problems to judge.
     #
-    # A file that needs another Ruby's DLL is built for that Ruby, as a
-    # gem precompiled for several Ruby versions ships one file for each
-    # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby
-    # never loads it, so it is not judged. Nor is a file for another
-    # processor than the app's (+cpu+), as a gem for every platform
-    # carries one library for each and loads its own
+    # A file for another processor than the app's (+cpu+) is left out, as a
+    # gem for every platform carries one library for each and loads its own
     # (<tt>lib/libraylib.aarch64.so</tt> beside
-    # <tt>lib/libraylib.x86_64.so</tt>).
+    # <tt>lib/libraylib.x86_64.so</tt>), and so is one for another system.
     #
     # +beside+ holds the other files of the gem's folder, by path, each as
     # a proc that reads its bytes: a git or path gem's compiled files may
     # load a library from there that its gemspec does not list, as Lota's
     # extension, built in a clone of Lota, loads the libraries a task of
-    # Lota's built under its tmp/. A library there that a judged file loads
+    # Lota's built under its tmp/. A library there that a file loads
     # (on macOS where dyld's run paths lead; on Linux the one in a folder
     # its run path lists, else any of that name; on Windows any of that
-    # name) provides the need, and is judged too, with what it loads in turn; #libraries names
-    # those the app then carries. The rest of +beside+ is never read.
+    # name) provides the need, and is read too, with what it loads in turn;
+    # GemBinaries#libraries names those, which the app then carries. The
+    # rest of +beside+ is never read.
     #
     # +removed+ holds, by path, the run paths Fledge took out of a file
     # (Fledge::RunPaths#removed), which +files+ no longer has, so that
@@ -233,39 +228,25 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   linkage = Fledge::Linkage.new(os: "linux", provided: ["libcrypt.so.2"])
-    #   linkage.problems("mystery 1.0.0", { "lib/mystery.so" => File.binread("mystery.so") }).first
-    #   # => "mystery 1.0.0's lib/mystery.so needs libxml2.so.2, which neither linux, nor Fledge's runtime, nor ..."
+    #   lota = linkage.read("lota 0.8.0", files, beside: { "tmp/lib/libSDL3.so.0" => -> { bytes } })
+    #   lota.libraries # => ["tmp/lib/libSDL3.so.0"]
     #--
     # SPDX-SnippetEnd
     #++
-    def problems(label, files, beside: {}, removed: {}, compiled: false)
-      binaries, found = with_beside(loadable(files), beside)
-      @libraries[label] = found
-      shipped = (binaries.keys.map { |path| File.basename(path) } + @provided).map(&:downcase)
-      dyld = Dyld.new(binaries) if @os == "darwin"
-      loaded = binaries.values.filter_map(&:soname)
-      binaries.flat_map do |path, binary|
-        next [] if binary.needed.any? { |library| library.match?(RUBY_DLL) && !shipped.include?(library.downcase) }
-
-        glibc = glibc_need(binary)
-        next [built_for_glibc(label, path, glibc)] if glibc
-
-        refusals = binary.needed.reject { |library| system?(library) }.filter_map do |library|
-          if !shipped.include?(File.basename(library).downcase)
-            unprovided(library, compiled) unless loaded_by_name?(library, loaded)
-          elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)
-            unreached(path, library, dyld, binaries.keys, removed.fetch(path, []))
-          end
-        end
-        refusals.group_by(&:first).map { |kind, found| __send__(kind, label, path, found.map(&:last)) }
-      end
+    def read(label, files, beside: {}, removed: {}, compiled: false)
+      binaries, libraries = with_beside(loadable(files), beside)
+      GemBinaries.new(label:, files: binaries, libraries:, removed:, compiled:)
     end
 
-    # The paths in the +beside+ that #problems took for the gem named
-    # +label+: the libraries that a judged file loads, and that those
-    # load in turn, which the app carries for the gem, or none. Ask after
-    # #problems has judged the gem.
+    # Why +gem+ (the GemBinaries #read gave) would not load where the app
+    # goes, one sentence for each file and each way it would fail, which
+    # names the file once and every library that fails that way, or
+    # none.
+    #
+    # A file that needs another Ruby's DLL is built for that Ruby, as a
+    # gem precompiled for several Ruby versions ships one file for each
+    # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby
+    # never loads it, so it is not judged.
     #
     # === Example
     #
@@ -274,13 +255,30 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   linkage.problems("lota 0.8.0", files, beside: { "tmp/lib/libSDL3.so.0" => -> { bytes } })
-    #   linkage.libraries("lota 0.8.0") # => ["tmp/lib/libSDL3.so.0"]
+    #   linkage = Fledge::Linkage.new(os: "linux", provided: ["libcrypt.so.2"])
+    #   linkage.problems(linkage.read("mystery 1.0.0", { "lib/mystery.so" => File.binread("mystery.so") })).first
+    #   # => "mystery 1.0.0's lib/mystery.so needs libxml2.so.2, which neither linux, nor Fledge's runtime, nor ..."
     #--
     # SPDX-SnippetEnd
     #++
-    def libraries(label)
-      @libraries.fetch(label, [])
+    def problems(gem)
+      shipped = gem.file_names + @provided.map(&:downcase)
+      dyld = Dyld.new(gem.files) if @os == "darwin"
+      gem.files.flat_map do |path, binary|
+        next [] if binary.needed.any? { |library| library.match?(RUBY_DLL) && !shipped.include?(library.downcase) }
+
+        glibc = glibc_need(binary)
+        next [built_for_glibc(gem.label, path, glibc)] if glibc
+
+        refusals = binary.needed.reject { |library| system?(library) }.filter_map do |library|
+          if !shipped.include?(File.basename(library).downcase)
+            unprovided(library, gem.compiled) unless loaded_by_name?(library, gem.sonames)
+          elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)
+            unreached(path, library, dyld, gem)
+          end
+        end
+        refusals.group_by(&:first).map { |kind, found| __send__(kind, gem.label, path, found.map(&:last)) }
+      end
     end
 
     # Of +files+ (paths and bytes), those in the format of the system's
@@ -358,7 +356,7 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   linkage = Fledge::Linkage.new(os: "linux", system: ["libgtk-3.so.0"])
-    #   linkage.problems("plain 1.0.0", { "lib/plain.rb" => "" }) # => []
+    #   linkage.problems(linkage.read("plain 1.0.0", { "lib/plain.rb" => "" })) # => []
     #   linkage.unused.first
     #   # => "fledge.kdl's linux system-libraries lists libgtk-3.so.0, which none of the gems' compiled files needs ..."
     #--
@@ -531,20 +529,19 @@ module Fledge
     end
 
     # How dyld would not find +library+, which the file at +path+ names
-    # and the gem carries among +paths+, a file from which Fledge took the
-    # run paths +removed+: the name of the method that
+    # and +gem+ carries: the name of the method that
     # words the refusal and what it needs, or +nil+ when dyld would find
     # it, or when where it looks depends on where the gem sits in the app
     # (Fledge::Linkage::Dyld).
-    private def unreached(path, library, dyld, paths, removed)
+    private def unreached(path, library, dyld, gem)
       return unless Dyld.relative?(library) && dyld.resolve(path, library).nil?
 
-      copies = paths.select { |copy| File.basename(copy).casecmp?(File.basename(library)) }
+      copies = gem.paths.select { |copy| File.basename(copy).casecmp?(File.basename(library)) }
       none = [] # : Array[String]
       return [:refuse_unplaced, Carried.new(library, copies, none, "", none)] unless library.start_with?("@rpath/")
 
       folder = copies.first.to_s.delete_suffix("/#{library.delete_prefix('@rpath/')}")
-      [:refuse_unreached, Carried.new(library, copies, dyld.run_paths(path), folder, removed)]
+      [:refuse_unreached, Carried.new(library, copies, dyld.run_paths(path), folder, gem.removed.fetch(path, []))]
     end
 
     # Why dyld would not search where the gem carries +found+: for each,
@@ -592,3 +589,4 @@ module Fledge
 end
 
 require_relative "linkage/dyld"
+require_relative "linkage/gem_binaries"

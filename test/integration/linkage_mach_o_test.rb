@@ -10,7 +10,8 @@ require "open3"
 # the rest with files LLVM's linker made.
 class LinkageMachOTest < Minitest::Test
   def problems(os, files, provided: [], removed: {})
-    Fledge::Linkage.new(os:, provided:).problems("linked 1.0.0", files, removed:)
+    linkage = Fledge::Linkage.new(os:, provided:)
+    linkage.problems(linkage.read("linked 1.0.0", files, removed:))
   end
 
   # dyld finds an @rpath library only through the run paths of the file
@@ -133,7 +134,10 @@ class LinkageMachOTest < Minitest::Test
     end
     universal = Fledge::Binary.parse(files).fetch("lib/ext.bundle")
     unshipped = files.except("vendor/libfoo.dylib")
-    judged = -> (cpu) { Fledge::Linkage.new(os: "darwin", cpu:).problems("linked 1.0.0", unshipped) }
+    judged = lambda do |cpu|
+      linkage = Fledge::Linkage.new(os: "darwin", cpu:)
+      linkage.problems(linkage.read("linked 1.0.0", unshipped))
+    end
 
     assert_equal [%w[aarch64 x86_64], %w[/usr/lib/libSystem.B.dylib @rpath/libfoo.dylib]], [universal.architectures.sort, universal.needed.sort]
     assert_equal %w[lib/ext.bundle lib/intel.bundle], judged.call(nil).map { |problem| problem[%r{lib/\w+\.bundle}] }

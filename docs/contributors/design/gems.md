@@ -39,6 +39,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS, glibc, and libstdc++ a compiled file needs; extensions that built nothing; which built files ship |
 | `NativeBuild::CargoHost` | what Cargo built for the computer that compiles, which doesn't ship ([What Cargo builds to run](#what-cargo-builds-to-run)) |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
+| `Linkage::GemBinaries` | the compiled files of one gem that the app could load, read before any gem is judged |
 | `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
 | `VisualCRuntime` | copies the Visual C++ runtime's DLLs, and the DLLs they need, from System32 |

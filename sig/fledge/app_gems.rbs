@@ -89,6 +89,8 @@ module Fledge
 
     private def warnings_for: (locked_gem gem, package package, Platform platform) -> Array[String]
 
+    private def binaries_of: (locked_gem gem, package package, Linkage linkage) -> Linkage::GemBinaries
+
     private def macos_problems: (locked_gem gem, package package, Platform platform) -> Array[String]
 
     private def shipped: (Hash[String, String] files) -> Hash[String, String]

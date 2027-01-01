@@ -87,7 +87,7 @@ class GemFilesTest < Minitest::Test
   end
 
   # What a compiled file of a git or path gem may load from its folder
-  # beyond its gem files (Fledge::Linkage#problems, +beside+): every file
+  # beyond its gem files (Fledge::Linkage#read, +beside+): every file
   # the folder ships, by path, without git's files, and without reading
   # one.
   def test_a_git_or_path_gems_folder_files_are_every_file_it_ships_but_gits
@@ -157,7 +157,7 @@ class GemFilesTest < Minitest::Test
   end
 
   # A git or path gem's compiled file loads one copy of a library, the
-  # one its run path leads to (Fledge::Linkage#libraries); a copy of the
+  # one its run path leads to (Fledge::Linkage::GemBinaries#libraries); a copy of the
   # same name elsewhere in the folder, as a dependency's build left beside
   # what it installed, and a link to that copy, are never loaded, and
   # stay out. A copy the gem holds stays in.

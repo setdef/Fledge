@@ -30,7 +30,8 @@ class PrecompiledGemsTest < Minitest::Test
   end
 
   def problems(gem, os:, provided: [], cpu: nil)
-    Fledge::Linkage.new(os:, cpu:, provided:).problems("precompiled 1.0.0", gem)
+    linkage = Fledge::Linkage.new(os:, cpu:, provided:)
+    linkage.problems(linkage.read("precompiled 1.0.0", gem))
   end
 
   # A gem's build for each system carries what its extension links that

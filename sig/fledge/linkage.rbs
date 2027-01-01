@@ -28,15 +28,14 @@ module Fledge
     @needed: Array[String]
     @visual_c_runtime: String?
     @visual_c: Array[String]
-    @libraries: Hash[String, Array[String]]
 
     def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?visual_c_runtime: String?, ?shipped: Array[String]) -> void
 
     def visual_c_libraries: () -> Array[String]
 
-    def problems: (String label, Hash[String, String] files, ?beside: Hash[String, ^() -> String], ?removed: Hash[String, Array[String]], ?compiled: bool) -> Array[String]
+    def read: (String label, Hash[String, String] files, ?beside: Hash[String, ^() -> String], ?removed: Hash[String, Array[String]], ?compiled: bool) -> GemBinaries
 
-    def libraries: (String label) -> Array[String]
+    def problems: (GemBinaries gem) -> Array[String]
 
     def unused: () -> Array[String]
 
@@ -76,7 +75,7 @@ module Fledge
 
     private def gcc_need: (String label, String path, Array[String] libraries) -> String
 
-    private def unreached: (String path, String library, Dyld dyld, Array[String] paths, Array[String] removed) -> [Symbol, Carried]?
+    private def unreached: (String path, String library, Dyld dyld, GemBinaries gem) -> [Symbol, Carried]?
 
     private def refuse_unreached: (String label, String path, Array[Carried] found) -> String
 

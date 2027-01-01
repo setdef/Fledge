@@ -188,7 +188,7 @@ module Fledge
       # What +linkage+ finds wrong with +files+, those of +label+, noting
       # that it has some.
       private def judge(linkage, label, files)
-        problems = linkage.problems(label, files)
+        problems = linkage.problems(linkage.read(label, files))
         @refused << label unless problems.empty?
         problems
       end

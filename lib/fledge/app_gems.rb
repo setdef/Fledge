@@ -284,7 +284,7 @@ module Fledge
     end
 
     # The files of the project that the compiled files of its path gems load
-    # (Fledge::Linkage#libraries), by their paths in it, which ship though
+    # (Fledge::Linkage::GemBinaries#libraries), by their paths in it, which ship though
     # git ignores them: empty before #for.
     attr_reader :needs
 
@@ -468,7 +468,7 @@ module Fledge
     end
 
     # The libraries in a git or path gem's folder that its compiled files
-    # load (Linkage#libraries), which its gemspec does not list, as
+    # load (Linkage::GemBinaries#libraries), which its gemspec does not list, as
     # entries in the app's copy of the folder, which is at +installed+.
     private def library_entries(gem, package, installed)
       package.library_entries(@libraries.fetch(gem, [])).map { |entry| entry.with(path: "#{installed}/#{entry.path}") }
@@ -500,11 +500,10 @@ module Fledge
       way = @app.config.visual_c_runtime if platform.windows?
       linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os),
         visual_c_runtime: way, shipped: @app.config.shipped_libraries(platform.os))
+      binaries = packages.to_h { |gem, package| [gem, binaries_of(gem, package, linkage)] }
+      @libraries = binaries.transform_values(&:libraries)
       found = packages.flat_map do |gem, package|
-        files = package.gem_files
-        problems = linkage.problems(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files),
-          compiled: package.is_a?(CompiledGem))
-        @libraries[gem] = linkage.libraries(gem.to_s)
+        problems = linkage.problems(binaries.fetch(gem))
         refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *macos_problems(gem, package, platform), *problems])
       end
       redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, held: @around.dlls)
@@ -512,6 +511,13 @@ module Fledge
       @shipped_dlls = redistributable.sources
       @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
       [*found, *linkage.unused, *redistributable.problems]
+    end
+
+    # The compiled files of +gem+, as the app ships them, that its process
+    # could load, as +linkage+ reads them.
+    private def binaries_of(gem, package, linkage)
+      files = package.gem_files
+      linkage.read(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files), compiled: package.is_a?(CompiledGem))
     end
 
     # The problems of the files that +gem+ came with, and of the libraries
@@ -541,7 +547,7 @@ module Fledge
     end
 
     # The files of a git or path gem's folder beyond those Linkage judges,
-    # which a compiled file of the gem may load (Linkage#problems): the
+    # which a compiled file of the gem may load (Linkage#read): the
     # folder's files, and what the gem's build wrote there, each as a proc
     # that reads its bytes. The app carries those a judged file loads. A
     # gem from a gem server has only what Linkage judges.

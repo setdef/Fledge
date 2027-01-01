@@ -1,0 +1,36 @@
+module Fledge
+  class Linkage
+    # The compiled files of one gem that the app's process could load, read
+    # by Linkage#read, for Linkage#problems to judge.
+    class GemBinaries < Data
+      # What a message calls the gem.
+      attr_reader label: String
+
+      # Each file, by its path in the gem's folder.
+      attr_reader files: Hash[String, Binary]
+
+      # The paths of those that Linkage#read took from beside the gem's own
+      # files, because another loads them: the app carries them for the gem.
+      attr_reader libraries: Array[String]
+
+      # The run paths that Fledge took out of each file that lost any, by its
+      # path.
+      attr_reader removed: Hash[String, Array[String]]
+
+      # Whether Fledge compiled the gem.
+      attr_reader compiled: bool
+
+      def self.new: (label: String, files: Hash[String, Binary], libraries: Array[String], removed: Hash[String, Array[String]], compiled: bool) -> instance
+
+      # The path of each file.
+      def paths: () -> Array[String]
+
+      # The file name of each, in lowercase.
+      def file_names: () -> Array[String]
+
+      # The names that the gem's libraries give themselves (Binary#soname),
+      # whatever their files are called.
+      def sonames: () -> Array[String]
+    end
+  end
+end

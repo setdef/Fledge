@@ -10,7 +10,12 @@ require_relative "support/binaries"
 # Mach-O files dyld's run paths are judged by.
 class LinkageTest < Minitest::Test
   def problems(os, files, provided: [])
-    Fledge::Linkage.new(os:, provided:).problems("linked 1.0.0", files)
+    judge(Fledge::Linkage.new(os:, provided:), "linked 1.0.0", files)
+  end
+
+  # What +linkage+ finds wrong with the gem named +label+.
+  def judge(linkage, label, files, **)
+    linkage.problems(linkage.read(label, files, **))
   end
 
   def test_a_gem_without_compiled_code_has_nothing_to_load
@@ -48,14 +53,14 @@ class LinkageTest < Minitest::Test
     end
     linkage = -> { Fledge::Linkage.new(os: "linux", provided: ["libcrypt.so.2"]) }
 
-    assert_empty linkage.call.problems("linked 1.0.0", ext, beside: beside.call(
+    assert_empty judge(linkage.call, "linked 1.0.0", ext, beside: beside.call(
       "tmp/installdir/lib/libxml2.so.2" => Binaries.elf(needed: ["libm.so.6"]),
       "tmp/installdir/lib/libown.so" => Binaries.elf(needed: ["libm.so.6"]),
       "test/fixtures/unloaded.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2 libpq.so.5]),
     ))
     assert_equal ["tmp/installdir/lib/libown.so", "tmp/installdir/lib/libxml2.so.2"], read.sort, "the fixture no file loads is never read"
 
-    refused = linkage.call.problems("linked 1.0.0", ext, beside: beside.call(
+    refused = judge(linkage.call, "linked 1.0.0", ext, beside: beside.call(
       "tmp/installdir/lib/libxml2.so.2" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2 libpq.so.5]),
       "tmp/installdir/lib/libown.so" => Binaries.elf(needed: ["libm.so.6"]),
     ))
@@ -74,10 +79,10 @@ class LinkageTest < Minitest::Test
     }
     linkage = Fledge::Linkage.new(os: "linux")
 
-    assert_empty linkage.problems("linked 1.0.0", ext, beside:)
+    linked = linkage.read("linked 1.0.0", ext, beside:)
 
-    assert_equal %w[tmp/lib/libcrypt.so.2 tmp/lib/libxml2.so.2], linkage.libraries("linked 1.0.0").sort
-    assert_empty linkage.libraries("another 1.0.0")
+    assert_empty linkage.problems(linked)
+    assert_equal %w[tmp/lib/libcrypt.so.2 tmp/lib/libxml2.so.2], linked.libraries
   end
 
   # On Linux a file loads a library from the folders its run path names
@@ -88,14 +93,15 @@ class LinkageTest < Minitest::Test
   def test_a_library_beside_the_gems_files_is_the_one_a_linux_files_run_path_leads_to
     xml = -> { Binaries.elf(needed: ["libm.so.6"]) }
     beside = { "tmp/build/libxml2.so.2" => xml, "tmp/installdir/lib/libxml2.so.2" => xml, "vendor/libxml2.so.2" => xml }
-    led = { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib") }
+    files = { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib") }
     linkage = Fledge::Linkage.new(os: "linux")
 
-    assert_empty linkage.problems("led 1.0.0", led, beside:)
-    assert_empty linkage.problems("unled 1.0.0", { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) }, beside:)
+    led = linkage.read("led 1.0.0", files, beside:)
+    unled = linkage.read("unled 1.0.0", { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) }, beside:)
 
-    assert_equal ["tmp/installdir/lib/libxml2.so.2"], linkage.libraries("led 1.0.0")
-    assert_equal beside.keys.sort, linkage.libraries("unled 1.0.0")
+    assert_empty linkage.problems(led) + linkage.problems(unled)
+    assert_equal ["tmp/installdir/lib/libxml2.so.2"], led.libraries
+    assert_equal beside.keys.sort, unled.libraries
   end
 
   # On macOS a library beside the gem's files provides a need only where
@@ -105,8 +111,8 @@ class LinkageTest < Minitest::Test
     raylib = Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@loader_path/libraylib.600.dylib")
     linkage = Fledge::Linkage.new(os: "darwin")
 
-    assert_empty linkage.problems("linked 1.0.0", raygui, beside: { "lib/libraylib.600.dylib" => -> { raylib } })
-    refused = linkage.problems("linked 1.0.0", raygui, beside: { "vendor/libraylib.600.dylib" => -> { raylib } })
+    assert_empty judge(linkage, "linked 1.0.0", raygui, beside: { "lib/libraylib.600.dylib" => -> { raylib } })
+    refused = judge(linkage, "linked 1.0.0", raygui, beside: { "vendor/libraylib.600.dylib" => -> { raylib } })
     assert_equal 1, refused.size, refused.join("\n")
   end
 
@@ -163,7 +169,7 @@ class LinkageTest < Minitest::Test
     }
     { "linux" => %w[libxml2.so.2], "linux-musl" => %w[libxml2.so.2 libc.so.6] }.each do |os, system|
       linkage = Fledge::Linkage.new(os:, system:)
-      found = linkage.problems("linked 1.0.0", files)
+      found = judge(linkage, "linked 1.0.0", files)
 
       assert_equal 1, found.size, os
       assert_includes found.first, "lib/other.so needs libreadline.so.8", os
@@ -219,11 +225,11 @@ class LinkageTest < Minitest::Test
   # and a .deb depends on nothing more.
   def test_a_listed_library_no_gem_needs_from_the_system_is_refused
     linkage = Fledge::Linkage.new(os: "linux", provided: ["libcrypt.so.2"], system: %w[libxml2.so.2 libc.so.6 libcrypt.so.2 libown.so libgtk-3.so.0])
-    assert_empty linkage.problems("linked 1.0.0", {
+    assert_empty judge(linkage, "linked 1.0.0", {
       "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2 libxml2.so.2 libown.so]),
       "lib/libown.so" => Binaries.elf(needed: ["libm.so.6"]),
     })
-    assert_empty linkage.problems("plain 1.0.0", { "lib/plain.rb" => "" })
+    assert_empty judge(linkage, "plain 1.0.0", { "lib/plain.rb" => "" })
 
     assert_equal %w[libc.so.6 libcrypt.so.2 libown.so libgtk-3.so.0].map { |library|
       "fledge.kdl's linux system-libraries lists #{library}, which none of the gems' compiled files needs beyond what every " \
@@ -244,10 +250,10 @@ class LinkageTest < Minitest::Test
       "linked 1.0.0's lib/ext.so needs libSDL3.so, which neither Android, nor Fledge's runtime, nor the app's own native libraries " \
         "provide, so the app could not load it on a phone. Build the gem so that it carries the library, or links it statically, " \
         "or, when the app's host adds it through its own Gradle dependencies, list it in fledge.kdl as android { host-libraries \"libSDL3.so\" }.",
-    ], unlisted.problems("linked 1.0.0", files)
+    ], judge(unlisted, "linked 1.0.0", files)
 
     linkage = Fledge::Linkage.new(os: "android", system: %w[libSDL3.so libunused.so])
-    assert_empty linkage.problems("linked 1.0.0", files)
+    assert_empty judge(linkage, "linked 1.0.0", files)
     assert_equal [
       "fledge.kdl's android host-libraries lists libunused.so, which none of the app's native libraries, nor the gems' compiled " \
         "files, needs beyond what Android, Fledge's runtime, and the app's own native libraries provide. Remove it.",
@@ -275,7 +281,7 @@ class LinkageTest < Minitest::Test
   # Fledge::ShippedLibraries finds and places it.
   def test_a_mac_app_may_carry_a_dylib_the_project_lists
     files = { "lib/ext.bundle" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib]) }
-    refused = Fledge::Linkage.new(os: "darwin").problems("linked 1.0.0", files)
+    refused = judge(Fledge::Linkage.new(os: "darwin"), "linked 1.0.0", files)
     assert_equal [
 "linked 1.0.0's lib/ext.bundle needs @rpath/libffi.dylib, which neither darwin, nor Fledge's runtime, nor the gem " \
   "itself provides, so the app could not load it on another computer. Build the gem so that it carries the library, or " \
@@ -283,8 +289,8 @@ class LinkageTest < Minitest::Test
   "to have the app ship it from this computer.",
 ], refused
 
-    assert_empty Fledge::Linkage.new(os: "darwin", shipped: ["libffi.dylib"]).problems("linked 1.0.0", files)
-    assert_equal 1, Fledge::Linkage.new(os: "darwin", shipped: ["libother.dylib"]).problems("linked 1.0.0", files).size
+    assert_empty judge(Fledge::Linkage.new(os: "darwin", shipped: ["libffi.dylib"]), "linked 1.0.0", files)
+    assert_equal 1, judge(Fledge::Linkage.new(os: "darwin", shipped: ["libother.dylib"]), "linked 1.0.0", files).size
   end
 
   def test_a_dll_no_one_ships_keeps_a_gem_from_shipping_on_windows
@@ -334,7 +340,7 @@ class LinkageTest < Minitest::Test
   def test_an_arm64_dll_needs_no_shipping_for_opengl
     dll = Binaries.pe(needed: %w[KERNEL32.dll opengl32.dll glu32.dll], cpu: "aarch64")
     linkage = Fledge::Linkage.new(os: "windows-arm64", cpu: "aarch64")
-    assert_empty linkage.problems("linked 1.0.0", { "lib/ext.so" => dll })
+    assert_empty judge(linkage, "linked 1.0.0", { "lib/ext.so" => dll })
     assert_includes Fledge::Linkage::SYSTEM_DLLS.fetch("windows"), "opengl32.dll"
     assert_includes Fledge::Linkage::SYSTEM_DLLS.fetch("windows"), "glu32.dll"
   end
@@ -373,7 +379,7 @@ class LinkageTest < Minitest::Test
   def test_a_chosen_visual_c_runtime_is_named_rather_than_refused
     %w[local central].each do |choice|
       linkage = Fledge::Linkage.new(os: "windows", provided: ["x64-ucrt-ruby400.dll"], visual_c_runtime: choice)
-      found = linkage.problems("linked 1.0.0", {
+      found = judge(linkage, "linked 1.0.0", {
         "vendor/libui.x64.dll" => Binaries.pe(needed: %w[d2d1.dll DWrite.dll msvcrt.dll WINDOWSCODECS.dll MSVCP140.dll VCRUNTIME140.dll VCRUNTIME140_1.dll]),
         "vendor/other.dll" => Binaries.pe(needed: %w[MSVCP140.dll KERNEL32.dll]),
         "lib/ext.so" => Binaries.pe(needed: %w[x64-ucrt-ruby400.dll KERNEL32.dll api-ms-win-crt-heap-l1-1-0.dll libxml2-16.dll]),
@@ -399,14 +405,14 @@ class LinkageTest < Minitest::Test
     assert_equal [
 "#{need}The gem arrived compiled: have fledge build compile it from its source, which links GCC's runtime into it, with " \
   "force_ruby_platform: true on its line in the Gemfile.",
-], linkage.problems("census 1.0.0", needs)
+], judge(linkage, "census 1.0.0", needs)
     assert_equal [
 "#{need}fledge build puts GCC's static libraries in the folder where a build that mkmf writes looks first, " \
   "RbConfig::CONFIG[\"libdir\"], and this gem's build doesn't look there: have its link search that folder, or link GCC's runtime " \
   "statically.",
-], linkage.problems("census 1.0.0", needs, compiled: true)
+], judge(linkage, "census 1.0.0", needs, compiled: true)
     carried = %w[libstdc++-6.dll libwinpthread-1.dll].to_h { |name| ["lib/#{name}", Binaries.pe(needed: %w[KERNEL32.dll])] }
-    assert_empty linkage.problems("census 1.0.0", needs.merge(carried))
+    assert_empty judge(linkage, "census 1.0.0", needs.merge(carried))
   end
 
   # An Android app's native library may need the NDK's public libraries
@@ -448,7 +454,7 @@ class LinkageTest < Minitest::Test
       "lib/raygui.x86_64.so" => raygui,
     })
     assert_equal 1, problems("linux", { "lib/raygui.x86_64.so" => raygui }).size
-    musl = Fledge::Linkage.new(os: "linux-musl", system: %w[libc.so.6]).problems("linked 1.0.0", {
+    musl = judge(Fledge::Linkage.new(os: "linux-musl", system: %w[libc.so.6]), "linked 1.0.0", {
       "lib/libraylib.x86_64.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600"),
       "lib/raygui.x86_64.so" => raygui,
     })
@@ -510,7 +516,7 @@ class LinkageTest < Minitest::Test
       "lib/libray.armhf.so" => Binaries.elf(needed: %w[libc.so.6 libGLX.so.0], cpu: "arm"),
     }
     judged = lambda do |cpu, gem|
-      Fledge::Linkage.new(os: "linux", cpu:).problems("linked 1.0.0", gem).map { |problem| problem[/\S+\.so/] }
+      judge(Fledge::Linkage.new(os: "linux", cpu:), "linked 1.0.0", gem).map { |problem| problem[/\S+\.so/] }
     end
 
     assert_equal %w[lib/libray.aarch64.so lib/libray.armhf.so lib/libray.i386.so], judged.call(nil, files)
@@ -519,7 +525,7 @@ class LinkageTest < Minitest::Test
 
     carried = { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]), "lib/arm/libxml2.so.2" => files.fetch("lib/libray.aarch64.so") }
     unprovided = lambda do |cpu|
-      Fledge::Linkage.new(os: "linux", cpu:).problems("linked 1.0.0", carried).grep(/needs libxml2/).size
+      judge(Fledge::Linkage.new(os: "linux", cpu:), "linked 1.0.0", carried).grep(/needs libxml2/).size
     end
     assert_equal [0, 1], [unprovided.call(nil), unprovided.call("x86_64")]
   end
@@ -531,7 +537,7 @@ class LinkageTest < Minitest::Test
     intel = Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib /usr/local/opt/libxml2/lib/libxml2.2.dylib], cpu: "x86_64")
     arm = Binaries.pe(needed: %w[KERNEL32.dll libxml2-16.dll], cpu: "aarch64")
     x64 = Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll])
-    judged = -> (os, cpu, file) { Fledge::Linkage.new(os:, cpu:).problems("linked 1.0.0", { "lib/ext" => file }).size }
+    judged = -> (os, cpu, file) { judge(Fledge::Linkage.new(os:, cpu:), "linked 1.0.0", { "lib/ext" => file }).size }
 
     assert_equal [1, 0, 1], [judged.call("darwin", nil, intel), judged.call("darwin", "aarch64", intel), judged.call("darwin", "x86_64", intel)]
     assert_equal [0, 1], [judged.call("windows", "x86_64", arm), judged.call("windows-arm64", "aarch64", arm)]
@@ -549,8 +555,7 @@ class LinkageTest < Minitest::Test
     Dir.mktmpdir do |dir|
       judged = lambda do |place|
         runtime = Fledge::RuntimeContents.read(FakeRuntime.write(dir, windows, extra: [Fledge::Entry.file(place, "MZ")]))
-        Fledge::Linkage.new(os: "windows", cpu: "x86_64", provided: runtime.libraries)
-          .problems("linked 1.0.0", { "lib/linked.so" => dll })
+        judge(Fledge::Linkage.new(os: "windows", cpu: "x86_64", provided: runtime.libraries), "linked 1.0.0", { "lib/linked.so" => dll })
       end
 
       assert_empty judged.call("ruby/bin/libgmp-10.dll")

@@ -384,7 +384,7 @@ So a need has three results: met, refused, or met on a condition that Fledge can
 
 `AppGems` knows which gem depends on which and `Linkage` knows the loaders, so `AppGems` has `Linkage` read every gem, then judges each beside those it depends on.
 
-A developer who forgot to declare a dependency learns of it only from the refusal. So where a declared dependency's library would count, `BorrowableRefusals` words the refusal, in place of `Refusals`: not for a program, and on macOS only for an `@rpath/` need. `LoadedLibraries` has the second of these rules, since it has the names, and `NothingLoaded` has the first. Each of its refusals of a library that nothing provides lists the gem's dependencies among those that don't. Only the one for an ordinary library also says to depend on a gem that carries it: for the C++ runtimes of GCC and Microsoft, the refusal gives a way that doesn't need another gem to carry them.
+A developer who forgot to declare a dependency learns of it only from the refusal. So where a declared dependency's library would count, `BorrowableRefusals` words the refusal, in place of `Refusals`: not for a program, and on macOS only for an `@rpath/` need. `LoadedLibraries` has the second of these rules, since it has the names, and `NothingLoaded` has the first. Each of its refusals of a library that nothing provides lists the gem's dependencies among those that don't, and says to depend on a gem that carries it. For the C++ runtimes of GCC and Microsoft that comes last, since the other ways don't need another gem to carry them.
 
 Options that lost:
 

@@ -7,6 +7,10 @@ module Fledge
       private def gems: () -> String
 
       private def ways_to_come_by: (LibraryList needed) -> String
+
+      private def or_depend: (LibraryList needed) -> String
+
+      private def on_a_gem_that_carries: (LibraryList needed) -> String
     end
   end
 end

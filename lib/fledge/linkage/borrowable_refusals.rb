@@ -10,7 +10,15 @@ module Fledge
       end
 
       private def ways_to_come_by(needed)
-        "#{super}, depends (add_dependency in its gemspec) on a gem that carries #{needed.them}"
+        "#{super}, depends #{on_a_gem_that_carries(needed)}"
+      end
+
+      private def or_depend(needed)
+        " Or have the gem depend #{on_a_gem_that_carries(needed)}."
+      end
+
+      private def on_a_gem_that_carries(needed)
+        "(add_dependency in its gemspec) on a gem that carries #{needed.them}"
       end
     end
   end

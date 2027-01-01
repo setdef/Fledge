@@ -75,6 +75,11 @@ module Fledge
       # How the gem can have +needed+ without linking them statically.
       private def ways_to_come_by: (LibraryList needed) -> String
 
+      # A sentence with one more way, a gem that carries +needed+, or none. It
+      # ends the refusals of the C++ runtimes, whose other advice doesn't say
+      # what the gem has to carry.
+      private def or_depend: (LibraryList needed) -> String
+
       private def gcc_need: (String label, String path, Array[String] libraries) -> String
 
       private def took_out: (Array[String] removed) -> String

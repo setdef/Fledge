@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `fledge build` for Windows doesn't warn that a gem needs the extension of a gem it depends on, as `gtk3`'s extension needs `glib2.so`. Requiring that gem loads it.
 - `fledge build` doesn't tell you to remove an entry of `system-libraries`, or of `libraries` in `accept-additional-license-obligations`, in a build that refuses a gem. The build of the gem that you put in its place can need that entry. Once every gem is accepted, `fledge build` refuses an entry that nothing needs, as before.
+- When `fledge build` for Windows refuses a gem for a DLL of Microsoft's Visual C++ runtime or of GCC's, the message also says that the gem can depend on one that carries the DLL ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)).
 - On a Mac, `fledge build` takes an app with a file of 2 GiB or more, such as a video. It ended with a backtrace before.
 
 ## [0.37.8] - 2027-01-01

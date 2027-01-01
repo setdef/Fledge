@@ -382,7 +382,8 @@ class LinkageTest < Minitest::Test
       "Windows, nor Fledge's runtime, nor the gem itself, nor a gem it depends on provides, so the app could not load them on a computer without the Visual C++ Redistributable. Write " \
       "accept-additional-license-obligations { visual-c-runtime } in fledge.kdl to copy the runtime from this computer into the app, under the " \
       "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
-      "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT).",
+      "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT). " \
+      "Or have the gem depend (add_dependency in its gemspec) on a gem that carries them.",
       found.first
   end
 
@@ -417,15 +418,31 @@ class LinkageTest < Minitest::Test
 
     assert_equal [
 "#{need}The gem arrived compiled: have fledge build compile it from its source, which links GCC's runtime into it, with " \
-  "force_ruby_platform: true on its line in the Gemfile.",
+  "force_ruby_platform: true on its line in the Gemfile. Or have the gem depend (add_dependency in its gemspec) on a gem that carries them.",
 ], judge(linkage, "census 1.0.0", needs)
     assert_equal [
 "#{need}fledge build puts GCC's static libraries in the folder where a build that mkmf writes looks first, " \
   "RbConfig::CONFIG[\"libdir\"], and this gem's build doesn't look there: have its link search that folder, or link GCC's runtime " \
-  "statically.",
+  "statically. Or have the gem depend (add_dependency in its gemspec) on a gem that carries them.",
 ], judge(linkage, "census 1.0.0", needs, compiled: true)
     carried = %w[libstdc++-6.dll libwinpthread-1.dll].to_h { |name| ["lib/#{name}", Binaries.pe(needed: %w[KERNEL32.dll])] }
     assert_empty judge(linkage, "census 1.0.0", needs.merge(carried))
+  end
+
+  # A dependency's DLL doesn't count for a program, so declaring one would
+  # change nothing.
+  def test_the_refusal_of_a_cxx_runtime_that_a_program_needs_tells_of_no_dependency
+    linkage = Fledge::Linkage.new(os: "windows")
+    read = linkage.read("census 1.0.0", { "bin/census.exe" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll], program: "console") })
+    found = [%w[MSVCP140.dll], %w[libstdc++-6.dll]].flat_map do |needed|
+      linkage.problems(read.with(files: read.files.transform_values { |binary| binary.with(needed:) }))
+    end
+
+    assert_equal 2, found.size
+    found.each do |refusal|
+      assert_includes refusal, "nor the gem itself provides, so"
+      refute_includes refusal, "add_dependency"
+    end
   end
 
   # An Android app's native library may need the NDK's public libraries

@@ -55,18 +55,18 @@ module Fledge
           "not load #{needed.them} on a computer without the Visual C++ Redistributable. Write " \
           "#{Config::AdditionalLicenseObligations::BLOCK_VISUAL_C} in fledge.kdl to copy the runtime from this computer into the app, under the " \
           "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
-          "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT)."
+          "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT).#{or_depend(needed)}"
       end
 
       def gcc(label, path, libraries)
         "#{gcc_need(label, path, libraries)} The gem arrived compiled: have fledge build compile it from its source, which links " \
-          "GCC's runtime into it, with force_ruby_platform: true on its line in the Gemfile."
+          "GCC's runtime into it, with force_ruby_platform: true on its line in the Gemfile.#{or_depend(LibraryList.new(libraries))}"
       end
 
       def gcc_compiled(label, path, libraries)
         "#{gcc_need(label, path, libraries)} fledge build puts GCC's static libraries in the folder where a build that mkmf writes " \
           "looks first, RbConfig::CONFIG[\"libdir\"], and this gem's build doesn't look there: have its link search that folder, or " \
-          "link GCC's runtime statically."
+          "link GCC's runtime statically.#{or_depend(LibraryList.new(libraries))}"
       end
 
       def unreached(label, path, found)
@@ -98,6 +98,10 @@ module Fledge
 
       private def ways_to_come_by(needed)
         "carries #{needed.the_libraries}"
+      end
+
+      private def or_depend(_needed)
+        ""
       end
 
       private def gcc_need(label, path, libraries)

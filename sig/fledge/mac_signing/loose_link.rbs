@@ -1,15 +1,22 @@
 module Fledge
   class MacSigning
-    # A link at +path+, to +target+, that leads to nothing, or out of the bundle
-    # that it is in.
+    # A link at +path+, to +target+, that codesign's strict check refuses: one
+    # that leads to nothing, a relative one that leads out of the bundle that it
+    # is in, or one by a whole path that doesn't lead into SHARED.
     class LooseLink < Data
+      # The folders that a link by a whole path may lead into.
+      SHARED: Array[String]
+
       attr_reader path: String
       attr_reader target: String
 
       def self.new: (path: String, target: String) -> instance
 
       # Those in the bundle at +bundle+.
-      def self.all: (String bundle) -> Array[LooseLink]
+      # +shared+ is those folders, each with a <tt>/</tt> at its end.
+      def self.all: (String bundle, ?shared: Array[String]) -> Array[LooseLink]
+
+      private def self.shared?: (String target, Array[String] shared) -> bool
     end
   end
 end

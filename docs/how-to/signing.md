@@ -41,7 +41,7 @@ fledge signs every file of code in the app with the hardened runtime, a secure t
 
 fledge then has `codesign` check each signature, for every processor that the file has code for. When one isn't valid, the build stops before it sends the app to Apple, and says which file it is, what `codesign` says of it, and what you can do.
 
-`codesign` also refuses a bundle with a link that leads to nothing, or out of the bundle, such as one in your project to `/usr/share/dict/words`, or into a folder that git ignores. macOS runs the app all the same, so the build goes on. But Apple may refuse to notarize the app, so fledge warns you, before it sends anything to Apple, and says which link it is and where it leads:
+`codesign` also refuses a bundle with a link that leads to nothing, or out of the bundle, such as one in your project to `/usr/share/dict/words`, or into a folder that git ignores. A link by a whole path into `/System` or `/Library` is fine. macOS runs the app all the same, so the build goes on. But Apple may refuse to notarize the app, so fledge warns you, before it sends anything to Apple, and says which link it is and where it leads:
 
 - **If the app needs the file or folder,** put a copy of it in the link's place.
 - **If only you need the link,** list it in `.gitignore`, and take it out of git if it's there. [fledge leaves out what git ignores](../reference/built-app.md#the-projects-files).

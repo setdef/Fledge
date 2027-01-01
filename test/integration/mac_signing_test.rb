@@ -100,6 +100,16 @@ class MacSigningTest < Minitest::Test
     assert_empty warnings_of_a_bundle("fine", "../MacOS/program")
   end
 
+  # codesign accepts a link by a whole path into what every Mac has.
+  def test_a_link_that_codesign_accepts_is_not_told_beside_one_that_it_refuses
+    assert_empty warnings_of_a_bundle("fonts", "/System/Library/Fonts")
+
+    said = warnings_of_a_bundle("words", "/usr/share/dict/words", "fonts" => "/System/Library/Fonts", "shared" => "/Library/Fonts")
+
+    assert_includes said, "  Links.app/Contents/Resources/words leads to /usr/share/dict/words\n"
+    refute_includes said, "/Fonts"
+  end
+
   # codesign gives the path of a link to a file that the signature leaves out.
   def test_a_link_that_codesign_refuses_for_another_reason_is_told_in_its_words
     said = warnings_of_a_bundle("list", "../Info.plist")
@@ -109,14 +119,14 @@ class MacSigningTest < Minitest::Test
 
   # What is said of a bundle with a link +name+ to +target+ as it is signed,
   # once its program was found to run.
-  private def warnings_of_a_bundle(name, target)
+  private def warnings_of_a_bundle(name, target, others = {})
     Dir.mktmpdir do |dir|
       bundle = File.join(dir, "Links.app")
       FileUtils.mkdir_p(%w[MacOS Resources].map { |folder| File.join(bundle, "Contents", folder) })
       program = File.join(bundle, "Contents", "MacOS", "program")
       FileUtils.cp("/usr/bin/true", program)
       File.write(File.join(bundle, "Contents", "Info.plist"), Fledge::PropertyList.dump("CFBundleExecutable" => "program", "CFBundleIdentifier" => "com.example.links"))
-      File.symlink(target, File.join(bundle, "Contents", "Resources", name))
+      { name => target, **others }.each { |link, to| File.symlink(to, File.join(bundle, "Contents", "Resources", link)) }
       log = StringIO.new
 
       Fledge::MacSigning.new("-", log:).sign_bundle(bundle, identifier: "com.example.links")

@@ -80,7 +80,7 @@ Options that lost:
 - **One strict check of each file, as soon as it is signed.** Given a bundle's program, codesign judges the whole bundle, so a link stopped the build, and the message blamed the program.
 - **No `--strict` check at all.** The developer would learn of the link from Apple, if at all.
 - **A refused bundle stops a build with `--notarize`.** Nobody knows that Apple refuses it, and the build would keep the developer from finding out.
-- **The links looked for without asking codesign.** Fledge would have a copy of codesign's rule, and would warn of a link that codesign accepts.
+- **The links looked for without asking codesign.** `LooseLink` has codesign's rule for which links it refuses, and a change of Apple's would then have Fledge warn of a link that codesign accepts.
 
 ## Universal files
 

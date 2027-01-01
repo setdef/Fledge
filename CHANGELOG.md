@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- When `fledge build` refuses a gem for a library that a gem it depends on could have provided, the message says so. If you forgot to declare that gem, list it in the refused gem's gemspec with `add_dependency` ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)).
+
 ### Fixed
 
 - One `fledge.kdl` builds an app for Linux with glibc and for Linux with musl when `system-libraries` lists a library that every Linux with glibc has, such as `libgcc_s.so.1` ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)). 0.37.7 refused the entry as unused in a build for glibc.

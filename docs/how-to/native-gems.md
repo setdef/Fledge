@@ -175,6 +175,8 @@ A gem's compiled file can need a shared library that another gem carries, as `fe
 
 A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system. For a program that a gem carries, such as an `.exe`, no other gem's library counts, a dependency's included: the program runs in a process of its own, where no gem's Ruby has loaded a library.
 
+When fledge refuses a gem for a library that another gem carries, list that gem in the refused gem's gemspec with `add_dependency`. The message says so for each library that fledge would accept from a dependency. On macOS, those are the ones that the file needs by a name that begins with `@rpath/`.
+
 If you write such a gem for macOS or Linux, require the gem that carries the library before your extension. Once Ruby has loaded the library, the system's loader gives it to each file that needs that name, whichever folder it is in.
 
 On Linux with musl, have an extension of the gem that carries the library need it too, and give that extension a run path to the library's folder, such as `$ORIGIN`. musl's loader knows a library by its file name only when the loader itself found the file, so a library that Ruby code opened by its path answers no other file's need.

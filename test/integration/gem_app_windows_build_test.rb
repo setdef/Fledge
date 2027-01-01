@@ -58,7 +58,7 @@ class GemAppWindowsBuildTest < Minitest::Test
     beside_fiddle = built.call("ruby/lib/ruby/gems/4.1.0+5/extensions/x64-mingw-ucrt/4.1.0+5/fiddle-1.1.8/libgmp-10.dll")
     assert_equal ["", 1], [beside_fiddle[0], beside_fiddle[2]], beside_fiddle[1]
     assert_includes beside_fiddle[1], "linked 1.0.0 (x64-mingw-ucrt)'s lib/linked.so needs libgmp-10.dll, which neither windows, nor Fledge's runtime, " \
-      "nor the gem itself provides, so the app could not load it on another computer."
+      "nor the gem itself, nor a gem it depends on provides, so the app could not load it on another computer."
     assert_equal ["#{absolute('dist/MyApp-x64-mingw-ucrt.zip')}\n", 0], built.call("ruby/bin/libgmp-10.dll").values_at(0, 2)
   end
 end

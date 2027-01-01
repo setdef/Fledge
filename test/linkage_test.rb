@@ -32,9 +32,9 @@ class LinkageTest < Minitest::Test
 "lib/libown.so" => Binaries.elf(needed: ["libm.so.6"]),
 }, provided: ["libcrypt.so.2"])
     assert_equal [
-"linked 1.0.0's lib/ext.so needs libxml2.so.2, which neither linux, nor Fledge's runtime, nor the gem itself " \
-  "provides, so the app could not load it on another computer. Build the gem so that it carries the library, or links " \
-  "it statically, or, when every computer the app goes to has it from its Linux distribution, list it in fledge.kdl " \
+"linked 1.0.0's lib/ext.so needs libxml2.so.2, which neither linux, nor Fledge's runtime, nor the gem itself, " \
+  "nor a gem it depends on provides, so the app could not load it on another computer. Build the gem so that it carries the library, depends " \
+  "(add_dependency in its gemspec) on a gem that carries it, or links it statically, or, when every computer the app goes to has it from its Linux distribution, list it in fledge.kdl " \
   "as linux { system-libraries \"libxml2.so.2\" }.",
 ], linux
   end
@@ -133,8 +133,8 @@ class LinkageTest < Minitest::Test
     linux = problems("linux", { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2 libpq.so.5 libyaml-0.so.2]) })
     assert_equal [
 "linked 1.0.0's lib/ext.so needs libxml2.so.2, libpq.so.5, and libyaml-0.so.2, which neither linux, nor Fledge's " \
-  "runtime, nor the gem itself provides, so the app could not load them on another computer. Build the gem so that it " \
-  "carries the libraries, or links them statically, or, when every computer the app goes to has them from its Linux " \
+  "runtime, nor the gem itself, nor a gem it depends on provides, so the app could not load them on another computer. Build the gem so that it " \
+  "carries the libraries, depends (add_dependency in its gemspec) on a gem that carries them, or links them statically, or, when every computer the app goes to has them from its Linux " \
   "distribution, list them in fledge.kdl as linux { system-libraries \"libxml2.so.2\" \"libpq.so.5\" \"libyaml-0.so.2\" }.",
 ], linux
 
@@ -294,8 +294,8 @@ class LinkageTest < Minitest::Test
     refused = judge(Fledge::Linkage.new(os: "darwin"), "linked 1.0.0", files)
     assert_equal [
 "linked 1.0.0's lib/ext.bundle needs @rpath/libffi.dylib, which neither darwin, nor Fledge's runtime, nor the gem " \
-  "itself provides, so the app could not load it on another computer. Build the gem so that it carries the library, or " \
-  "links it statically, or, if you may distribute it, list it in fledge.kdl as accept-additional-license-obligations { libraries \"libffi.dylib\" } " \
+  "itself, nor a gem it depends on provides, so the app could not load it on another computer. Build the gem so that it carries the library, " \
+  "depends (add_dependency in its gemspec) on a gem that carries it, or links it statically, or, if you may distribute it, list it in fledge.kdl as accept-additional-license-obligations { libraries \"libffi.dylib\" } " \
   "to have the app ship it from this computer.",
 ], refused
 
@@ -375,8 +375,8 @@ class LinkageTest < Minitest::Test
     dll = Binaries.pe(needed: %w[d2d1.dll DWrite.dll msvcrt.dll WINDOWSCODECS.dll MSVCP140.dll VCRUNTIME140.dll VCRUNTIME140_1.dll])
     found = problems("windows", { "vendor/libui.x64.dll" => dll })
     assert_equal 1, found.size
-    assert_equal "linked 1.0.0's vendor/libui.x64.dll needs MSVCP140.dll, VCRUNTIME140.dll, and VCRUNTIME140_1.dll, of Microsoft's Visual C++ runtime, which Windows does " \
-      "not include, so the app could not load them on a computer without the Visual C++ Redistributable. Write " \
+    assert_equal "linked 1.0.0's vendor/libui.x64.dll needs MSVCP140.dll, VCRUNTIME140.dll, and VCRUNTIME140_1.dll, of Microsoft's Visual C++ runtime, which neither " \
+      "Windows, nor Fledge's runtime, nor the gem itself, nor a gem it depends on provides, so the app could not load them on a computer without the Visual C++ Redistributable. Write " \
       "accept-additional-license-obligations { visual-c-runtime } in fledge.kdl to copy the runtime from this computer into the app, under the " \
       "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
       "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT).",
@@ -410,7 +410,7 @@ class LinkageTest < Minitest::Test
     needs = { "lib/native.so" => Binaries.pe(needed: %w[libstdc++-6.dll libwinpthread-1.dll KERNEL32.dll]) }
     linkage = Fledge::Linkage.new(os: "windows")
     need = "census 1.0.0's lib/native.so needs libstdc++-6.dll and libwinpthread-1.dll, of GCC's C++ runtime, which MSYS2 has and neither " \
-      "Windows nor Fledge's runtime does, so the app could not load them on another computer. "
+      "Windows, nor Fledge's runtime, nor the gem itself, nor a gem it depends on provides, so the app could not load them on another computer. "
 
     assert_equal [
 "#{need}The gem arrived compiled: have fledge build compile it from its source, which links GCC's runtime into it, with " \
@@ -489,6 +489,21 @@ class LinkageTest < Minitest::Test
     })
     assert_equal 1, refused.size
     assert_includes refused.first, "lib/raygui.arm64.dylib needs @loader_path/libraylib.600.dylib, which neither darwin"
+  end
+
+  # Whoever forgot a dependency learns of it, for each library that one could
+  # have given: on macOS, one that the file needs by an @rpath/ name.
+  def test_only_a_dylib_needed_by_an_rpath_name_is_told_as_one_a_dependency_could_have_carried
+    linkage = Fledge::Linkage.new(os: "darwin")
+    read = linkage.read("linked 1.0.0", { "lib/ext.bundle" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib]) })
+    gem = read.with(files: read.files.transform_values { |binary| binary.with(needed: %w[/opt/lib/libxml2.2.dylib @rpath/libffi.dylib @rpath/libpq.5.dylib]) })
+
+    alone, borrowable = linkage.problems(gem)
+    assert_includes alone, "needs /opt/lib/libxml2.2.dylib, which neither darwin, nor Fledge's runtime, nor the gem itself provides, so the app " \
+      "could not load it on another computer. Build the gem so that it carries the library, or links it statically, or,"
+    assert_includes borrowable, "needs @rpath/libffi.dylib and @rpath/libpq.5.dylib, which neither darwin, nor Fledge's runtime, nor the gem itself, " \
+      "nor a gem it depends on provides, so the app could not load them on another computer. Build the gem so that it carries the libraries, " \
+      "depends (add_dependency in its gemspec) on a gem that carries them, or links them statically, or,"
   end
 
   # When a gem's Ruby requires the gems it depends on before its extension,
@@ -725,6 +740,8 @@ class LinkageTest < Minitest::Test
 
       assert_equal 1, found.size, "#{os}: #{found.join("\n")}"
       assert_includes found.first, "raygui 1.0.0's bin/show needs ", os
+      assert_includes found.first, "nor the gem itself provides, so", os
+      refute_includes found.first, "add_dependency", os
     end
   end
 
@@ -843,8 +860,8 @@ class LinkageTest < Minitest::Test
 
       assert_empty judged.call("ruby/bin/libgmp-10.dll")
       refusal = "linked 1.0.0's lib/linked.so needs libgmp-10.dll, which neither windows, nor Fledge's runtime, nor the gem " \
-        "itself provides, so the app could not load it on another computer. Build the gem so that it carries the library, or " \
-        "links it statically."
+        "itself, nor a gem it depends on provides, so the app could not load it on another computer. Build the gem so that it carries " \
+        "the library, depends (add_dependency in its gemspec) on a gem that carries it, or links it statically."
       assert_equal [refusal], judged.call("ruby/lib/ruby/gems/4.1.0+5/extensions/x64-mingw-ucrt/4.1.0+5/fiddle-1.1.8/libgmp-10.dll")
     end
   end

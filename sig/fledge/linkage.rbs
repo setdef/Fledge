@@ -26,6 +26,8 @@ module Fledge
     @dlls_to_load: DllsToLoad
     @refusals: Refusals
 
+    @borrowable_refusals: BorrowableRefusals
+
     def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?visual_c_runtime: String?, ?shipped: Array[String]) -> void
 
     def visual_c_libraries: () -> Array[String]
@@ -51,6 +53,8 @@ module Fledge
     private def provided?: (String library) -> bool
 
     private def system?: (String library) -> bool
+
+    private def refusals_of: (String library, Binary binary, LoadedLibraries others) -> Refusals
 
     private def refusal: (String path, String library, GemBinaries gem, LoadedLibraries others) -> [Symbol, String]?
 

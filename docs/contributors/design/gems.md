@@ -44,6 +44,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `Linkage::AnotherRubysFiles` | which of a gem's compiled files are for another Ruby than the app's |
 | `Linkage::LoadedLibraries` | the libraries of some gems, by the name under which a system's loader finds one that a process has loaded |
 | `Linkage::Refusals` | words what a build tells of a file that would not load, for each way that `Linkage` finds |
+| `Linkage::BorrowableRefusals` | words the same for a library that a dependency could have provided, and says so |
 | `Linkage::DllsToLoad` | which DLLs of a Windows app's gems have to be loaded before their extensions, and the warning that lists them |
 | `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
@@ -367,8 +368,14 @@ So a need has three results: met, refused, or met on a condition that Fledge can
 
 `AppGems` knows which gem depends on which and `Linkage` knows the loaders, so `AppGems` has `Linkage` read every gem, then judges each beside those it depends on.
 
+A developer who forgot to declare a dependency learns of it only from the refusal. So where a declared dependency's library would count, `BorrowableRefusals` words the refusal, in place of `Refusals`: not for a program, and on macOS only for an `@rpath/` need. `LoadedLibraries` has the second of these rules, since it has the names, and `Linkage` has the first. Every refusal says who doesn't provide the library. Only that of an ordinary library says to depend on a gem that carries it: for the C++ runtimes of GCC and Microsoft, a gem's developer has a better way, which the refusal gives.
+
 Options that lost:
 
+- **One text for every refusal, with a dependency in it.** It would send the developer of a program, or of a macOS file that needs a library by its absolute path, to declare a gem that changes nothing.
+- **The name of the app's gem that carries the library.** Two gems can have unrelated DLLs of one name, so the message could name the wrong gem. When no gem of the app carries the library, which is so when the forgotten gem isn't in `Gemfile.lock`, it would have nothing to name.
+- **A note after all of the refusals,** as the Windows warning is one for the app. Someone who reads one gem's refusal would have to connect the two.
+- **An argument of each of `Refusals`' methods.** Most of them have no use for it.
 - **The names as a memory of `Linkage`'s,** filled as it judges each gem. Every caller would have to judge the gems in the order of their dependencies, and a wrong order would refuse a gem that loads.
 - **The dependencies' files among the gem's own.** Paths in two gems' folders would mix, so `Dyld` would follow a run path from one into the other, and a refusal would blame a gem for a file of another's.
 - **The dependencies' libraries among those the runtime provides** (`provided`). They would count by file name on every system, and for every gem of the app.

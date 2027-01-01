@@ -23,6 +23,11 @@ module Fledge
       # or +nil+.
       def find: (String need) -> GemFile?
 
+      # Whether #find would answer +need+ if one of the gems carried a library
+      # of that name: on macOS, only for an <tt>@rpath/</tt> name, and on
+      # Android never.
+      def findable?: (String need) -> bool
+
       # Whether Ruby code has to load each library by its path, as on Windows,
       # which looks in no gem's folder for an app
       # (<tt>runtime/launcher/windows.c</tt>, +add_ruby_bin+). Elsewhere a

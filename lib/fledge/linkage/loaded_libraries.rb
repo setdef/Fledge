@@ -20,6 +20,10 @@ module Fledge
         @files[by_path? ? need.downcase : need]
       end
 
+      def findable?(need)
+        (@os == "darwin") ? need.start_with?("@rpath/") : @os != "android"
+      end
+
       def by_path?
         WINDOWS.include?(@os)
       end
@@ -35,7 +39,7 @@ module Fledge
       private def name_of(path, binary)
         case @os
         when "linux" then binary.soname
-        when "darwin" then binary.soname if binary.soname.to_s.start_with?("@rpath/")
+        when "darwin" then binary.soname if findable?(binary.soname.to_s)
         when "linux-musl" then File.basename(path)
         when *WINDOWS then File.basename(path).downcase
         end

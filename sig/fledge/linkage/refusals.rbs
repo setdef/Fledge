@@ -3,7 +3,8 @@ module Fledge
     # What a build tells whoever builds an app of a gem's file that would not
     # load, and what they can do. Each method is one way to fail. It takes what
     # a message calls the gem, the file's path in the gem's folder, and the
-    # libraries that the file can't load for that reason.
+    # libraries that the file can't load for that reason. BorrowableRefusals
+    # words those of libraries that a dependency could have provided.
     class Refusals
       @os: String
 
@@ -63,6 +64,16 @@ module Fledge
       # Why dyld would not find +found+: for each, the library the file at
       # +path+ names relative to itself and where the gem carries it.
       def unplaced: (String label, String path, Array[Carried] found) -> String
+
+      # Who doesn't provide the libraries: +system+, as the message calls it,
+      # the runtime, and #gems.
+      private def nothing_provides: (String system) -> String
+
+      # The gems that could have provided them.
+      private def gems: () -> String
+
+      # How the gem can have +needed+ without linking them statically.
+      private def ways_to_come_by: (LibraryList needed) -> String
 
       private def gcc_need: (String label, String path, Array[String] libraries) -> String
 

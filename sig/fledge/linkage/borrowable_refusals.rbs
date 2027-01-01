@@ -1,0 +1,12 @@
+module Fledge
+  class Linkage
+    # Refusals of libraries that the app would have if a gem that the file's
+    # gem depends on carried them. They say so, for whoever forgot to declare
+    # that dependency.
+    class BorrowableRefusals < Refusals
+      private def gems: () -> String
+
+      private def ways_to_come_by: (LibraryList needed) -> String
+    end
+  end
+end

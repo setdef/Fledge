@@ -16,9 +16,8 @@ module Fledge
       def unprovided(label, path, libraries)
         needed = LibraryList.new(libraries)
         them = needed.them
-        problem = "#{label}'s #{path} needs #{needed}, which neither #{@os}, nor Fledge's runtime, nor the gem itself provides, so " \
-          "the app could not load #{them} on another computer. Build the gem so that it carries " \
-          "#{needed.the_libraries}, or links #{them} statically"
+        problem = "#{label}'s #{path} needs #{needed}, which #{nothing_provides(@os)}, so the app could not load #{them} on another computer. " \
+          "Build the gem so that it #{ways_to_come_by(needed)}, or links #{them} statically"
         case Binary::LOADED_BY.fetch(@os)
         when :elf
           "#{problem}, or, when every computer the app goes to has #{them} from its Linux distribution, list " \
@@ -52,7 +51,7 @@ module Fledge
 
       def visual_c(label, path, libraries)
         needed = LibraryList.new(libraries)
-        "#{label}'s #{path} needs #{needed}, of Microsoft's Visual C++ runtime, which Windows does not include, so the app could " \
+        "#{label}'s #{path} needs #{needed}, of Microsoft's Visual C++ runtime, which #{nothing_provides('Windows')}, so the app could " \
           "not load #{needed.them} on a computer without the Visual C++ Redistributable. Write " \
           "#{Config::AdditionalLicenseObligations::BLOCK_VISUAL_C} in fledge.kdl to copy the runtime from this computer into the app, under the " \
           "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
@@ -89,10 +88,22 @@ module Fledge
           "#{needed.they_are}, such as #{reached}."
       end
 
+      private def nothing_provides(system)
+        "neither #{system}, nor Fledge's runtime, nor #{gems} provides"
+      end
+
+      private def gems
+        "the gem itself"
+      end
+
+      private def ways_to_come_by(needed)
+        "carries #{needed.the_libraries}"
+      end
+
       private def gcc_need(label, path, libraries)
         needed = LibraryList.new(libraries)
-        "#{label}'s #{path} needs #{needed}, of GCC's C++ runtime, which MSYS2 has and neither Windows nor Fledge's runtime " \
-          "does, so the app could not load #{needed.them} on another computer."
+        "#{label}'s #{path} needs #{needed}, of GCC's C++ runtime, which MSYS2 has and #{nothing_provides('Windows')}, so " \
+          "the app could not load #{needed.them} on another computer."
       end
 
       # The sentence that says Fledge took +removed+ out of a file's run

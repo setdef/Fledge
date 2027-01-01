@@ -120,6 +120,7 @@ module Fledge
       @os = os
       @system = System.new(os)
       @refusals = Refusals.new(os)
+      @borrowable_refusals = BorrowableRefusals.new(os)
       @provided = provided.map(&:downcase)
       @declared = system
       @needed = [] # : Array[String]
@@ -187,7 +188,8 @@ module Fledge
     # Why +gem+ (the GemBinaries #read gave) would not load where the app
     # goes, one sentence for each file and each way it would fail, which
     # names the file once and every library that fails that way, or
-    # none.
+    # none. A library that a dependency could have provided and one that none
+    # could are two ways (BorrowableRefusals).
     #
     # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
     # directly or through others. When the gem's Ruby requires those gems
@@ -221,12 +223,14 @@ module Fledge
         next [@refusals.built_for_glibc(gem.label, path, glibc)] if glibc
 
         needs = binary.needed.reject { |library| system?(library) || provided?(library) || (others.find(library) unless others.by_path?) }
-        refusals = needs.filter_map do |library|
-          next unreached(path, library, dyld, gem) if dyld && gem.carried(library)
+        needs.group_by { |library| refusals_of(library, binary, others) }.flat_map do |refusals, libraries|
+          failures = libraries.filter_map do |library|
+            next unreached(path, library, dyld, gem) if dyld && gem.carried(library)
 
-          refusal(path, library, gem, others)
+            refusal(path, library, gem, others)
+          end
+          refusals.of(gem.label, path, failures)
         end
-        @refusals.of(gem.label, path, refusals)
       end
     end
 
@@ -351,6 +355,13 @@ module Fledge
       @system.provides?(library)
     end
 
+    # What words a refusal of +library+, which +binary+ needs: the one that
+    # tells of dependencies, when one of +others+ could have provided it. None
+    # can for a program.
+    private def refusals_of(library, binary, others)
+      (binary.program || !others.findable?(library)) ? @refusals : @borrowable_refusals
+    end
+
     # How the file of +gem+ at +path+ would fail to load +library+
     # (#unprovided), or +nil+ when +gem+ carries it, or something else gives
     # it. The libraries of +others+, the gems it depends on, come last, since
@@ -418,6 +429,7 @@ module Fledge
 end
 
 require_relative "linkage/another_rubys_files"
+require_relative "linkage/borrowable_refusals"
 require_relative "linkage/dlls_to_load"
 require_relative "linkage/dyld"
 require_relative "linkage/gem_binaries"

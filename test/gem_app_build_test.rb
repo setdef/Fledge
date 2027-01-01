@@ -159,8 +159,8 @@ class GemAppBuildTest < Minitest::Test
       "fledge build:   old 1.0.0 (x86_64-linux-gnu) needs Ruby < 3.5, and Fledge's runtime is Ruby 4.1.0. Run fledge bundle update old, " \
         "so that Bundler locks a build of it that runs there, then build again.",
       "fledge build:   unloadable 1.0.0 (x86_64-linux-gnu)'s lib/unloadable.so needs libxml2.so.2, which neither linux, nor " \
-        "Fledge's runtime, nor the gem itself provides, so the app could not load it on another computer. Build the gem so " \
-        "that it carries the library, or links it statically, or, when every computer the app goes to has it from its Linux " \
+        "Fledge's runtime, nor the gem itself, nor a gem it depends on provides, so the app could not load it on another computer. Build the gem so " \
+        "that it carries the library, depends (add_dependency in its gemspec) on a gem that carries it, or links it statically, or, when every computer the app goes to has it from its Linux " \
         "distribution, list it in fledge.kdl as linux { system-libraries \"libxml2.so.2\" }.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
     assert_empty Dir.glob(File.join(@dir, "dist", "*"))
@@ -182,8 +182,8 @@ class GemAppBuildTest < Minitest::Test
     _, err, status = build(root, host: "arm64-darwin-23")
     assert_equal 1, status
     assert_includes err, "sdlish 1.0.0 (arm64-darwin)'s lib/sdlish.bundle needs #{library}, which neither darwin, nor Fledge's runtime, " \
-      "nor the gem itself provides, so the app could not load it on another computer. Build the gem so that it carries " \
-      "the library, or links it statically, or, if you may distribute it, list it in fledge.kdl as accept-additional-license-obligations { " \
+      "nor the gem itself, nor a gem it depends on provides, so the app could not load it on another computer. Build the gem so that it carries " \
+      "the library, depends (add_dependency in its gemspec) on a gem that carries it, or links it statically, or, if you may distribute it, list it in fledge.kdl as accept-additional-license-obligations { " \
       "libraries \"libffi.dylib\" } to have the app ship it from this computer.\n"
 
     File.write(File.join(root, "fledge.kdl"), "accept-additional-license-obligations {\n    libraries \"libffi.dylib\" \"libunused.dylib\"\n}\n")

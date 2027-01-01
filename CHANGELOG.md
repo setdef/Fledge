@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fledge build` doesn't tell you to remove an entry of `system-libraries`, or of `libraries` in `accept-additional-license-obligations`, in a build that refuses a gem. The build of the gem that you put in its place can need that entry. Once every gem is accepted, `fledge build` refuses an entry that nothing needs, as before.
 - When `fledge build` for Windows refuses a gem for a DLL of Microsoft's Visual C++ runtime or of GCC's, the message also says that the gem can depend on one that carries the DLL ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)).
 - On a Mac, `fledge build` takes an app with a file of 2 GiB or more, such as a video. It ended with a backtrace before.
+- A Windows app that is too large for a setup program gets its archive, and every other file that the build writes. The build says that the app is too large and what to do, and exits with status 1. Before, it removed everything and printed an internal error of NSIS's compiler, or wrote a setup program that couldn't install the app. A setup program can hold 2,100,000,000 bytes of files ([installers](docs/reference/fledge-kdl.md#installers)).
 
 ## [0.37.8] - 2027-01-01
 

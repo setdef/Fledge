@@ -26,6 +26,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `LinuxPackage`, `LinuxPackage::Desktop`, `LinuxPackage::Shell`, `LinuxPackage::Guard`, `LinuxPackage::Origin`, `LinuxPackage::Tree` | what an app is as a Linux package of any format: its name and version, where its files go, how a person reaches it, and the script that keeps it from taking another's place |
 | `Deb`, `Deb::SystemLibraries`, `Deb::Tar`, `Deb::Ar` | the `.deb`, which Fledge writes itself ([Writing a `.deb`](#writing-a-deb)) |
 | `Rpm`, `Rpm::Metadata`, `Rpm::Needs`, `Rpm::Typelibs`, `Rpm::Relation`, `Rpm::Header`, `Rpm::Payload`, `Rpm::Cpio` | the `.rpm`, which Fledge writes itself ([Writing an `.rpm`](#writing-an-rpm)) |
+| `Nsis::Contents`, `Nsis::Capacity` | the files a setup program installs, and whether one can hold them ([An app too large for a setup program](#an-app-too-large-for-a-setup-program)) |
 | `Makensis` | fetches the makensis for a Mac or a Linux computer that writes a setup program |
 | `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
 | `Assembly::Record` | the mode and link the build knows of each file it puts in the app |
@@ -199,6 +200,27 @@ Traps:
 - **makensis crashes in the C locale** on a file name outside ASCII, so `Nsis` runs it with `LC_CTYPE=C.UTF-8` and no `LC_ALL`.
 - **A path that makensis opens is quoted otherwise than a string it compiles.** It reads `$$` as one dollar sign in a string, and as two in a path (`Quoting#host_file`).
 
+### An app too large for a setup program
+
+A build goes on without one installer in one case: the app's files don't fit in a setup program. `Assembly` asks `Installers.too_large` once the app's folder is finished, before it writes any installer, and leaves that installer out of those it writes. Nothing is rescued, so a failure of makensis, or of any other step, still removes everything. The CLI prints the paths of what was written and then raises, which gives the message and the exit status that any failed build has.
+
+The answer comes from the sizes of the files, never from makensis. A solid setup program has one block of data with every file in it uncompressed, and NSIS places things in that block with signed 32-bit numbers, both in makensis and in the setup program as it installs. So the size that counts is known before anything is compressed.
+
+makensis can't be asked instead:
+
+- **Its words don't tell size from other failures.** For a file of 2,147,483,647 bytes it ended without a word, on Windows and on macOS. What it says of a block that is too large, `Internal compiler error #12345`, is also what its source has for a temporary file that it can't make.
+- **It can succeed.** With random files of 2,146,741,824 bytes together, makensis on Windows exited with 0, and the setup program it wrote exited with 2 and installed nothing. With random files of 1.2 GB and 1.3 GB, the build of it for macOS exited with 0 and wrote a setup program of 1.2 GB, which can't have both. Windows' build of it failed on those.
+
+`Nsis::Capacity::MOST` is below the 2,147,483,647 bytes that those numbers reach. The script, the plug-ins, and the uninstaller take some of that space, about 110 bytes for each file in an app of 50,000. The setup program itself has to stay below it too, and files that don't compress come out larger: random files of 2,100,000,000 bytes together made a setup program of 2,128,875,504 with LZMA, 1.4% more, and bzip2 added half a percent. That one installed every byte of them on Windows, as did one of 2,113,929,216 bytes of files with bzip2. makensis keeps one copy of files with the same contents, so `Nsis::Contents` counts them once. It compares contents only when the sum is over the limit, and then only of files that have the same size.
+
+Options that lost:
+
+- **Rescuing makensis's failure and reading its output,** for the two reasons above.
+- **Going on after any failure of makensis.** A build whose signing command failed would leave an archive that looks finished.
+- **Writing the archive before the installers, and keeping it when one fails.** The same, and on a Mac the archive has to hold the bundle that is notarized with its disk image.
+- **The exact limit.** It depends on the size of the compiled script and of the signed uninstaller, which only makensis knows once it has run, and a build that got it wrong would write a setup program that doesn't install the app.
+- **Compressing each file by itself,** which NSIS can do. The block then holds compressed files, so more would fit, and no build could tell beforehand whether an app does. Every other app's setup program would be larger.
+
 ### A library the app ships, in a `.deb`
 
 An app can ship a shared library that a gem's compiled file needs: a runtime on Outfit's ruby ships `lib/libruby.so.4.1`, and an extension that mkmf builds lists it among the libraries it needs. No Debian package provides that library, so `dpkg-shlibdeps` can't find a `shlibs` or `symbols` file for it, and stops with "no dependency information found" (dpkg 1.22.6's `dpkg-shlibdeps`, read on Ubuntu 24.04). It lets that pass only when it found the library inside the package being built, and it searches a file's RUNPATH first: mkmf's RUNPATH lists the folder where `fledge build` unpacked the runtime, which holds a copy of libruby outside the package.
@@ -346,7 +368,7 @@ Options that lost:
 
 ## Traps
 
-- **A failed build leaves nothing.** `Assembly` removes the folder, the archive, and every installer of the same base name before it starts, and again when any step raises. Don't write output anywhere it doesn't know to remove.
+- **A failed build leaves nothing.** `Assembly` removes the folder, the archive, and every installer of the same base name before it starts, and again when any step raises. An installer that [can't hold the app](#an-app-too-large-for-a-setup-program) is known beforehand and raises nothing there. Don't write output anywhere it doesn't know to remove.
 - **The output folder may be inside the project.** `dist` usually is. `ProjectFiles` skips it by its `CACHEDIR.TAG`, and Assembly skips the output folder by path, so an app never contains itself.
 - **Windows paths go to Windows tools as Windows paths.** NSIS's script and signtool's arguments take `Nsis.host_path`, with backslashes.
 - **Windows' `tar.exe` reads its arguments in the ANSI code page,** so `Archive` runs it in the folder it unpacks into, with the archive on its standard input.

@@ -154,10 +154,49 @@ class CrossBuildTest < Minitest::Test
     assert_nil build.signature(Fledge::App.at(File.join(root, "exe/my_app")), signed: true)
   end
 
+  # An app whose files don't fit in a setup program gets everything else,
+  # on each system that writes one, and nothing of an earlier build's.
+  def test_an_app_too_large_for_a_setup_program_gets_its_other_files
+    root = msix_project("", installers: "nsis msix")
+    give_nsis("arm64-darwin", "x86_64-linux")
+    base = absolute("dist/MyApp-#{WINDOWS}")
+    FileUtils.mkdir_p(File.dirname(base))
+
+    ["arm64-darwin-25", "x86_64-linux", WINDOWS].each do |host|
+      File.write("#{base}-setup.exe", "an earlier build's")
+
+      out, err, status = cross(root, host:, env: UNCHECKED, capacity: Fledge::Nsis::Capacity.new(most: 1))
+
+      assert_equal [1, "#{base}.zip\n#{base}.msix\n"], [status, out], "#{host}: #{err}"
+      assert_equal %w[.msix .msix.sha256 .zip .zip.sha256], Dir.glob("#{base}.*").map { |path| path.delete_prefix(base) }.sort
+      assert_path_exists "#{base}/MyApp.exe"
+      refute_path_exists "#{base}-setup.exe"
+      refute_includes err, "The setup program isn't signed"
+      assert_match(/\Afledge build: fledge didn't write MyApp-#{WINDOWS}-setup\.exe, since the app is too large for a Windows setup program\. One can hold 1 bytes, and \S+ alone has [\d,]+\.\n\z/, err.lines[-2])
+      assert_equal "fledge build: Ship MyApp-#{WINDOWS}.zip, or make the app smaller (#{Fledge::Installers::SMALLER}). " \
+        "To build without a setup program, write installers in fledge.kdl without nsis.\n", err.lines.last
+    end
+  end
+
+  # makensis isn't run for an app that doesn't fit, and its failure for any
+  # other reason still leaves nothing.
+  def test_any_other_failure_of_makensis_still_leaves_nothing
+    root = windowed_project
+    nsis = Fledge::Entry.file("tools/nsis/Bin/makensis.exe", "")
+    FakeRuntime.write(@runtimes, Fledge::Platform.find(WINDOWS), extra: [nsis])
+    StandInMakensis.write(@runtimes, Fledge::Platform.find("x86_64-linux"), "abort 'Internal compiler error #12345'\n")
+
+    out, err, status = cross(root, env: UNCHECKED)
+
+    assert_equal [1, ""], [status, out]
+    assert_equal "fledge build: makensis could not write MyApp-#{WINDOWS}-setup.exe:\nfledge build: Internal compiler error #12345\n", err.lines.last(2).join
+    assert_equal ["CACHEDIR.TAG"], Dir.children(absolute("dist"))
+  end
+
   # A windowed project that lists an MSIX package, with the icons the
   # package and the program take, whose msix node ends with +msix+.
-  def msix_project(msix = "")
-    root = windowed_project("icon \"icons/icon\"\npublisher \"Example\"\ninstallers \"msix\"\nwindows {\n    msix publisher=\"CN=Example\" #{msix}\n}\n")
+  def msix_project(msix = "", installers: "msix")
+    root = windowed_project("icon \"icons/icon\"\npublisher \"Example\"\ninstallers #{installers}\nwindows {\n    msix publisher=\"CN=Example\" #{msix}\n}\n")
     FileUtils.cp_r(File.expand_path("fixtures/windowed_app/icons", __dir__), root)
     root
   end

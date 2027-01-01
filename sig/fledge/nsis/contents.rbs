@@ -18,6 +18,9 @@ module Fledge
       # How many bytes the files have together.
       def size: () -> Integer
 
+      # How many bytes they have when files with the same contents count once.
+      def distinct_size: () -> Integer
+
       # How many bytes the file at +path+ has.
       def size_of: (String path) -> Integer
 

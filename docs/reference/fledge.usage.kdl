@@ -153,6 +153,7 @@ cmd "build" effect="write" help="Build the app for this computer, or another pla
         """
 
     exit_code 0 "The app is built, and each file written is printed."
+    exit_code 1 "Fledge could not build the app, or wrote and printed every file but a setup program that the app is too large for. Standard error says which."
 
     example "fledge build" header="Build the project in this folder"
     example "fledge build --out build bin/greet" header="Build one program into another folder"

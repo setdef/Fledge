@@ -1,0 +1,25 @@
+module Fledge
+  class Nsis
+    # How much a setup program can hold, by which a build knows before it runs
+    # makensis whether an app fits in one.
+    class Capacity
+      # The most bytes that the files of an app with a setup program can have.
+      MOST: Integer
+
+      @most: Integer
+
+      # A setup program that holds +most+ bytes of files.
+      def initialize: (?most: Integer) -> void
+
+      # The bytes it holds, as a person reads a number: 2,100,000,000.
+      def to_s: () -> String
+
+      # Which of +contents+ is too large for it, and how large that is, such as
+      # "app/movie.bin alone has 3,000,000,000", or nil when they fit. Files
+      # with the same contents count once.
+      def excess: (Contents contents) -> String?
+
+      private def digits: (Integer number) -> String
+    end
+  end
+end

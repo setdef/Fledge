@@ -50,8 +50,9 @@ module Fledge
     # leaves out, or +nil+ when it leaves out none.
     def left_out: (App app) -> String?
 
-    # What the developer is told of +app+'s signature, or +nil+.
-    def signature: (App app, signed: bool) -> String?
+    # What the developer is told of +app+'s signature, or +nil+, which leaves
+    # out the installers that it was +too_large+ for.
+    def signature: (App app, signed: bool, ?too_large: Array[String]) -> String?
 
     private def system: () -> system_target
 

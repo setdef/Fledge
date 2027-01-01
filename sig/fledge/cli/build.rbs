@@ -16,10 +16,12 @@ module Fledge
       # signs.
       @unsigned: String?
 
+      @capacity: Nsis::Capacity
+
       # The keys the project adds to a Mac app's Info.plist.
       @project_keys: Hash[String, PropertyList::value]
 
-      def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?name: String?, ?fledge: Assembly::FledgeTool, ?around: AppAround::_Around) -> void
+      def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?name: String?, ?fledge: Assembly::FledgeTool, ?around: AppAround::_Around, ?capacity: Nsis::Capacity) -> void
 
       def call: (Array[String]) -> Integer
 

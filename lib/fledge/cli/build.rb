@@ -14,6 +14,7 @@ require_relative "../license_expression"
 require_relative "../mac_bundle/project_keys"
 require_relative "../mobile_platform"
 require_relative "../mobile_project"
+require_relative "../nsis"
 require_relative "../obligations_report"
 require_relative "../packages"
 require_relative "../platform"
@@ -96,9 +97,12 @@ module Fledge
       # [around] The Fledge::AppAround that this Fledge is in, whose compiled
       #          gems the app gets before any is compiled (default: the one
       #          that it finds).
+      # [capacity] How much a Windows setup program can hold (default: what
+      #            NSIS's can, Fledge::Nsis::Capacity).
       def initialize(out:, err:, env: ENV, host: Gem::Platform.local, ruby: RUBY_VERSION, sums: nil, gemspec_loads: Bundle::GemspecLoads.new,
-        phone: nil, name: nil, fledge: Assembly::FledgeTool.new, around: AppAround.find
+        phone: nil, name: nil, fledge: Assembly::FledgeTool.new, around: AppAround.find, capacity: Nsis::Capacity.new
       )
+        @capacity = capacity
         @out = out
         @err = err
         @env = env
@@ -252,7 +256,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **settings.installers, fledge: @fledge, installers: @cross.installers(app), cross: @cross.cross?, disk: @cross.disk, makensis: @cross.makensis(app, runtimes:, work:),
-            seal: @cross.seal(app, runtimes:, work:), project_keys: @project_keys), out_dir, app, signed: !signing.nil?)
+            seal: @cross.seal(app, runtimes:, work:), project_keys: @project_keys, capacity: @capacity), out_dir, app, signed: !signing.nil?)
         end
       end
 
@@ -275,13 +279,17 @@ module Fledge
       # Writes +assembly+'s archive and installers, each with its checksum
       # file, and prints each one's path in the folder +out_dir+, which is
       # absolute, since the person may use it from another folder than the build ran in.
+      # Then raises Fledge::Error for an installer that the app is too large
+      # for, since the build lacks a file that the project asks for.
       private def written(assembly, out_dir, app, signed:)
         paths = [assembly.call, *assembly.beside_archive]
-        [@cross.signature(app, signed:), @unsigned, @cross.left_out(app)].compact.each { |line| @err.puts "#{@name}: #{line}" }
+        too_large = assembly.too_large
+        [@cross.signature(app, signed:, too_large: too_large.keys), @unsigned, @cross.left_out(app)].compact.each { |line| @err.puts "#{@name}: #{line}" }
         paths.each do |path|
           Checksum.write(path)
           @out.puts File.join(out_dir, File.basename(path))
         end
+        raise Error, too_large.values.join("\n") unless too_large.empty?
       end
 
       # The folder +out+, as an absolute path, which may not be +app+'s.

@@ -325,6 +325,7 @@ installers dmg nsis appimage deb rpm
 - **Default for a console app:** none.
 - **None:** write `installers` with no values.
 - The setup program installs silently with `/S`. With a [`license-file`](#identity), it shows the license first, for the person to accept. Its Start menu shortcut carries the `identifier` as its AppUserModelID, which Windows needs before it shows the app's notifications. File times are left out of it, so building the same app again makes the same unsigned setup program, byte for byte, and each installed file is dated when it is installed.
+- A setup program can hold 2,100,000,000 bytes (2.1 GB) of the app's files, before they are compressed, so that is also the most that one file can have. Files with the same contents count once. For a larger app, fledge doesn't write the setup program. It writes the archive and every other file, prints their paths, says what was too large, and exits with status 1. Ship the archive, or [make the app smaller](../how-to/smaller-apps.md). For a build that exits with status 0, write `installers` without `nsis`.
 - `apt install ./FILE` installs a `.deb`, and `apt remove` removes it. The package depends on `libc6` at the newest glibc that a file of the app's needs.
 - `dnf install ./FILE` installs an `.rpm`, and `dnf remove` removes it.
 - An MSIX package holds the app as a full-trust desktop app for Windows 11 and later.

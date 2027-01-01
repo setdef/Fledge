@@ -22,11 +22,12 @@ module StandInMakensis
   end
 
   # Writes into +folder+ the archive that a release publishes for
-  # +computer+, with the stand-in in it, and returns its path.
-  def self.write(folder, computer)
+  # +computer+, with the stand-in in it, or the Ruby program +source+, and
+  # returns its path.
+  def self.write(folder, computer, source = SOURCE)
     Dir.mktmpdir do |dir|
       top = File.join(dir, "fledge-makensis")
-      StandInProgram.write(File.join(top, "makensis"), SOURCE)
+      StandInProgram.write(File.join(top, "makensis"), source)
       Fledge::Archive.pack(top, to: File.join(folder, Fledge::Runtimes.makensis_name(computer)))
     end
   end

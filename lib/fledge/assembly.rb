@@ -154,12 +154,16 @@ module Fledge
     #         doesn't fail the build (Fledge::Deb.write).
     # [makensis] The path of the makensis that writes a setup program on a
     #            computer that isn't Windows' (CrossBuild#makensis), or +nil+.
+    # [capacity] How much a Windows setup program can hold
+    #            (Fledge::Nsis::Capacity).
     # [seal] What signs a Mac bundle ad hoc when +signing+ is +nil+
     #        (Fledge::MacBundle#finish).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, bundler: nil, visual_c_runtime: [],
       log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, time: RepeatableTarGz::TIME, fledge: FledgeTool.new, installers: Installers.formats(app, platform), cross: false, makensis: nil, disk: Disk.new,
-      seal: MacBundle::Codesign, project_keys: {}
+      seal: MacBundle::Codesign, project_keys: {}, capacity: Nsis::Capacity.new
     )
+      @capacity = capacity
+      @too_large = {} # : Hash[String, String]
       @project_keys = project_keys
       @app = app
       @bundler = bundler
@@ -203,6 +207,23 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     attr_reader :beside_archive
+
+    # The installers that #call didn't write, since the app is too large for
+    # them, each with what a person is told of it (Installers.too_large).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   assembly.call
+    #   assembly.too_large # => {}
+    #--
+    # SPDX-SnippetEnd
+    #++
+    attr_reader :too_large
 
     # The built app's folder and archive name: <tt>NAME-PLATFORM</tt>.
     #
@@ -470,9 +491,11 @@ module Fledge
     # Writes the installers and packages that hold the app, beside its
     # archive, from the folder as it is once everything in it is signed,
     # with the runtime's +tools+ and in the folder +work+, and the scripts
-    # that install it, and returns their paths.
+    # that install it, and returns their paths. Writes no installer that the
+    # app is too large for (#too_large).
     private def write_beside_archive(tools, work)
-      installers = Installers.write_all(@app, @platform, formats: @installers, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, time: @time, known: @record.to_h, log: @log, cross: @cross, makensis: @makensis)
+      @too_large = Installers.too_large(@installers, folder:, archive:, capacity: @capacity)
+      installers = Installers.write_all(@app, @platform, formats: @installers - @too_large.keys, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped, time: @time, known: @record.to_h, log: @log, cross: @cross, makensis: @makensis)
       [*installers, *packages.write(folder, work:, glibc:), *install_scripts.write(@out)]
     end
 

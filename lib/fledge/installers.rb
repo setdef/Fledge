@@ -142,6 +142,42 @@ module Fledge
       config.opt_in_components? ? Config::DEFAULT_INSTALLERS + Config::OPT_IN_INSTALLERS : Config::DEFAULT_INSTALLERS
     end
 
+    # Where a person reads how to make an app smaller.
+    SMALLER = "https://github.com/setdef/Fledge/blob/trunk/docs/how-to/smaller-apps.md"
+
+    # The installers of +formats+ that the app in +folder+ is too large for,
+    # each with what a person is told of it: a Windows setup program that
+    # can't hold the files, by +capacity+ (Nsis::Capacity). +archive+ is the
+    # path of the app's archive, which they can ship instead. It is for a
+    # build to ask before it writes the installers, since makensis can work
+    # for minutes before it fails, and can write a setup program that lacks
+    # files.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Installers.too_large(["nsis"], folder: "dist/MyApp-x64-mingw-ucrt", archive: "dist/MyApp-x64-mingw-ucrt.zip") # => {}
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.too_large(formats, folder:, archive:, capacity: Nsis::Capacity.new)
+      return {} unless formats.include?("nsis")
+
+      excess = capacity.excess(Nsis::Contents.new(folder))
+      excess ? { "nsis" => unwritten_setup_program(folder, archive, capacity, excess) } : {}
+    end
+
+    private_class_method def self.unwritten_setup_program(folder, archive, capacity, excess)
+      "fledge didn't write #{File.basename(file_name('nsis', folder))}, since the app is too large for a Windows setup program. " \
+        "One can hold #{capacity} bytes, and #{excess}.\n" \
+        "Ship #{File.basename(archive)}, or make the app smaller (#{SMALLER}). " \
+        "To build without a setup program, write installers in fledge.kdl without nsis."
+    end
+
     # The file name of the +format+ installer of the archive whose base
     # name is +base+.
     #

@@ -14,6 +14,15 @@ module Fledge
 
     private def self.defaults: (Config config, Platform platform) -> Array[String]
 
+    # Where a person reads how to make an app smaller.
+    SMALLER: String
+
+    # The installers of +formats+ that the app in +folder+ is too large for,
+    # each with what a person is told of it.
+    def self.too_large: (Array[String] formats, folder: String, archive: String, ?capacity: Nsis::Capacity) -> Hash[String, String]
+
+    private def self.unwritten_setup_program: (String folder, String archive, Nsis::Capacity capacity, String excess) -> String
+
     def self.file_name: (String format, String base) -> String
 
     def self.write_all: (App app, Platform platform, folder: String, tools: String?, ?formats: Array[String], ?makensis: String?, ?signing: Signing::signer?, ?glibc: String?, timestamped: bool, ?time: Integer, ?known: Hash[String, Entry]?, ?log: CLI::_Output?, ?cross: bool) -> Array[String]

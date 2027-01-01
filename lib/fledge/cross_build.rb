@@ -128,8 +128,10 @@ module Fledge
     # What the developer is told of the signature of +app+ when this build
     # gave it another than its own system would, or none, or +nil+. +signed+
     # is whether the developer's identity or command signed it.
-    def signature(app, signed:)
-      system.signature(app, installers(app)) if cross? && !signed
+    # +too_large+ has the installers that the app was too large for, which
+    # nobody signs.
+    def signature(app, signed:, too_large: [])
+      system.signature(app, installers(app) - too_large) if cross? && !signed
     end
 
     private def system

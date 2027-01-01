@@ -152,6 +152,8 @@ installers dmg nsis appimage deb rpm
 - `msix` adds an MSIX package, for the Microsoft Store or App Installer. It needs a `windows` node with the package's publisher; see [msix](../reference/fledge-kdl.md#msix).
 - `installers` with no values gives none: only the archive.
 
+A Windows app whose files have more than 2,100,000,000 bytes, such as a game with hours of video, is too large for a setup program. fledge writes the `.zip` and the other files, says that it didn't write the setup program, and exits with status 1. Write `installers` without `nsis` for such an app, and hand people the `.zip`. [installers](../reference/fledge-kdl.md#installers) says how the files are counted.
+
 A `license-file` adds a page to the Windows setup program that shows the license before it installs, and goes in a `.deb` as its copyright file and in an `.rpm` as its license. A `homepage` adds links to the setup program's entry in Windows' installed apps, a `Homepage` to a `.deb`, and a `URL` to an `.rpm`.
 
 ## Open files

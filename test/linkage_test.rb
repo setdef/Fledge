@@ -596,13 +596,21 @@ class LinkageTest < Minitest::Test
 
   # A gem's copy for another Ruby doesn't stand in for the one that a
   # dependency carries for the app's, which has to be loaded first. Where
-  # the gem's is the only copy, the build accepts the gem without a word.
-  def test_a_gems_own_dll_for_another_ruby_leaves_the_need_to_a_dependency
+  # the gem's is the only copy, the app could never load it, whether it's
+  # of Microsoft's C++ runtime, GCC's, or the gem's, unless something else
+  # gives the app one.
+  def test_a_gems_own_dll_for_another_ruby_gives_it_nothing
     other = Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll])
+    dll = Binaries.pe(needed: %w[KERNEL32.dll])
     own = { "lib/ext.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]), "lib/3.4/libgmp-10.dll" => other }
+    visual_c = { "lib/ext.so" => Binaries.pe(needed: %w[MSVCP140.dll KERNEL32.dll]), "lib/3.4/msvcp140.dll" => other }
 
-    assert_equal [0, 1], outcome(own, { "lib/libgmp-10.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) })
-    assert_equal [0, 0], outcome(own, {})
+    assert_equal [1, 0], outcome(own, {})
+    assert_equal [0, 1], outcome(own, { "lib/libgmp-10.dll" => dll })
+    assert_equal [0, 0], outcome(own, {}, provided: %w[libgmp-10.dll])
+    assert_equal [0, 0], outcome(own.merge("lib/4.1/libgmp-10.dll" => dll), {})
+    assert_equal [1, 0], outcome(visual_c, {})
+    assert_equal [0, 0], outcome(visual_c, {}, visual_c_runtime: "local")
   end
 
   # How many problems and warnings a gem of +files+ that depends on one of

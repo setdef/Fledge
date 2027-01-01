@@ -209,8 +209,7 @@ module Fledge
     # A file that needs another Ruby's DLL is built for that Ruby, as a gem
     # precompiled for several Ruby versions ships one file for each
     # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby never
-    # loads it, so it is set apart (GemBinaries#for_other_rubies) and not
-    # judged.
+    # loads it, so it is left out too.
     #
     # +beside+ holds the other files of the gem's folder, by path, each as
     # a proc that reads its bytes: a git or path gem's compiled files may
@@ -244,8 +243,8 @@ module Fledge
     #++
     def read(label, files, name: label, beside: {}, removed: {}, compiled: false)
       binaries, libraries = with_beside(loadable(files), beside)
-      for_other_rubies = binaries.select { |_, binary| another_ruby?(binary, binaries.keys) }.keys
-      GemBinaries.new(name:, label:, files: binaries.except(*for_other_rubies), for_other_rubies:, libraries:, removed:, compiled:)
+      files = binaries.reject { |_, binary| another_ruby?(binary, binaries.keys) }
+      GemBinaries.new(name:, label:, files:, libraries:, removed:, compiled:)
     end
 
     # Why +gem+ (the GemBinaries #read gave) would not load where the app
@@ -439,14 +438,13 @@ module Fledge
     # How the file of +gem+ at +path+ would fail to load +library+
     # (#unprovided), or +nil+ when +gem+ carries it, or something else gives
     # it, as a DLL of one of +dependencies+ does on Windows (#borrowed). What
-    # a gem carries is noted for #warnings. A DLL that only +gem+ has, for
-    # another Ruby, is not refused either.
+    # a gem carries is noted for #warnings.
     private def refusal(path, library, gem, dependencies)
       own = gem.carried(library)
       refused = unprovided(library, gem.compiled) unless own
       dll = own || (borrowed(library, dependencies) if refused)
       @dlls_to_load.add(gem.file(path), dll) if dll
-      refused unless dll || gem.carries_for_another_ruby?(library)
+      refused unless dll
     end
 
     # On Windows, the file that answers the need of +library+ among those of

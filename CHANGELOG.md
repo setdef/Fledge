@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The script in [Build an app from another app](docs/how-to/build-from-an-app.md#build-a-game-from-inside-the-engine) works in a signed Mac app too. If your engine has the earlier script, replace it before you build the engine with `--sign`: Bundler would stop with `Bundler found mismatched checksums` once a person adds a gem.
 - The Fledge in an app takes the app's `.gem` file of a gem when the project locks the SHA-256 that the app's `Gemfile.lock` has, though the file's own differs in a signed Mac app ([What a build takes from the app](docs/reference/fledge-kdl.md#what-a-build-takes-from-the-app)).
 - Outfit's rubies 1.6.0, from 1.5.0.
+- PyPA's manylinux images 2027.01.01-1, from 2026.12.31-1.
 
 ### Fixed
 

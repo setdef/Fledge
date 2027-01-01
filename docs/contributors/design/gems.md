@@ -348,7 +348,9 @@ Every compiled file the app's gems carry passes `Linkage` for the platform, judg
 
 glibc's loader and dyld give a need the library already loaded under its name, before they look at any file. A gem that requires its dependencies before its extension relies on that, as Ferro's gems do, so on those two a need passes when a dependency's library gives itself the name (`Linkage#loaded_by_name?`). Whether the gem's Ruby does require them first, `Linkage` doesn't read, as it doesn't for a library of the gem's that has another file name. Only dependencies count, since nothing says that the Ruby of any other gem runs first.
 
-Windows' loader also matches a loaded DLL, by its file name. Ferro's gems don't load theirs there, but add their folders to `PATH`, which [the launcher keeps Windows from searching](launcher.md#the-folders-windows-searches-for-dlls). musl's loader wasn't read for its rule.
+Windows' loader also matches a loaded DLL, by its file name, so a need passes there when a dependency carries a DLL of that name. But requiring the dependency isn't enough: Ferro's gems only add their folders to `PATH`, which [the launcher keeps Windows from searching](launcher.md#the-folders-windows-searches-for-dlls), so something has to load each DLL by its path. The app has every file it needs and its developer can make it run, so the build warns in place of refusing. musl's loader wasn't read for its rule.
+
+So a need has three results: met, refused, or met on a condition that Fledge can't check. A refusal is one gem's, and `Linkage#problems` returns it, since `AppGems` tells which gems it refused. A condition is the whole app's, so `Linkage` keeps it until every gem is judged, as it keeps which of the distribution's libraries and of the Visual C++ runtime's DLLs the gems need. `Linkage::BorrowedDlls` keeps the DLLs, and words the one warning for them all. Only a need that would be refused otherwise borrows a DLL, so the build doesn't warn of one that the gem, the runtime, or `visual-c-runtime` gives the app.
 
 `AppGems` knows which gem depends on which and `Linkage` knows the loaders, so `AppGems` has `Linkage` read every gem, then judges each beside those it depends on.
 
@@ -357,6 +359,10 @@ Options that lost:
 - **The names as a memory of `Linkage`'s,** filled as it judges each gem. Every caller would have to judge the gems in the order of their dependencies, and a wrong order would refuse a gem that loads.
 - **The dependencies' files among the gem's own.** Paths in two gems' folders would mix, so `Dyld` would follow a run path from one into the other, and a refusal would blame a gem for a file of another's.
 - **The dependencies' libraries among those the runtime provides** (`provided`). They would count by file name, on Windows and musl too, where the loader wouldn't find them, and for every gem of the app.
+- **A verdict for each gem,** with its refusals and its conditions, in place of what `Linkage` keeps. Nobody would have to ask after every gem is judged, but each caller, Android's too, would hold conditions it never reads, and `AppGems` would join them into one warning.
+- **A warning for each gem,** beside those of `Floors`. An app with ferro-kdl would print 12, each with the same advice.
+- **A refusal that `AppGems` lets pass.** It would have to tell by the words, or by a mark on them, which problems stop a build.
+- **A class for each system's loader.** Each would hold a rule of one line.
 - **A check of the whole app's files at once,** in place of each gem's. A need that only an unrelated gem meets would pass.
 
 ### The oldest system a file runs on

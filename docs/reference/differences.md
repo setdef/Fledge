@@ -169,7 +169,7 @@ RubyInstaller's `ruby.exe` runs RubyInstaller's start-up as RubyGems loads, and 
 - Windows looks for a DLL that's loaded by name, or that a gem's extension needs, in System32 and the folder of the app's Ruby. It doesn't search `PATH`, even when your program or a gem adds a folder to it. Under `ruby main.rb`, it searches `PATH` unless the Ruby is RubyInstaller's. RubyInstaller's start-up also adds each folder of `RUBY_DLL_PATH`, and the `bin` folder of an MSYS2 it finds; the app adds neither.
 - RubyGems writes nothing into the app's gem folder, sets no `GEM_HOME`, and creates no `%ProgramData%\gemrc`.
 
-What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path. Load a DLL that a gem's extension needs that way before you require the gem ([The DLLs that a gem carries](../how-to/native-gems.md#windows-the-dlls-that-a-gem-carries)).
+What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path. Load a DLL that a gem's extension needs that way before you require the gem ([The DLLs that a gem's extension needs](../how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs)).
 
 ### Ruby built from source on Windows
 

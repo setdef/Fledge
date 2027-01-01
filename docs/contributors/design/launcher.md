@@ -70,7 +70,7 @@ Some differences stay, on purpose, and Parity records each one with its reason a
 
 ## The folders Windows searches for DLLs
 
-For a DLL that a gem's extension needs, Windows searches System32 and the runtime's `ruby\bin`, where a plain `ruby.exe` has it search `PATH` too. What a gem carries elsewhere, the gem's Ruby or the program has to load by its path ([Windows: the DLLs that a gem carries](../../how-to/native-gems.md#windows-the-dlls-that-a-gem-carries)). Options that lost:
+For a DLL that a gem's extension needs, Windows searches System32 and the runtime's `ruby\bin`, where a plain `ruby.exe` has it search `PATH` too. What a gem carries elsewhere, the gem's Ruby or the program has to load by its path ([Windows: the DLLs that a gem's extension needs](../../how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs)). Options that lost:
 
 - **Searching `PATH`,** as `ruby main.rb` does under such a Ruby. Any program the person installs can add a folder there, and a DLL in it with the name that an extension needs, such as one of another Ruby's, could get into the app. So a gem that only adds its folder to `PATH` works under that `ruby main.rb` and stops in the app.
 - **Adding each folder of a gem that has a DLL.** A gem can have DLLs of one name in several folders, each for another version of Ruby, as ferro-rb_sys has for 4.0 and 4.1, and the launcher can't tell which one the gem's Ruby would choose. `ruby` doesn't add those folders either, so a gem that leaves its DLL for Windows to find would work in an app and nowhere else.

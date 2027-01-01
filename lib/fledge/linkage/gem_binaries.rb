@@ -11,6 +11,10 @@ module Fledge
         paths.map { |path| File.basename(path).downcase }
       end
 
+      def carries?(library)
+        file_names.include?(library.downcase)
+      end
+
       def sonames
         files.values.filter_map(&:soname)
       end

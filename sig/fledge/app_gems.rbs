@@ -91,7 +91,7 @@ module Fledge
 
     private def binaries_of: (locked_gem gem, package package, Linkage linkage) -> Linkage::GemBinaries
 
-    private def dependency_binaries: (locked_gem gem, Hash[locked_gem, package] packages, Hash[locked_gem, Linkage::GemBinaries] binaries) -> Array[Linkage::GemBinaries]
+    private def dependency_binaries: (locked_gem gem, Hash[locked_gem, package] packages, Hash[locked_gem, Linkage::GemBinaries] binaries) -> Hash[String, Linkage::GemBinaries]
 
     private def macos_problems: (locked_gem gem, package package, Platform platform) -> Array[String]
 

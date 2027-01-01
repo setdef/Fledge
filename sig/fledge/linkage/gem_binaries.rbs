@@ -28,6 +28,9 @@ module Fledge
       # The file name of each, in lowercase.
       def file_names: () -> Array[String]
 
+      # Whether one of them has the file name +library+, in any case.
+      def carries?: (String library) -> bool
+
       # The names that the gem's libraries give themselves (Binary#soname),
       # whatever their files are called.
       def sonames: () -> Array[String]

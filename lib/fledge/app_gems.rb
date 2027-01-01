@@ -506,6 +506,7 @@ module Fledge
         problems = linkage.problems(binaries.fetch(gem), dependency_binaries(gem, packages, binaries))
         refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *macos_problems(gem, package, platform), *problems])
       end
+      @warnings += linkage.warnings
       redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, held: @around.dlls)
       @visual_c_entries = redistributable.entries(runtime.bin_dir)
       @shipped_dlls = redistributable.sources
@@ -520,14 +521,14 @@ module Fledge
       linkage.read(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files), compiled: package.is_a?(CompiledGem))
     end
 
-    # Of +binaries+ (by gem), those of the gems that +gem+ depends on,
-    # directly or through others, whose code its Ruby may have loaded before
-    # its own.
+    # Of +binaries+ (by gem), by the gem's name, those of the gems that +gem+
+    # depends on, directly or through others, whose code its Ruby may have
+    # loaded before its own.
     private def dependency_binaries(gem, packages, binaries)
-      return [] if binaries.fetch(gem).files.empty?
+      return {} if binaries.fetch(gem).files.empty?
 
       names = packages.fetch(gem).spec.runtime_dependencies.map(&:name)
-      binaries.slice(*dependencies(names, packages).keys).values
+      binaries.slice(*dependencies(names, packages).keys).transform_keys(&:name)
     end
 
     # The problems of the files that +gem+ came with, and of the libraries

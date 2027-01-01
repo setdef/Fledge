@@ -170,7 +170,8 @@ A gem's compiled file can need a shared library that another gem carries, as `fe
 | - | - |
 | Linux with glibc | a gem it depends on carries, when the library's SONAME is the name that the file needs |
 | macOS | a gem it depends on carries, when the library's install name is the name that the file needs, and that name begins with `@rpath/` |
-| Linux with musl, Windows | the gem itself carries |
+| Windows | a gem it depends on carries, when the DLL's file name is the name that the file needs, in any case. fledge also [warns](#windows-the-dlls-that-a-gems-extension-needs), since the app runs only when Ruby code loads the DLL first. |
+| Linux with musl | the gem itself carries |
 
 A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system.
 
@@ -179,7 +180,7 @@ If you write such a gem for macOS or Linux with glibc, require the gem that carr
 > [!WARNING]
 > fledge doesn't check the order in which a gem's Ruby loads its files. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
 
-For Linux with musl and for Windows, have the gem carry the library itself, or link it statically. On Windows, a gem that carries it also has to [load it by its path](#windows-the-dlls-that-a-gem-carries).
+On Windows that isn't enough: the gem that carries the DLL also has to [load it by its path](#windows-the-dlls-that-a-gems-extension-needs). For Linux with musl, have the gem carry the library itself, or link it statically.
 
 ## Run paths
 
@@ -335,7 +336,7 @@ fledge copies each listed library into the app's `lib/shipped`, and points every
 > [!WARNING]
 > fledge doesn't know a library's license. Read the license of each one you list, and comply with it.
 
-## Windows: the DLLs that a gem carries
+## Windows: the DLLs that a gem's extension needs
 
 When a gem's extension needs a DLL, where Windows looks for it depends on the Ruby:
 
@@ -348,11 +349,26 @@ When a gem's extension needs a DLL, where Windows looks for it depends on the Ru
 An app's Ruby doesn't define `RubyInstaller`, and Windows doesn't search `PATH` for it, so that no other program's DLL gets into the app. Windows doesn't look beside the extension either.
 
 > [!WARNING]
-> `fledge build` accepts a gem that carries the DLL its extension needs, and doesn't check that the gem's Ruby loads it. When the gem only adds a folder to `PATH`, the app stops as it requires the gem, with a `LoadError` that says `126: The specified module could not be found.`
+> `fledge build` accepts a gem when the gem, or one it depends on, carries the DLL its extension needs, and doesn't check that Ruby code loads the DLL. When the gems only add a folder to `PATH`, the app stops as it requires the first of them, with a `LoadError` that says `126: The specified module could not be found.`
+
+fledge warns when the DLL is in another gem than the extension. Here the gem `census` needs a DLL of the gem `tally`, which it depends on:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge build
+fledge build: warning: Windows doesn't look in one gem's folder for a DLL that another gem needs. The app stops with a LoadError unless each of these is loaded before the extension that needs it: tally.dll of tally. To load it in time, see https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs
+```
+<!-- SPDX-SnippetEnd -->
 
 Windows gives an extension a DLL that's already loaded under the name it needs, so load the DLL by its absolute path first. This works under `ruby main.rb` too.
 
-If you write the gem, load the DLL before the extension. Here a gem `census` carries `tally.dll` beside its extension:
+### In a gem you write
+
+Load each DLL that your gem carries before your extension. Here `census` carries `tally.dll` beside its extension:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -375,9 +391,13 @@ require "census/census"
 ```
 <!-- SPDX-SnippetEnd -->
 
-Fiddle is a gem that Ruby carries, so list it in the gemspec with `spec.add_dependency "fiddle"`. When the DLL needs another DLL that the gem carries, load that one before it.
+Fiddle is a gem that Ruby carries, so list it in the gemspec with `spec.add_dependency "fiddle"`. When the DLL needs another DLL, load that one before it.
 
-If you use such a gem in your app, load its DLL yourself before you require the gem, and add `gem "fiddle"` to your `Gemfile`:
+When another gem carries the DLL, that gem has to load it so, and yours has to require that gem before your extension.
+
+### In an app that uses such a gem
+
+When the gems don't load their DLLs by path, load them in your program before you require a gem, and add `gem "fiddle"` to your `Gemfile`. Here `tally` and `census` each carry a DLL:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -388,13 +408,21 @@ If you use such a gem in your app, load its DLL yourself before you require the 
 # main.rb
 if Gem.win_platform?
   require "fiddle"
-  census = Gem::Specification.find_by_name("census").full_gem_path
-  Fiddle.dlopen(File.join(census, "lib/census/tally.dll"))
+  # Each DLL after the DLLs that it needs.
+  [
+    ["tally", "lib/tally/tally.dll"],
+    ["census", "lib/census/households.dll"],
+  ].each do |name, dll|
+    folder = Gem::Specification.find_by_name(name).full_gem_path
+    Fiddle.dlopen(File.join(folder, dll))
+  end
 end
 
 require "census"
 ```
 <!-- SPDX-SnippetEnd -->
+
+List every DLL that the gems' extensions need, and not only those that fledge's warning lists, since fledge doesn't warn of a DLL that a gem carries for its own extension. Take the gems in the order of their dependencies. When a DLL comes before one it needs, `Fiddle.dlopen` raises a `Fiddle::DLError` that says `No such file or directory`, though the file is there. Some gems have a folder of files for each version of Ruby, such as `lib/tally/4.1.0`. Take the DLLs in the one for your app's Ruby.
 
 ## Windows: the C++ runtime of a precompiled gem
 

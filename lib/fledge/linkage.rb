@@ -20,8 +20,8 @@ module Fledge
   # (Fledge::Binary), and, of those for the app's system and processor,
   # which alone its process loads, names every
   # library one of them needs that neither the target's operating system,
-  # nor Fledge's runtime, nor the gem itself provides, nor, on macOS and
-  # Linux with glibc, a gem it depends on.
+  # nor Fledge's runtime, nor the gem itself provides, nor, on macOS,
+  # Windows, and Linux with glibc, a gem it depends on.
   # What the operating system provides is SYSTEM_LIBRARIES, and on Linux
   # also what the project lists as its gems' to load from the
   # distribution (Config::Linux), which a desktop library's
@@ -184,6 +184,7 @@ module Fledge
       @needed = [] # : Array[String]
       @visual_c_runtime = visual_c_runtime
       @visual_c = [] # : Array[String]
+      @borrowed = BorrowedDlls.new
     end
 
     # The DLLs of Microsoft's Visual C++ runtime that the files #problems
@@ -249,12 +250,14 @@ module Fledge
     # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby
     # never loads it, so it is not judged.
     #
-    # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
+    # +dependencies+ holds, by name, the GemBinaries of each gem that +gem+ depends on,
     # directly or through others. When the gem's Ruby requires those gems
     # before its extension, as Ferro's does, a need that one of their
     # libraries answers by name (#loaded_by_name?) finds it in the process,
     # before the loader looks at any file, +gem+'s copy of the library
-    # included. This check takes that order for granted.
+    # included. This check takes that order for granted. On Windows it's not
+    # enough, since there a gem's Ruby also has to load its DLLs by path, so a
+    # need that one of their DLLs answers is one that #warnings tells of.
     #
     # === Example
     #
@@ -269,10 +272,10 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def problems(gem, dependencies = [])
+    def problems(gem, dependencies = {})
       shipped = gem.file_names + @provided.map(&:downcase)
       dyld = Dyld.new(gem.files) if @os == "darwin"
-      loaded = dependencies.flat_map(&:sonames)
+      loaded = dependencies.values.flat_map(&:sonames)
       gem.files.flat_map do |path, binary|
         next [] if binary.needed.any? { |library| library.match?(RUBY_DLL) && !shipped.include?(library.downcase) }
 
@@ -281,13 +284,21 @@ module Fledge
 
         refusals = binary.needed.reject { |library| system?(library) || loaded_by_name?(library, loaded) }.filter_map do |library|
           if !shipped.include?(File.basename(library).downcase)
-            unprovided(library, gem.compiled) unless loaded_by_name?(library, gem.sonames)
+            refusal(library, gem, dependencies) unless loaded_by_name?(library, gem.sonames)
           elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)
             unreached(path, library, dyld, gem)
           end
         end
         refusals.group_by(&:first).map { |kind, found| __send__(kind, gem.label, path, found.map(&:last)) }
       end
+    end
+
+    # What the app needs beyond its files to load what the files #problems
+    # judged need, as sentences for whoever builds it: on Windows, that the
+    # DLLs one gem has of another's are loaded in time (BorrowedDlls). Ask
+    # after #problems has judged every gem.
+    def warnings
+      @borrowed.warnings
     end
 
     # Of +files+ (paths and bytes), those in the format of the system's
@@ -410,6 +421,18 @@ module Fledge
     # Whether the operating system provides +library+.
     private def system?(library)
       @dlls.include?(library.downcase) || @system.any? { |pattern| pattern.match?(library) }
+    end
+
+    # How the file would fail to load +library+, which +gem+ doesn't carry
+    # (#unprovided), or +nil+ when it wouldn't. On Windows, a DLL that one of
+    # +dependencies+ carries is not refused, but noted for #warnings.
+    private def refusal(library, gem, dependencies)
+      refused = unprovided(library, gem.compiled)
+      carrier, = dependencies.find { |_, dependency| dependency.carries?(library) } if refused && @os.start_with?("windows")
+      return refused unless carrier
+
+      @borrowed.add(library, carrier)
+      nil
     end
 
     # How the file would fail to load +library+, which nothing provides:
@@ -597,5 +620,6 @@ module Fledge
   end
 end
 
+require_relative "linkage/borrowed_dlls"
 require_relative "linkage/dyld"
 require_relative "linkage/gem_binaries"

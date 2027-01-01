@@ -485,17 +485,58 @@ class LinkageTest < Minitest::Test
   # When a gem's Ruby requires the gems it depends on before its extension,
   # as Ferro's does, their libraries are in the process by then, and glibc's
   # loader and dyld give a need the library loaded under its name. Nothing
-  # checks that order. On musl and on Windows, such a gem is refused.
+  # checks that order. On musl, such a gem is refused.
   def test_a_library_that_a_dependency_carries_answers_to_its_name_on_glibc_and_macos
     elf = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }
     raylib_elf = { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") }
-    dll = { "lib/raygui.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) }
 
     assert_empty beside_dependency("linux", elf, raylib_elf)
     assert_empty beside_dependency("darwin", raygui_macho("@rpath"), raylib_macho("@rpath"))
     assert_equal 1, beside_dependency("darwin", raygui_macho("@loader_path"), raylib_macho("@loader_path")).size
     assert_equal 1, beside_dependency("linux-musl", elf, raylib_elf, system: %w[libc.so.6]).size
-    assert_equal 1, beside_dependency("windows", dll, { "lib/libgmp-10.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) }).size
+  end
+
+  # Windows also gives a need the DLL already loaded under its file name, in
+  # any case, but looks in no other gem's folder to load it, so the build
+  # says so, once however many files and gems need the DLL.
+  def test_a_dll_that_a_dependency_carries_is_one_warning_and_no_problem
+    x64 = [Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]), Binaries.pe(needed: %w[KERNEL32.dll])]
+    arm64 = [Binaries.pe(needed: %w[KERNEL32.dll libxml2-16.dll], cpu: "aarch64"), Binaries.pe(needed: %w[KERNEL32.dll opengl32.dll glu32.dll], cpu: "aarch64")]
+
+    { ["windows", "libgmp-10.dll"] => x64, ["windows-arm64", "libxml2-16.dll"] => arm64 }.each do |(os, dll), (needing, library)|
+      linkage = Fledge::Linkage.new(os:)
+      carrier = linkage.read("carrier 1.0.0", { "lib/#{dll.upcase}" => library })
+      %w[first second].each do |gem|
+        assert_empty linkage.problems(linkage.read("#{gem} 1.0.0", { "lib/a.so" => needing, "lib/b.so" => needing }), { "carrier" => carrier }), os
+      end
+      assert_equal [
+"Windows doesn't look in one gem's folder for a DLL that another gem needs. The app stops with a LoadError unless each of these is " \
+  "loaded before the extension that needs it: #{dll} of carrier. To load it in time, see " \
+  "https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs",
+], linkage.warnings, os
+    end
+  end
+
+  # What the gem, the runtime, or the project's visual-c-runtime gives the
+  # app needs no warning, and what no dependency carries is still refused.
+  def test_a_dll_is_taken_from_a_dependency_only_when_nothing_else_gives_it
+    needing = { "lib/ext.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) }
+    dll = Binaries.pe(needed: %w[KERNEL32.dll])
+    visual_c = { "lib/ext.so" => Binaries.pe(needed: %w[MSVCP140.dll KERNEL32.dll]) }
+
+    assert_equal [0, 0], outcome(needing.merge("lib/libgmp-10.dll" => dll), { "lib/libgmp-10.dll" => dll })
+    assert_equal [0, 0], outcome(needing, { "lib/libgmp-10.dll" => dll }, provided: %w[libgmp-10.dll])
+    assert_equal [0, 0], outcome(visual_c, { "lib/msvcp140.dll" => dll }, visual_c_runtime: "central")
+    assert_equal [0, 1], outcome(visual_c, { "lib/msvcp140.dll" => dll })
+    assert_equal [1, 0], outcome(needing, { "lib/other.dll" => dll })
+  end
+
+  # How many problems and warnings a gem of +files+ that depends on one of
+  # +carried+ has on Windows.
+  def outcome(files, carried, **)
+    linkage = Fledge::Linkage.new(os: "windows", **)
+    problems = linkage.problems(linkage.read("ext 1.0.0", files), { "carrier" => linkage.read("carrier 1.0.0", carried) })
+    [problems.size, linkage.warnings.size]
   end
 
   # dyld gives the need the loaded library before it searches a run path, so
@@ -520,14 +561,14 @@ class LinkageTest < Minitest::Test
     linkage = Fledge::Linkage.new(os: "linux", system: %w[libraylib.so.600])
     raylib = linkage.read("raylib 1.0.0", { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") })
 
-    assert_empty linkage.problems(linkage.read("raygui 1.0.0", { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }), [raylib])
+    assert_empty linkage.problems(linkage.read("raygui 1.0.0", { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }), { "raylib" => raylib })
     assert_includes linkage.unused.join, "lists libraylib.so.600, which none of the gems' compiled files needs"
   end
 
   # What is wrong with a gem of +files+ that depends on one of +carried+.
   def beside_dependency(os, files, carried, **)
     linkage = Fledge::Linkage.new(os:, **)
-    linkage.problems(linkage.read("raygui 1.0.0", files), [linkage.read("raylib 1.0.0", carried)])
+    linkage.problems(linkage.read("raygui 1.0.0", files), { "raylib" => linkage.read("raylib 1.0.0", carried) })
   end
 
   def raygui_macho(prefix)

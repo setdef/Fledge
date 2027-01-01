@@ -40,7 +40,7 @@ $ fledge bundle lock --add-checksums
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge looks for each `.gem` file, in order, in the project's `vendor/cache`, in RubyGems' caches, and in its cache, and uses the first whose SHA-256 matches. Otherwise it downloads the file from the server the lockfile lists. A file whose SHA-256 differs from the lockfile's is refused, wherever it came from.
+fledge looks for each `.gem` file, in order, in the project's `vendor/cache`, in RubyGems' caches, and in its cache, and uses the first whose SHA-256 matches. Otherwise it downloads the file from the server the lockfile lists. A file whose SHA-256 differs from the lockfile's is refused, wherever it came from. The Fledge in an app makes one exception, for [that app's own gems](../reference/fledge-kdl.md#what-a-build-takes-from-the-app).
 
 ### A private server
 

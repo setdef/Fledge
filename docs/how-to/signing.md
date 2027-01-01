@@ -199,6 +199,26 @@ $ spctl --assess --type execute --verbose "dist/Cool App-arm64-darwin/Cool App.a
 ```
 <!-- SPDX-SnippetEnd -->
 
+## The `.gem` files in a signed Mac app
+
+An app has the `.gem` file of each gem that came from a gem server, in the `cache` folder beside the gems. `gem pristine` installs a gem again from there, and `Gem::Specification#cache_file` gives the file's path. Apple looks inside these files too, and refuses an app for compiled code there that you didn't sign. So with `--sign`, fledge signs the code in them as it signs the rest of the app's. You change nothing in the `Gemfile` for it, whether a gem was published compiled, as `nokogiri` and `sqlite3` are, or has one compiled program in it.
+
+A `.gem` file with such code differs from the one that its author published:
+
+- **Each compiled program and library** has your signature in place of the author's.
+- **A bundle** in the gem, such as a `.app`, also gets `_CodeSignature/CodeResources`, where macOS keeps the rest of a bundle's signature.
+- **The checksums** in the file fit its new contents, so RubyGems accepts it.
+- **A signature that the author made with `gem cert`** is left out, since it says that the file is as the author made it. fledge says which gems' files lost one.
+
+Everything else is as the author packed it: the other files, and the gem's metadata. A `.gem` file with no such code is the published file, and so is every one in an app that you build without `--sign`, or for another system.
+
+Your app finds its gems, their versions, and their files as it does without `--sign`. The difference matters to:
+
+- **Somebody who checks a file's SHA-256.** It isn't the one that the gem server gives, and it changes with each build, since a signature has the time in it. The published SHA-256 is in the app's `app/Gemfile.lock`.
+- **Somebody who wants the gem itself.** Get it from its gem server, and don't publish the file from the app: it's the author's gem with your signature on its code.
+- **Somebody who runs `gem pristine` in the app.** It puts back code that you signed. It compiles a gem that has an extension again, with that Mac's compiler, and you didn't sign what that makes.
+- **An app that builds other apps.** [Build an app from another app](build-from-an-app.md) has a script that works with these files.
+
 ## Windows: sign with a certificate in your store
 
 1. Install your code-signing certificate in your certificate store, and find its thumbprint, its SHA-1 hash:
@@ -278,7 +298,7 @@ fledge build
 
 In a Windows app, on every system, fledge signs each `.exe`, `.dll`, and `.so` first. Then each installer is signed as fledge writes it: the setup program's uninstaller, then the setup program, then the MSIX package. So the files inside each installer are signed before the installer seals them.
 
-On macOS, fledge signs the code inside the bundle, then any console programs the bundle holds beside the app, then the bundle, then the disk image.
+On macOS, fledge signs the code inside the bundle, the code in its gems' [`.gem` files](#the-gem-files-in-a-signed-mac-app) too, then any console programs the bundle holds beside the app, then the bundle, then the disk image.
 
 ## What signing doesn't do
 

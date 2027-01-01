@@ -118,9 +118,13 @@ The variables of another Ruby are dropped, as a build drops them (`NativeBuild::
 
 ### Locking a gem that no server has
 
-A Fledge inside an app locks the app's gems for a new project, and some of them may be on no server. Fledge has no code for it: the app copies its `.gem` files into the project's `vendor/cache`, and Bundler hashes each as `bundle install` installs it ([Build an app from another app](../../how-to/build-from-an-app.md)). The options that lost, the first three by trials with Bundler 4.1.4:
+A Fledge inside an app locks the app's gems for a new project, and some of them may be on no server. Fledge has no code for it: the app copies its `.gem` files into the project's `vendor/cache`, and Bundler finds them there ([Build an app from another app](../../how-to/build-from-an-app.md)). The guide's script then writes the SHA-256s of the app's `Gemfile.lock` in the project's, since a signed Mac app's `.gem` files [aren't the published ones](gems.md#gems-of-the-app-that-fledge-is-in).
 
-- **`bundle lock`:** with `--local`, it doesn't look in `vendor/cache`. With a server, it leaves empty the checksum of a gem that the server lacks, and takes the server's for a gem of the same name and version whose bytes differ from the app's, with no message.
+It runs `bundle install --local` for the app's gems alone, and `bundle lock` once a person has added a gem. `bundle install` would hash the app's files, and stop at one that a server has with another SHA-256. `bundle lock` hashes none: it takes the server's SHA-256, and leaves empty that of a gem that the server lacks, which the app's `Gemfile.lock` has.
+
+The options that lost, the first three by trials with Bundler 4.1.4:
+
+- **`bundle lock --local`,** for a project with no network: it doesn't look in `vendor/cache`.
 - **Bundler's `cache_path` setting, at the app's gem folder:** it saves the copy, but `bundle install` without `--no-cache` deletes from that folder every gem that the project doesn't use.
 - **The app's gems as a source of their own,** which Bundler's `mirror` setting sends to a `file:` index in the app: the app's bytes win over a server's. It takes an index, which a gem that Ruby doesn't carry writes, and Bundler then downloads the whole index of RubyGems.org too.
 - **A gem server of Fledge's on the loopback interface:** `bundle lock` alone would take every platform's checksum from it, and nothing would be installed. It is a server and an index format to carry.
@@ -129,7 +133,7 @@ A Fledge inside an app locks the app's gems for a new project, and some of them 
 
 The guide's script gives `fledge bundle` an empty `XDG_CACHE_HOME`. In a cache that other projects share, Bundler takes a gem installed there before the one in `vendor/cache`, even another build of it, such as a compiled one from a server where the app has the source.
 
-What the choice costs: Bundler installs every gem to hash it, a conflict with a server stops it, and it doesn't hash another platform's gem. `test/integration/fledge_app_test.rb` holds what the guide relies on that Bundler doesn't document: that `install` records the SHA-256 of the file it installed, and that `--redownload` has it do so again for a gem that is installed already.
+What the choice costs: the script changes lines that Bundler wrote, and Bundler installs every gem of the app once. `test/integration/fledge_app_test.rb` holds what the guide relies on that Bundler doesn't document: that `lock` resolves a gem from `vendor/cache` beside a server's, that `install` records the SHA-256 of the file it installed, and that `--redownload` has it do so again for a gem that is installed already.
 
 ## Reading fledge.kdl
 

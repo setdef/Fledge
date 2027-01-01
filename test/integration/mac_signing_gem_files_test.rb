@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+require_relative "../support/binaries"
+require_relative "../support/gem_app_build"
+require "open3"
+
+# The .gem files of an app that fledge build signs, with the real codesign,
+# and with the gem pristine of this Ruby. test/mac_signing_gem_files_test.rb
+# covers the rest without a Mac. It signs with the certificate that CI makes, in
+# FLEDGE_TEST_SIGN_IDENTITY, whose signatures have their time in them, or else ad
+# hoc.
+class MacSigningGemFilesIntegrationTest < Minitest::Test
+  include GemAppBuild
+
+  CODE = Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib])
+  IDENTITY = ENV["FLEDGE_TEST_SIGN_IDENTITY"].to_s.then { |name| name.empty? ? "-" : name }
+  SIGN = ["--sign", IDENTITY].freeze
+  PLIST = <<~XML
+    <?xml version="1.0" encoding="UTF-8"?>
+    <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Swift</string><key>CFBundleIdentifier</key><string>com.example.Swift</string></dict></plist>
+  XML
+
+  def setup
+    skip "codesign is macOS's" unless RUBY_PLATFORM.include?("darwin")
+    super
+  end
+
+  def teardown
+    super if @dir
+  end
+
+  # Builds an app that locks a gem with +files+, and gives the gem and the
+  # folder that the app has its gems in.
+  def built(files, *options)
+    gem = FakeGem.build(@gems, "swift", platform: "arm64-darwin", files:)
+    root = project(dependencies: { "swift" => ">= 0" }, locked: [gem])
+    _, err, status = build(root, *options, host: "arm64-darwin-25")
+    assert_equal 0, status, err
+    [gem, File.dirname(Dir.glob(File.join(@dir, "dist/**/cache/swift-*.gem")).first, 2)]
+  end
+
+  def hardened?(path)
+    out, = Open3.capture2e("codesign", "--display", "--verbose=2", path)
+    out.match?(/flags=\S+[(,]runtime\)/) && Open3.capture2e("codesign", "--verify", "--strict", path).last.success?
+  end
+
+  def code(folder) = Fledge::Signing.code_files(folder, :macho)
+
+  # Apple's notary service looks inside the archives that an app holds, and
+  # refuses an app for a compiled file there that its developer didn't sign.
+  def test_the_code_in_a_signed_apps_gem_file_is_signed_and_an_unsigned_apps_gem_file_is_the_published_one
+    _, gems = built({ "lib/swift.bundle" => CODE }, *SIGN)
+    unpacked = Fledge::GemPackage.new(File.join(gems, "cache/swift-1.0.0-arm64-darwin.gem")).on_disk(File.join(@dir, "unpacked"))
+
+    assert hardened?(File.join(unpacked, "lib/swift.bundle"))
+
+    gem, gems = built({ "lib/swift.bundle" => CODE })
+    assert_equal File.binread(gem.path), File.binread(File.join(gems, "cache", gem.file_name))
+  end
+
+  def test_gem_pristine_leaves_the_code_and_a_bundle_as_the_build_signed_them
+    _, gems = built({ "lib/swift.bundle" => CODE, "Swift.app/Contents/MacOS/Swift" => CODE, "Swift.app/Contents/Info.plist" => PLIST }, *SIGN)
+    folder = File.join(gems, "gems/swift-1.0.0-arm64-darwin")
+    before = files(folder)
+    code(folder).each { |path| File.binwrite(path, "changed") }
+
+    pristine(gems)
+
+    assert_equal before, files(folder)
+    assert_includes before.keys, "Swift.app/Contents/_CodeSignature/CodeResources"
+    assert(code(folder).all? { |path| hardened?(path) })
+    out, status = Open3.capture2e("codesign", "--verify", "--strict", "--deep", File.join(folder, "Swift.app"))
+    assert_predicate status, :success?, out
+  end
+
+  # The installed copy has lost a run path that the author's file has.
+  def test_gem_pristine_leaves_signed_code_where_the_build_took_a_run_path_out
+    _, gems = built({ "lib/swift.bundle" => Binaries.macho(needed: ["/usr/lib/libSystem.B.dylib"], rpaths: %w[@loader_path/a /opt/b]) }, *SIGN)
+    installed = File.join(gems, "gems/swift-1.0.0-arm64-darwin/lib/swift.bundle")
+    assert_equal ["@loader_path/a"], run_paths(installed)
+
+    pristine(gems)
+
+    assert_equal ["@loader_path/a", "/opt/b"], run_paths(installed)
+    assert hardened?(installed)
+  end
+
+  def run_paths(file) = Fledge::Binary.parse({ "x" => File.binread(file) }).fetch("x").rpaths
+
+  def files(folder)
+    Dir.glob("**/*", base: folder).select { |path| File.file?(File.join(folder, path)) }.to_h { |path| [path, File.binread(File.join(folder, path))] }
+  end
+
+  def pristine(gems)
+    out, status = Bundler.with_unbundled_env do
+      Open3.capture2e({ "GEM_HOME" => gems, "GEM_PATH" => gems }, RbConfig.ruby, "-S", "gem", "pristine", "swift")
+    end
+    assert_predicate status, :success?, out
+    assert_includes out, "Restored swift-1.0.0"
+  end
+end

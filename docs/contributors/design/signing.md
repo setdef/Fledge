@@ -16,6 +16,8 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | `Entitlements::Variables` | fills in Xcode's variables in the file's values |
 | `ProvisioningProfile`, `ProvisioningProfile::None` | what a profile allows, to which app and certificate, and until when |
 | `PropertyList` | reads a property list as untrusted input, and writes one |
+| `MacSigning::GemFiles`, `MacSigning::GemFile` | find the `.gem` files of an app that have code in them, and put the signed code there ([The `.gem` files of an app](#the-gem-files-of-an-app)) |
+| `GemRewrite`, and its `Tar` and `Gzip` | change files in a `.gem`, and leave the rest as its author packed it |
 | `Notary`, `Notary::Log` | submits to Apple's notary service with `notarytool`, waits, and staples; reads Apple's issues, and says what to do about one inside an archive |
 | `WindowsSigning` | runs the Windows SDK's `signtool` with a certificate thumbprint, SHA-256, and a timestamp |
 | `SignCommand`, `SignCommand::Cmd`, `SignCommand::Sh` | runs the developer's command once per file, with the path in place of `%1`, as the shell of the computer that builds reads one ([A file's name and the shell](#a-files-name-and-the-shell)) |
@@ -26,7 +28,7 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 
 Signing seals files, so it comes after everything that changes them, and before everything that packs them:
 
-1. **The app folder.** Assembly signs once every file is in place: every Mach-O file that isn't an object file on macOS; every PE `.exe`, `.dll`, and `.so` on Windows. Files are signed in batches, in a stable order.
+1. **The app folder.** Assembly signs once every file is in place: every Mach-O file that isn't an object file on macOS; every PE `.exe`, `.dll`, and `.so` on Windows. Files are signed in batches, in a stable order. On macOS, the code in the app's `.gem` files is signed in the same step.
 2. **The Mac bundle.** `MacBundle#finish` puts the provisioning profile in the bundle, signs the bundle's resources, then the console programs it holds, then the bundle itself with the app's identifier. With no identity, it signs the bundle ad hoc.
 3. **The installers.** The disk image is signed after `hdiutil` writes it. The uninstaller is signed and then the setup program, the first by a command that makensis runs as it writes them ([A file's name and the shell](#a-files-name-and-the-shell)). An MSIX package is signed after it is written.
 4. **Notarizing,** after the installers and before the archive: the disk image, or else the bundle, or else the folder, zipped with `ditto`. Stapling changes the bundle and the image, so the archive packs the stapled ones.
@@ -51,6 +53,28 @@ Options that lost:
 - **`security cms -D`** to open a profile, which only a Mac has.
 - **Reading the certificate with `security find-identity`.** It lists every identity of the person's, and Fledge would match a name to one of them by rules that are `codesign`'s.
 - **Entitlements as nodes of `fledge.kdl`.** Their values are strings, lists, and dictionaries, and Apple's pages and Xcode show them as a property list, which a developer can copy.
+
+## The `.gem` files of an app
+
+Apple's notary service opens the `.gem` file of each gem and judges the code in it, so `MacSigning#sign_folder` signs that code too. It does so once the app's files are in place, and before a bundle's signature seals them. That is where the signer, its entitlements, and its retries are, and the runtime's `.gem` files are in place by then too. A gem for every platform can have a compiled program in it, so what counts is the bytes in the file, not the gem's platform.
+
+`GemFile#place` decides what is signed for a `.gem`:
+
+- **The installed files,** when the app has each of the gem's files as it came. They are signed once, and the signed bytes go in the `.gem`. So `gem pristine` puts back the same bytes, a bundle's seal included. Two signatures of one file would differ in their times.
+- **A copy unpacked in a temporary folder,** when the build changed one, as `RunPaths` does. The `.gem` keeps what its author linked, and gets a signature alone.
+
+codesign signs a whole bundle when it is given the bundle's program, and needs the files around it, so a gem is always signed as a folder, never as single files.
+
+`GemRewrite` keeps each tar header's bytes, and `metadata.gz` whole. It writes the data, its checksums, and no `.sig` member, since a signature of `metadata.gz` alone would still verify in a file that its author never saw.
+
+Options that lost:
+
+- **In `AppGems`, where a gem becomes entries.** Nothing there knows of signing, the runtime's `.gem` files never pass through it, and a build that fails later would have asked Apple for timestamps first.
+- **The installed files for every gem.** One that lost a run path would differ from the author's in more than its signature.
+- **Every gem signed in a temporary folder.** It is the simplest. But each file would be signed twice, and after `gem pristine` the bundle that the app is in would no longer match its seal, for a gem that has only a library.
+- **`gem build`, or RubyGems' `TarWriter`.** Both write other times and owners, and `gem build` writes the metadata again in the form of the RubyGems that runs.
+- **The system's `tar`.** It takes owners and times from the disk.
+- **A mark in the file or its name that says Fledge changed it.** RubyGems and Bundler find the file by its name, and the metadata is the author's. The developer's name is in the code's signature, and the SHA-256 shows the change.
 
 ## A file's name and the shell
 
@@ -100,6 +124,7 @@ Apple's timestamp service and `hdiutil` fail now and then for reasons outside th
 ## Traps
 
 - **The plist gem unmarshals data unless told not to,** so `PropertyList` alone calls its reader. The gem also reads much that isn't a sound list. It drops a key that has no value, so `PropertyList` counts the keys.
+- **Each build gives a `.gem` another SHA-256,** since a signature has its time in it. So nothing can record the SHA-256 of an app's `.gem` and expect it in the next version of the app ([Gems of the app that Fledge is in](gems.md#gems-of-the-app-that-fledge-is-in)).
 - **Credentials never reach a command line.** `--notarize` takes a keychain profile's name; the credentials stay in the keychain. A Windows identity is a certificate's thumbprint in the store. Anything else would show in the process list.
 - **An ad hoc signature takes no timestamp,** and Apple notarizes no ad hoc signature, so `Signing.for` refuses `--notarize` with `--sign -`.
 - **NSIS must quote the signing command.** `Nsis::Script` picks a quote character the command doesn't contain, and refuses a command that contains all three.

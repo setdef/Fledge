@@ -1,0 +1,61 @@
+module Fledge
+  class MacSigning
+    # The .gem files of an app's gems that have code of macOS's in them.
+    class GemFiles
+      CACHES: String
+
+      @gems: Array[GemFile]
+
+      # Those of the app in +folder+, before its code is signed. Unpacks into
+      # +work+ each whose code isn't what the app has installed, to be signed
+      # there.
+      def initialize: (String folder, work: String) -> void
+
+      # Puts the signed code in each file, and returns the gems whose file lost
+      # its author's signature.
+      def write: () -> Array[String]
+    end
+
+    # One of them.
+    class GemFile
+      SEAL: String
+
+      @path: String
+      @package: GemPackage
+      @folder: String
+      @rewrite: GemRewrite?
+      @code: Array[String]?
+
+      def initialize: (String path) -> void
+
+      # The gem's name and version.
+      def to_s: () -> String
+
+      # Whether the gem has a file in macOS's format.
+      def code?: () -> bool
+
+      # Whether the gem's author signed the file, as it came.
+      def author_signed?: () -> bool
+
+      # Unpacks the gem in +work+, unless the app has each of its files
+      # installed as it came.
+      def place: (String work) -> void
+
+      # Puts the signed code, and each bundle's seal, in the file, and returns
+      # whether that changed it.
+      def write: () -> bool
+
+      private def full_name: () -> String
+
+      private def rewrite: () -> GemRewrite
+
+      private def contents: () -> Hash[String, String]
+
+      private def code: () -> Array[String]
+
+      private def held: (String path) -> String?
+
+      private def seals: () -> Hash[String, String]
+    end
+  end
+end

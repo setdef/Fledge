@@ -82,8 +82,10 @@ module Fledge
     # each of +waits+, in seconds, while Apple's timestamp server does
     # not answer, and whose build +notary+ notarizes, when given one. The
     # code gets the entitlements of +grant+, a Fledge::Entitlements::Grant,
-    # or else ENTITLEMENTS.
-    def initialize(identity, waits: WAITS, notary: nil, grant: nil)
+    # or else ENTITLEMENTS. It says on +log+ which gems' authors signed a
+    # <tt>.gem</tt> file that it changed.
+    def initialize(identity, waits: WAITS, notary: nil, grant: nil, log: nil)
+      @log = log
       @grant = grant
       @identity = identity
       @waits = waits
@@ -101,7 +103,9 @@ module Fledge
     # Signs every Mach-O program and library under +folder+
     # (Fledge::Signing.code_files), a console app's folder or a bundle's
     # resources, leaving out object files, which a gem's build can leave
-    # beside its extension and which no one runs or loads.
+    # beside its extension and which no one runs or loads. Signs the same
+    # files in the <tt>.gem</tt> file of each of the app's gems, since Apple's
+    # notary service looks inside it, and +gem pristine+ installs from it.
     #
     # === Example
     #
@@ -115,10 +119,27 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def sign_folder(folder)
+      Dir.mktmpdir("fledge-gems") do |work|
+        gems = GemFiles.new(folder, work:)
+        [folder, work].each { |place| sign_code(place) }
+        say_unsigned(gems.write)
+      end
+    end
+
+    private def sign_code(folder)
       files = Signing.code_files(folder, :macho).reject { |path| MacSigning.object_file?(path) }
       programs, code = files.partition { |path| program?(path, folder) }
       sign(code, @grant&.code)
       sign(programs, @grant&.program)
+    end
+
+    # Says which of the app's gems, +names+, lost what their authors signed
+    # them with.
+    private def say_unsigned(names)
+      return if names.empty?
+
+      @log&.puts "Leaving the signatures that authors made with gem cert out of the app's .gem files of #{names.join(', ')}: " \
+        "signing the code in a .gem file changes the file, so its author's signature no longer fits it"
     end
 
     # Whether the Mach-O file at +path+ is an object file (MH_OBJECT, 1,
@@ -209,3 +230,4 @@ module Fledge
 end
 
 require_relative "mac_signing/certificate"
+require_relative "mac_signing/gem_files"

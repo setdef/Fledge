@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/binaries"
+require_relative "../support/gem_server"
 require_relative "../support/gems"
 require_relative "../support/shared_builds"
 require_relative "../../tasks/computer_folders"
@@ -298,24 +300,56 @@ class FledgeAppBuildTest < Minitest::Test
   # An app built with build-tools builds new apps with its gems, one of them
   # compiled for this platform and one with an extension, neither on a gem
   # server, with the Fledge in its tools folder, no compiler, and no network,
-  # as the script in docs/how-to/build-from-an-app.md does. The person's
+  # as the script in docs/how-to/build-from-an-app.md does. On a Mac, the app
+  # is signed, so its file of the compiled gem isn't the published one. The person's
   # RUBYOPT names a file Ruby can't load, which would stop any Ruby that read
   # it.
   def test_an_app_with_build_tools_locks_its_own_gems_for_a_project_and_builds_it
     Dir.mktmpdir do |dir|
       game = game(dir, "require 'press'\nrequire 'kiln'\nputs Kiln::VERSION\n")
-      env = bare.merge(ENV.slice("SystemDrive"), "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1",
-        "RUBYOPT" => "-rno_such_file", "HOME" => dir, "USERPROFILE" => dir, "XDG_CACHE_HOME" => File.join(dir, "cache"))
       before = contents(engine)
 
-      out, status = Open3.capture2e(env, File.join(engine, @platform.executable("Engine")), game, File.join(dir, "games"), unsetenv_others: true)
-      assert_equal 0, status.exitstatus, out
+      out = play(dir, game, "RUBYOPT" => "-rno_such_file")
 
       assert_includes out, "Using kiln 1.0.0 from Engine, compiled earlier"
+      assert_equal @platform.os == "darwin", out.include?("Using press-1.0.0-arm64-darwin.gem from Engine, whose developer signed the code in it")
       assert_equal sums_of_the_engines_gems, sums(game)
       assert_equal before, contents(engine)
       assert_equal "1.0.0\n", said_by_the_game(dir)
     end
+  end
+
+  # A server has the engine's compiled gem as its author published it, and
+  # lacks the engine's other. Then the server is gone.
+  def test_a_person_adds_a_gem_to_a_project_that_an_app_builds
+    Dir.mktmpdir do |dir|
+      glaze = FakeGem.build(dir, "glaze", files: { "lib/glaze.rb" => "Glaze = 'glazed'\n" })
+      server = GemServer.new([glaze.path, *Dir.glob(File.join(engines_gems, "press-*.gem"))])
+      game = game(dir, "require 'press'\nrequire 'kiln'\nputs Kiln::VERSION\n")
+      play(dir, game)
+      File.write(File.join(game, "Gemfile"), "gem \"glaze\"\n", mode: "a")
+      File.write(File.join(game, "main.rb"), "require 'glaze'\nputs Glaze\n")
+      File.utime(Time.now + 2, Time.now + 2, File.join(game, "Gemfile"))
+
+      play(dir, game, OFFLINE.transform_values { nil }.merge("BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/" => server.url))
+
+      assert_equal [*sums_of_the_engines_gems, "glaze (1.0.0) sha256=#{glaze.sha256}"].sort, sums(game)
+      assert_equal "glazed\n", said_by_the_game(dir)
+      server.stop
+      File.utime(Time.now + 4, Time.now + 4, File.join(game, "Gemfile.lock"))
+      play(dir, game)
+      assert_equal "glazed\n", said_by_the_game(dir)
+    end
+  end
+
+  # Has the engine build +game+ into games in +dir+, for a person whose
+  # environment has +env+ too, and gives what it says.
+  private def play(dir, game, env = {})
+    env = bare.merge(ENV.slice("SystemDrive"), "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1", "HOME" => dir, "USERPROFILE" => dir,
+      "XDG_CACHE_HOME" => File.join(dir, "cache"), **env)
+    out, status = Open3.capture2e(env, File.join(engine, @platform.executable("Engine")), game, File.join(dir, "games"), unsetenv_others: true)
+    assert_equal 0, status.exitstatus, out
+    out
   end
 
   # Bundler records no checksum of a gem that it finds installed, as a second
@@ -400,7 +434,8 @@ class FledgeAppBuildTest < Minitest::Test
       project = engine_project(work)
       env = with_a_compiler.merge("XDG_CACHE_HOME" => File.join(work, "cache"))
       lock(fledge, project, env)
-      out, status = Open3.capture2e(env, fledge, "build", "--out", work, project, unsetenv_others: true)
+      signing = (@platform.os == "darwin") ? %w[--sign -] : []
+      out, status = Open3.capture2e(env, fledge, "build", "--out", work, *signing, project, unsetenv_others: true)
       assert_equal 0, status.exitstatus, out
       [File.join(work, "Engine-#{@platform}")]
     end.first
@@ -410,7 +445,10 @@ class FledgeAppBuildTest < Minitest::Test
     gems = File.join(work, "gems")
     FileUtils.mkdir_p(gems)
     FileUtils.cp(File.join(ROOT, "test", "fixtures", "ffi_library_phone", "vendor", "cache", "kiln-1.0.0.gem"), gems)
-    Dir.mktmpdir { |dir| FileUtils.cp(FakeGem.build(dir, "press", platform: Fledge::Packages::RubyGem.gem_platform(@platform)).path, gems) }
+    compiled = (@platform.os == "darwin") ? { "lib/press/press.bundle" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]) } : {}
+    Dir.mktmpdir do |dir|
+      FileUtils.cp(FakeGem.build(dir, "press", platform: Fledge::Packages::RubyGem.gem_platform(@platform), files: { "lib/press.rb" => "", **compiled }).path, gems)
+    end
     File.join(work, "engine").tap do |project|
       FileUtils.mkdir_p(File.join(project, "vendor"))
       FileUtils.cp_r(gems, File.join(project, "vendor", "cache"))

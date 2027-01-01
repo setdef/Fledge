@@ -12,9 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The script in [Build an app from another app](docs/how-to/build-from-an-app.md#build-a-game-from-inside-the-engine) works in a signed Mac app too. If your engine has the earlier script, replace it before you build the engine with `--sign`: Bundler would stop with `Bundler found mismatched checksums` once a person adds a gem.
+- The Fledge in an app takes the app's `.gem` file of a gem when the project locks the SHA-256 that the app's `Gemfile.lock` has, though the file's own differs in a signed Mac app ([What a build takes from the app](docs/reference/fledge-kdl.md#what-a-build-takes-from-the-app)).
+
 ### Fixed
 
 - When `fledge build` for a Mac refuses a library that the app would ship, it doesn't also tell you to remove an entry of `libraries` in `accept-additional-license-obligations`, and when `fledge android project` refuses a native library, it doesn't tell you to remove an entry of `host-libraries`. What you do about the refusal can change what the app needs. Once the app is accepted, an entry that nothing needs is refused, as before.
+- `fledge build --sign` signs the compiled code in a Mac app's `.gem` files too, such as that of `nokogiri` and `sqlite3`. Apple looks inside those files, and refused an app for the code there, which the app's developer hadn't signed. Such a file has another SHA-256 than the published one ([The `.gem` files in a signed Mac app](docs/how-to/signing.md#the-gem-files-in-a-signed-mac-app)).
 - When Apple refuses an app for code inside an archive that the app holds, such as a `.zip` in your project, `fledge build --notarize` says which archive, and how to sign the code in it ([macOS: notarize](docs/how-to/signing.md#macos-notarize)).
 - On a Windows computer without MSYS2, `fledge build` stops before it compiles anything or downloads a compiler, lists every gem of the app that has to be compiled, and says how to get MSYS2 and which packages to install. When a C compiler and `make` were on `PATH`, it said only that a gem's extension did not compile ([Windows without MSYS2](docs/how-to/native-gems.md#windows-without-msys2)).
 - When a gem doesn't compile on a Windows computer with MSYS2, `fledge build` says which packages that the gem's gemspec asks for aren't installed, and the command that installs them. It no longer says to install MSYS2 when only the compiler or `make` is missing ([Compile from source](docs/how-to/native-gems.md#compile-from-source)).

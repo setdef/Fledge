@@ -66,6 +66,8 @@ greet-x86_64-linux/
 
 The app holds Ruby's headers so that a program can compile with `mkmf` where the computer has a compiler, as it can under `ruby`. fledge leaves out the rest of what the runtime holds for compiling gems.
 
+The `cache` folder beside the gems has the `.gem` file of each gem that came from a gem server, which `gem pristine` and `Gem::Specification#cache_file` read. Each is the file that the server gave, except in a Mac app built with `--sign`, where [the code in it has your signature](../how-to/signing.md#the-gem-files-in-a-signed-mac-app).
+
 ### The project's files
 
 `app` holds a copy of the project's folder as it is when you build, with changes you haven't committed. fledge leaves out:

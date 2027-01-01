@@ -250,10 +250,11 @@ module Fledge
     # never loads it, so it is not judged.
     #
     # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
-    # directly or through others. A gem's Ruby requires those gems before
-    # its extension, as Ferro's do, so a need that one of their libraries
-    # answers by name (#loaded_by_name?) finds it in the process, before the
-    # loader looks at any file, +gem+'s copy of the library included.
+    # directly or through others. When the gem's Ruby requires those gems
+    # before its extension, as Ferro's does, a need that one of their
+    # libraries answers by name (#loaded_by_name?) finds it in the process,
+    # before the loader looks at any file, +gem+'s copy of the library
+    # included. This check takes that order for granted.
     #
     # === Example
     #

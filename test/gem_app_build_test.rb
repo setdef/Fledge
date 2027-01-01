@@ -334,8 +334,8 @@ class GemAppBuildTest < Minitest::Test
 
   # A gem's compiled file may load a library that a gem it depends on
   # carries, directly or through another gem, on Linux with glibc, and not
-  # one of a gem that only the app depends on. On Windows, whose loader
-  # doesn't search the folder of another gem, neither may ship.
+  # one of a gem that only the app depends on. On Windows, fledge refuses
+  # both, the DLL of a gem it depends on too.
   def test_a_library_that_a_gem_it_depends_on_carries_lets_a_gem_ship
     carried = {
 "x86_64-linux" => [Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600"), Binaries.elf(needed: %w[libraylib.so.600 libc.so.6])],

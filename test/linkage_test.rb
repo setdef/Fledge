@@ -482,10 +482,10 @@ class LinkageTest < Minitest::Test
     assert_includes refused.first, "lib/raygui.arm64.dylib needs @loader_path/libraylib.600.dylib, which neither darwin"
   end
 
-  # A gem's Ruby requires the gems it depends on before its extension, so
-  # their libraries are in the process by then, and the loaders that match a
-  # need against a loaded library's name find them, as Ferro's gems find one
-  # another's. Windows' loader and musl's aren't taken to.
+  # When a gem's Ruby requires the gems it depends on before its extension,
+  # as Ferro's does, their libraries are in the process by then, and glibc's
+  # loader and dyld give a need the library loaded under its name. Nothing
+  # checks that order. On musl and on Windows, such a gem is refused.
   def test_a_library_that_a_dependency_carries_answers_to_its_name_on_glibc_and_macos
     elf = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }
     raylib_elf = { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") }

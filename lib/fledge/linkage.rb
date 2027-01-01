@@ -142,6 +142,10 @@ module Fledge
     class Carried < Data.define(:library, :copies, :searched, :folder, :removed)
     end
 
+    def self.system_library?(system, library) # :nodoc:
+      SYSTEM_DLLS.fetch(system, Set.new).include?(library.downcase) || SYSTEM_LIBRARIES.fetch(system).any? { |pattern| pattern.match?(library) }
+    end
+
     # Creates the check.
     #
     # [os] The operating system the app is for (Fledge::Platform#os).
@@ -171,10 +175,8 @@ module Fledge
     #           path, is no gem's problem, since Fledge::ShippedLibraries
     #           copies it in and makes the file load the copy.
     def initialize(os:, cpu: nil, provided: [], system: [], visual_c_runtime: nil, shipped: [])
-      @system = SYSTEM_LIBRARIES.fetch(os)
       @shipped = (os == "darwin") ? shipped : []
       @cpu = cpu
-      @dlls = SYSTEM_DLLS.fetch(os, Set.new)
       @os = os
       @refusals = Refusals.new(os)
       @provided = provided.map(&:downcase)
@@ -405,7 +407,7 @@ module Fledge
 
     # Whether the operating system provides +library+.
     private def system?(library)
-      @dlls.include?(library.downcase) || @system.any? { |pattern| pattern.match?(library) }
+      Linkage.system_library?(@os, library)
     end
 
     # How the file of +gem+ at +path+ would fail to load +library+

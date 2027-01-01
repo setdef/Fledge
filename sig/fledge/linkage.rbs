@@ -17,8 +17,6 @@ module Fledge
     GCC_RUNTIME: Regexp
     GLIBC: Regexp
 
-    @system: Array[Regexp]
-    @dlls: Set[String]
     @os: String
     @cpu: String?
     @provided: Array[String]
@@ -29,6 +27,24 @@ module Fledge
     @visual_c: Array[String]
     @dlls_to_load: DllsToLoad
     @refusals: Refusals
+
+    # Whether every +system+ (Fledge::Platform#libraries) provides
+    # +library+, as a compiled file names it, by SYSTEM_LIBRARIES and
+    # SYSTEM_DLLS.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Linkage.system_library?("linux", "libgcc_s.so.1")      # => true
+    #   Fledge::Linkage.system_library?("linux-musl", "libgcc_s.so.1") # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.system_library?: (String system, String library) -> bool
 
     def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?visual_c_runtime: String?, ?shipped: Array[String]) -> void
 

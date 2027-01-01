@@ -245,7 +245,7 @@ module Fledge
     # The needs of +binary+ that neither macOS nor the runtime provides.
     private def shipped_needs(binary)
       binary.needed.reject do |need|
-        Linkage::SYSTEM_LIBRARIES.fetch("darwin").any? { |pattern| pattern.match?(need) } || @provided.include?(File.basename(need).downcase)
+        Linkage.system_library?("darwin", need) || @provided.include?(File.basename(need).downcase)
       end
     end
 

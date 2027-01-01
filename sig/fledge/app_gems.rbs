@@ -41,6 +41,8 @@ module Fledge
 
     def for: (target platform, runtime: RuntimeContents) ?{ (String warning) -> void } -> Array[Entry]
 
+    private def packages_for: (target platform, RuntimeContents runtime) -> Hash[locked_gem, uncompiled]
+
     def locked: () -> Array[locked_gem]
 
     def lockfile: () -> String

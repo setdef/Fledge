@@ -196,16 +196,9 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def for(platform, runtime:, &warn)
-      running = runtime.gems.filter_map { |name| name[/\Abundler-(\d[^-]*)\z/, 1] }.first.to_s
-      bundler = locked_bundler(runtime, running)
-      @bundler = bundler&.version
       @desktop = !platform.is_a?(MobilePlatform)
       @run_paths = RunPaths.new(os: platform.os) unless platform.is_a?(MobilePlatform)
-      locked = @bundle.gems_for(platform, ruby_version: runtime.ruby_version, patchlevel: runtime.patchlevel, bundler: @bundler || running,
-        arch: runtime.arch) { |gem| required_ruby(gem) }
-        .reject { |gem| !gem.is_a?(PathGem) && runtime.gems.include?(gem.full_name) }
-      locked << bundler if bundler
-      @packages = locked.to_h { |gem| [gem, package_for(gem)] }.merge(compiled_project_gems(locked, platform))
+      @packages = packages_for(platform, runtime)
       WholeApps.new(@packages, app: @app.name) { |name| @bundle.dependents(name) }.warnings.each(&warn) if warn
       packages = @packages # : Hash[locked_gem, package]
       stubs = [] # : Array[Entry]
@@ -237,6 +230,21 @@ module Fledge
       @project_entries, entries = (shipping ? shipping.entries(@app.name) : shipped).partition { |entry| held.include?(entry.path) }
       @manifests = manifests_of(packages, platform, runtime, [*entries, *@project_entries].map(&:path)) unless platform.is_a?(MobilePlatform)
       entries
+    end
+
+    # The packages, by gem, of what the app gets beside +runtime+'s gems: each
+    # gem that the lockfile locks for +platform+ and the runtime lacks, the
+    # Bundler it names (#locked_bundler), and the project's gems that hold a
+    # compiled file (#compiled_project_gems).
+    private def packages_for(platform, runtime)
+      running = runtime.gems.filter_map { |name| name[/\Abundler-(\d[^-]*)\z/, 1] }.first.to_s
+      bundler = locked_bundler(runtime, running)
+      @bundler = bundler&.version
+      locked = @bundle.gems_for(platform, ruby_version: runtime.ruby_version, patchlevel: runtime.patchlevel, bundler: @bundler || running,
+        arch: runtime.arch) { |gem| required_ruby(gem) }
+        .reject { |gem| !gem.is_a?(PathGem) && runtime.gems.include?(gem.full_name) }
+      locked << bundler if bundler
+      locked.to_h { |gem| [gem, package_for(gem)] }.merge(compiled_project_gems(locked, platform))
     end
 
     # What says where the app has the files that #for compiled, for a Fledge

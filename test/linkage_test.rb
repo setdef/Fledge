@@ -482,6 +482,62 @@ class LinkageTest < Minitest::Test
     assert_includes refused.first, "lib/raygui.arm64.dylib needs @loader_path/libraylib.600.dylib, which neither darwin"
   end
 
+  # A gem's Ruby requires the gems it depends on before its extension, so
+  # their libraries are in the process by then, and the loaders that match a
+  # need against a loaded library's name find them, as Ferro's gems find one
+  # another's. Windows' loader and musl's aren't taken to.
+  def test_a_library_that_a_dependency_carries_answers_to_its_name_on_glibc_and_macos
+    elf = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }
+    raylib_elf = { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") }
+    dll = { "lib/raygui.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) }
+
+    assert_empty beside_dependency("linux", elf, raylib_elf)
+    assert_empty beside_dependency("darwin", raygui_macho("@rpath"), raylib_macho("@rpath"))
+    assert_equal 1, beside_dependency("darwin", raygui_macho("@loader_path"), raylib_macho("@loader_path")).size
+    assert_equal 1, beside_dependency("linux-musl", elf, raylib_elf, system: %w[libc.so.6]).size
+    assert_equal 1, beside_dependency("windows", dll, { "lib/libgmp-10.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) }).size
+  end
+
+  # dyld gives the need the loaded library before it searches a run path, so
+  # a copy in the gem that no run path reaches is no matter.
+  def test_a_copy_that_dyld_would_not_reach_is_no_matter_when_a_dependency_carries_the_library
+    files = { **raygui_macho("@rpath"), "vendor/libraylib.600.dylib" => raylib_macho("@rpath").values.first }
+
+    assert_includes problems("darwin", files).first, "none of the run paths dyld would search"
+    assert_empty beside_dependency("darwin", files, raylib_macho("@rpath"))
+  end
+
+  def test_a_dependencys_library_for_another_processor_or_system_answers_no_need
+    elf = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }
+    arm = { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600", cpu: "aarch64") }
+
+    assert_equal 1, beside_dependency("linux", elf, arm, cpu: "x86_64").size
+    assert_equal 1, beside_dependency("darwin", raygui_macho("@rpath"), raylib_macho("@rpath", platform: "ios")).size
+  end
+
+  # What a dependency carries needn't come from the distribution.
+  def test_a_listed_library_that_a_dependency_carries_is_refused
+    linkage = Fledge::Linkage.new(os: "linux", system: %w[libraylib.so.600])
+    raylib = linkage.read("raylib 1.0.0", { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") })
+
+    assert_empty linkage.problems(linkage.read("raygui 1.0.0", { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }), [raylib])
+    assert_includes linkage.unused.join, "lists libraylib.so.600, which none of the gems' compiled files needs"
+  end
+
+  # What is wrong with a gem of +files+ that depends on one of +carried+.
+  def beside_dependency(os, files, carried, **)
+    linkage = Fledge::Linkage.new(os:, **)
+    linkage.problems(linkage.read("raygui 1.0.0", files), [linkage.read("raylib 1.0.0", carried)])
+  end
+
+  def raygui_macho(prefix)
+    { "lib/raygui.dylib" => Binaries.macho(needed: %W[/usr/lib/libSystem.B.dylib #{prefix}/libraylib.600.dylib]) }
+  end
+
+  def raylib_macho(prefix, platform: "macos")
+    { "lib/libraylib.dylib" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], install_name: "#{prefix}/libraylib.600.dylib", platform:) }
+  end
+
   def test_a_file_for_another_ruby_is_never_loaded_and_never_judged
     assert_empty problems("windows", { "lib/ext/3.4/ext.so" => Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll]) },
       provided: ["x64-ucrt-ruby400.dll"])

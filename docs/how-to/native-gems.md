@@ -162,6 +162,25 @@ $ fledge bundle lock --add-platform x86_64-linux
 
 Run it on any computer, commit the lockfile, and build again. fledge picks the build Bundler would pick on each platform, and falls back to the source build when a precompiled one requires a Ruby other than the runtime's.
 
+## Libraries from another gem
+
+A gem's compiled file can need a shared library that another gem carries, as `ferro-kdl`'s extension needs the libraries of `ferro-std` and `ferro-rb_sys`. Whether fledge accepts the gem depends on the platform:
+
+| Platform | fledge accepts a library that |
+| - | - |
+| Linux with glibc | a gem it depends on carries, when the library's SONAME is the name that the file needs |
+| macOS | a gem it depends on carries, when the library's install name is the name that the file needs, and that name begins with `@rpath/` |
+| Linux with musl, Windows | the gem itself carries |
+
+A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system.
+
+If you write such a gem for macOS or Linux with glibc, require the gem that carries the library before your extension. Once Ruby has loaded the library, the system's loader gives it to each file that needs that name, whichever folder it is in.
+
+> [!WARNING]
+> fledge doesn't check the order in which a gem's Ruby loads its files. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
+
+For Linux with musl and for Windows, have the gem carry the library itself, or link it statically.
+
 ## Run paths
 
 A compiled file's run paths (RUNPATH or RPATH in a Linux file, `LC_RPATH` in a macOS file) list the folders where the loader looks first for the libraries the file needs. A build puts folders of the computer that builds there: Ruby's build tools list the runtime's library folder, and a precompiled gem can list its author's Ruby. Those folders differ on every computer the app goes to.
@@ -175,7 +194,7 @@ In a desktop app, for every compiled file of every gem that is in the format its
 
 On Linux, a file left with none lists `$ORIGIN`, its own folder. On macOS, fledge deletes the entries and signs the file ad hoc again, as Apple Silicon runs only signed code. Each part of a universal file keeps only its own run paths that are relative to the file, whichever run paths the other parts list. fledge tells a file's format by its first bytes, so a file that only begins like a Mach-O file, such as a Java class file, ships as it is. A file with nothing to take out ships byte for byte as its gem has it, and so does a file for another system, such as a macOS file in a gem that a Linux app carries. A Windows app's files have no run paths to take out. The compiled files of your project that no gem's folder holds ship as you have them, and so does the `.gem` file in the app's `cache` folder.
 
-On macOS, fledge looks for the libraries you list in `libraries` of `accept-additional-license-obligations` on your computer with the run paths the gems' files came with, so a library in a folder that only an absolute run path leads to is found. Every step after that search uses the files as they ship: the check that each library a file needs is where the app loads it, and the files written into the app. A gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. Build the gem so that its files reach the library through a run path relative to the file, such as `@loader_path/../vendor`.
+On macOS, fledge looks for the libraries you list in `libraries` of `accept-additional-license-obligations` on your computer with the run paths the gems' files came with, so a library in a folder that only an absolute run path leads to is found. Every step after that search uses the files as they ship: the check that each library a file needs is where the app loads it, and the files written into the app. A gem whose library only a run path that goes could reach is refused, unless [a gem it depends on](#libraries-from-another-gem) carries the library too, and the message says which run path was taken out. Build the gem so that its files reach the library through a run path relative to the file, such as `@loader_path/../vendor`.
 
 ## Linux: the glibc an app needs
 
@@ -228,7 +247,7 @@ fledge records the newest glibc a build needs, and a `.deb` depends on it. It re
 
 ## Linux: libraries from the distribution
 
-fledge refuses a gem whose compiled file needs a library that neither every Linux distribution, nor Fledge's runtime, nor the gem itself provides, since the app could not load it on another computer. When every computer the app goes to gets that library from its distribution, such as GTK for a desktop app, list it:
+fledge refuses a gem whose compiled file needs a library that neither every Linux distribution, nor Fledge's runtime, nor the gem itself, nor [a gem it depends on](#libraries-from-another-gem) provides, since the app could not load it on another computer. When every computer the app goes to gets that library from its distribution, such as GTK for a desktop app, list it:
 
 <!-- SPDX-SnippetBegin -->
 <!--

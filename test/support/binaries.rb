@@ -75,6 +75,7 @@ needed: [
     { format: "macho", needed: [], minos: "15.0", platform: "ios" },
     { format: "macho", needed: [], minos: "17.0", platform: "ios" },
     { format: "elf", needed: %w[libc.so.6], soname: "libraylib.so.600" },
+    { format: "elf", cpu: "aarch64", needed: %w[libc.so.6], soname: "libraylib.so.600" },
     { format: "elf", needed: %w[libraylib.so.600 libc.so.6] },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@rpath/libraylib.600.dylib" },
     { format: "macho", needed: %w[/usr/lib/libSystem.B.dylib @rpath/libraylib.600.dylib] },

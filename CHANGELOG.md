@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge build` accepts a gem for macOS, or for Linux with glibc, whose compiled file needs a library that a gem it depends on carries, as the gems that `ferro-kdl` 0.8.1 depends on do for one another ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)).
+
 ## [0.37.5] - 2027-01-01
 
 ### Fixed

@@ -332,6 +332,37 @@ class GemAppBuildTest < Minitest::Test
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
   end
 
+  # A gem's compiled file may load a library that a gem it depends on
+  # carries, directly or through another gem, on Linux with glibc, and not
+  # one of a gem that only the app depends on. On Windows, whose loader
+  # doesn't search the folder of another gem, neither may ship.
+  def test_a_library_that_a_gem_it_depends_on_carries_lets_a_gem_ship
+    carried = {
+"x86_64-linux" => [Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600"), Binaries.elf(needed: %w[libraylib.so.600 libc.so.6])],
+"x64-mingw-ucrt" => [Binaries.pe(needed: %w[KERNEL32.dll]), Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll])],
+}
+    names = { "x86_64-linux" => "libraylib.so.600", "x64-mingw-ucrt" => "libgmp-10.dll" }
+    between = FakeGem.build(@gems, "between", dependencies: { "core" => ">= 0" })
+    gems = carried.flat_map do |platform, (library, needing)|
+      [
+        FakeGem.build(@gems, "core", platform:, files: { "lib/#{names.fetch(platform)}" => library }),
+        FakeGem.build(@gems, "extra", platform:, files: { "lib/extra.so" => needing }, dependencies: { "between" => ">= 0" }),
+        FakeGem.build(@gems, "outsider", platform:, files: { "lib/outsider.so" => needing }),
+      ]
+    end
+    locked_dependencies = gems.select { |gem| gem.name == "extra" }.to_h { |gem| [gem.lock_name, ["between (>= 0)"]] }
+      .merge(between.lock_name => ["core (>= 0)"])
+    refused = lambda do |names, target|
+      root = project(name: "needs_#{names.join('_and_')}", dependencies: names.to_h { |name| [name, ">= 0"] }, locked: [between, *gems], locked_dependencies:)
+      _, err, status = build(root, "--target", target)
+      [status, err.scan(/(\w+) 1\.0\.0 \(\S+\)'s \S+ needs/).flatten]
+    end
+
+    assert_equal [0, []], refused.call(%w[extra], "x86_64-linux")
+    assert_equal [1, %w[outsider]], refused.call(%w[extra outsider], "x86_64-linux")
+    assert_equal [1, %w[extra]], refused.call(%w[extra], "x64-mingw-ucrt")
+  end
+
   # A path gem's compiled file may load a library from its folder that
   # its gemspec does not list, such as one a task of the gem's repository
   # built under tmp/. The app then carries what the file loads, as a

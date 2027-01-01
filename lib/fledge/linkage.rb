@@ -20,7 +20,8 @@ module Fledge
   # (Fledge::Binary), and, of those for the app's system and processor,
   # which alone its process loads, names every
   # library one of them needs that neither the target's operating system,
-  # nor Fledge's runtime, nor the gem itself provides.
+  # nor Fledge's runtime, nor the gem itself provides, nor, on macOS and
+  # Linux with glibc, a gem it depends on.
   # What the operating system provides is SYSTEM_LIBRARIES, and on Linux
   # also what the project lists as its gems' to load from the
   # distribution (Config::Linux), which a desktop library's
@@ -248,6 +249,12 @@ module Fledge
     # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby
     # never loads it, so it is not judged.
     #
+    # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
+    # directly or through others. A gem's Ruby requires those gems before
+    # its extension, as Ferro's do, so a need that one of their libraries
+    # answers by name (#loaded_by_name?) finds it in the process, before the
+    # loader looks at any file, +gem+'s copy of the library included.
+    #
     # === Example
     #
     #--
@@ -261,16 +268,17 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def problems(gem)
+    def problems(gem, dependencies = [])
       shipped = gem.file_names + @provided.map(&:downcase)
       dyld = Dyld.new(gem.files) if @os == "darwin"
+      loaded = dependencies.flat_map(&:sonames)
       gem.files.flat_map do |path, binary|
         next [] if binary.needed.any? { |library| library.match?(RUBY_DLL) && !shipped.include?(library.downcase) }
 
         glibc = glibc_need(binary)
         next [built_for_glibc(gem.label, path, glibc)] if glibc
 
-        refusals = binary.needed.reject { |library| system?(library) }.filter_map do |library|
+        refusals = binary.needed.reject { |library| system?(library) || loaded_by_name?(library, loaded) }.filter_map do |library|
           if !shipped.include?(File.basename(library).downcase)
             unprovided(library, gem.compiled) unless loaded_by_name?(library, gem.sonames)
           elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)
@@ -374,17 +382,17 @@ module Fledge
       end
     end
 
-    # Whether +library+, which no file of the gem is named, is a name
-    # one of the gem's libraries gives itself (+loaded+, each one's
+    # Whether +library+ is a name that one of the libraries the gem or
+    # those it depends on carry gives itself (+loaded+, each one's
     # Binary#soname), by which the loader gives the need that library
-    # once the gem has loaded it by its path: glibc's, on +linux+ (not
+    # once it is in the process: glibc's, on +linux+ (not
     # musl's, whose source was not read for it), for any name equal to a
     # loaded library's SONAME (_dl_map_object in glibc 2.39's
     # <tt>elf/dl-load.c</tt>, lines 1959 to 1985), dyld's for an
     # <tt>@rpath/</tt> name equal to a loaded image's install name, before
     # it searches a run path (Loader::getLoader in dyld-1378's
-    # <tt>Loader.cpp</tt>, lines 797 to 808). Whether the gem loads it
-    # first is in its Ruby, which this check does not read.
+    # <tt>Loader.cpp</tt>, lines 797 to 808). Whether it is loaded
+    # first is in the gems' Ruby, which this check does not read.
     private def loaded_by_name?(library, loaded)
       return false unless loaded.include?(library)
 

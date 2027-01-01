@@ -11,6 +11,10 @@ module Fledge
         false
       end
 
+      def passed_over(_need)
+        []
+      end
+
       def by_path?
         false
       end

@@ -84,6 +84,9 @@ module Fledge
     # file), and the run paths Fledge took out of the file because they
     # lead to folders of other computers (Fledge::RunPaths).
     class Carried < Data.define(:library, :copies, :searched, :folder, :removed)
+      def to_s # :nodoc:
+        library
+      end
     end
 
     # Creates the check.
@@ -181,15 +184,16 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def read(label, files, name: label, beside: {}, removed: {}, compiled: false)
-      files, libraries = with_beside(loadable(files), beside)
-      GemBinaries.new(name:, label:, files:, libraries:, removed:, compiled:)
+      files, another_rubys, libraries = with_beside(loadable(files), beside)
+      GemBinaries.new(name:, label:, files:, another_rubys:, libraries:, removed:, compiled:)
     end
 
     # Why +gem+ (the GemBinaries #read gave) would not load where the app
     # goes, one sentence for each file and each way it would fail, which
     # names the file once and every library that fails that way, or
-    # none. A library that a dependency could have provided and one that none
-    # could are two ways (BorrowableRefusals).
+    # none. A library that a dependency could have provided, one that a
+    # dependency has but that doesn't count, and one that none could provide are
+    # three ways (BorrowableRefusals, PassedOverRefusals).
     #
     # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
     # directly or through others. When the gem's Ruby requires those gems
@@ -243,15 +247,16 @@ module Fledge
 
     # +binaries+ without those for another Ruby, with each file of +beside+
     # that one of them loads, and each that those load, until none loads
-    # another, sorted by path, and the paths of the files of +beside+ that it
-    # added.
+    # another, sorted by path, those for another Ruby, and the paths of the
+    # files of +beside+ that it added.
     private def with_beside(binaries, beside)
       added = [] # : Array[String]
       loop do
         elsewhere = @provided + beside.keys.map { |path| File.basename(path) }
-        loaded = binaries.except(*AnotherRubysFiles.new(binaries, elsewhere).paths)
+        another_rubys = binaries.slice(*AnotherRubysFiles.new(binaries, elsewhere).paths)
+        loaded = binaries.except(*another_rubys.keys)
         wanted = loaded_beside(loaded, beside)
-        return [loaded.sort.to_h, added.sort] if wanted.empty?
+        return [loaded.sort.to_h, another_rubys.sort.to_h, added.sort] if wanted.empty?
 
         binaries = binaries.merge(loadable(wanted.to_h { |path| [path, beside.fetch(path).call] }))
         added.concat(wanted.select { |path| binaries.key?(path) })
@@ -351,7 +356,8 @@ module Fledge
     # +others+ that its process has loaded, one sentence for each way.
     private def refusals_for(path, gem, others, dyld)
       needs = gem.files.fetch(path).needed.reject { |library| system?(library) || provided?(library) || (others.find(library) unless others.by_path?) }
-      needs.group_by { |library| refusals_of(library, others) }.flat_map do |refusals, libraries|
+      passed_over = PassedOverRefusals.new(@os, others)
+      needs.group_by { |library| refusals_of(library, others, passed_over) }.flat_map do |refusals, libraries|
         failures = libraries.filter_map do |library|
           next unreached(path, library, dyld, gem) if dyld && gem.carried(library)
 
@@ -361,9 +367,12 @@ module Fledge
       end
     end
 
-    # What words a refusal of +library+: the one that tells of dependencies,
-    # when one of +others+ could have provided it.
-    private def refusals_of(library, others)
+    # What words a refusal of +library+: +passed_over+, when a dependency has
+    # a library of that name that doesn't count, and otherwise the one that
+    # tells of dependencies, when one of +others+ could have provided it.
+    private def refusals_of(library, others, passed_over)
+      return passed_over if others.passed_over(library).any?
+
       others.findable?(library) ? @borrowable_refusals : @refusals
     end
 
@@ -441,4 +450,6 @@ require_relative "linkage/gem_binaries"
 require_relative "linkage/gem_file"
 require_relative "linkage/loaded_libraries"
 require_relative "linkage/nothing_loaded"
+require_relative "linkage/passed_over"
+require_relative "linkage/passed_over_refusals"
 require_relative "linkage/refusals"

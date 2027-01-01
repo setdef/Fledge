@@ -10,6 +10,9 @@ module Fledge
       # Always false: no gem's library would count.
       def findable?: (String need) -> bool
 
+      # Always empty: no change to a gem's library would make it count.
+      def passed_over: (String need) -> Array[PassedOver]
+
       # Always false: no Ruby code can load a library for the program.
       def by_path?: () -> bool
     end

@@ -1,0 +1,24 @@
+module Fledge
+  class Linkage
+    # Refusals of libraries that a gem that the file's gem depends on has under
+    # that file name, though they don't count. They say so, why, and what would
+    # make each count, and not to declare the dependency, which is there.
+    class PassedOverRefusals < Refusals
+      RPATH: String
+
+      @loaded: LoadedLibraries | NothingLoaded
+
+      # +os+ is as in Refusals, and +loaded+ has the libraries of the gems that
+      # the file's gem depends on.
+      def initialize: (String os, LoadedLibraries | NothingLoaded loaded) -> void
+
+      private def passed_over: (Array[String] needs) -> Array[String]
+
+      private def advice: (PassedOver file, String need) -> [String, String]
+
+      private def soname: (PassedOver file, String need) -> [String, String]
+
+      private def install_name: (PassedOver file, String need) -> [String, String]
+    end
+  end
+end

@@ -7,6 +7,9 @@ module Fledge
       attr_reader folder: String
       attr_reader removed: Array[String]
 
+      # The library.
+      def to_s: () -> String
+
       def self.new: (String library, Array[String] copies, Array[String] searched, String folder, Array[String] removed) -> instance
     end
 
@@ -42,7 +45,7 @@ module Fledge
 
     private def loadable: (Hash[String, String] files) -> Hash[String, Binary]
 
-    private def with_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> [Hash[String, Binary], Array[String]]
+    private def with_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> [Hash[String, Binary], Hash[String, Binary], Array[String]]
 
     private def loaded_beside: (Hash[String, Binary] binaries, Hash[String, ^() -> String] beside) -> Array[String]
 
@@ -56,7 +59,7 @@ module Fledge
 
     private def refusals_for: (String path, GemBinaries gem, LoadedLibraries | NothingLoaded others, Dyld? dyld) -> Array[String]
 
-    private def refusals_of: (String library, LoadedLibraries | NothingLoaded others) -> Refusals
+    private def refusals_of: (String library, LoadedLibraries | NothingLoaded others, PassedOverRefusals passed_over) -> Refusals
 
     private def refusal: (String path, String library, GemBinaries gem, LoadedLibraries | NothingLoaded others) -> [Symbol, String]?
 

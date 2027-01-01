@@ -417,6 +417,23 @@ class GemAppBuildTest < Minitest::Test
     assert_equal [1, %w[outsider], []], outcome.call(%w[extra outsider], "x64-mingw-ucrt")
   end
 
+  # The refusal of a library that doesn't count names the gem that has it,
+  # which the refused one may depend on through another.
+  def test_a_library_of_a_gem_it_depends_on_that_does_not_count_is_named_in_the_refusal
+    core = FakeGem.build(@gems, "core", platform: "x86_64-linux", files: { "lib/libraylib.so.600" => Binaries.elf(needed: %w[libc.so.6]) })
+    between = FakeGem.build(@gems, "between", dependencies: { "core" => ">= 0" })
+    extra = FakeGem.build(@gems, "extra", platform: "x86_64-linux", dependencies: { "between" => ">= 0" },
+      files: { "lib/extra.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) })
+    root = project(dependencies: { "extra" => ">= 0" }, locked: [core, between, extra],
+      locked_dependencies: { extra.lock_name => ["between (>= 0)"], between.lock_name => ["core (>= 0)"] })
+
+    _, err, status = build(root)
+
+    assert_equal 1, status, err
+    assert_includes err, " The gem depends on core 1.0.0 (x86_64-linux), but fledge doesn't accept its lib/libraylib.so.600 without a SONAME. " \
+      "Or build core so that the library's SONAME is libraylib.so.600.\n"
+  end
+
   # A path gem's compiled file may load a library from its folder that
   # its gemspec does not list, such as one a task of the gem's repository
   # built under tmp/. The app then carries what the file loads, as a

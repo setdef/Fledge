@@ -47,6 +47,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `Linkage::NothingLoaded` | the same for a program that a gem carries, whose process has loaded nothing |
 | `Linkage::Refusals` | words what a build tells of a file that would not load, for each way that `Linkage` finds |
 | `Linkage::BorrowableRefusals` | words the same for a library that a dependency could have provided, and says so |
+| `Linkage::PassedOver`, `Linkage::PassedOverRefusals` | a dependency's library that has the needed file name and doesn't count, and the words that say why |
 | `Linkage::DllsToLoad` | which DLLs of a Windows app's gems have to be loaded before their extensions, and the warning that lists them |
 | `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `Binary::Pe::Image`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
@@ -408,6 +409,20 @@ Options that lost:
 - **The gem's own libraries and its dependencies' in one `LoadedLibraries`.** A macOS gem's copy that no run path reaches would then pass, as though something had loaded it.
 - **A check of the whole app's files at once,** in place of each gem's. A need that only an unrelated gem meets would pass.
 
+### A dependency's library that doesn't count
+
+A dependency can have a library with the needed file name that `Linkage` doesn't accept. To say "depend on a gem that carries it" would then be wrong, since the gem does, and its developer would look for the fault in the wrong place. So the refusal names the file, why it doesn't count, and what would make it count.
+
+`LoadedLibraries#passed_over` finds those libraries, because the rule by which one counts is there: what it passes over can't drift from what it finds. It gives facts, as `PassedOver` values, and `PassedOverRefusals` has the words, so a change to a message leaves the rule alone. Its sentences follow whichever refusal the library gets, a C++ runtime's or that of a copy in the gem that no run path reaches too, since the file name can match in any of them. A program gets none, because no change to the dependency's library would make it count.
+
+Options that lost:
+
+- **`LoadedLibraries#find` with the reason in its answer.** Everything that asks whether a library is there would have to tell a library from a reason, and one that forgets accepts a gem that can't load.
+- **`Linkage` comparing the names.** The rule of each loader would be in two places.
+- **The sentence from `PassedOver` itself.** Its words depend on the system and on the need, so it would hold both, for one message.
+- **More arguments for each of `Refusals`' methods.** Every way to fail would have to add the same sentences.
+- **A mark on another Ruby's files among the rest in `GemBinaries`.** That lost [for the judging too](#another-rubys-dlls): whoever forgets to ask takes a DLL that the app can't load.
+
 ### A DLL that is a gem's extension
 
 A gem's extension can need the extension of a gem it depends on, as gtk3's needs glib2's `glib2.so`. Ruby loads that one by its path when the gem is required, so requiring the dependency is enough, as on macOS and Linux, and a warning of it would be noise. Whatever it needs in turn is its gem's to load.
@@ -427,7 +442,7 @@ Options that lost:
 
 ### Another Ruby's DLLs
 
-A gem compiled for several Rubies has a DLL of one name for each, as ferro-rb_sys has for 4.0 and 4.1, and the app can load only its Ruby's. A file shows which Ruby it is for by the Ruby DLL it needs, and only `Linkage` knows which Ruby is the app's, from what the runtime provides. So `Linkage#read` leaves out another Ruby's files, as it does another processor's, and a `GemBinaries` that is asked what it carries answers with what the app can load. A gem that has the DLL only for another Ruby is refused as one that has none.
+A gem compiled for several Rubies has a DLL of one name for each, as ferro-rb_sys has for 4.0 and 4.1, and the app can load only its Ruby's. A file shows which Ruby it is for by the Ruby DLL it needs, and only `Linkage` knows which Ruby is the app's, from what the runtime provides. So `Linkage#read` takes another Ruby's files out of those it judges, as it does another processor's, and a `GemBinaries` that is asked what it carries answers with what the app can load. It keeps another Ruby's apart, for [the refusal that tells of one](#a-dependencys-library-that-doesnt-count). A gem that has the DLL only for another Ruby is refused as one that has none.
 
 A file can also need another Ruby only through a DLL of its gem. Then it could be the other Ruby's, or it could be the app's in a gem that lacks a DLL. The gem's other files tell which: when it has one of the same name that the app can load, that is the one for the app's Ruby. So `Linkage::AnotherRubysFiles` looks at all of a gem's files together, as `Dyld` does. `Linkage` asks it again each time it takes a library from the rest of a git or path gem's folder, since what it took can be what a file lacked.
 

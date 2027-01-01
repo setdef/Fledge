@@ -2,7 +2,7 @@
 
 module Fledge
   class Linkage
-    class GemBinaries < Data.define(:name, :label, :files, :libraries, :removed, :compiled) # :nodoc:
+    class GemBinaries < Data.define(:name, :label, :files, :another_rubys, :libraries, :removed, :compiled) # :nodoc:
       def paths
         files.keys
       end
@@ -13,6 +13,10 @@ module Fledge
 
       def carried(library)
         paths.map { |path| file(path) }.find { |file| file.name.casecmp?(File.basename(library)) }
+      end
+
+      def called(name)
+        files.merge(another_rubys).select { |path, binary| !binary.program && yield(File.basename(path)) == name }
       end
 
       # Ruby on Windows requires only a file whose name ends with .so

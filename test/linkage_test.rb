@@ -675,7 +675,9 @@ class LinkageTest < Minitest::Test
       needing = { "lib/ext.so" => Binaries.pe(needed:) }
       threads = { "lib/libwinpthread-1.dll" => dll }
 
-      assert_equal [1, 0], outcome(needing, { "lib/3.4/#{name}" => other }), name
+      # A DLL that no dependency has at all is refused apart from it.
+      refusals = needed.include?("libwinpthread-1.dll") ? 2 : 1
+      assert_equal [refusals, 0], outcome(needing, { "lib/3.4/#{name}" => other }), name
       assert_equal [0, 1], outcome(needing, { "lib/3.4/#{name}" => other, "lib/4.0/#{name}" => dll }.merge(threads)), name
     end
   end
@@ -778,6 +780,87 @@ class LinkageTest < Minitest::Test
 
     assert_empty linkage.problems(linkage.read("raygui 1.0.0", { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }), [raylib])
     assert_includes linkage.unused.join, "lists libraylib.so.600, which none of the gems' compiled files needs"
+  end
+
+  # A developer who has declared the dependency already learns why its library
+  # doesn't count, and what would make it count. Declaring it again wouldn't.
+  def test_a_dependencys_library_that_gives_itself_another_name_is_refused_with_what_would_make_it_count
+    need = "libraylib.so.600"
+    elf = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }
+    dylib = "lib/libraylib.600.dylib"
+    carried = -> (prefix) { { dylib => raylib_macho(prefix).values.first } }
+    nameless = { dylib => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]) }
+    remedy = -> (name) { "Or build raylib 1.0.0 so that the library's install name is @rpath/libraylib.600.dylib#{name}." }
+    {
+      ["linux", elf, { "lib/#{need}" => Binaries.elf(needed: %w[libc.so.6]) }] =>
+        "its lib/#{need} without a SONAME. Or build raylib 1.0.0 so that the library's SONAME is #{need}.",
+      ["linux", elf, { "lib/#{need}" => Binaries.elf(needed: %w[libc.musl-x86_64.so.1], soname: "libray.so") }] =>
+        "its lib/#{need}, whose SONAME is libray.so. Or build raylib 1.0.0 so that the library's SONAME is #{need}.",
+      ["darwin", raygui_macho("@rpath"), carried.call("@loader_path")] =>
+        "its #{dylib}, whose install name is @loader_path/libraylib.600.dylib. #{remedy.call('')}",
+      ["darwin", raygui_macho("@rpath"), nameless] => "its #{dylib} without an install name. #{remedy.call('')}",
+      ["darwin", raygui_macho("@loader_path"), carried.call("@rpath")] =>
+        "its #{dylib}, whose install name is @rpath/libraylib.600.dylib. Or build the gem so that the file needs @rpath/libraylib.600.dylib.",
+      ["darwin", raygui_macho("@loader_path"), nameless] =>
+        "its #{dylib} without an install name. #{remedy.call(', and the gem so that the file needs that name')}",
+      ["darwin", raygui_macho("@loader_path"), carried.call("@loader_path")] =>
+        "its #{dylib}, whose install name doesn't begin with @rpath/. #{remedy.call(', and the gem so that the file needs that name')}",
+    }.each do |(os, files, dependency), reason|
+      found = beside_dependency(os, files, dependency)
+
+      assert_equal 1, found.size, reason
+      assert_includes found.first, "nor the gem itself provides, so the app could not load it", reason
+      assert found.first.end_with?(" The gem depends on raylib 1.0.0, but fledge doesn't accept #{reason}"), found.first
+      refute_includes found.first, "add_dependency", reason
+    end
+  end
+
+  # The copies for other Rubies are one sentence, whether the DLL is a gem's
+  # or of Microsoft's C++ runtime or GCC's.
+  def test_a_dependencys_dll_for_another_ruby_is_refused_with_what_would_make_it_count
+    other = Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll])
+    { "libgmp-10.dll" => "LIBGMP-10.dll", "MSVCP140.dll" => "msvcp140.dll" }.each do |need, name|
+      needing = { "lib/ext.so" => Binaries.pe(needed: [need, "KERNEL32.dll"]) }
+      found = beside_dependency("windows", needing, { "lib/3.3/#{name}" => other, "lib/3.4/#{name}" => other })
+
+      assert_equal 1, found.size, name
+      assert found.first.end_with?(" The gem depends on raylib 1.0.0, but fledge doesn't accept its lib/3.3/#{name} and lib/3.4/#{name}, built " \
+        "for another Ruby. Or use a version of raylib 1.0.0 with DLLs for the app's Ruby."), found.first
+      refute_includes found.first, "add_dependency", name
+    end
+  end
+
+  # Each library of a file gets the advice that would help with it.
+  def test_a_library_passed_over_and_one_that_no_dependency_carries_are_two_refusals
+    needing = { "lib/ext.so" => Binaries.pe(needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll]) }
+    passed_over, borrowable = beside_dependency("windows", needing,
+      { "lib/3.4/libxml2-16.dll" => Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll]) })
+
+    assert_match(/needs libxml2-16\.dll, .* built for another Ruby/, passed_over)
+    assert_match(/needs libgmp-10\.dll, .*add_dependency/, borrowable)
+  end
+
+  # The gem's own copy, which no run path reaches, is what the refusal is
+  # about, and the dependency's is told of beside it.
+  def test_a_passed_over_library_is_told_of_beside_the_gems_own_that_dyld_would_not_reach
+    files = { **raygui_macho("@rpath"), "vendor/libraylib.600.dylib" => raylib_macho("@rpath").values.first }
+    found = beside_dependency("darwin", files, { "lib/libraylib.600.dylib" => raylib_macho("@loader_path").values.first })
+
+    assert_equal 1, found.size
+    assert_match(/none of the run paths dyld would search.* The gem depends on raylib 1\.0\.0, but fledge doesn't accept/, found.first)
+  end
+
+  # No name that a library gives itself makes it count for a program, and no
+  # file needs a program.
+  def test_a_program_is_told_of_no_library_passed_over_and_no_program_is_one
+    needed = %w[libraylib.so.600 libc.so.6]
+    nameless = { "lib/libraylib.so.600" => Binaries.elf(needed: %w[libc.so.6]) }
+    program = Binaries.elf(needed:, program: "/lib64/ld-linux-x86-64.so.2")
+    found = beside_dependency("linux", { "bin/show" => program }, nameless) +
+      beside_dependency("linux", { "lib/raygui.so" => Binaries.elf(needed:) }, { "bin/libraylib.so.600" => program })
+
+    assert_equal 2, found.size
+    found.each { |refusal| refute_includes refusal, "fledge doesn't accept" }
   end
 
   # A program runs in a process of its own, where no gem's Ruby has loaded

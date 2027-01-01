@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - When `fledge build` for Windows warns of DLLs that an app's gems need, it says how to find out whether the gems load them themselves, as Ferro's do from `ferro-std` 0.1.2 on. If they do, you have nothing to do ([Find out whether the gems load their DLLs](docs/how-to/native-gems.md#find-out-whether-the-gems-load-their-dlls)).
+- When `fledge build` refuses a gem for a library, and a gem it depends on has one with that file name that doesn't count, the message names that gem and the file, says why it doesn't count, and what would make it count ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)).
 
 ### Fixed
 

@@ -12,6 +12,7 @@ module Fledge
       WINDOWS: Array[String]
 
       @os: String
+      @gems: Array[GemBinaries]
       @files: Hash[String, GemFile]
 
       # The libraries of +gems+ in a process on +os+
@@ -22,6 +23,11 @@ module Fledge
       # The library that the loader gives +need+, a library as a file names it,
       # or +nil+.
       def find: (String need) -> GemFile?
+
+      # The libraries of the gems that have the file name of +need+, when #find
+      # gives none for it: they have another name for the loader, or are for
+      # another Ruby than the app's.
+      def passed_over: (String need) -> Array[PassedOver]
 
       # Whether #find would answer +need+ if one of the gems carried a library
       # of that name: on macOS, only for an <tt>@rpath/</tt> name, and on
@@ -34,6 +40,8 @@ module Fledge
       # gem's extension brings its libraries with it, so a gem only has to
       # require those it depends on first.
       def by_path?: () -> bool
+
+      private def cased: (String name) -> String
 
       private def name_of: (String path, Binary binary) -> String?
     end

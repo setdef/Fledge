@@ -7,6 +7,7 @@ module Fledge
 
       def initialize(os, gems)
         @os = os
+        @gems = gems
         @files = {} # : Hash[String, GemFile]
         gems.each do |gem|
           gem.files.each do |path, binary|
@@ -17,7 +18,16 @@ module Fledge
       end
 
       def find(need)
-        @files[by_path? ? need.downcase : need]
+        @files[cased(need)]
+      end
+
+      def passed_over(need)
+        return [] if find(need)
+
+        @gems.flat_map do |gem|
+          namesakes = gem.called(cased(File.basename(need))) { |name| cased(name) }
+          namesakes.map { |path, binary| PassedOver.new(gem: gem.name, label: gem.label, path:, name: binary.soname) }
+        end
       end
 
       def findable?(need)
@@ -43,8 +53,14 @@ module Fledge
         when "linux" then binary.soname
         when "darwin" then binary.soname if findable?(binary.soname.to_s)
         when "linux-musl" then File.basename(path)
-        when *WINDOWS then File.basename(path).downcase
+        when *WINDOWS then cased(File.basename(path))
         end
+      end
+
+      # +name+ as the system tells file names apart, which on Windows is
+      # without their case.
+      private def cased(name)
+        by_path? ? name.downcase : name
       end
     end
   end

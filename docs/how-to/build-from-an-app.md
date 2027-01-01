@@ -76,7 +76,7 @@ unless FileUtils.uptodate?(lockfile, [gemfile])
   FileUtils.rm_f(lockfile) if alone
   Dir.mktmpdir do |empty|
     env = { "BUNDLE_NO_BUILD_EXTENSION" => "1", "XDG_CACHE_HOME" => empty }
-    system(env, fledge, "bundle", *(alone ? %w[install --local] : %w[lock]), chdir: game, exception: true)
+    system(env, fledge, "bundle", *(alone ? %w[install --local --no-cache] : %w[lock]), chdir: game, exception: true)
   end
 
   # The SHA-256 of each of the engine's gems, as the engine's project has it.
@@ -114,13 +114,13 @@ The game's `fledge.kdl` starts from nothing, so write in it what the engine's ow
 
 `fledge bundle` is [Bundler, on the app's Ruby](gem-sources.md#run-bundler-with-fledge). It finds the engine's gems in the game's `vendor/cache`, and writes the game's `Gemfile.lock`, whose SHA-256 of each gem `fledge build` checks.
 
-- **`install --local`** locks the engine's gems alone, and doesn't ask a server.
+- **`install --local --no-cache`** locks the engine's gems alone, and doesn't ask a server. With `--no-cache`, Bundler leaves `vendor/cache` as it is. Without it, Bundler looks for the `.gem` file of each gem to put there, and stops at one that Ruby carries, such as `erb`, which `irb` depends on.
 - **`lock`** locks the gems that a person added too, with the SHA-256 that RubyGems.org gives for each. It doesn't install gems or hash their files, so the SHA-256 of a gem that no server has stays empty.
 - **The engine's SHA-256s** then replace what Bundler wrote for the engine's gems. In a signed Mac app, a gem that came compiled has [another SHA-256 than the one its author published](signing.md#the-gem-files-in-a-signed-mac-app). The published one is in the engine's `Gemfile.lock`, so the game's `Gemfile.lock` agrees with RubyGems.org, and stays right when you sign the next version of the engine. `fledge build` takes such a gem from the engine, and says so.
 - **`XDG_CACHE_HOME`** gives Bundler an empty folder to install in. Bundler writes the SHA-256 only of a gem that it installs, and in the person's cache it could find the gem installed already, or another build of it.
 - **`BUNDLE_NO_BUILD_EXTENSION`** has Bundler compile nothing. Bundler says that a gem's extensions were not built, which is no fault: `fledge build` sees to them.
 
-Bundler deletes from the game's `vendor/cache` each `.gem` file that the game doesn't use, so the script gives it copies. Never point Bundler's `cache_path` setting at the engine's own files, or Bundler deletes those.
+The script gives Bundler copies of the engine's `.gem` files. Never point Bundler's `cache_path` setting at the engine's files instead: `fledge bundle install` without `--no-cache` deletes from that folder each `.gem` file that the game doesn't use.
 
 The script copies only `.gem` files that the engine runs on, so each is for this computer's platform or for every platform. Don't add another platform's: Bundler can lock that one without its SHA-256, and `fledge build` then refuses the lockfile. A gem that the engine takes from git or from a folder has no `.gem` file, so the script passes over it: write its line in the game's `Gemfile` as [Ship gems from private servers, git, and folders](gem-sources.md) says. For one from git, Bundler needs git and the repository.
 

@@ -967,3 +967,4 @@ android:
       - lib/arm64-v8a/libgmp.so
       - lib/x86_64/libgmp.so
       source: notices/outfit/sources/gmp/
+# The lines above have the SHA-256 40b5eeb192b307cbce031e7ec777d2d399c7e3451df9f22e06c863614d9599d1.

@@ -4,12 +4,10 @@ require_relative "test_helper"
 require_relative "../tasks/licensing_page"
 
 # docs/reference/licensing.md from what runtime/audited.yml records of the
-# runtimes, and the repository, with no runtime: so a change that would leave
-# the page stale (Fledge's version, a word of runtime/licenses.yml, the
-# generator's prose) fails here, before a push. Only a change to what a
-# runtime holds leaves runtime/audited.yml behind, which CI's runs write
-# from the real runtimes. test/integration/licensing_page_test.rb audits
-# runtime archives.
+# runtimes, and the repository, with no runtime. That the repository's page
+# is the one its program writes is a test of test/generated_files_test.rb,
+# which is quick enough for the check before every push.
+# test/integration/licensing_page_test.rb audits runtime archives.
 class LicensingPageTest < Minitest::Test
   def self.component(id, name, license, files)
     { "id" => id, "name" => name, "license" => license, "files" => files, "source" => "notices/outfit/sources/#{name.downcase}/" }
@@ -72,15 +70,6 @@ class LicensingPageTest < Minitest::Test
 
   def change(platform, **fields)
     findings.merge(platform => findings.fetch(platform).with(**fields))
-  end
-
-  def test_the_page_and_runtime_audited_yml_are_what_the_generator_writes
-    LicensingPage.files(LicensingPage.load).each do |path, expected|
-      committed = File.read(path)
-      line = committed.lines.zip(expected.lines).index { |have, want| have != want }
-      assert committed == expected, "#{path.delete_prefix("#{LicenseAudit::ROOT}/")} is stale from line #{line.to_i + 1}: " \
-        "run mise x -- bundle exec rake licensing and commit what it writes"
-    end
   end
 
   # Cutter writes a release's version into the one line of the page that

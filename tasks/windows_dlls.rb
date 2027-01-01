@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require_relative "generated_file"
 
 # Writes lib/fledge/linkage/windows.yml, the DLLs every Windows a Fledge
 # app runs on has in System32, which Fledge::Linkage lets a gem's
@@ -74,7 +75,7 @@ module WindowsDlls
       # SPDX-SnippetComment: ignore_names_x64 and ignore_names_arm64 of delvewheel/_dll_list.py, delvewheel at #{COMMIT}
     YAML
     lists = SETS.map { |key, name| "#{key}:\n#{list(source, key, name).map { |dll| "  - #{dll}\n" }.join}" }
-    "#{header}#{lists.join}# SPDX-SnippetEnd\n"
+    GeneratedFile.seal("#{header}#{lists.join}# SPDX-SnippetEnd\n")
   end
 
   # Writes OUTPUT from the file at +path+, which must be the pinned one.

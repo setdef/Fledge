@@ -121,6 +121,7 @@ class RuntimeProof
       "runtime/notices/**/*",
       "runtime/sources.yml",
       "tasks/download_cache.rb",
+      "tasks/generated_file.rb",
       "tasks/licensing_page.rb",
       "tasks/licensing_page/**/*",
       "tasks/runtime_builder.rb",

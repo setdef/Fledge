@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "tmpdir"
+require_relative "generated_file"
 require_relative "license_audit"
 require_relative "../lib/fledge/platform"
 require_relative "../lib/fledge/mobile_platform"
@@ -244,7 +245,7 @@ class LicensingPage
   # runtime/audited.yml: the findings, without what the map no longer
   # asks of them (Findings#within).
   def audited
-    <<~HEADER + YAML.dump(@findings.transform_values(&:to_h))
+    GeneratedFile.seal(<<~HEADER + YAML.dump(@findings.transform_values(&:to_h)))
       # SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT
       #

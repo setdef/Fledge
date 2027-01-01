@@ -388,11 +388,34 @@ fledge warns when a gem needs a DLL that another gem carries, other than that ge
 -->
 ```console
 $ fledge build
-fledge build: warning: Windows doesn't look in gems' folders for the DLLs that their extensions need. The app stops with a LoadError unless each of these is loaded before the files that need it: tally.dll of tally, households.dll of census. To load them in time, see https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs
+fledge build: warning: The app's gems need these DLLs, which Windows finds only once Ruby code has loaded them: tally.dll of tally, households.dll of census. Some gems load their DLLs themselves, and Fledge can't tell whether these do. To find out, start the app on Windows and have it require all its gems. If it stops with a LoadError that says "126: The specified module could not be found.", a DLL wasn't loaded in time. Otherwise you have nothing to do. To load a DLL in time, see https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs
 ```
 <!-- SPDX-SnippetEnd -->
 
 The warning lists every DLL that has to be loaded for such a gem, the gem's own among them, each after the DLLs that it needs. It leaves out the extension of a gem that another depends on, such as `tally.so`, and the DLLs that only that extension needs: Ruby loads the extension when your gem or program requires `tally`. It leaves out a gem that needs only DLLs of its own, since fledge can't tell whether the gem loads them. It also leaves out what a gem's program needs, such as an `.exe`, because Ruby can't load a DLL for another process. It can list a DLL that only such a program's DLL needs, since fledge can't tell which process loads that one.
+
+### Find out whether the gems load their DLLs
+
+The warning doesn't mean that something is wrong. fledge can't tell whether a gem's Ruby loads its DLLs, so it warns of a gem that does too. Ferro's gems, such as `ferro-kdl`, load theirs from `ferro-std` 0.1.2 on. Earlier versions only add their folders to `PATH`, and an app with one of them stops.
+
+1. Start the app on Windows.
+2. Have it require all its gems. When your program requires a gem only for some feature, use that feature.
+
+If a DLL wasn't loaded, the app stops with a `LoadError` that says `126: The specified module could not be found.` Otherwise you have nothing to do, though each build prints the warning. Look again when you update the gems.
+
+A windowed app has no console to show the error in. Start it in a Command Prompt with its errors written to a file:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```bat
+"Cool App.exe" 2> errors.txt
+```
+<!-- SPDX-SnippetEnd -->
+
+### Load a DLL in time
 
 Windows gives an extension a DLL that's already loaded under the name it needs, so load the DLL by its absolute path first. This works under `ruby main.rb` too.
 
@@ -423,7 +446,7 @@ require "census/census"
 
 Fiddle is a gem that Ruby carries, so list it in the gemspec with `spec.add_dependency "fiddle"`. When the DLL needs another DLL, load that one before it.
 
-When another gem carries the DLL, that gem has to load it so, and yours has to require that gem before your extension.
+When another gem carries the DLL, that gem has to load it so, and yours has to require that gem before your extension. When the DLL is that gem's extension, such as `tally.so`, Ruby loads it by its path as your gem requires `tally`.
 
 ### In an app that uses such a gem
 

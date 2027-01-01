@@ -8,8 +8,8 @@ module Fledge
     # Windows gives a need the DLL already loaded under its file name,
     # whatever its case, and otherwise looks in no gem's folder for an app
     # (<tt>runtime/launcher/windows.c</tt>, +add_ruby_bin+). So such a need
-    # is met on a condition that the gems' Ruby or the program has to keep,
-    # which Fledge can't check, and can only tell whoever builds the app.
+    # is met on a condition that the gems' Ruby or the program has to keep.
+    # Fledge can't check it, so the warning says how whoever builds the app can.
     #
     # Ruby loads a gem's extension by its path as it requires the gem. So the
     # extension of a gem that another depends on is loaded in time once that
@@ -37,9 +37,11 @@ module Fledge
         dlls = dlls_of_borrowers
         return [] if dlls.empty?
 
-        them = dlls.one? ? "it" : "them"
-        warning = "Windows doesn't look in gems' folders for the DLLs that their extensions need. The app stops with a LoadError unless each " \
-          "of these is loaded before the files that need it: #{dlls.join(', ')}. To load #{them} in time, see #{GUIDE}"
+        these, them = dlls.one? ? ["this DLL", "it"] : ["these DLLs", "them"]
+        warning = "The app's gems need #{these}, which Windows finds only once Ruby code has loaded #{them}: #{dlls.join(', ')}. Some gems " \
+          "load their DLLs themselves, and Fledge can't tell whether these do. To find out, start the app on Windows and have it require " \
+          "all its gems. If it stops with a LoadError that says \"126: The specified module could not be found.\", a DLL wasn't loaded in " \
+          "time. Otherwise you have nothing to do. To load a DLL in time, see #{GUIDE}"
         [warning]
       end
 

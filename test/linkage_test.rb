@@ -10,7 +10,7 @@ require_relative "support/binaries"
 # Mach-O files dyld's run paths are judged by.
 class LinkageTest < Minitest::Test
   # The DLLs that a warning lists.
-  LISTED = /that need it: (.*?)\. To load/
+  LISTED = /has loaded (?:it|them): (.*?)\. Some gems/
 
   def problems(os, files, provided: [])
     judge(Fledge::Linkage.new(os:, provided:), "linked 1.0.0", files)
@@ -560,9 +560,10 @@ class LinkageTest < Minitest::Test
         assert_empty linkage.problems(linkage.read("#{gem} 1.0.0", { "lib/a.so" => needing, "lib/b.so" => needing }), [carrier]), os
       end
       assert_equal [
-"Windows doesn't look in gems' folders for the DLLs that their extensions need. The app stops with a LoadError unless each of these is " \
-  "loaded before the files that need it: #{dll.upcase} of carrier. To load it in time, see " \
-  "https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs",
+"The app's gems need this DLL, which Windows finds only once Ruby code has loaded it: #{dll.upcase} of carrier. Some gems load their DLLs " \
+  "themselves, and Fledge can't tell whether these do. To find out, start the app on Windows and have it require all its gems. If it stops " \
+  "with a LoadError that says \"126: The specified module could not be found.\", a DLL wasn't loaded in time. Otherwise you have nothing to " \
+  "do. To load a DLL in time, see https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs",
 ], linkage.warnings, os
     end
   end

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- When `fledge build` for Windows warns of DLLs that an app's gems need, it says how to find out whether the gems load them themselves, as Ferro's do from `ferro-std` 0.1.2 on. If they do, you have nothing to do ([Find out whether the gems load their DLLs](docs/how-to/native-gems.md#find-out-whether-the-gems-load-their-dlls)).
+
 ### Fixed
 
 - `fledge build` for Windows doesn't warn that a gem needs the extension of a gem it depends on, as `gtk3`'s extension needs `glib2.so`. Requiring that gem loads it.

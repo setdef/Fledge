@@ -121,7 +121,7 @@ A git or path gem compiles in a copy of its folder (`GemFolder#copy_to`), since 
 
 With MSYS2, the script writes the metadata of the gem that failed beside the tools that don't run, and Fledge's process asks that MSYS2's pacman which of the packages in it are missing. Packages are told of only once a gem has failed, since a gem can compile without one that its gemspec lists, as sqlite3 does with the SQLite that it compiles.
 
-The metadata is the gem author's text, and it ends up in a command that somebody runs, so `Msys2Packages` passes over what can't be a package's name.
+The metadata is the gem author's text, and it ends up in a command that somebody runs, so `Msys2Packages` passes over what can't be a package, with or without the versions that will do.
 
 A build for another platform takes only `make` and a shell from MSYS2, so it never tells of a gem's packages.
 

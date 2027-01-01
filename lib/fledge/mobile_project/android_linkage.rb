@@ -60,6 +60,7 @@ module Fledge
         @host = host
         @linkages = [] # : Array[Linkage]
         @refused = [] # : Array[String]
+        @unjudged = false
       end
 
       # What each file that #problems and #zipped found would not load is
@@ -84,7 +85,8 @@ module Fledge
       # sentence for each that none of the files #problems and #zipped
       # judged needed, for any ABI, beyond what Android, the runtime, and
       # the app's native libraries provide (Fledge::Linkage#unused), or
-      # none. Ask after both.
+      # none, and none while either refuses a file, or can't judge one, since
+      # what the app will need isn't known then. Ask after both.
       #
       # === Example
       #
@@ -99,6 +101,8 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def unused
+        return [] if @unjudged || !@refused.empty?
+
         linkages = @linkages.empty? ? [check_for(nil, [])] : @linkages
         linkages.map(&:unused).reduce(:&) || []
       end
@@ -140,6 +144,7 @@ module Fledge
       # is no +kind+ (a file or a folder) because a host replaced it, and
       # so can't tell whether +what+ would load.
       private def unjudged(path, kind, what)
+        @unjudged = true
         "#{path} is not a #{kind}, so fledge can't tell whether #{what.join(', ')} would load. Take what replaces it out of the host."
       end
 

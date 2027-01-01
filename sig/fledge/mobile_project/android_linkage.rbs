@@ -10,6 +10,8 @@ module Fledge
 
       @refused: Array[String]
 
+      @unjudged: bool
+
       def refused: () -> Array[String]
 
       def initialize: (?host: Array[String]) -> void

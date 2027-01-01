@@ -1043,6 +1043,22 @@ class LinkageTest < Minitest::Test
     end
   end
 
+  # What a gem needs once it's put right isn't known, nor what a file needs
+  # that a host replaced, so a check that refuses either calls no host library
+  # unused.
+  def test_a_host_library_isnt_called_unused_while_android_refuses_a_file
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "gems", "broken"))
+      File.binwrite(File.join(root, "gems", "broken", "broken.so"), Binaries.elf(needed: %w[libc.so.6]))
+      refused, replaced = 2.times.map { Fledge::MobileProject::AndroidLinkage.new(host: ["libSDL3.so"]) }
+      project = File.join(root, "project")
+
+      assert_equal 1, refused.zipped(project, root, { "gems/broken" => "broken 1.0.0" }).size
+      assert_equal 1, replaced.problems(project, [["x86_64", "libheld.so", "held 1.0.0", "lib/held.so"]]).size
+      assert_equal [[], []], [refused.unused, replaced.unused]
+    end
+  end
+
   # A file built for glibc is refused on musl. What its build for musl needs of
   # the distribution isn't known, so a listed library that it needs isn't one to
   # remove.

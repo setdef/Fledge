@@ -25,7 +25,8 @@ module Fledge
     def problems: () -> Array[String]
 
     # One sentence for each library that the project lists and nothing needs, or
-    # none.
+    # none. None too while #problems has any, since each is for a library whose
+    # needs the plan didn't read.
     def unused: () -> Array[String]
 
     attr_reader sources: Hash[String, String]

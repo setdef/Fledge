@@ -113,6 +113,8 @@ module Fledge
     end
 
     def unused # :nodoc:
+      return [] unless problems.empty?
+
       (@names - @seen).map do |name|
         "fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} libraries lists #{name}, which none of the gems' compiled files, nor the libraries the app " \
           "ships, needs. Remove it."

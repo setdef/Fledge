@@ -138,6 +138,28 @@ class ShippedLibrariesTest < Minitest::Test
     ], plan.unused
   end
 
+  # The plan doesn't read a library that is missing, unfit for the app, or not
+  # listed, so it can't tell what that one needs, and a refusal for one calls
+  # no listed library unused.
+  def test_a_refused_library_leaves_no_listed_one_called_unused
+    inner = "#{File.dirname(LIBXML2)}/libraylib.600.dylib"
+    {
+      "missing" => {},
+      "for another processor" => { LIBXML2 => Binaries.macho(needed: [], minos: "15.0", cpu: "x86_64") },
+      "for a newer macOS" => { LIBXML2 => Binaries.macho(needed: [], minos: "27.0") },
+      "needs an unlisted one" => {
+        LIBXML2 => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @loader_path/libraylib.600.dylib]),
+        inner => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@rpath/libraylib.600.dylib"),
+      },
+    }.each do |reason, placed|
+      FileUtils.rm_rf(File.join(@root, "opt"))
+      placed.each { |path, content| place(path, content) }
+      plan = shipped(["libxml2.2.dylib", "libextra.dylib"], { "lib/xml/xml.bundle" => gem_file })
+
+      assert_equal [1, []], [plan.problems.size, plan.unused], reason
+    end
+  end
+
   def test_nothing_listed_ships_nothing
     plan = shipped([], { "lib/xml/xml.bundle" => gem_file })
     assert_equal [[], [], {}, {}], [plan.problems, plan.unused, plan.sources, plan.changes]

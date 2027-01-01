@@ -169,9 +169,9 @@ class GemAppBuildTest < Minitest::Test
   # On a Mac, a gem that links a library from this computer, such as
   # Homebrew's SDL, is refused with the setting that carries it; with the
   # library listed, the build looks for it where dyld would, and refuses
-  # one it does not find there, or one listed that nothing needs, both in
-  # the same list as every other problem. test/integration/shipped_libraries_test.rb builds an
-  # app that carries one.
+  # one it does not find there, in the same list as every other problem,
+  # and calls no listed library unused while it does.
+  # test/integration/shipped_libraries_test.rb builds an app that carries one.
   def test_a_mac_apps_gem_that_links_a_library_from_this_computer_is_refused_until_the_project_lists_it
     library = "@rpath/libffi.dylib"
     sdlish = FakeGem.build(@gems, "sdlish", "1.0.0", platform: "arm64-darwin",
@@ -194,8 +194,6 @@ class GemAppBuildTest < Minitest::Test
       "fledge build:   #{bundle} needs #{library}, which fledge.kdl's accept-additional-license-obligations libraries has the app ship, but none of the run " \
         "paths dyld would search for it on this computer (it has none) leads to a file, so there is nothing to copy. Install it, or " \
         "build the gem so that it names the library where it is.",
-      "fledge build:   fledge.kdl's accept-additional-license-obligations libraries lists libunused.dylib, which none of the gems' compiled files, nor the " \
-        "libraries the app ships, needs. Remove it.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
     assert_empty Dir.glob(File.join(@dir, "dist", "*"))
   end

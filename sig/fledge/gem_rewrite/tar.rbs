@@ -1,0 +1,47 @@
+module Fledge
+  class GemRewrite
+    # A tar whose files can be given other bytes, with nothing else in it
+    # changed.
+    class Tar
+      BLOCK: Integer
+      SIZE: Range[Integer]
+      TIME: Range[Integer]
+      CHECKSUM: Range[Integer]
+
+      # One file, folder, or link, with the header that the tar has for it.
+      class Member < Data
+        attr_reader name: String
+        attr_reader file: bool
+        attr_reader header: String
+        attr_reader content: String
+
+        def self.new: (name: String, file: bool, header: String, content: String) -> instance
+
+        # Its bytes in a tar.
+        def to_s: () -> String
+
+        # The same file with the bytes +other+.
+        def holding: (String other) -> Member
+      end
+
+      @bytes: String
+      @members: Array[Member]?
+
+      def initialize: (String bytes) -> void
+
+      # The bytes of each file, by path.
+      def files: () -> Hash[String, String]
+
+      # The tar's bytes, with those that +changed+ gives for its files, by
+      # path, then the files of +added+, and not the entries whose paths
+      # +without+ lists.
+      def with: (Hash[String, String] changed, ?added: Hash[String, String], ?without: Array[String]) -> String
+
+      private def ending: () -> String
+
+      private def members: () -> Array[Member]
+
+      private def member: (String path, String content) -> Member
+    end
+  end
+end

@@ -1,0 +1,17 @@
+module Fledge
+  class GemRewrite
+    # A compressed member of a .gem file.
+    class Gzip
+      @reader: Zlib::GzipReader
+      @text: String?
+
+      def initialize: (String bytes) -> void
+
+      def text: () -> String
+
+      # The bytes of a member that has +text+ in place of its own, and the time
+      # that this one has.
+      def with: (String text) -> String
+    end
+  end
+end

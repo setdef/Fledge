@@ -1,0 +1,35 @@
+module Fledge
+  # A .gem file whose files a build changes in place, as its author packed it
+  # otherwise: its metadata, and the order, names, modes, times, and owners of
+  # its files, stay byte for byte. It is used for the .gem files of a Mac app
+  # whose code a build signs.
+  class GemRewrite
+    DATA: String
+    CHECKSUMS: String
+    SIGNATURE: String
+
+    @path: String
+    @tar: Tar
+    @members: Hash[String, String]?
+
+    def initialize: (String path) -> void
+
+    # Whether its author signed the file with RubyGems' signatures (gem cert).
+    def signed?: () -> bool
+
+    # Writes the file with the bytes that +changed+ gives for files of the gem,
+    # by path, with the files that +added+ gives, and with the checksums that
+    # RubyGems verifies. Leaves out the author's signatures, which are of the
+    # file as it was. Raises Error for a path of +added+ that a .gem file
+    # can't have.
+    def write: (Hash[String, String] changed, ?added: Hash[String, String]) -> void
+
+    private def signatures: () -> Array[String]
+
+    private def members: () -> Hash[String, String]
+
+    private def member: (String name) { (String text) -> String } -> Hash[String, String]
+
+    private def checksums: (String text, String data) -> String
+  end
+end

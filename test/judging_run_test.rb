@@ -40,28 +40,7 @@ class JudgingRunTest < Minitest::Test
     assert_equal ["actions/workflows/ci.yml/runs", { branch: "trunk", status: "completed", per_page: 50 }], github.asked
   end
 
-  def test_a_run_that_was_canceled_says_nothing_of_the_branch
-    assert_includes reason([a_run("cancelled"), a_run("failure")]), "ended as failure"
-    assert_nil reason([a_run("cancelled"), a_run("skipped"), a_run("success")])
-  end
-
-  # An attempt before the one that was canceled may have failed, and the cop
-  # goes by that one.
-  def test_a_run_canceled_as_it_ran_again_may_have_left_the_branch_red
-    assert_includes reason([a_run("cancelled", attempt: 2), a_run("success")]), "ended as cancelled"
-  end
-
-  # A fork's pull request from its own trunk is listed under that branch.
-  def test_a_pull_requests_run_says_nothing_of_the_branch
-    assert_includes reason([a_run("success", event: "pull_request"), a_run("failure")]), "ended as failure"
-  end
-
-  def test_a_branch_on_which_no_run_has_finished_is_not_red
-    assert_nil reason([])
-  end
-
   def test_a_run_judges_a_commit_when_nothing_says_otherwise
-    assert_equal "none of the newest runs of trunk says whether it is red", reason([a_run("cancelled")])
     assert_equal "whether trunk is red can't be told: GitHub's API answered 502 (IOError)", reason(nil)
   end
 
@@ -71,7 +50,7 @@ class JudgingRunTest < Minitest::Test
 
   private def reason(runs, event: "workflow_dispatch", branch: "trunk") = JudgingRun.new(github: GitHub.new(runs), event:, branch:).reason
 
-  private def a_run(conclusion, event: "push", attempt: 1)
-    { "conclusion" => conclusion, "event" => event, "run_attempt" => attempt, "html_url" => "https://example.com/7" }
+  private def a_run(conclusion)
+    { "conclusion" => conclusion, "event" => "push", "run_attempt" => 1, "html_url" => "https://example.com/7" }
   end
 end

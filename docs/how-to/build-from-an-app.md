@@ -165,7 +165,14 @@ A game whose `Gemfile` has the engine's gems alone, and whose `Gemfile.lock` has
 
 To try a change, [build the game](#build-a-game-from-inside-the-engine), and run the app in the output folder.
 
-With an engine that you don't sign for a Mac, a person can also run a game from its folder, once the engine has built it. Have the engine run its `fledge` twice there:
+A person can also run a game from its folder, once the engine has built it, when each `.gem` file that the engine put in the game's `vendor/cache` is the one that the gem's author published. Some aren't:
+
+- **`rdoc` and `nkf`, at the versions that Ruby carries,** in any engine. Ruby's `.gem` file of each differs from the one on RubyGems.org. An engine with `irb` has `rdoc`, which `irb` depends on.
+- **Each gem with compiled code,** in a Mac engine that you sign, which has [signed `.gem` files](signing.md#the-gem-files-in-a-signed-mac-app).
+
+When the game has one of these, don't run it from its folder. `Gemfile.lock` has the published SHA-256, so `fledge bundle install` stops with `Bundler found mismatched checksums`, and `fledge bundle exec` doesn't find the gem. Build the game, and run the app.
+
+When the game has none of them, have the engine run its `fledge` twice in the game's folder:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -179,8 +186,6 @@ $ fledge bundle exec ruby main.rb
 <!-- SPDX-SnippetEnd -->
 
 The first installs the game's gems in the person's cache. Run it with a network, since Bundler can download a gem that Ruby carries, and again after the `Gemfile` changes. It compiles each gem with an extension that came as source, so it needs [a compiler](native-gems.md#compile-from-source) for one, though a build takes the engine's compiled gem. Keep `--no-cache`: without it, Bundler deletes from `vendor/cache` each `.gem` file that the game doesn't use, and stops at a gem that Ruby carries.
-
-With a Mac engine that you sign, don't run a game from its folder when the engine has a gem with compiled code. `vendor/cache` has the [signed `.gem` file](signing.md#the-gem-files-in-a-signed-mac-app), and `Gemfile.lock` the published SHA-256, so `install` stops with `Bundler found mismatched checksums`, and `exec` doesn't find the gem. Build the game, and run the app.
 
 ## Build for another system
 

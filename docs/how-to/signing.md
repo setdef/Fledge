@@ -220,7 +220,7 @@ A `.gem` file with such code differs from the one that its author published:
 - **The checksums** in the file fit its new contents, so RubyGems accepts it.
 - **A signature that the author made with `gem cert`** is left out, since it says that the file is as the author made it. fledge says which gems' files lost one.
 
-Everything else is as the author packed it: the other files, and the gem's metadata. A `.gem` file with no such code is the published file, and so is every one in an app that you build without `--sign`, or for another system.
+Everything else is as the author packed it: the other files, and the gem's metadata. fledge changes no other `.gem` file, and none in an app that you build without `--sign`, or for another system.
 
 Your app finds its gems, their versions, and their files as it does without `--sign`. The difference matters to:
 

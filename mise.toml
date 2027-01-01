@@ -98,15 +98,15 @@ rust = [
 # as for Alibi. On Windows, the MSYS2 below compiles its gems' C, as
 # RubyInstaller's devkit does for RubyInstaller's Ruby.
 [tools."http:outfit-ruby"]
-version = "1.5.0"
+version = "1.6.0"
 os = ["linux", "macos/arm64", "windows"]
 strip_components = 1
 bin_path = "bin"
-platforms.linux-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.5.0/ruby-4.1.0.x86_64_linux.tar.gz", checksum = "sha256:45badc31eaa875d2ffd22d00bdfcc2330cecea2426891e3ca791dabe2e370184" }
-platforms.linux-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.5.0/ruby-4.1.0.arm64_linux.tar.gz", checksum = "sha256:db3281340afd592565e8c3e39d34da121a82ff9d0f56103a5772e30dcf5f9e39" }
-platforms.macos-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.5.0/ruby-4.1.0.macos.tar.gz", checksum = "sha256:f54196d19294c60a9be9ab2eea103c99db75afb6e66e10d5992499afc33e0d8e" }
-platforms.windows-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.5.0/ruby-4.1.0.x86_64_windows.tar.gz", checksum = "sha256:3b997c9d254e4d2d2daf3740ee7a4660a678e0a97b39526a0f35d310b8c971f6" }
-platforms.windows-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.5.0/ruby-4.1.0.arm64_windows.tar.gz", checksum = "sha256:c97dc3645916e03eb7058e8c6f623a8364e67421395da69990c29c0ba9272f7d" }
+platforms.linux-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.6.0/ruby-4.1.0.x86_64_linux.tar.gz", checksum = "sha256:2581c05d11fbdf96c778c1796b21d10cd9e5d3e5ceea64330a76efdc4f802f4d" }
+platforms.linux-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.6.0/ruby-4.1.0.arm64_linux.tar.gz", checksum = "sha256:b970e1da4497e33fe3f68435c65fbb4a44ddcae2cfc84c8ec430210a04dc6b24" }
+platforms.macos-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.6.0/ruby-4.1.0.macos.tar.gz", checksum = "sha256:c021c7e399da2c739b27d797dad4f9a3b0b6b09632e5984bd68d29dbc564876f" }
+platforms.windows-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.6.0/ruby-4.1.0.x86_64_windows.tar.gz", checksum = "sha256:ba0aafe2728c54bc242345462b8c64c7d34e42baf78ac2f8e924a5fef3dc74de" }
+platforms.windows-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v1.6.0/ruby-4.1.0.arm64_windows.tar.gz", checksum = "sha256:69fd2679a022ed3f1d389540f1734feab297703c3592e8788e7bfddb870ebc69" }
 
 # Alibi fails the gate on a banned way of switching a check off, such as a
 # steep:ignore comment, that has no alibi (rake lint:alibi, .config/alibi/).

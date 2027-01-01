@@ -421,25 +421,7 @@ module Fledge
       end
     end
 
-    # The typelibs the project's gems load from the system on +os+
-    # (Fledge::Platform#os), as #system_libraries answers for libraries:
-    # on +linux+, those its +linux+ node lists (Config::Linux), and
-    # none elsewhere.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   # fledge.kdl: linux { system-typelibs "GdkPixbuf-2.0" }
-    #   config.system_typelibs("linux")  # => ["GdkPixbuf-2.0"]
-    #   config.system_typelibs("darwin") # => []
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def system_typelibs(os)
+    def system_typelibs(os) # :nodoc:
       return [] unless os == "linux"
 
       linux&.system_typelibs || []

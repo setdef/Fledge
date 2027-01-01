@@ -73,7 +73,7 @@ For a Linux app, the first build also downloads the system's files that a gem co
 | `x86_64-linux-musl` | musl 1.2.3 and GCC's libraries, from the release of [musl-toolchain](https://github.com/bazel-contrib/musl-toolchain) | 86 MB | 34 MB |
 | `aarch64-linux-musl` | the same for ARM64 | 79 MB | 29 MB |
 
-A gem compiled with them for Linux with glibc needs glibc 2.28 at most, so it runs wherever the app's runtime does. One for Linux with musl needs neither `libstdc++` nor `libgcc_s` on the computer that runs the app.
+A gem compiled with them for Linux with glibc needs glibc 2.28 at most, so it runs wherever the app's runtime does. One for Linux with musl needs neither `libstdc++` nor `libgcc_s` on the computer that runs the app, unless the gem carries the shared standard library of Rust, as `ferro-std` does ([Linux with musl](#linux-with-musl)).
 
 fledge keeps the downloads and what it unpacks in its cache, in `~/.cache/fledge/runtimes/tools`, or below `XDG_CACHE_HOME` when that is set. You can delete the folder: the next build that needs one downloads it again. A computer that can't reach the internet takes them [from a folder, a mirror, or a copied cache](runtimes.md#llvm-mingw-for-gems-compiled-for-another-platform).
 

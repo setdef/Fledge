@@ -68,6 +68,17 @@ class MacSigningCodesignTest < Minitest::Test
     end
   end
 
+  # test/integration/mac_signing_test.rb has the waits with the real codesign.
+  def test_codesign_is_run_again_only_while_apples_timestamp_server_does_not_answer
+    { Fledge::MacSigning::Codesign::TIMESTAMP_FAILURES.first => 3, "no identity found" => 1 }.each do |failure, runs|
+      recorded = recording_commands(answer: -> (*) { raise Fledge::Error, failure }) do
+        assert_equal failure, assert_raises(Fledge::Error) { Fledge::MacSigning::Codesign.new(waits: [0, 0], teamless: false).run("a.dmg") }.message
+      end
+
+      assert_equal runs, recorded.runs.size, failure
+    end
+  end
+
   # A bundle is a folder, which has no parts.
   def test_a_bundle_that_codesign_refuses_stops_the_build
     bundle = File.join(@dir, "A.app")

@@ -20,8 +20,8 @@ module Fledge
   # (Fledge::Binary), and, of those for the app's system and processor,
   # which alone its process loads, names every
   # library one of them needs that neither the target's operating system,
-  # nor Fledge's runtime, nor the gem itself provides, nor, on macOS,
-  # Windows, and Linux with glibc, a gem it depends on.
+  # nor Fledge's runtime, nor the gem itself provides, nor a gem it depends
+  # on (Fledge::Linkage::LoadedLibraries).
   # What the operating system provides is SYSTEM_LIBRARIES, and on Linux
   # also what the project lists as its gems' to load from the
   # distribution (Config::Linux), which a desktop library's

@@ -28,12 +28,15 @@ module Fledge
       # (_dl_map_object in glibc 2.39's elf/dl-load.c, lines 1959 to 1985).
       # dyld does so for an @rpath/ name that is a loaded image's install
       # name, before it searches a run path (Loader::getLoader in dyld-1378's
-      # Loader.cpp, lines 797 to 808). Windows goes by the file name, in any
-      # case.
+      # Loader.cpp, lines 797 to 808). musl's loader goes by the name of the
+      # file that its search found (the shortname in musl 1.2.5's
+      # ldso/dynlink.c, lines 1111 to 1116). Windows goes by the file's name
+      # too, in any case.
       private def name_of(path, binary)
         case @os
         when "linux" then binary.soname
         when "darwin" then binary.soname if binary.soname.to_s.start_with?("@rpath/")
+        when "linux-musl" then File.basename(path)
         when *WINDOWS then File.basename(path).downcase
         end
       end

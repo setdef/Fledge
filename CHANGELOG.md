@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge build` accepts a gem for Linux with musl whose compiled file needs a library that a gem it depends on carries, as it does for macOS and for Linux with glibc ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)). An app with `ferro-kdl` 0.8.1 also has to list `libgcc_s.so.1` in `system-libraries` ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)).
+
 ## [0.37.6] - 2027-01-01
 
 ### Fixed

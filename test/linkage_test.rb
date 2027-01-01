@@ -453,8 +453,7 @@ class LinkageTest < Minitest::Test
   # need of that name the library already loaded under it (_dl_map_object
   # in glibc 2.39's elf/dl-load.c): the gem runs, and is not refused.
   # Without the library that names itself so, the need is refused, and
-  # on musl's Linux, whose loader's source was not read for this, too
-  # (there the files' libc.so.6 is listed as the distribution's, so that
+  # on musl's Linux, whose loader goes by the file's name, too (there the files' libc.so.6 is listed as the distribution's, so that
   # they are not refused for being built for glibc instead).
   def test_a_library_the_gem_carries_under_another_file_name_answers_to_its_soname_on_linux
     raygui = Binaries.elf(needed: %w[libraylib.so.600 libc.so.6])
@@ -495,7 +494,7 @@ class LinkageTest < Minitest::Test
   # When a gem's Ruby requires the gems it depends on before its extension,
   # as Ferro's does, their libraries are in the process by then, and glibc's
   # loader and dyld give a need the library loaded under its name. Nothing
-  # checks that order. On musl, such a gem is refused.
+  # checks that order.
   def test_a_library_that_a_dependency_carries_answers_to_its_name_on_glibc_and_macos
     elf = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }
     raylib_elf = { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") }
@@ -503,7 +502,30 @@ class LinkageTest < Minitest::Test
     assert_empty beside_dependency("linux", elf, raylib_elf)
     assert_empty beside_dependency("darwin", raygui_macho("@rpath"), raylib_macho("@rpath"))
     assert_equal 1, beside_dependency("darwin", raygui_macho("@loader_path"), raylib_macho("@loader_path")).size
-    assert_equal 1, beside_dependency("linux-musl", elf, raylib_elf, system: %w[libc.so.6]).size
+  end
+
+  # musl's loader goes by the name of the file that it found a loaded library
+  # in, and never reads a SONAME. A gem passes without a warning, as on glibc.
+  def test_a_library_that_a_dependency_carries_answers_to_its_file_name_on_musl
+    needing = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.musl-x86_64.so.1]) }
+    library = Binaries.elf(needed: %w[libc.musl-x86_64.so.1], soname: "libray.so")
+    linkage = Fledge::Linkage.new(os: "linux-musl", system: %w[libraylib.so.600])
+    raylib = linkage.read("raylib 1.0.0", { "lib/libraylib.so.600" => library })
+
+    assert_empty linkage.problems(linkage.read("raygui 1.0.0", needing), [raylib]) + linkage.warnings
+    assert_includes linkage.unused.join, "lists libraylib.so.600, which none of the gems' compiled files needs"
+    %w[libray.so LIBRAYLIB.SO.600].each do |name|
+      refused = beside_dependency("linux-musl", needing, { "lib/#{name}" => library })
+      assert_equal 1, refused.size, name
+      assert_includes refused.first, "lib/raygui.so needs libraylib.so.600, which neither linux-musl", name
+    end
+  end
+
+  def test_a_dependencys_library_for_another_processor_answers_no_need_on_musl
+    needing = { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.musl-x86_64.so.1]) }
+    arm = { "lib/libraylib.so.600" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600", cpu: "aarch64") }
+
+    assert_equal 1, beside_dependency("linux-musl", needing, arm, cpu: "x86_64").size
   end
 
   # Windows also gives a need the DLL already loaded under its file name, in

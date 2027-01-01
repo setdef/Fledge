@@ -171,16 +171,18 @@ A gem's compiled file can need a shared library that another gem carries, as `fe
 | Linux with glibc | a gem it depends on carries, when the library's SONAME is the name that the file needs |
 | macOS | a gem it depends on carries, when the library's install name is the name that the file needs, and that name begins with `@rpath/` |
 | Windows | a gem it depends on carries, when the DLL's file name is the name that the file needs, in any case, and the DLL isn't for another Ruby. A DLL that needs another Ruby's DLL, such as `x64-ucrt-ruby340.dll`, can't load in the app. fledge also [warns](#windows-the-dlls-that-a-gems-extension-needs), since the app runs only when Ruby code loads the DLL first. |
-| Linux with musl | the gem itself carries |
+| Linux with musl | a gem it depends on carries, when the library's file name is the name that the file needs, in the same case |
 
 A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system.
 
-If you write such a gem for macOS or Linux with glibc, require the gem that carries the library before your extension. Once Ruby has loaded the library, the system's loader gives it to each file that needs that name, whichever folder it is in.
+If you write such a gem for macOS or Linux, require the gem that carries the library before your extension. Once Ruby has loaded the library, the system's loader gives it to each file that needs that name, whichever folder it is in.
+
+On Linux with musl, have an extension of the gem that carries the library need it too, and give that extension a run path to the library's folder, such as `$ORIGIN`. musl's loader knows a library by its file name only when the loader itself found the file, so a library that Ruby code opened by its path answers no other file's need.
 
 > [!WARNING]
-> fledge doesn't check the order in which a gem's Ruby loads its files. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
+> fledge doesn't check how a gem's Ruby loads its files, or in which order. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
 
-On Windows that isn't enough: the gem that carries the DLL also has to [load it by its path](#windows-the-dlls-that-a-gems-extension-needs). For Linux with musl, have the gem carry the library itself, or link it statically.
+On Windows that isn't enough: the gem that carries the DLL also has to [load it by its path](#windows-the-dlls-that-a-gems-extension-needs).
 
 ## Run paths
 
@@ -283,7 +285,7 @@ The same goes for GObject introspection data that a gem such as `gtk4` reads whi
 
 ## Linux with musl
 
-Build an `x86_64-linux-musl` or `aarch64-linux-musl` app on a Linux with musl on that processor, such as an Alpine container, or [on a Mac, Windows, or a Linux with glibc](#compile-for-another-platform). fledge counts on a Linux with musl for musl's C library and zlib alone, as Python's musllinux wheels do, so a gem's compiled file may need only those two and the libraries `system-libraries` lists.
+Build an `x86_64-linux-musl` or `aarch64-linux-musl` app on a Linux with musl on that processor, such as an Alpine container, or [on a Mac, Windows, or a Linux with glibc](#compile-for-another-platform). fledge counts on a Linux with musl for musl's C library and zlib alone, as Python's musllinux wheels do, so of the system's libraries, a gem's compiled file may need only those two and those that `system-libraries` lists.
 
 The app runs on musl 1.2.5 and later, which Alpine 3.20 has. A gem that you compile on a newer Alpine can call a function that only that Alpine's musl has, and `fledge build` doesn't check for that. For an app that runs on Alpine 3.20, compile its gems there, or [on a Mac, Windows, or a Linux with glibc](#compile-for-another-platform), which compiles against an older musl.
 
@@ -292,6 +294,22 @@ A gem published compiled for `x86_64-linux` or `aarch64-linux` was built for gli
 A C++ extension that fledge compiles on musl runs on a Linux with musl that lacks GCC's `libstdc++.so.6`, which Alpine installs only with a package of its own: fledge links GCC's static C++ runtime into it, from the `libstdc++.a` of your compiler.
 
 A Rust extension that fledge compiles on musl runs on a Linux with musl that lacks GCC's `libgcc_s.so.1`, which Alpine also installs with a package of its own: fledge links GCC's static unwinder into it, from the `libgcc_eh.a` and `libgcc.a` of your compiler, which Alpine's `gcc` package installs.
+
+A gem can also carry a Rust library that fledge didn't compile. `ferro-std`, which `ferro-kdl` depends on, carries the shared standard library of the Rust that compiled it (`libstd-*.so`), and that library needs `libgcc_s.so.1`. fledge refuses such a gem, naming the library, until you list `libgcc_s.so.1`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+linux {
+    system-libraries "libgcc_s.so.1"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+On a Linux with musl that lacks the library, the app says so when it starts, and exits with status 72. On Alpine, install it with `apk add libgcc`.
 
 ## macOS: the oldest macOS
 

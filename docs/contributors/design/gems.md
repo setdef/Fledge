@@ -108,7 +108,7 @@ The files of the project's gems and of Ruby's stop in different places, each whe
 
 Both come before a Mac app is signed, so a build doesn't sign code in files that the app won't have.
 
-The released `fledge` is an app without `build-tools`, so it has none either. Its `GemFetcher` looks in its `cache`, but a file there is of use only when a project locks that version and the runtime of the project's app lacks it. `fledge bundle` doesn't look there: its `GEM_PATH` is the person's cache. With and without the files, Fledge's app 0.37.9 locked, installed, and built the same for gems that Ruby carries, default gems, and gems that depend on either, online and offline (arm64 macOS, January 1, 2027).
+The released `fledge` is an app without `build-tools`, so it has none either. Its `GemFetcher` looks in its `cache`, but a file there is of use only when a project locks that version and the runtime of the project's app lacks it. Fledge's own gems are such gems, so a project that locks one at Fledge's version, such as `rubyzip` 3.7.1, needs one download before a build with no network and an empty cache. `fledge bundle` doesn't look there: its `GEM_PATH` is the person's cache. With and without the files, Fledge's app 0.37.9 locked, installed, and built the same for gems that Ruby carries, default gems, and gems that depend on either, online and offline (arm64 macOS, January 1, 2027).
 
 Options that lost:
 

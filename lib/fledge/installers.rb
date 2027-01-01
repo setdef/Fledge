@@ -226,7 +226,7 @@ module Fledge
     # Writes +app+'s <tt>.deb</tt>, with its license text and changelog.
     private_class_method def self.deb(app, folder:, platform:, to:, glibc:, known:, log:, cross:, time:)
       changelog = app.config.linux&.deb_changelog
-      Deb.write(identity: app.identity, layout: LinuxPackage.layout(app), folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.os),
+      Deb.write(identity: app.identity, layout: LinuxPackage.layout(app), folder:, platform:, to:, glibc:, system_libraries: app.config.system_libraries(platform.libraries),
         system_typelibs: app.config.system_typelibs(platform.os), deb_depends: app.config.deb_depends(platform.os), license: license(app), changelog: changelog && project_file(app, changelog, "linux: deb-changelog"),
         known:, log:, cross:, time:)
     end
@@ -234,7 +234,7 @@ module Fledge
     # Writes +app+'s <tt>.rpm</tt>, with its license text.
     private_class_method def self.rpm(app, folder:, platform:, to:, glibc:, known:, log:, time:)
       config = app.config
-      Rpm.write(identity: app.identity, layout: LinuxPackage.layout(app), folder:, platform:, to:, glibc:, system_libraries: config.system_libraries(platform.os),
+      Rpm.write(identity: app.identity, layout: LinuxPackage.layout(app), folder:, platform:, to:, glibc:, system_libraries: config.system_libraries(platform.libraries),
         system_typelibs: config.system_typelibs(platform.os), rpm_depends: config.rpm_depends(platform.os), license: license(app), known:, log:, time:)
     end
 

@@ -273,7 +273,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def launch_config
-      Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
+      Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.libraries),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
         built: "#{VERSION} for #{@platform}", main: @app.main.name, bundler: @bundler, glibc:,
         macos_minimum: @platform.macos_required)

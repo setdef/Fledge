@@ -410,25 +410,8 @@ module Fledge
         installers: theirs ? installers : [], install_scripts: (install_scripts if whole), programs: nil)
     end
 
-    # The libraries the project's gems load from the system on +os+
-    # (Fledge::Platform#os): on +linux+, glibc's or musl's, those its
-    # +linux+ node lists (Config::Linux), and none elsewhere.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   config = Fledge::Config.load("examples/libui_app")
-    #   config.system_libraries("linux").first # => "libgtk-3.so.0"
-    #   config.system_libraries("darwin") # => []
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def system_libraries(os)
-      return [] unless os == "linux"
+    def system_libraries(system) # :nodoc:
+      return [] unless %w[linux linux-musl].include?(system)
 
       linux&.system_libraries || []
     end

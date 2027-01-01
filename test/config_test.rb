@@ -567,7 +567,7 @@ class ConfigTest < Minitest::Test
       load(%(linux {\n    system-libraries "libc.musl-x86_64.so.1" "libstdc++.so.6" "libfoo.so"\n}\n)).linux&.system_libraries
     assert_equal "CHANGELOG.md", load(%(linux {\n    deb-changelog "CHANGELOG.md"\n}\n)).linux&.deb_changelog
     assert_equal config.linux, config.for_program(program).linux
-    assert_equal [%w[libwebkit2gtk-4.1.so.0 libgtk-3.so.0], [], []], %w[linux darwin windows].map { |os| config.system_libraries(os) }
+    assert_equal [%w[libwebkit2gtk-4.1.so.0 libgtk-3.so.0]] * 2 + [[], []], %w[linux linux-musl darwin windows].map { |system| config.system_libraries(system) }
     assert_equal [], Fledge::Config.none.system_libraries("linux")
   end
 

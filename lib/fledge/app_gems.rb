@@ -498,7 +498,7 @@ module Fledge
     # later.
     private def desktop_problems(packages, platform, runtime)
       way = @app.config.visual_c_runtime if platform.windows?
-      linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os),
+      linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.libraries),
         visual_c_runtime: way, shipped: @app.config.shipped_libraries(platform.os))
       binaries = packages.to_h { |gem, package| [gem, binaries_of(gem, package, linkage)] }
       @libraries = binaries.transform_values(&:libraries)

@@ -3,11 +3,15 @@ module Fledge
   class AppAround
     # An AppAround, or None.
     interface _Around
+      def to_s: () -> String
+
       def compiler: (NativeBuild native, ruby: VendoredGems::Origin::Ruby, floor: LinuxFloor?, git: GitCheckout, log: CLI::_Output) -> native
 
       def compiled_for?: (target platform) -> bool
 
       def checkout: (GitGem gem, ?compiled: bool) -> String?
+
+      def gem_file: (LockedGem gem) -> String?
 
       def libraries: () -> String?
 
@@ -30,6 +34,9 @@ module Fledge
       # The folder of a checkout of a gem: none.
       def checkout: (GitGem _gem, ?compiled: bool) -> nil
 
+      # The .gem file of a gem: none.
+      def gem_file: (LockedGem _gem) -> nil
+
       # The folder of the libraries it ships: none.
       def libraries: () -> nil
 
@@ -45,6 +52,7 @@ module Fledge
     @platform: String?
     @gemfile: String?
     @locked: Array[Bundler::Source::Git]?
+    @published: Hash[String, String]?
 
     # The app around the Fledge in the folder +root+, or None.
     def self.find: (?String root) -> (AppAround | None)
@@ -61,11 +69,23 @@ module Fledge
     # The folder in which it has a checkout with +gem+ in it, or +nil+.
     def checkout: (GitGem gem, ?compiled: bool) -> String?
 
+    # The .gem file that it has of +gem+, or +nil+ when its Gemfile.lock has
+    # another SHA-256 for the gem, or none. The file's own can differ from
+    # both, since a build that signs a Mac app signs the code in it.
+    def gem_file: (LockedGem gem) -> String?
+
+    # The name of its main program.
+    def to_s: () -> String
+
     # The folder of the macOS libraries it ships.
     def libraries: () -> String
 
     # The folder of the DLLs it ships.
     def dlls: () -> String
+
+    private def published: () -> Hash[String, String]
+
+    private def lockfile: () -> String
 
     private def locks?: (GitGem gem) -> bool
 

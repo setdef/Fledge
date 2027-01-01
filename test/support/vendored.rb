@@ -16,7 +16,7 @@ module Vendored
   # The gem and package of the FakeGem::Built +built+, as a lockfile locks
   # it, in a hash.
   def self.package(built)
-    gem = Fledge::LockedGem.new(name: built.name, version: built.version, platform: "ruby", remote: "https://rubygems.org/", sha256: built.sha256, credentials: nil)
+    gem = Fledge::LockedGem.new(name: built.name, version: built.version, platform: built.platform, remote: "https://rubygems.org/", sha256: built.sha256, credentials: nil)
     { gem => Fledge::GemPackage.new(built.path) }
   end
 

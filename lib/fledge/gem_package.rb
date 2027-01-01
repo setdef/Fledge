@@ -84,9 +84,12 @@ module Fledge
     attr_reader :spec
 
     # Reads the <tt>.gem</tt> file at +path+. Raises Fledge::Error when it
-    # is not a gem whose checksums match its contents.
-    def initialize(path)
+    # is not a gem whose checksums match its contents. +sha256+ is the
+    # SHA-256 that its gem server gives for the gem, which isn't the file's
+    # when the developer of the app that Fledge is in signed the code in it.
+    def initialize(path, sha256: Digest::SHA256.file(path).hexdigest)
       @path = path
+      @sha256 = sha256
       package = Gem::Package.new(path)
       package.verify
       @spec = package.spec
@@ -155,9 +158,9 @@ module Fledge
     end
 
     # What says which files the gem has, the same on every computer: the
-    # SHA-256 of the <tt>.gem</tt> file.
+    # SHA-256 of the <tt>.gem</tt> file, as its gem server gives it.
     def origin
-      "sha256 #{Digest::SHA256.file(path).hexdigest}"
+      "sha256 #{@sha256}"
     end
 
     # The path of the <tt>.gem</tt> file.

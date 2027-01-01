@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/app_with_fledge"
+require "fledge/gem_rewrite"
 
 # What a build takes from the app that its Fledge is in (Fledge::AppAround),
 # through real streams, on fake runtimes, which compile nothing: a gem that a
@@ -125,6 +126,51 @@ class AppAroundTest < Minitest::Test
     assert_includes err, "Using greet 1.0.0 from Engine, compiled earlier\n"
     assert_includes err, "Compiling other 1.0.0 for arm64-darwin with "
     refute_includes err, "Engine's"
+  end
+
+  # Changes the app's file of +gem+ at +folder+ as a build that signs does.
+  def sign(folder, gem)
+    Fledge::GemRewrite.new(File.join(folder, GEM_DIR, "cache", gem.file_name)).write({ "lib/swift.bundle" => "#{MACHO}signed" })
+  end
+
+  # The gem server is gone, and no compiler is there for greet, which depends
+  # on swift, whose SHA-256 is part of what greet was compiled from.
+  def test_a_gem_file_whose_code_the_apps_developer_signed_is_the_one_that_was_published
+    swift = FakeGem.build(@gems, "swift", platform: "arm64-darwin", files: { "lib/swift.bundle" => MACHO })
+    greet = source("greet", dependencies: { "swift" => ">= 0" })
+    locking = { locked_dependencies: { greet.lock_name => ["swift (>= 0)"] } }
+    root = app("engine", greet, swift, config: "build-tools #true\n", **locking)
+    Vendored.keep_for_mac(root, @runtimes, [greet, swift], content: MACHO)
+    status, err = build_with({}, root)
+    assert_equal 0, status, err
+    folder = File.join(@dir, "dist", ENGINE)
+    sign(folder, swift)
+    game = app("game", greet, swift, **locking)
+    @routes.clear
+    FileUtils.rm_rf(File.join(@dir, "cache"))
+
+    # Where the Fledge in an app finds a file as it was published.
+    FileUtils.mkdir_p(File.join(game, "vendor/cache"))
+    FileUtils.cp(File.join(folder, GEM_DIR, "cache", greet.file_name), File.join(game, "vendor/cache"))
+    status, err = build_in(folder, game)
+
+    assert_equal 0, status, err
+    assert_includes err, "Using swift-1.0.0-arm64-darwin.gem from Engine, whose developer signed the code in it\n"
+    assert_includes err, "Using greet 1.0.0 from Engine, compiled earlier\n"
+    assert_equal "#{MACHO}signed", File.binread(File.join(@dir, "dist/Game-arm64-darwin", GEM_DIR, "gems/swift-1.0.0-arm64-darwin/lib/swift.bundle"))
+  end
+
+  def test_an_app_gives_no_file_for_a_gem_that_it_has_with_another_sha_256_or_lacks
+    plain = FakeGem.build(@gems, "plain")
+    around = Fledge::AppAround.find(tool(engine(plain)))
+    gem = Fledge::LockedGem.new(name: "plain", version: "1.0.0", platform: "ruby", remote: @server.url("/"), sha256: plain.sha256, credentials: nil)
+
+    assert_equal File.binread(plain.path), File.binread(around.gem_file(gem))
+    assert_nil around.gem_file(gem.with(sha256: "0" * 64))
+    assert_nil around.gem_file(gem.with(name: "other"))
+    assert_nil Fledge::AppAround::None.new.gem_file(gem)
+    File.delete(File.join(@dir, "dist", ENGINE, "app/Gemfile.lock"))
+    assert_nil Fledge::AppAround.find(tool(File.join(@dir, "dist", ENGINE))).gem_file(gem)
   end
 
   # The app is somebody's folder: what it says of a gem is input.

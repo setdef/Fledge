@@ -14,6 +14,8 @@ module Fledge
 
     def full_name: () -> String
 
+    def lock_name: () -> String
+
     def file_name: () -> String
 
     def url: () -> String

@@ -693,7 +693,7 @@ module Fledge
 
     private def package_for(gem)
       case gem
-      when LockedGem then GemPackage.new(@fetcher.fetch(gem))
+      when LockedGem then GemPackage.new(@fetcher.fetch(gem), sha256: gem.sha256)
       when PathGem then path_package(gem)
       else GitPackage.new(gem, @checkouts.checkout(gem), disk: @disk)
       end

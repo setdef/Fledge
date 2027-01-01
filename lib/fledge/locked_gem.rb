@@ -96,6 +96,23 @@ module Fledge
       (platform == "ruby") ? "#{name}-#{version}" : "#{name}-#{version}-#{platform}"
     end
 
+    # What Bundler calls the gem in a lockfile's CHECKSUMS section.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   sqlite3.lock_name # => "sqlite3 (2.10.2-x64-mingw-ucrt)"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def lock_name
+      "#{name} (#{full_name.delete_prefix("#{name}-")})"
+    end
+
     # The gem's <tt>.gem</tt> file name.
     #
     # === Example

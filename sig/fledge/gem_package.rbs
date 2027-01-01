@@ -1,6 +1,7 @@
 module Fledge
   class GemPackage
     @files: Array[Entry]
+    @sha256: String
     @contents: Hash[String, String]?
 
     attr_reader spec: Gem::Specification
@@ -8,7 +9,7 @@ module Fledge
 
     def self.ruby_problems: (Gem::Specification spec, String ruby_version) -> Array[String]
 
-    def initialize: (String path) -> void
+    def initialize: (String path, ?sha256: String) -> void
 
     # What says which files the gem has, the same on every computer.
     def origin: () -> String

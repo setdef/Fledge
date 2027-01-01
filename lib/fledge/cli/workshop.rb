@@ -116,7 +116,7 @@ module Fledge
       # them. +reusing+ is whether +compiler+ is one of #reusing for this
       # computer's platform.
       def gems(app, project:, runtimes:, work:, compiler:, disk:, kept: VendoredGems::Phone::None.new, reusing: false)
-        fetcher = GemFetcher.new(cache: File.join(File.dirname(runtimes.cache), "gems"), project: app.root, log: @err, env: @env)
+        fetcher = GemFetcher.new(cache: File.join(File.dirname(runtimes.cache), "gems"), project: app.root, log: @err, env: @env, around: @around)
         AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts: checkouts(git(runtimes, work), disk, reusing:), compiler:,
           system32: VisualCRuntime.system32(@env), project:, disk:, kept:, around: @around)
       end

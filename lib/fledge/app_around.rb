@@ -3,6 +3,7 @@
 require "bundler"
 require_relative "app"
 require_relative "assembly"
+require_relative "bundle"
 require_relative "error"
 require_relative "evaluation"
 require_relative "git_package"
@@ -41,6 +42,10 @@ module Fledge
       end
 
       # The folder of the libraries it ships: none.
+      def gem_file(_gem)
+        nil
+      end
+
       def libraries
         nil
       end
@@ -114,17 +119,31 @@ module Fledge
 
     # Whether the app was built with the repository of +gem+ at the same
     # revision, with its submodules or without them alike.
+    def gem_file(gem)
+      path = File.join(@folder, gem_dir, "cache", gem.file_name)
+      path if published[gem.lock_name] == gem.sha256 && File.file?(path)
+    end
+
+    def to_s
+      @name
+    end
+
+    private def published
+      @published ||= File.file?(lockfile) ? Bundle.checksums(File.read(lockfile, encoding: Encoding::UTF_8)) : {} # : Hash[String, String]
+    end
+
+    private def lockfile
+      name = @gemfile.to_s
+      File.join(@folder, "app", App::LOCKFILES.fetch(name, "#{name}.lock"))
+    end
+
     private def locks?(gem)
       locked.any? { |source| source.options["revision"] == gem.revision && (source.submodules ? true : false) == gem.submodules }
     end
 
     # The git repositories in the app's lockfile.
     private def locked
-      @locked ||= begin
-        name = @gemfile.to_s
-        lockfile = File.join(@folder, "app", App::LOCKFILES.fetch(name, "#{name}.lock"))
-        File.file?(lockfile) ? sources(File.join(@folder, "app", name), lockfile).grep(Bundler::Source::Git) : [] # : Array[Bundler::Source::Git]
-      end
+      @locked ||= File.file?(lockfile) ? sources(File.join(@folder, "app", @gemfile.to_s), lockfile).grep(Bundler::Source::Git) : [] # : Array[Bundler::Source::Git]
     end
 
     private def sources(gemfile, lockfile)

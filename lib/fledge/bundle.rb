@@ -125,7 +125,7 @@ module Fledge
       @gemspec_loads = gemspec_loads
       @computer = computer
       @definition, @groups = read(gemfile)
-      @checksums = checksums(File.read(@lockfile))
+      @checksums = Bundle.checksums(File.read(@lockfile))
     end
 
     # The options Bundler would pass +name+'s extension when it compiles
@@ -201,7 +201,7 @@ module Fledge
     # it.
     private def empty_checksum_advice(message)
       name = message[/empty CHECKSUMS entry for "([^"]+)"/, 1] or return ""
-      entries = checksum_section(File.read(@lockfile)).scan(/^  #{Regexp.escape(name)} \(([^)]+)\)$/).flatten
+      entries = Bundle.checksum_section(File.read(@lockfile)).scan(/^  #{Regexp.escape(name)} \(([^)]+)\)$/).flatten
       platforms = entries.map { |entry| entry.to_s.split("-", 2)[1] || Gem::Platform::RUBY }
       here = platforms.any? { |platform| platform == Gem::Platform::RUBY || Gem::Platform.new(platform) === @computer }
       other = platforms.first unless here
@@ -260,13 +260,13 @@ module Fledge
     end
 
     # The entries of the CHECKSUMS section of the lockfile +text+.
-    private def checksum_section(text)
+    def self.checksum_section(text) # :nodoc:
       text[/^CHECKSUMS\n((?:  .*\n)*)/, 1].to_s
     end
 
     # The SHA-256 of each gem in the lockfile's CHECKSUMS section, by the
     # name the section gives it, such as <tt>sqlite3 (2.10.2-arm64-darwin)</tt>.
-    private def checksums(text)
+    def self.checksums(text) # :nodoc:
       checksum_section(text).scan(/^  (\S+ \([^)]+\)) sha256=([0-9a-f]{64})\b/).to_h { |name, sha256| [name.to_s, sha256.to_s] }
     end
 

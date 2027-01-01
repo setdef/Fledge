@@ -8,11 +8,15 @@ module Fledge
     @log: CLI::_Output?
     @waits: Array[Integer]
     @env: Runtimes::_Env
+    @around: AppAround::_Around
+    @around_files: Hash[LockedGem, String?]
     attr_reader public_servers: Array[String]
 
-    def initialize: (cache: String, project: String, ?gem_path: Array[String], ?log: CLI::_Output?, ?public_servers: Array[String], ?waits: Array[Integer], ?env: Runtimes::_Env) -> void
+    def initialize: (cache: String, project: String, ?gem_path: Array[String], ?log: CLI::_Output?, ?public_servers: Array[String], ?waits: Array[Integer], ?env: Runtimes::_Env, ?around: AppAround::_Around) -> void
 
     def fetch: (LockedGem gem) -> String
+
+    private def from_the_app_around: (LockedGem gem) -> String?
 
     private def forbids_only_what_it_lacks?: (LockedGem gem, Download::Refused error) -> bool
 

@@ -48,9 +48,12 @@ module Fledge
 
     private def no_gem_file_advice: (String name) -> String
 
-    private def checksum_section: (String text) -> String
+    # The CHECKSUMS section of a lockfile whose contents are +text+.
+    def self.checksum_section: (String text) -> String
 
-    private def checksums: (String text) -> Hash[String, String]
+    # Each SHA-256 in a lockfile whose contents are +text+, by the gem's name
+    # there, such as <tt>nokogiri (1.18.10-arm64-darwin)</tt>.
+    def self.checksums: (String text) -> Hash[String, String]
 
     def gems_for: (target platform, ruby_version: String, patchlevel: String, bundler: String, arch: String) ?{ (LockedGem gem) -> Gem::Requirement } -> Array[locked_gem]
 

@@ -72,6 +72,26 @@ class GemFetcherTest < Minitest::Test
     assert_equal ["/gems/foo-1.0.0.gem"], @server.requests
   end
 
+  # The app around a Fledge, which has the .gem file at +path+ of every gem.
+  Around = Data.define(:path) do
+    def gem_file(_gem) = path
+
+    def to_s = "Engine"
+  end
+
+  def test_the_file_of_the_app_around_it_comes_after_those_that_match_the_lockfile_and_before_a_download
+    signed = File.join(@dir, "signed.gem")
+    File.write(signed, "signed")
+    within = fetcher(around: Around.new(signed))
+
+    assert_equal [signed, signed], [within.fetch(@gem), within.fetch(@gem)]
+    assert_empty @server.requests
+    assert_equal "Using foo-1.0.0.gem from Engine, whose developer signed the code in it\n", @log.string
+
+    vendored = place(File.join(@project, "vendor", "cache"))
+    assert_equal vendored, within.fetch(@gem)
+  end
+
   def test_a_download_whose_sha256_differs_is_refused
     gem = @gem.with(sha256: "0" * 64)
 

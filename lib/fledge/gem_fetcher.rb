@@ -3,6 +3,7 @@
 require "digest"
 require "rubygems"
 require "uri"
+require_relative "app_around"
 require_relative "download"
 
 module Fledge
@@ -20,7 +21,9 @@ module Fledge
   # --all-platforms</tt> keeps every platform's, then the cache of each
   # folder in RubyGems' path, then Fledge's own cache
   # (<tt>$XDG_CACHE_HOME/fledge/gems</tt>, or <tt>~/.cache/fledge/gems</tt>).
-  # It uses a copy only if its SHA-256 is the lockfile's, and otherwise
+  # It uses a copy only if its SHA-256 is the lockfile's. In an app that
+  # Fledge is in, it then takes the app's own file of the gem, in which the
+  # app's developer may have signed the code. Otherwise it
   # downloads the file from the gem's server into its own cache, checked
   # the same way, with the mirror and the login Bundler's settings give
   # that server (Fledge::Bundle resolves them as Bundler does).
@@ -65,7 +68,11 @@ module Fledge
     #         that failed for a moment (default: Download::WAITS).
     # [env] The environment whose proxy settings a download uses
     #       (default: ENV).
-    def initialize(cache:, project:, gem_path: Gem.path, log: nil, public_servers: PUBLIC_SERVERS, waits: Download::WAITS, env: ENV)
+    # [around] The app that this Fledge is in (Fledge::AppAround.find), if
+    #          it is in one.
+    def initialize(cache:, project:, gem_path: Gem.path, log: nil, public_servers: PUBLIC_SERVERS, waits: Download::WAITS, env: ENV, around: AppAround::None.new)
+      @around = around
+      @around_files = {} # : Hash[LockedGem, String?]
       @cache = cache
       @project = project
       @gem_path = gem_path
@@ -76,7 +83,8 @@ module Fledge
     end
 
     # The path of a <tt>.gem</tt> file for +gem+ (a Fledge::LockedGem)
-    # whose SHA-256 is the lockfile's. Raises Fledge::Error when it cannot
+    # whose SHA-256 is the lockfile's, or the file of that gem in the app
+    # around this Fledge. Raises Fledge::Error when it cannot
     # be found or downloaded.
     #
     # === Example
@@ -93,6 +101,7 @@ module Fledge
     def fetch(gem)
       cached = File.join(@cache, gem.file_name)
       found = candidates(gem, cached).find { |path| File.file?(path) && Digest::SHA256.file(path).hexdigest == gem.sha256 }
+      found ||= from_the_app_around(gem)
       return found if found
 
       @log&.puts "Downloading #{gem.file_name} from #{gem.remote}"
@@ -101,6 +110,16 @@ module Fledge
       raise Error, missing(gem, e.status)
     rescue Download::Refused => e
       raise Error, forbids_only_what_it_lacks?(gem, e) ? missing(gem, e.status) : refused(gem, e)
+    end
+
+    # The app's file of +gem+, whose bytes aren't those that the lockfile has
+    # the SHA-256 of.
+    private def from_the_app_around(gem)
+      @around_files.fetch(gem) do
+        path = @around.gem_file(gem)
+        @log&.puts "Using #{gem.file_name} from #{@around}, whose developer signed the code in it" if path
+        @around_files[gem] = path
+      end
     end
 
     # Whether +error+, a 403 from a public server that was sent no login,

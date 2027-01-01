@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.11] - 2027-01-01
+
 ### Changed
 
 - An app has each gem once, unpacked, without the `.gem` file that it came in, and you do nothing for it. For a console app with `nokogiri` and `rainbow` on macOS, the archive is 22.5 MB, from 33.7 MB. This matters to a program that reads `Gem::Specification#cache_file`, to somebody who runs `gem pristine` in an app with no network, or for a gem that no server has, and to a program that runs Bundler on a project with a `vendor/cache` ([The gems' `.gem` files](docs/reference/differences.md#the-gems-gem-files)). An app with `build-tools` keeps the files, for the apps that it makes.
@@ -1165,7 +1167,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.10...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.11...HEAD
+[0.37.11]: https://github.com/setdef/Fledge/releases/tag/v0.37.11
 [0.37.10]: https://github.com/setdef/Fledge/releases/tag/v0.37.10
 [0.37.9]: https://github.com/setdef/Fledge/releases/tag/v0.37.9
 [0.37.8]: https://github.com/setdef/Fledge/releases/tag/v0.37.8

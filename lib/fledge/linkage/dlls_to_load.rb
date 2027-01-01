@@ -11,8 +11,9 @@ module Fledge
     # is met on a condition that the gems' Ruby or the program has to keep,
     # which Fledge can't check, and can only tell whoever builds the app.
     #
-    # A gem that needs only DLLs of its own may load them itself, so it is
-    # told of only for those that the DLLs of another gem's need.
+    # A gem that needs no other gem's DLL may load those it carries itself,
+    # which Fledge can't tell. So the warning lists one of them only when the
+    # files of a gem that does need another's lead to it.
     class DllsToLoad # :nodoc:
       # Where the documentation says how to load a DLL in time.
       GUIDE = "https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs"

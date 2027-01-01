@@ -505,9 +505,9 @@ class LinkageTest < Minitest::Test
 
     { ["windows", "libgmp-10.dll"] => x64, ["windows-arm64", "libxml2-16.dll"] => arm64 }.each do |(os, dll), (needing, library)|
       linkage = Fledge::Linkage.new(os:)
-      carrier = linkage.read("carrier 1.0.0", { "lib/#{dll.upcase}" => library })
+      carrier = linkage.read("carrier 1.0.0", { "lib/#{dll.upcase}" => library }, name: "carrier")
       %w[first second].each do |gem|
-        assert_empty linkage.problems(linkage.read("#{gem} 1.0.0", { "lib/a.so" => needing, "lib/b.so" => needing }), { "carrier" => carrier }), os
+        assert_empty linkage.problems(linkage.read("#{gem} 1.0.0", { "lib/a.so" => needing, "lib/b.so" => needing }), [carrier]), os
       end
       assert_equal [
 "Windows doesn't look in one gem's folder for a DLL that another gem needs. The app stops with a LoadError unless each of these is " \
@@ -535,7 +535,7 @@ class LinkageTest < Minitest::Test
   # +carried+ has on Windows.
   def outcome(files, carried, **)
     linkage = Fledge::Linkage.new(os: "windows", **)
-    problems = linkage.problems(linkage.read("ext 1.0.0", files), { "carrier" => linkage.read("carrier 1.0.0", carried) })
+    problems = linkage.problems(linkage.read("ext 1.0.0", files), [linkage.read("carrier 1.0.0", carried)])
     [problems.size, linkage.warnings.size]
   end
 
@@ -561,14 +561,14 @@ class LinkageTest < Minitest::Test
     linkage = Fledge::Linkage.new(os: "linux", system: %w[libraylib.so.600])
     raylib = linkage.read("raylib 1.0.0", { "lib/libraylib.so" => Binaries.elf(needed: %w[libc.so.6], soname: "libraylib.so.600") })
 
-    assert_empty linkage.problems(linkage.read("raygui 1.0.0", { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }), { "raylib" => raylib })
+    assert_empty linkage.problems(linkage.read("raygui 1.0.0", { "lib/raygui.so" => Binaries.elf(needed: %w[libraylib.so.600 libc.so.6]) }), [raylib])
     assert_includes linkage.unused.join, "lists libraylib.so.600, which none of the gems' compiled files needs"
   end
 
   # What is wrong with a gem of +files+ that depends on one of +carried+.
   def beside_dependency(os, files, carried, **)
     linkage = Fledge::Linkage.new(os:, **)
-    linkage.problems(linkage.read("raygui 1.0.0", files), { "raylib" => linkage.read("raylib 1.0.0", carried) })
+    linkage.problems(linkage.read("raygui 1.0.0", files), [linkage.read("raylib 1.0.0", carried)])
   end
 
   def raygui_macho(prefix)

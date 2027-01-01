@@ -196,9 +196,10 @@ module Fledge
       @visual_c.uniq(&:downcase)
     end
 
-    # Reads the compiled files of the gem named +label+ among +files+ (paths
-    # relative to its folder, and their bytes) that the app's process could
-    # load, for #problems to judge.
+    # Reads the compiled files of the gem that a message calls +label+ among
+    # +files+ (paths relative to its folder, and their bytes) that the app's
+    # process could load, for #problems to judge. +name+ is the gem's name,
+    # where that is not its label.
     #
     # A file for another processor than the app's (+cpu+) is left out, as a
     # gem for every platform carries one library for each and loads its own
@@ -235,9 +236,9 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def read(label, files, beside: {}, removed: {}, compiled: false)
+    def read(label, files, name: label, beside: {}, removed: {}, compiled: false)
       binaries, libraries = with_beside(loadable(files), beside)
-      GemBinaries.new(label:, files: binaries, libraries:, removed:, compiled:)
+      GemBinaries.new(name:, label:, files: binaries, libraries:, removed:, compiled:)
     end
 
     # Why +gem+ (the GemBinaries #read gave) would not load where the app
@@ -250,7 +251,7 @@ module Fledge
     # (<tt>lib/nokogiri/3.4/nokogiri.so</tt>), and the runtime's Ruby
     # never loads it, so it is not judged.
     #
-    # +dependencies+ holds, by name, the GemBinaries of each gem that +gem+ depends on,
+    # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
     # directly or through others. When the gem's Ruby requires those gems
     # before its extension, as Ferro's does, a need that one of their
     # libraries answers by name (#loaded_by_name?) finds it in the process,
@@ -272,10 +273,10 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def problems(gem, dependencies = {})
+    def problems(gem, dependencies = [])
       shipped = gem.file_names + @provided.map(&:downcase)
       dyld = Dyld.new(gem.files) if @os == "darwin"
-      loaded = dependencies.values.flat_map(&:sonames)
+      loaded = dependencies.flat_map(&:sonames)
       gem.files.flat_map do |path, binary|
         next [] if binary.needed.any? { |library| library.match?(RUBY_DLL) && !shipped.include?(library.downcase) }
 
@@ -428,10 +429,10 @@ module Fledge
     # +dependencies+ carries is not refused, but noted for #warnings.
     private def refusal(library, gem, dependencies)
       refused = unprovided(library, gem.compiled)
-      carrier, = dependencies.find { |_, dependency| dependency.carries?(library) } if refused && @os.start_with?("windows")
+      carrier = dependencies.find { |dependency| dependency.carries?(library) } if refused && @os.start_with?("windows")
       return refused unless carrier
 
-      @borrowed.add(library, carrier)
+      @borrowed.add(library, carrier.name)
       nil
     end
 

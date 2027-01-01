@@ -3,6 +3,9 @@ module Fledge
     # The compiled files of one gem that the app's process could load, read
     # by Linkage#read, for Linkage#problems to judge.
     class GemBinaries < Data
+      # The gem's name.
+      attr_reader name: String
+
       # What a message calls the gem.
       attr_reader label: String
 
@@ -20,7 +23,7 @@ module Fledge
       # Whether Fledge compiled the gem.
       attr_reader compiled: bool
 
-      def self.new: (label: String, files: Hash[String, Binary], libraries: Array[String], removed: Hash[String, Array[String]], compiled: bool) -> instance
+      def self.new: (name: String, label: String, files: Hash[String, Binary], libraries: Array[String], removed: Hash[String, Array[String]], compiled: bool) -> instance
 
       # The path of each file.
       def paths: () -> Array[String]

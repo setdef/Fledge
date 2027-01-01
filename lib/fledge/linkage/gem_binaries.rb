@@ -2,7 +2,7 @@
 
 module Fledge
   class Linkage
-    class GemBinaries < Data.define(:label, :files, :libraries, :removed, :compiled) # :nodoc:
+    class GemBinaries < Data.define(:name, :label, :files, :libraries, :removed, :compiled) # :nodoc:
       def paths
         files.keys
       end

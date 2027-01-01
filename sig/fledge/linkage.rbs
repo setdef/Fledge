@@ -34,9 +34,9 @@ module Fledge
 
     def visual_c_libraries: () -> Array[String]
 
-    def read: (String label, Hash[String, String] files, ?beside: Hash[String, ^() -> String], ?removed: Hash[String, Array[String]], ?compiled: bool) -> GemBinaries
+    def read: (String label, Hash[String, String] files, ?name: String, ?beside: Hash[String, ^() -> String], ?removed: Hash[String, Array[String]], ?compiled: bool) -> GemBinaries
 
-    def problems: (GemBinaries gem, ?Hash[String, GemBinaries] dependencies) -> Array[String]
+    def problems: (GemBinaries gem, ?Array[GemBinaries] dependencies) -> Array[String]
 
     def unused: () -> Array[String]
 
@@ -56,7 +56,7 @@ module Fledge
 
     private def system?: (String library) -> bool
 
-    private def refusal: (String library, GemBinaries gem, Hash[String, GemBinaries] dependencies) -> [Symbol, String]?
+    private def refusal: (String library, GemBinaries gem, Array[GemBinaries] dependencies) -> [Symbol, String]?
 
     private def unprovided: (String library, bool compiled) -> [Symbol, String]?
 

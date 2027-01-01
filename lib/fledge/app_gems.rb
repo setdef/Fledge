@@ -518,17 +518,17 @@ module Fledge
     # could load, as +linkage+ reads them.
     private def binaries_of(gem, package, linkage)
       files = package.gem_files
-      linkage.read(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files), compiled: package.is_a?(CompiledGem))
+      linkage.read(gem.to_s, shipped(files), name: gem.name, beside: beside(package), removed: removed_from(files), compiled: package.is_a?(CompiledGem))
     end
 
-    # Of +binaries+ (by gem), by the gem's name, those of the gems that +gem+
-    # depends on, directly or through others, whose code its Ruby may have
-    # loaded before its own.
+    # Of +binaries+ (by gem), those of the gems that +gem+ depends on,
+    # directly or through others, whose code its Ruby may have loaded before
+    # its own.
     private def dependency_binaries(gem, packages, binaries)
-      return {} if binaries.fetch(gem).files.empty?
+      return [] if binaries.fetch(gem).files.empty?
 
       names = packages.fetch(gem).spec.runtime_dependencies.map(&:name)
-      binaries.slice(*dependencies(names, packages).keys).transform_keys(&:name)
+      binaries.slice(*dependencies(names, packages).keys).values
     end
 
     # The problems of the files that +gem+ came with, and of the libraries

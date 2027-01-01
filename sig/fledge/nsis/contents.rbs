@@ -1,0 +1,29 @@
+module Fledge
+  class Nsis
+    # What is in the folder of an app, which its setup program installs and
+    # its uninstaller removes. A path is relative to the folder.
+    class Contents
+      @folder: String
+      @entries: [Array[String], Array[String]]?
+
+      # What is in the built app's folder +folder+.
+      def initialize: (String folder) -> void
+
+      # Each file's path, in order.
+      def files: () -> Array[String]
+
+      # The path of each folder inside it, in order.
+      def folders: () -> Array[String]
+
+      # How many bytes the files have together.
+      def size: () -> Integer
+
+      # How many bytes the file at +path+ has.
+      def size_of: (String path) -> Integer
+
+      private def entries: () -> [Array[String], Array[String]]
+
+      private def full: (String path) -> String
+    end
+  end
+end

@@ -5,6 +5,7 @@ require "open3"
 require "tmpdir"
 require_relative "entry"
 require_relative "error"
+require_relative "nsis/contents"
 require_relative "nsis/finalizer"
 require_relative "nsis/script"
 
@@ -208,21 +209,8 @@ module Fledge
     #++
     # [finalizer] The Finalizer that has it signed.
     def script(icon:, license: nil, sidebar: nil, finalizer: Finalizer.new(@signing))
-      files = [] # : Array[String]
-      folders = [] # : Array[String]
-      size = 0
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: @folder).sort.each do |path|
-        next if File.basename(path) == "."
-
-        full = File.join(@folder, path)
-        if File.directory?(full)
-          folders << path
-        else
-          files << path
-          size += File.size(full)
-        end
-      end
-      Script.new(identity: @identity, folder: @folder, to: @to, files:, folders:, size:, compressor: @compressor, finalizer:,
+      contents = Contents.new(@folder)
+      Script.new(identity: @identity, folder: @folder, to: @to, files: contents.files, folders: contents.folders, size: contents.size, compressor: @compressor, finalizer:,
         visual_c_runtime:, redistributable: @redistributable).text(icon:, license:, sidebar:)
     end
 

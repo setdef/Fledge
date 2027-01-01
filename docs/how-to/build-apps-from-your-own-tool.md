@@ -23,7 +23,7 @@ require "tmpdir"
 module MyTool
   # The fledge program of one release of Fledge, downloaded once and kept.
   module Fledge
-    VERSION = "0.37.5"
+    VERSION = "0.37.6"
     SECONDS = 60
 
     def self.program

@@ -41,7 +41,7 @@ module Fledge
     # The newest libstdc++ symbol version of each family (GLIBCXX,
     # CXXABI) that every Linux with that glibc has: the newest that
     # auditwheel 6.4.2's <tt>manylinux-policy.json</tt> allows a wheel of
-    # that glibc's policy, the policies Fledge::Linkage::SYSTEM_LIBRARIES
+    # that glibc's policy, the policies Fledge::Linkage::System::LIBRARIES
     # follows. A compiled file that needs a newer one may not load there
     # (Fledge::NativeBuild::Floors).
 

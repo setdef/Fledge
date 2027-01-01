@@ -21,7 +21,7 @@ module Fledge
     #
     # This class reads each library Fledge placed in the project with
     # Fledge::Linkage, for Android, and names every library one of them
-    # needs that neither Android (Linkage::SYSTEM_LIBRARIES), nor
+    # needs that neither Android (Linkage::System), nor
     # Fledge's runtime (RUNTIME), nor the libraries in the same ABI's
     # folder provide, the host's own among them. It judges each whatever
     # processor it is for: Fledge put it in the folder of the ABI it is

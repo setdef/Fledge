@@ -7,6 +7,7 @@ module Fledge
     @names: Array[String]
     @held: String?
     @platform: Platform
+    @system: Linkage::System
     @provided: Array[String]
     @root: String
     @files: Hash[String, String]

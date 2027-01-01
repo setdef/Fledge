@@ -222,7 +222,7 @@ class LinkageTest < Minitest::Test
   # musl Linux provides its C library and zlib, and its loader for either
   # architecture, by their whole names.
   def test_musl_provides_its_own_libraries_by_their_whole_names
-    patterns = Fledge::Linkage::SYSTEM_LIBRARIES.fetch("linux-musl")
+    patterns = Fledge::Linkage::System::LIBRARIES.fetch("linux-musl")
     provided = -> (library) { patterns.any? { |pattern| pattern.match?(library) } }
 
     assert_equal [true] * 4, %w[libc.so libc.musl-x86_64.so.1 libz.so.1 ld-musl-aarch64.so.1].map(&provided)
@@ -351,8 +351,8 @@ class LinkageTest < Minitest::Test
     dll = Binaries.pe(needed: %w[KERNEL32.dll opengl32.dll glu32.dll], cpu: "aarch64")
     linkage = Fledge::Linkage.new(os: "windows-arm64", cpu: "aarch64")
     assert_empty judge(linkage, "linked 1.0.0", { "lib/ext.so" => dll })
-    assert_includes Fledge::Linkage::SYSTEM_DLLS.fetch("windows"), "opengl32.dll"
-    assert_includes Fledge::Linkage::SYSTEM_DLLS.fetch("windows"), "glu32.dll"
+    assert_includes Fledge::Linkage::System::DLLS.fetch("windows"), "opengl32.dll"
+    assert_includes Fledge::Linkage::System::DLLS.fetch("windows"), "glu32.dll"
   end
 
   # LibUI's DLL, built with Visual Studio, draws with Direct2D and

@@ -86,6 +86,7 @@ module Fledge
       @held = held
       @names = names
       @platform = platform
+      @system = Linkage::System.new(platform.libraries)
       @provided = provided.map(&:downcase)
       @root = root
       @files = files
@@ -245,7 +246,7 @@ module Fledge
     # The needs of +binary+ that neither macOS nor the runtime provides.
     private def shipped_needs(binary)
       binary.needed.reject do |need|
-        Linkage.system_library?("darwin", need) || @provided.include?(File.basename(need).downcase)
+        @system.provides?(need) || @provided.include?(File.basename(need).downcase)
       end
     end
 

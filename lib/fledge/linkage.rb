@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "yaml"
 require_relative "binary"
 require_relative "config/phone"
+require_relative "linkage/system"
 
 module Fledge
   # Whether a gem's compiled files would load on the computer an app goes
@@ -22,7 +22,7 @@ module Fledge
   # library one of them needs that neither the target's operating system,
   # nor Fledge's runtime, nor the gem itself provides, nor a gem it depends
   # on (Fledge::Linkage::LoadedLibraries).
-  # What the operating system provides is SYSTEM_LIBRARIES, and on Linux
+  # What the operating system provides is Linkage::System's to say, and on Linux
   # also what the project lists as its gems' to load from the
   # distribution (Config::Linux), which a desktop library's
   # wrapper needs; on macOS also what the project has the app ship from
@@ -52,45 +52,7 @@ module Fledge
   # SPDX-SnippetEnd
   #++
   class Linkage
-    # By system (Fledge::Platform#libraries), the patterns of the
-    # libraries it provides, which an app need not ship. On musl Linux,
-    # those PEP 656 lets a musllinux_1_2 wheel assume, auditwheel 6.8.2's
-    # <tt>musllinux-policy.json</tt>: musl's C library, by its own name
-    # and Alpine's, and zlib. On Linux, the
-    # libraries PEP 600 lets a manylinux wheel assume of every
-    # distribution with its glibc: <tt>lib_whitelist</tt> in auditwheel
-    # 6.4.2's <tt>manylinux-policy.json</tt>, which is the same for
-    # manylinux_2_28 and every later policy, and so for every floor of
-    # Fledge's (Fledge::LinuxFloor), and glibc's dynamic loader. On Windows, the API sets, which Windows resolves itself, and
-    # <tt>combase.dll</tt>, of every Windows from 8 on, as delvewheel
-    # 1.13.2, which repairs Python's Windows wheels as auditwheel repairs
-    # Linux's, ignores them (<tt>ignore_regexes</tt> in its
-    # <tt>delvewheel/_dll_list.py</tt>); each DLL that list's
-    # <tt>ignore_names_x64</tt> or <tt>ignore_names_arm64</tt> names is
-    # SYSTEM_DLLS. On macOS, anything in <tt>/usr/lib</tt> and the system's
-    # frameworks. On Android, the NDK's public libraries for API 34, the
-    # oldest the runtime runs on, as the pinned NDK holds their stubs in
-    # <tt>sysroot/usr/lib/TRIPLE/34/</tt>, where
-    # bionic's <tt>android-changes-for-ndk-developers.md</tt> ("Private
-    # API") says the complete list of public libraries is, since from API
-    # 24 Android's linker loads an app no other library of the system's;
-    # but <tt>libc++.so</tt>, the system's own C++ runtime, which no app
-    # may link, where an app carries the NDK's <tt>libc++_shared.so</tt>.
-    SYSTEM_LIBRARIES = {
-      "linux" => [
-        /\A(?:libGL\.so\.1|libICE\.so\.6|libSM\.so\.6|libX11\.so\.6|libXext\.so\.6|libXrender\.so\.1|libanl\.so\.1|libatomic\.so\.1|libc\.so\.6|libdl\.so\.2|libexpat\.so\.1|libgcc_s\.so\.1|libglib-2\.0\.so\.0|libgobject-2\.0\.so\.0|libgthread-2\.0\.so\.0|libm\.so\.6|libnsl\.so\.1|libpthread\.so\.0|libresolv\.so\.2|librt\.so\.1|libstdc\+\+\.so\.6|libutil\.so\.1|libz\.so\.1)\z/,
-        /\Ald-linux[-\w.]*\.so\.\d\z/,
-      ],
-      "linux-musl" => [/\A(?:libc\.so|libc\.musl-(?:x86_64|aarch64)\.so\.1|libz\.so\.1)\z/, /\Ald-musl-(?:x86_64|aarch64)\.so\.1\z/],
-      "android" => [
-        /\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libamidi|libandroid|libbinder_ndk|libc|libcamera2ndk|libdl|libicu|libjnigraphics|liblog|libm|libmediandk|libnativehelper|libnativewindow|libneuralnetworks|libstdc\+\+|libsync|libvulkan|libz)\.so\z/,
-      ],
-      "darwin" => [%r{\A/usr/lib/[^/]+\.dylib\z}, %r{\A/System/Library/Frameworks/}],
-      "windows" => [/\Aapi-ms-win-[a-z0-9-]+\.dll\z/i, /\Acombase\.dll\z/i],
-      "windows-arm64" => [/\Aapi-ms-win-[a-z0-9-]+\.dll\z/i, /\Acombase\.dll\z/i],
-    }.freeze
-
-    # The libraries of glibc itself among those SYSTEM_LIBRARIES lets
+    # The libraries of glibc itself among those System::LIBRARIES lets
     # every glibc Linux provide: the C library, the libraries glibc
     # ships beside it, and its dynamic loader. musl
     # Linux has none of them (musl's own C library is +libc.so+, or
@@ -100,24 +62,6 @@ module Fledge
     # fitting is published (Gem::Platform#=== in its
     # <tt>rubygems/platform.rb</tt>, lines 216 and 217).
     GLIBC = /\A(?:libanl\.so\.1|libc\.so\.6|libdl\.so\.2|libm\.so\.6|libnsl\.so\.1|libpthread\.so\.0|libresolv\.so\.2|librt\.so\.1|libutil\.so\.1|ld-linux[-\w.]*\.so\.\d)\z/
-
-    # The file that holds SYSTEM_DLLS.
-    WINDOWS_DLLS = File.join(File.dirname(__FILE__), "linkage", "windows.yml")
-
-    # By system (Fledge::Platform#libraries), the lowercase names of the
-    # DLLs in System32 on every Windows a Fledge app runs on: on x64, every
-    # DLL with exports that delvewheel 1.13.2 found there on the
-    # installation discs of x64 Windows 7 SP1, 8, 8.1, 10, and 11, and on
-    # ARM64, every ARM64 DLL it found there on ARM64 Windows 10 and 11
-    # (<tt>ignore_names_x64</tt> and <tt>ignore_names_arm64</tt> in its
-    # <tt>delvewheel/_dll_list.py</tt>), which
-    # <tt>tasks/windows_dlls.rb</tt> writes into
-    # <tt>linkage/windows.yml</tt>. Windows 11 is Fledge's floor, so an
-    # older Windows's list assumes less than the floor gives, never more.
-    # Microsoft's Visual C++ runtime (<tt>vcruntime140.dll</tt>,
-    # <tt>msvcp140.dll</tt>) is in none of them: a computer has it only
-    # once something installed the Visual C++ Redistributable.
-    SYSTEM_DLLS = YAML.load_file(WINDOWS_DLLS).transform_values { |names| Set.new(names) }.freeze
 
     # The DLLs of Microsoft's Visual C++ runtime from Visual Studio 2015
     # on, which a DLL built with Visual Studio needs unless it links the
@@ -140,10 +84,6 @@ module Fledge
     # file), and the run paths Fledge took out of the file because they
     # lead to folders of other computers (Fledge::RunPaths).
     class Carried < Data.define(:library, :copies, :searched, :folder, :removed)
-    end
-
-    def self.system_library?(system, library) # :nodoc:
-      SYSTEM_DLLS.fetch(system, Set.new).include?(library.downcase) || SYSTEM_LIBRARIES.fetch(system).any? { |pattern| pattern.match?(library) }
     end
 
     # Creates the check.
@@ -178,6 +118,7 @@ module Fledge
       @shipped = (os == "darwin") ? shipped : []
       @cpu = cpu
       @os = os
+      @system = System.new(os)
       @refusals = Refusals.new(os)
       @provided = provided.map(&:downcase)
       @declared = system
@@ -407,7 +348,7 @@ module Fledge
 
     # Whether the operating system provides +library+.
     private def system?(library)
-      Linkage.system_library?(@os, library)
+      @system.provides?(library)
     end
 
     # How the file of +gem+ at +path+ would fail to load +library+

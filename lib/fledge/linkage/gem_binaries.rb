@@ -14,10 +14,6 @@ module Fledge
       def carried(library)
         paths.map { |path| file(path) }.find { |file| file.name.casecmp?(File.basename(library)) }
       end
-
-      def sonames
-        files.values.filter_map(&:soname)
-      end
     end
   end
 end

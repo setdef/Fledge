@@ -254,12 +254,11 @@ module Fledge
     #
     # +dependencies+ holds the GemBinaries of each gem that +gem+ depends on,
     # directly or through others. When the gem's Ruby requires those gems
-    # before its extension, as Ferro's does, a need that one of their
-    # libraries answers by name (#loaded_by_name?) finds it in the process,
-    # before the loader looks at any file, +gem+'s copy of the library
-    # included. This check takes that order for granted. On Windows it's not
-    # enough, since there a gem's Ruby also has to load its DLLs by path, so a
-    # need that one of their DLLs answers is one that #warnings tells of.
+    # before its extension, as Ferro's does, the loader finds their libraries
+    # in the process (LoadedLibraries) before it looks at any file, +gem+'s
+    # copy of the library included. This check takes that order for granted.
+    # Where that isn't enough (LoadedLibraries#by_path?), a need that only one
+    # of their libraries answers is one that #warnings tells of.
     #
     # === Example
     #
@@ -276,16 +275,16 @@ module Fledge
     #++
     def problems(gem, dependencies = [])
       dyld = Dyld.new(gem.files) if @os == "darwin"
-      loaded = dependencies.flat_map(&:sonames)
+      others = LoadedLibraries.new(@os, dependencies)
       gem.files.flat_map do |path, binary|
         glibc = glibc_need(binary)
         next [@refusals.built_for_glibc(gem.label, path, glibc)] if glibc
 
-        needs = binary.needed.reject { |library| system?(library) || provided?(library) || loaded_by_name?(library, loaded) }
+        needs = binary.needed.reject { |library| system?(library) || provided?(library) || (others.find(library) unless others.by_path?) }
         refusals = needs.filter_map do |library|
           next unreached(path, library, dyld, gem) if dyld && gem.carried(library)
 
-          refusal(path, library, gem, dependencies) unless loaded_by_name?(library, gem.sonames)
+          refusal(path, library, gem, others)
         end
         refusals.group_by(&:first).map { |kind, found| @refusals.public_send(kind, gem.label, path, found.map(&:last)) }
       end
@@ -392,23 +391,6 @@ module Fledge
       end
     end
 
-    # Whether +library+ is a name that one of the libraries the gem or
-    # those it depends on carry gives itself (+loaded+, each one's
-    # Binary#soname), by which the loader gives the need that library
-    # once it is in the process: glibc's, on +linux+ (not
-    # musl's, whose source was not read for it), for any name equal to a
-    # loaded library's SONAME (_dl_map_object in glibc 2.39's
-    # <tt>elf/dl-load.c</tt>, lines 1959 to 1985), dyld's for an
-    # <tt>@rpath/</tt> name equal to a loaded image's install name, before
-    # it searches a run path (Loader::getLoader in dyld-1378's
-    # <tt>Loader.cpp</tt>, lines 797 to 808). Whether it is loaded
-    # first is in the gems' Ruby, which this check does not read.
-    private def loaded_by_name?(library, loaded)
-      return false unless loaded.include?(library)
-
-      @os == "linux" || (@os == "darwin" && library.start_with?("@rpath/"))
-    end
-
     # Whether the app's process could load +binary+ (Binary#for?), or
     # no processor was asked for.
     private def native?(binary)
@@ -437,21 +419,16 @@ module Fledge
 
     # How the file of +gem+ at +path+ would fail to load +library+
     # (#unprovided), or +nil+ when +gem+ carries it, or something else gives
-    # it, as a DLL of one of +dependencies+ does on Windows (#borrowed). What
-    # a gem carries is noted for #warnings.
-    private def refusal(path, library, gem, dependencies)
-      own = gem.carried(library)
-      refused = unprovided(library, gem.compiled) unless own
-      dll = own || (borrowed(library, dependencies) if refused)
-      @dlls_to_load.add(gem.file(path), dll) if dll
-      refused unless dll
-    end
-
-    # On Windows, the file that answers the need of +library+ among those of
-    # +dependencies+, or +nil+. Elsewhere a loaded library answers by the name
-    # it gives itself (#loaded_by_name?), not by its file's.
-    private def borrowed(library, dependencies)
-      dependencies.lazy.filter_map { |dependency| dependency.carried(library) }.first if @os.start_with?("windows")
+    # it. The libraries of +others+, the gems it depends on, come last, since
+    # one that is asked for here has to be loaded by its path, and the app
+    # needs no warning of a library that it has otherwise. What a gem carries
+    # is noted for #warnings.
+    private def refusal(path, library, gem, others)
+      found = gem.carried(library) || LoadedLibraries.new(@os, [gem]).find(library)
+      refused = unprovided(library, gem.compiled) unless found
+      found ||= others.find(library) if refused
+      @dlls_to_load.add(gem.file(path), found) if found
+      refused unless found
     end
 
     # How the file would fail to load +library+, which nothing provides:
@@ -509,4 +486,5 @@ require_relative "linkage/dlls_to_load"
 require_relative "linkage/dyld"
 require_relative "linkage/gem_binaries"
 require_relative "linkage/gem_file"
+require_relative "linkage/loaded_libraries"
 require_relative "linkage/refusals"

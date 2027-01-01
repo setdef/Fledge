@@ -40,6 +40,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `NativeBuild::CargoHost` | what Cargo built for the computer that compiles, which doesn't ship ([What Cargo builds to run](#what-cargo-builds-to-run)) |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
 | `Linkage::GemBinaries` | the compiled files of one gem that the app could load, read before any gem is judged |
+| `Linkage::LoadedLibraries` | the libraries of some gems, by the name under which a system's loader finds one that a process has loaded |
 | `Linkage::Refusals` | words what a build tells of a file that would not load, for each way that `Linkage` finds |
 | `Linkage::DllsToLoad` | which DLLs of a Windows app's gems have to be loaded before their extensions, and the warning that lists them |
 | `Binary`, `Binary::Elf`, `Binary::Macho`, `Binary::Pe`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors |
@@ -348,9 +349,11 @@ Every compiled file the app's gems carry passes `Linkage` for the platform, judg
 
 ### Libraries that a dependency carries
 
-glibc's loader and dyld give a need the library already loaded under its name, before they look at any file. A gem that requires its dependencies before its extension relies on that, as Ferro's gems do, so on those two a need passes when a dependency's library gives itself the name (`Linkage#loaded_by_name?`). Whether the gem's Ruby does require them first, `Linkage` doesn't read, as it doesn't for a library of the gem's that has another file name. Only dependencies count, since nothing says that the Ruby of any other gem runs first.
+glibc's loader and dyld give a need the library already loaded under its name, before they look at any file. A gem that requires its dependencies before its extension relies on that, as Ferro's gems do, so on those two a need passes when a dependency's library gives itself the name. Whether the gem's Ruby does require them first, `Linkage` doesn't read, as it doesn't for a library of the gem's that has another file name. Only dependencies count, since nothing says that the Ruby of any other gem runs first.
 
 Windows' loader also matches a loaded DLL, by its file name, so a need passes there when a dependency carries a DLL of that name. But requiring the dependency isn't enough: Ferro's gems only add their folders to `PATH`, which [the launcher keeps Windows from searching](launcher.md#the-folders-windows-searches-for-dlls), so something has to load each DLL by its path. The app has every file it needs and its developer can make it run, so the build warns in place of refusing. musl's loader wasn't read for its rule.
+
+`Linkage::LoadedLibraries` has all of this that differs from system to system: the name by which the loader knows a library once it's loaded, and whether a gem's Ruby has to load it by its path. `Linkage` asks one such object, of the gem's dependencies, and says what the answer means for the build.
 
 So a need has three results: met, refused, or met on a condition that Fledge can't check. A refusal is one gem's, and `Linkage#problems` returns it, since `AppGems` tells which gems it refused. A condition is the whole app's, so `Linkage` keeps it until every gem is judged, as it keeps which of the distribution's libraries and of the Visual C++ runtime's DLLs the gems need. Only a need that would be refused otherwise borrows a DLL, so the build doesn't warn of one that the runtime or `visual-c-runtime` gives the app.
 
@@ -368,7 +371,10 @@ Options that lost:
 - **`GemBinaries` answering which DLLs have to be loaded for its gem.** It holds one gem's files, and the answer is in several gems' and in what the app has besides.
 - **A warning for each gem,** beside those of `Floors`. An app with ferro-kdl would print 12, each with the same advice.
 - **A refusal that `AppGems` lets pass.** It would have to tell by the words, or by a mark on them, which problems stop a build.
-- **A class for each system's loader.** Each would hold a rule of one line.
+- **A class for each system's loader.** Each would hold one line, since the loaders differ in the name alone, and a yes or no. What else `Linkage` does for one system (`Dyld`'s run paths, what the system provides, what a refusal advises) answers other questions, and a class that gathered it would change for each of them.
+- **The rule in `Linkage`, as a branch for each system.** The name was decided in one method for glibc and dyld and in another for Windows, each with its own way to ask the gems.
+- **`Binary` answering the name.** Windows goes by the file's name, which a `Binary` doesn't have.
+- **The gem's own libraries and its dependencies' in one `LoadedLibraries`.** A macOS gem's copy that no run path reaches would then pass, as though something had loaded it.
 - **A check of the whole app's files at once,** in place of each gem's. A need that only an unrelated gem meets would pass.
 
 ### Another Ruby's DLLs

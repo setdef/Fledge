@@ -34,10 +34,6 @@ module Fledge
       # The one of #files that has the file name of +library+, in any case, or
       # +nil+.
       def carried: (String library) -> GemFile?
-
-      # The names that the gem's libraries give themselves (Binary#soname),
-      # whatever their files are called.
-      def sonames: () -> Array[String]
     end
   end
 end

@@ -51,19 +51,15 @@ module Fledge
 
     private def found_beside: (String path, Binary binary, String library, Hash[String, ^() -> String] beside) -> Array[String]
 
-    private def loaded_by_name?: (String library, Array[String] loaded) -> bool
-
     private def native?: (Binary binary) -> bool
 
     private def another_ruby?: (Binary binary, Array[String] paths) -> bool
 
     private def provided?: (String library) -> bool
 
-    private def borrowed: (String library, Array[GemBinaries] dependencies) -> GemFile?
-
     private def system?: (String library) -> bool
 
-    private def refusal: (String path, String library, GemBinaries gem, Array[GemBinaries] dependencies) -> [Symbol, String]?
+    private def refusal: (String path, String library, GemBinaries gem, LoadedLibraries others) -> [Symbol, String]?
 
     private def unprovided: (String library, bool compiled) -> [Symbol, String]?
 

@@ -1,0 +1,35 @@
+module Fledge
+  class Linkage
+    # The libraries of some gems, by the name under which the system's loader
+    # finds each once a process has loaded it. The loader gives a need the
+    # library loaded under its name, before it looks at any file.
+    #
+    # The systems differ in that name. They also differ in what a gem's Ruby
+    # has to do for its libraries to be loaded (#by_path?). Whether it does so,
+    # Fledge can't tell, since it reads no gem's Ruby.
+    class LoadedLibraries
+      WINDOWS: Array[String]
+
+      @os: String
+      @files: Hash[String, GemFile]
+
+      # The libraries of +gems+ in a process on +os+
+      # (Fledge::Platform#libraries). On a system that has no such name here,
+      # as Android, it has none.
+      def initialize: (String os, Array[GemBinaries] gems) -> void
+
+      # The library that the loader gives +need+, a library as a file names it,
+      # or +nil+.
+      def find: (String need) -> GemFile?
+
+      # Whether Ruby code has to load each library by its path, as on Windows,
+      # which looks in no gem's folder for an app
+      # (<tt>runtime/launcher/windows.c</tt>, +add_ruby_bin+). Elsewhere a
+      # gem's extension brings its libraries with it, so a gem only has to
+      # require those it depends on first.
+      def by_path?: () -> bool
+
+      private def name_of: (String path, Binary binary) -> String?
+    end
+  end
+end

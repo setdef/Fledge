@@ -13,6 +13,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `Bundle::GemspecLoads` | evaluates a gemspec in a child Ruby to record the project files its evaluation loaded |
 | `CarriedVersions` | says, over a failure about a gem that the runtime carries at another version than the locked one, how to lock the carried one |
 | `AppGems` | drives the rest for one platform: packages, compilation, executables, problems, and the entries to write |
+| `AppGems::WholeApps` | words what a build says of a gem that Fledge wrote for an app ([Gems that hold an app](#gems-that-hold-an-app)) |
 | `GemFetcher` | finds a `.gem` file whose SHA-256 matches the lockfile's, in the project's `vendor/cache`, RubyGems' caches, or Fledge's, or downloads it |
 | `GitCheckout` | clones a git gem's repository into a cached bare mirror, and checks out the locked commit |
 | `GemPackage`, `GitPackage`, `PathPackage` | one gem's files, in the layout `gem install` or Bundler gives it, and its problems |
@@ -72,6 +73,18 @@ Options that lost:
 - **A setting of Fledge's for the groups,** a second copy of Bundler's `with`, `without`, and `only`.
 - **The shipped groups as the app's `only`:** an empty `only` limits nothing, so it can't say that no group ships.
 - **The app's groups for the program, and every group for the build of extensions:** the build would compile against gems the app lacks, and would need two selections of gems.
+
+### Gems that hold an app
+
+A developer can take a gem that Fledge wrote for an app for the library of the same project. `AppGems` warns of each one it gets, once it has read every gem and before it compiles any, so that the warning is there when a compile fails too. `AppGems#for` gives the warning to a block for that reason: what `AppGems#warnings` has is known only after the compile.
+
+`Packages::Placeholder` says which gems they are, since it is also what puts the sign in them ([Packages](desktop-apps.md#the-sign-of-a-gem-that-holds-an-app)). `Bundle#dependents` says which gems brought one, from the lockfile, because a gem in the project that has nothing to build is in no package.
+
+Options that lost:
+
+- **A refusal.** An app may run the gem's commands, and nothing in the files shows whether its Ruby requires the library.
+- **The gem left out of the app.** The app's Bundler would look for a gem that the `Gemfile` asks for.
+- **A line among `AppGems#warnings`.** They come after the compile.
 
 ## Packages, and where their files go
 

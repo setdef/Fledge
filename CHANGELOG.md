@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `fledge build` warns when your app gets a gem that Fledge wrote for another app, such as `gem "fledge"` in the default group. Such a gem puts a whole app and a second Ruby in yours, and its library can't be required. The warning says what to do ([A gem that holds a whole app](docs/how-to/gem-sources.md#a-gem-that-holds-a-whole-app)).
+
 ### Changed
 
 - When `fledge build` refuses a gem for a library that a gem it depends on could have provided, the message says so. If you forgot to declare that gem, list it in the refused gem's gemspec with `add_dependency` ([Libraries from another gem](docs/how-to/native-gems.md#libraries-from-another-gem)).

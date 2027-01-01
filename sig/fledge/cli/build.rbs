@@ -27,6 +27,8 @@ module Fledge
 
       private def warn_of_licenses: (App app) -> void
 
+      private def warn_of: (String warning) -> void
+
       private def gone: (String path) -> void
 
       private def check_target: (App app, Options options) -> void

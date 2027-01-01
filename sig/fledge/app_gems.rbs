@@ -39,7 +39,7 @@ module Fledge
 
     private def project_files_of: () { (String path) -> bool } -> Hash[String, String]
 
-    def for: (target platform, runtime: RuntimeContents) -> Array[Entry]
+    def for: (target platform, runtime: RuntimeContents) ?{ (String warning) -> void } -> Array[Entry]
 
     def locked: () -> Array[locked_gem]
 

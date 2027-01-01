@@ -169,7 +169,11 @@ module Fledge
       # Warns of each identifier in fledge.kdl's license that RubyGems
       # doesn't know (LicenseExpression.warnings).
       private def warn_of_licenses(app)
-        LicenseExpression.warnings(app.config.license.to_s).each { |warning| @err.puts "#{@name}: warning: #{Config::FILE}'s license names #{warning}" }
+        LicenseExpression.warnings(app.config.license.to_s).each { |warning| warn_of("#{Config::FILE}'s license names #{warning}") }
+      end
+
+      private def warn_of(warning)
+        @err.puts "#{@name}: warning: #{warning}"
       end
 
       # Raises Fledge::UsageError for a +path+ that names a phone and no
@@ -238,11 +242,11 @@ module Fledge
           kept = store ? VendoredGems::Desktop.new(store, platform) : VendoredGems::Desktop::None.new
           native = @workshop.reusing(@workshop.compiler(app, runtimes, work, platform:), runtimes, contents, work)
           gems = gems_for(app, project, runtimes, work, @cross.compiler(native, kept:), reusing: !@cross.cross?)
-          files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
+          files = gems ? @workshop.advising(contents, gems) { gems.for(platform, runtime: contents) { |warning| warn_of(warning) } } : [] # : Array[Entry]
           files += manifests(app, gems, platform, runtimes, contents)
           gems&.notes&.each { |note| @err.puts note }
           store&.notes&.each { |note| @err.puts note }
-          gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
+          gems&.warnings&.each { |warning| warn_of(warning) }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
           replacements = gems ? gems.replacements : {} # : Hash[String, String]
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
@@ -306,7 +310,7 @@ module Fledge
           gems = gems_for(app, project, runtimes, work, @workshop.compiler(app, runtimes, work), kept:)
           say_obligations(app, phone, contents)
           written = @workshop.advising(contents, gems) do
-            files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
+            files = gems ? gems.for(phone, runtime: contents) { |warning| warn_of(warning) } : [] # : Array[Entry]
             gems&.notes&.each { |note| @err.puts note }
             store&.notes&.each { |note| @err.puts note }
             app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]

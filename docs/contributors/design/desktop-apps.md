@@ -17,6 +17,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Installers` | which installers an app gets on a platform, their file names, and what each needs from the app |
 | `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Npm`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
 | `Packages::NoBuildGem`, `Packages::GemPage`, `Packages::RepeatableGem` | the gem for computers that the app has no build for, what both of an app's gems say of it, and a gem's file that is the same bytes on every system ([A gem for computers with no build](#a-gem-for-computers-with-no-build)) |
+| `Packages::Placeholder` | the one file in `lib` of a gem that holds an app, by which a build knows such a gem ([The sign of a gem that holds an app](#the-sign-of-a-gem-that-holds-an-app)) |
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `InstallScripts`, `InstallScripts::Repository` | the two scripts that install a console app from its releases, and the repository on GitHub that has them ([Install scripts](#install-scripts)) |
@@ -227,6 +228,21 @@ The wheel is written by rubyzip, since Ruby's standard library writes no ZIP, wi
 - **On Windows, the app is in a Python package, and each command is an entry point,** since pip writes the `.exe` a person runs for an entry point alone, and the package's folder is the one place its function can find from any install.
 
 npm's packages are tarballs that Fledge writes with RubyGems' tar header and Ruby's gzip, so that the main package is the same bytes from every platform's build: the gzip header's time is fixed and its system byte is unknown. The options that lost: `npm pack`, which leaves out what a gem's `.gitignore` lists, and would make a build need Node; RubyGems' tar writer, which stamps each entry with the time of the build; and a command that merges the platforms' builds into one main package, one more step to learn and run.
+
+### The sign of a gem that holds an app
+
+A build of another app has to know a gem that Fledge wrote ([Gems that hold an app](gems.md#gems-that-hold-an-app)), and those that people have published can't change. The sign is the gem's one file in `lib`, which every release that writes gems has put there: its path has the gem's name in it, and its text begins with `Placeholder::MARK`. `Placeholder` both writes the file and looks for it, so a change to what it writes stands beside what reads the older gems.
+
+`Gem::Package` gives a gem's list of files without reading them, so a gem that is a library costs one look at that list. The text settles it for a library that has a file of that name.
+
+Options that lost:
+
+- **A key in the gem's metadata,** which is made for this. No gem that is published has one, so the file would have to be looked for too.
+- **`fledge.cfg` in `libexec`.** It shows that an app is there and not that Fledge wrote the gem: a library's gem may carry an app that it starts, and can be required. Where the file is also depends on how an app is laid out.
+- **The first lines of a command in `exe`.** An app can have several, under names of its developer's, so every command of every gem would be read.
+- **A gem with a `ruby` in it, or one of many megabytes.** Neither shows who wrote it, or that it has no library.
+
+`NoBuildGem`'s gem doesn't have the sign, since it holds no app.
 
 ### A gem for computers with no build
 

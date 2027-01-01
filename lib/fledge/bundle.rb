@@ -118,7 +118,7 @@ module Fledge
       end
 
       @build_args = {} # : Hash[String, Array[String]]
-      @reached = [] # : Array[String]
+      @reached = [] # : Array[Bundler::LazySpecification]
       @lacking = [] # : Array[Symbol]
       @shipped_lockfile = nil # : String?
       @gemfile = gemfile
@@ -348,7 +348,7 @@ module Fledge
         selection = Selection.new(@definition, lockfile:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:)
         specs = selection.specs
         @lacking = selection.lacking(@groups.left_out, specs)
-        @reached = specs.map(&:name)
+        @reached = specs
         specs.filter_map { |spec| sources.gem_for(spec, platform) }.sort_by(&:name)
       end
     end
@@ -625,7 +625,7 @@ module Fledge
     #++
     def project_gem(name)
       spec = @definition.locked_gems.specs.find { |locked| locked.name == name }
-      sources.project_gem(spec) if spec && @reached.include?(name)
+      sources.project_gem(spec) if spec && @reached.any? { |reached| reached.name == name }
     end
 
     # The gems that the lockfile takes from a folder in the project and
@@ -645,7 +645,14 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def project_gems
-      @reached.filter_map { |name| project_gem(name) }.uniq
+      @reached.filter_map { |spec| project_gem(spec.name) }.uniq
+    end
+
+    # The names of the gems that depend on the gem +name+, of those the
+    # last #gems_for reached: the project's own gem among them, when a
+    # gemspec line has it in the Gemfile. Ask after #gems_for.
+    def dependents(name)
+      @reached.select { |spec| spec.dependencies.any? { |dependency| dependency.name == name } }.map(&:name)
     end
 
     private def own_folders

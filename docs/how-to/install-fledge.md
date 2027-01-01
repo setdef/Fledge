@@ -121,6 +121,8 @@ gem "fledge"
 ```
 <!-- SPDX-SnippetEnd -->
 
+`fledge build` [warns of that](gem-sources.md#a-gem-that-holds-a-whole-app), and builds the app.
+
 `bundle exec fledge build` needs a `Gemfile.lock` that has a checksum for its Bundler. A Bundler before 4.0.11, such as the 2.6 that comes with Ruby 3.4, records none, and `fledge build` stops with `has no checksum for bundler`. What to do depends on the oldest Ruby that runs Bundler in the project, on your computers, your CI, and your servers.
 
 **Ruby 3.2 or later.** Lock the Bundler that Fledge carries, 4.1.4, and add your gems' checksums. Each computer's Bundler then installs 4.1.4 for this project:

@@ -17,7 +17,7 @@ module Fledge
     @checksums: Hash[String, String]
     @build_args: Hash[String, Array[String]]
     @groups: Groups
-    @reached: Array[String]
+    @reached: Array[Bundler::LazySpecification]
     @lacking: Array[Symbol]
     @sources: Sources?
     @shipped_lockfile: String?
@@ -90,6 +90,11 @@ module Fledge
     def project_gem: (String name) -> PathGem?
 
     def project_gems: () -> Array[PathGem]
+
+    # The names of the gems that depend on the gem +name+, of those the last
+    # #gems_for reached: the project's own gem among them, when a gemspec
+    # line has it in the Gemfile. Ask after #gems_for.
+    def dependents: (String name) -> Array[String]
 
     private def own_folders: () -> Array[String]
 

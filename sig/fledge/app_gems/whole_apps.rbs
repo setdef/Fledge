@@ -1,0 +1,27 @@
+module Fledge
+  class AppGems
+    # The gems of an app that Fledge wrote for other apps, and what a build
+    # says of each. Such a gem gives a person the app's commands, and its
+    # library can't be required. A developer who takes it for the library
+    # would otherwise learn that only once the app runs.
+    class WholeApps
+      @packages: Hash[locked_gem, uncompiled]
+      @app: String
+      @dependents: ^(String) -> Array[String]
+
+      # Looks among +packages+, those of the gems of +app+ (its name). The
+      # block answers the names of the app's gems that depend on a gem, by
+      # its name.
+      def initialize: (Hash[locked_gem, uncompiled] packages, app: String) { (String name) -> Array[String] } -> void
+
+      # A warning for each of them.
+      def warnings: () -> Array[String]
+
+      private def warning: (locked_gem gem, Array[String] dependents) -> String
+
+      private def brought: (Array[String] dependents) -> String?
+
+      private def condition: (String name, Array[String] dependents) -> String?
+    end
+  end
+end

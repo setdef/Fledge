@@ -3,6 +3,7 @@
 require "fileutils"
 require "tmpdir"
 require_relative "app_around"
+require_relative "app_gems/whole_apps"
 require_relative "binary"
 require_relative "shipped_libraries"
 require_relative "shipped_libraries/app_files"
@@ -178,7 +179,9 @@ module Fledge
     # The entries, with paths relative to the built folder, that install
     # the gems +platform+'s build adds to the runtime +runtime+ (its
     # Fledge::RuntimeContents). Raises Fledge::Error naming every gem that
-    # would not run there, and why.
+    # would not run there, and why. Before it compiles any, it gives the
+    # block a warning for each that holds a whole app
+    # (Fledge::AppGems::WholeApps).
     #
     # === Example
     #
@@ -192,7 +195,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def for(platform, runtime:)
+    def for(platform, runtime:, &warn)
       running = runtime.gems.filter_map { |name| name[/\Abundler-(\d[^-]*)\z/, 1] }.first.to_s
       bundler = locked_bundler(runtime, running)
       @bundler = bundler&.version
@@ -203,6 +206,7 @@ module Fledge
         .reject { |gem| !gem.is_a?(PathGem) && runtime.gems.include?(gem.full_name) }
       locked << bundler if bundler
       @packages = locked.to_h { |gem| [gem, package_for(gem)] }.merge(compiled_project_gems(locked, platform))
+      WholeApps.new(@packages, app: @app.name) { |name| @bundle.dependents(name) }.warnings.each(&warn) if warn
       packages = @packages # : Hash[locked_gem, package]
       stubs = [] # : Array[Entry]
       problems = case platform

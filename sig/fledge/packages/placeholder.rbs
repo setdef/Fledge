@@ -4,7 +4,18 @@ module Fledge
     # that the gem has no library. RubyGems documents what is in a gem's lib
     # folder, and a gem with no such folder has its whole app documented as it
     # installs.
+    #
+    # It is also how Fledge knows such a gem again, and the gems that people
+    # have published can't change. So a file that an earlier Fledge wrote has
+    # to go on being known, whatever this one writes.
     class Placeholder
+      # What the file begins with, in the gems of every release.
+      MARK: String
+
+      # Whether Fledge wrote the gem of +package+ for an app. It reads no
+      # file of a gem that doesn't list this one.
+      def self.in?: (uncompiled package) -> bool
+
       @name: String
 
       # The file of the gem +name+.

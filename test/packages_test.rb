@@ -216,6 +216,15 @@ class PackagesTest < Minitest::Test
     end
   end
 
+  # fledge build warns of the one and not of the other, whose installation
+  # stops (test/whole_app_gems_test.rb).
+  def test_fledge_knows_the_gem_that_holds_the_app_from_the_one_that_holds_none
+    unix!
+    Dir.mktmpdir do |dir|
+      assert_equal [true, false], built(dir, project(dir, KDL)).map { |path| Fledge::Packages::Placeholder.in?(Fledge::GemPackage.new(path)) }
+    end
+  end
+
   # What a developer's umask hides from others must not be hidden in the
   # gem they publish, and the work folder's other files are no part of it.
   def test_a_gem_holds_the_built_app_with_its_modes_and_nothing_else_of_the_work_folder

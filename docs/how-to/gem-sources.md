@@ -137,6 +137,28 @@ Whatever the group, a gem limited to other platforms, such as `platforms: :windo
 
 The app's `.bundle/config` carries these choices, so `bundle exec` inside the app sets up the same gems. A program that requires a gem of a left-out group raises `LoadError` in the app, though `bundle exec` on your computer loads it.
 
+### A gem that holds a whole app
+
+Some projects publish an app as a gem, [written by Fledge](packages.md), so that `gem install` gives people its commands. The gem holds the whole app, a Ruby included, and its library can't be required. When your app gets such a gem, the build warns of it and goes on:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```text
+fledge build: warning: alibi 1.2.3 (x86_64-linux-gnu) holds a whole app, with a Ruby, and MyApp will have all of it. A require of alibi's library stops with a LoadError. If MyApp needs the library, use the gem that alibi's project publishes it as, under another name, if there is one. If MyApp doesn't run alibi's commands, move alibi to a Gemfile group that doesn't ship.
+```
+<!-- SPDX-SnippetEnd -->
+
+What to do depends on what your app uses:
+
+- **The library:** put the gem that has it in your `Gemfile` in place of this one. The project that publishes the app can tell you whether there is one, and its name.
+- **The commands, when the app runs:** keep the gem. The warning stays.
+- **The commands, only while you work on the app,** as with `gem "fledge"`: move the gem to a group that doesn't ship, such as `development`.
+
+When another gem of your app depends on this one, the warning says which. This one then ships for as long as the other does.
+
 ## The Bundler version
 
 When `Gemfile.lock` says `BUNDLED WITH` a version other than the runtime's Bundler, the app ships that Bundler and runs with it, as `bundle exec` would. Its checksum must be in the lockfile too, which Bundler writes only for a Bundler it installed as a gem: run `fledge bundle install`, which installs that Bundler and records its checksum. A Bundler before 4.0.11 records none, so for one, run `fledge bundle update --bundler`, which locks the latest Bundler.

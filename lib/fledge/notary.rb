@@ -96,7 +96,8 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def notarize(folder, bundle: nil, image: nil)
-      image ? submit(image) : submit_zip(bundle || folder)
+      sent = (image || bundle) ? folder : File.dirname(folder)
+      image ? submit(image, from: sent) : submit_zip(bundle || folder, from: sent)
       [image, bundle].compact.each { |path| staple(path) }
     end
 
@@ -105,8 +106,10 @@ module Fledge
     # submission's ID when Apple accepted it. Raises Fledge::Error with
     # the issues the submission's log names when Apple did not, and with
     # notarytool's own words when it could not ask, saying how to store a
-    # profile when the keychain has none of that name.
-    def submit(path)
+    # profile when the keychain has none of that name. +from+ is the folder
+    # that holds what the file was made from, in which Fledge finds the file
+    # that an issue is inside.
+    def submit(path, from: nil)
       name = File.basename(path)
       @log&.puts "Notarizing #{name} with Apple's notary service, with the keychain profile #{@profile}; this takes minutes"
       output, error, status = notarytool("submit", path, "--keychain-profile", @profile, "--wait", "--output-format", "json")
@@ -116,7 +119,7 @@ module Fledge
       id = result["id"].to_s
       return accepted(name, id) if result["status"] == ACCEPTED
 
-      raise Error, rejected(name, id, result)
+      raise Error, rejected(name, id, result, from)
     end
 
     # Puts the ticket Apple issued for the disk image or bundle at +path+
@@ -134,11 +137,11 @@ module Fledge
     # --sequesterRsrc, as Briefcase, Tauri, and @electron/notarize add, so
     # that extended attributes travel in the archive's own __MACOSX folder
     # and not as files inside the bundle.
-    private def submit_zip(path)
+    private def submit_zip(path, from:)
       Dir.mktmpdir("fledge-notary") do |work|
         zip = File.join(work, "#{File.basename(path)}.zip")
         Command.run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", path, zip, install: MacBundle::INSTALL)
-        submit(zip)
+        submit(zip, from:)
       end
     end
 
@@ -178,34 +181,23 @@ module Fledge
 
     # What to say when Apple's notary service did not accept the
     # submission +id+ of +name+, whose answer is +result+: the issues its
-    # log names, which notarytool fetches.
-    private def rejected(name, id, result)
+    # log names, which notarytool fetches, and what to do about those that are
+    # inside a file in the folder +from+.
+    private def rejected(name, id, result, from)
       status = result["status"] || "no answer"
-      lines = ["Apple did not notarize #{name}: #{status} (submission #{id}).", *issues(id)]
+      found = log(id)
+      lines = ["Apple did not notarize #{name}: #{status} (submission #{id}).", *found.issues, *found.advice(from)]
       lines << "Read the whole log with: xcrun notarytool log #{id} --keychain-profile #{@profile}"
       lines.join("\n")
     end
 
-    # Each issue the log of the submission +id+ names, one per line, or
-    # what the log says in their place.
-    private def issues(id)
+    # The log of the submission +id+, or an empty one when notarytool gives
+    # none.
+    private def log(id)
       output, _error, status = notarytool("log", id, "--keychain-profile", @profile)
-      return [] unless status.success?
-
-      log = JSON.parse(output) # : Hash[String, String | Array[Hash[String, String]]]
-      summary = log["statusSummary"]
-      found = log["issues"]
-      lines = found.is_a?(Array) ? found.map { |issue| issue_line(issue) } : [] # : Array[String]
-      summary.is_a?(String) ? [summary, *lines] : lines
-    rescue JSON::ParserError
-      []
-    end
-
-    # One issue of a submission's log, as Apple's log describes it: its
-    # severity, the path of the file, what is wrong, and where Apple's
-    # documentation says more.
-    private def issue_line(issue)
-      ["  #{issue['severity']}: #{issue['path']}: #{issue['message']}", issue["docUrl"]].compact.join(" ")
+      Log.read(status.success? ? output : "")
     end
   end
 end
+
+require_relative "notary/log"

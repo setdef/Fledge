@@ -13,11 +13,11 @@ module Fledge
 
     def notarize: (String folder, ?bundle: String?, ?image: String?) -> void
 
-    def submit: (String path) -> String
+    def submit: (String path, ?from: String?) -> String
 
     def staple: (String path) -> void
 
-    private def submit_zip: (String path) -> String
+    private def submit_zip: (String path, from: String) -> String
 
     private def notarytool: (*String arguments) -> [String, String, Process::Status]
 
@@ -27,10 +27,8 @@ module Fledge
 
     private def failure: (String name, String said, Process::Status status) -> String
 
-    private def rejected: (String name, String id, Hash[String, String] result) -> String
+    private def rejected: (String name, String id, Hash[String, String] result, String? from) -> String
 
-    private def issues: (String id) -> Array[String]
-
-    private def issue_line: (Hash[String, String] issue) -> String
+    private def log: (String id) -> Log
   end
 end

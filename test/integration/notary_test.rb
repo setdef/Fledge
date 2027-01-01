@@ -107,6 +107,38 @@ class NotaryTest < Minitest::Test
     end
   end
 
+  # Apple looks inside an archive, where fledge signs nothing. The path of an
+  # issue begins with the name of what was sent, and goes on inside the archive.
+  def test_an_issue_inside_an_archive_of_the_app_says_which_and_what_to_do
+    sent = {
+      image: "Hello Window-arm64-darwin.dmg/Hello Window.app/Contents/Resources",
+      bundle: "Hello Window.app.zip/Hello Window.app/Contents/Resources",
+      folder: "Hello Window-arm64-darwin.zip/Hello Window-arm64-darwin",
+    }
+    sent.each do |what, at|
+      StandInNotary.with("invalid", issue: "#{at}/app/tools.zip/bin/tool") do
+        Dir.mktmpdir do |dir|
+          folder, bundle = app(dir)
+          image = File.join(dir, "Hello Window-arm64-darwin.dmg")
+          File.write(image, "image")
+          archive = "#{at.split('/', 2).last}/app/tools.zip"
+          base = (what == :folder) ? dir : folder
+          FileUtils.mkdir_p(File.dirname(File.join(base, archive)))
+          File.write(File.join(base, archive), "zip")
+
+          error = assert_raises(Fledge::Error) do
+            Fledge::Notary.new(PROFILE).notarize(folder, **{ image: { bundle:, image: }, bundle: { bundle: }, folder: {} }.fetch(what))
+          end
+
+          assert_equal "Apple looks inside an archive that the app holds, and fledge doesn't sign the code there: #{archive}. " \
+            "If the app doesn't need it, leave it out of the project. Otherwise unpack it, sign each file of code in it with " \
+            "codesign --force --options runtime --timestamp --sign IDENTITY FILE, where IDENTITY is what you give --sign, and pack it again. " \
+            "If a gem has it, do that in a copy of the gem, which your Gemfile takes with path:. Then build again.", error.message.lines[-2].chomp
+        end
+      end
+    end
+  end
+
   # notarytool that cannot reach Apple says so; the build fails with its
   # words, and asks for no log, since there is no submission.
   def test_a_network_failure_fails_with_notarytools_words

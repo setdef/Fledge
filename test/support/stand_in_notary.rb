@@ -16,7 +16,8 @@ require "tmpdir"
 # the keychain does not hold, as it printed it on macOS 27.0; and
 # notarytool's JSON for a submission it waited for, with the keys
 # @electron/notarize and Tauri read (id, status, message). +ANSWER+ picks
-# one: accepted, invalid, offline, or missing. Any other xcrun tool (the
+# one: accepted, invalid, offline, or missing; and an invalid one's log has
+# the issue with the file at the path +ISSUE+. Any other xcrun tool (the
 # real codesign is found without it) runs as it would.
 #
 # Each call is a line of LOG: the tool, its arguments separated by tabs,
@@ -32,6 +33,9 @@ module StandInNotary
 
   # What the stand-in staples, so that a test can find it.
   TICKET = "stand-in notarization ticket"
+
+  # The file in Apple's example of an issue.
+  ISSUE = "Hello Window-arm64-darwin.dmg/Hello Window.app/Contents/MacOS/Hello Window"
 
   XCRUN = <<~'SH'
     #!/bin/sh
@@ -65,7 +69,7 @@ module StandInNotary
         "issues": [
             {
                 "message": "The signature of the binary is invalid.",
-                "path": "Hello Window-arm64-darwin.dmg/Hello Window.app/Contents/MacOS/Hello Window",
+                "path": "$ISSUE",
                 "severity": "error",
                 "docUrl": "https://developer.apple.com/documentation/security/resolving-common-notarization-issues"
             }
@@ -89,7 +93,7 @@ module StandInNotary
   # Puts the stand-in first on +PATH+, answering +answer+, for the block,
   # and yields a reader of its calls, each an array of the tool and its
   # arguments, and the folder of what was submitted.
-  def self.with(answer = "accepted")
+  def self.with(answer = "accepted", issue: ISSUE)
     Dir.mktmpdir("fledge-notary-stand-in") do |root|
       bin = File.join(root, "bin")
       submitted = File.join(root, "submitted")
@@ -97,13 +101,13 @@ module StandInNotary
       File.write(File.join(bin, "xcrun"), XCRUN)
       File.chmod(0o755, File.join(bin, "xcrun"))
       log = File.join(root, "calls")
-      saved = ENV.to_h.slice("PATH", "LOG", "SUBMITTED", "ANSWER", "ID", "TICKET")
+      saved = ENV.to_h.slice("PATH", "LOG", "SUBMITTED", "ANSWER", "ID", "TICKET", "ISSUE")
       ENV.update("PATH" => "#{bin}:#{ENV.fetch('PATH')}", "LOG" => log, "SUBMITTED" => submitted, "ANSWER" => answer, "ID" => ID,
-        "TICKET" => TICKET)
+        "TICKET" => TICKET, "ISSUE" => issue)
       begin
         yield -> { File.file?(log) ? File.readlines(log, chomp: true).map { |line| line.split("\t") } : [] }, submitted
       ensure
-        %w[PATH LOG SUBMITTED ANSWER ID TICKET].each { |key| ENV[key] = saved[key] }
+        %w[PATH LOG SUBMITTED ANSWER ID TICKET ISSUE].each { |key| ENV[key] = saved[key] }
       end
     end
   end

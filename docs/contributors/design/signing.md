@@ -16,7 +16,7 @@ This part signs a desktop app's code with the developer's identity, and on macOS
 | `Entitlements::Variables` | fills in Xcode's variables in the file's values |
 | `ProvisioningProfile`, `ProvisioningProfile::None` | what a profile allows, to which app and certificate, and until when |
 | `PropertyList` | reads a property list as untrusted input, and writes one |
-| `Notary` | submits to Apple's notary service with `notarytool`, waits, reports Apple's issues, and staples |
+| `Notary`, `Notary::Log` | submits to Apple's notary service with `notarytool`, waits, and staples; reads Apple's issues, and says what to do about one inside an archive |
 | `WindowsSigning` | runs the Windows SDK's `signtool` with a certificate thumbprint, SHA-256, and a timestamp |
 | `SignCommand`, `SignCommand::Cmd`, `SignCommand::Sh` | runs the developer's command once per file, with the path in place of `%1`, as the shell of the computer that builds reads one ([A file's name and the shell](#a-files-name-and-the-shell)) |
 | `WindowsSdk` | finds an SDK tool on `PATH` or in the newest installed Windows SDK |

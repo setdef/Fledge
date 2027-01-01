@@ -185,7 +185,7 @@ Notarizing sends the app to Apple, which checks it and issues a ticket. fledge s
    ```
    <!-- SPDX-SnippetEnd -->
 
-Notarizing needs the network. fledge submits the disk image, or, in a zip archive, the bundle when the app has no disk image or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
+Notarizing needs the network. fledge submits the disk image, or, in a zip archive, the bundle when the app has no disk image or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Apple also looks inside an archive that the app holds, such as a `.zip` in your project, where fledge signs nothing. When an issue is inside one, fledge says which, and how to sign the code in it. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
 
 To check the result:
 

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - When `fledge build` for a Mac refuses a library that the app would ship, it doesn't also tell you to remove an entry of `libraries` in `accept-additional-license-obligations`, and when `fledge android project` refuses a native library, it doesn't tell you to remove an entry of `host-libraries`. What you do about the refusal can change what the app needs. Once the app is accepted, an entry that nothing needs is refused, as before.
+- When Apple refuses an app for code inside an archive that the app holds, such as a `.zip` in your project, `fledge build --notarize` says which archive, and how to sign the code in it ([macOS: notarize](docs/how-to/signing.md#macos-notarize)).
 - On a Windows computer without MSYS2, `fledge build` stops before it compiles anything or downloads a compiler, lists every gem of the app that has to be compiled, and says how to get MSYS2 and which packages to install. When a C compiler and `make` were on `PATH`, it said only that a gem's extension did not compile ([Windows without MSYS2](docs/how-to/native-gems.md#windows-without-msys2)).
 - When a gem doesn't compile on a Windows computer with MSYS2, `fledge build` says which packages that the gem's gemspec asks for aren't installed, and the command that installs them. It no longer says to install MSYS2 when only the compiler or `make` is missing ([Compile from source](docs/how-to/native-gems.md#compile-from-source)).
 

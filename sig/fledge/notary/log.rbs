@@ -1,0 +1,30 @@
+module Fledge
+  class Notary
+    # What Apple's notary service says of a file that it refused, as notarytool
+    # log prints it.
+    class Log
+      @summary: String?
+      @issues: Array[Hash[String, String]]
+
+      # The log that +json+ holds, which is empty when it holds none.
+      def self.read: (String json) -> Log
+
+      def initialize: (summary: String?, issues: Array[Hash[String, String]]) -> void
+
+      # What the service says of the whole file, and then each issue, one to a
+      # line: its severity, the path of the file, what is wrong, and where
+      # Apple's documentation says more.
+      def issues: () -> Array[String]
+
+      # What to do about the archives that errors are inside, if they are inside
+      # any. +folder+ holds what was submitted, or is +nil+ for no advice.
+      def advice: (String? folder) -> Array[String]
+
+      private def line: (Hash[String, String] issue) -> String
+
+      private def errors: () -> Array[String]
+
+      private def archive_of: (String path, String folder) -> String?
+    end
+  end
+end

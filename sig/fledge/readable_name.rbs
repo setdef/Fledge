@@ -1,0 +1,8 @@
+module Fledge
+  # A file's name in a message.
+  module ReadableName
+    # +name+, or, when it holds a character that a terminal acts on or shows as
+    # nothing, +name+ as Ruby writes it.
+    def self.of: (String name) -> String
+  end
+end

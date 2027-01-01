@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../config"
+require_relative "../readable_name"
 
 module Fledge
   class ProjectFiles
@@ -31,20 +32,10 @@ module Fledge
       # project's root first, and the rest counted once there are more than
       # SHOWN.
       def self.listed(paths)
-        names = paths.map(&:b).sort_by { |path| [path.chomp("/").count("/"), path] }.map { |path| readable(path) }
+        names = paths.map(&:b).sort_by { |path| [path.chomp("/").count("/"), path] }.map { |path| ReadableName.of(path) }
         shown = names.shift(SHOWN)
         shown << "#{names.size} more" if names.any?
         Config::Node.sentence(shown)
-      end
-
-      # +path+, or, when it holds a character a terminal acts on or shows as
-      # nothing, such as one that turns the text after it around, +path+ as
-      # Ruby writes it: a name is somebody else's text.
-      private_class_method def self.readable(path) # :nodoc:
-        text = path.dup.force_encoding(Encoding::UTF_8)
-        return text if text.valid_encoding? && text.match?(/\A[[:print:]&&\P{Cf}]+\z/)
-
-        text.inspect.gsub(/\p{Cf}/) { |character| format('\u%04X', character.ord) }
       end
 
       # Creates a note of nothing.

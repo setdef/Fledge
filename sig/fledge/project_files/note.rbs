@@ -8,8 +8,6 @@ module Fledge
 
       def self.listed: (Array[String] paths) -> String
 
-      private def self.readable: (String path) -> String
-
       def initialize: () -> void
 
       def leave_out: (String path) -> void

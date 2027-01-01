@@ -7,20 +7,20 @@ module Fledge
         files.keys
       end
 
-      def carries?(library)
-        named?(library, paths)
+      def file(path)
+        GemFile.new(gem: name, name: File.basename(path))
+      end
+
+      def carried(library)
+        paths.map { |path| file(path) }.find { |file| file.name.casecmp?(File.basename(library)) }
       end
 
       def carries_for_another_ruby?(library)
-        named?(library, for_other_rubies)
+        for_other_rubies.any? { |path| file(path).name.casecmp?(library) }
       end
 
       def sonames
         files.values.filter_map(&:soname)
-      end
-
-      private def named?(library, paths)
-        paths.any? { |path| File.basename(path).casecmp?(File.basename(library)) }
       end
     end
   end

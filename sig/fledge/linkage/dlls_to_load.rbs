@@ -1,0 +1,19 @@
+module Fledge
+  class Linkage
+    class DllsToLoad
+      GUIDE: String
+
+      @needs: Hash[GemFile, Array[GemFile]]
+
+      def initialize: () -> void
+
+      def add: (GemFile file, GemFile dll) -> Array[GemFile]
+
+      def warnings: () -> Array[String]
+
+      private def needed_by_borrowers: () -> Array[GemFile]
+
+      private def in_order: (Array[GemFile] dlls, Set[GemFile] reached) -> Array[GemFile]
+    end
+  end
+end

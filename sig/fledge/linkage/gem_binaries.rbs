@@ -32,17 +32,20 @@ module Fledge
       # The path of each of #files.
       def paths: () -> Array[String]
 
-      # Whether one of them has the file name of +library+, in any case.
-      def carries?: (String library) -> bool
+      # The file at +path+.
+      def file: (String path) -> GemFile
 
-      # The same of #for_other_rubies.
+      # The one of #files that has the file name of +library+, in any case, or
+      # +nil+.
+      def carried: (String library) -> GemFile?
+
+      # Whether one of #for_other_rubies has the file name +library+, in any
+      # case.
       def carries_for_another_ruby?: (String library) -> bool
 
       # The names that the gem's libraries give themselves (Binary#soname),
       # whatever their files are called.
       def sonames: () -> Array[String]
-
-      private def named?: (String library, Array[String] paths) -> bool
     end
   end
 end

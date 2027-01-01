@@ -351,7 +351,7 @@ An app's Ruby doesn't define `RubyInstaller`, and Windows doesn't search `PATH` 
 > [!WARNING]
 > `fledge build` accepts a gem when the gem, or one it depends on, carries the DLL its extension needs, and doesn't check that Ruby code loads the DLL. When the gems only add a folder to `PATH`, the app stops as it requires the first of them, with a `LoadError` that says `126: The specified module could not be found.`
 
-fledge warns when the DLL is in another gem than the extension. Here the gem `census` needs a DLL of the gem `tally`, which it depends on:
+fledge warns when a gem needs a DLL that another gem carries. Here the extension of the gem `census` needs `tally.dll` of the gem `tally`, which it depends on, and `households.dll`, which `census` carries:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -360,9 +360,11 @@ fledge warns when the DLL is in another gem than the extension. Here the gem `ce
 -->
 ```console
 $ fledge build
-fledge build: warning: Windows doesn't look in one gem's folder for a DLL that another gem needs. The app stops with a LoadError unless each of these is loaded before the extension that needs it: tally.dll of tally. To load it in time, see https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs
+fledge build: warning: Windows doesn't look in gems' folders for the DLLs that their extensions need. The app stops with a LoadError unless each of these is loaded before the files that need it: tally.dll of tally, households.dll of census. To load them in time, see https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs
 ```
 <!-- SPDX-SnippetEnd -->
+
+The warning lists every DLL that has to be loaded for such a gem, the gem's own among them, each after the DLLs that it needs. It leaves out a gem that needs only DLLs of its own, since fledge can't tell whether the gem loads them.
 
 Windows gives an extension a DLL that's already loaded under the name it needs, so load the DLL by its absolute path first. This works under `ruby main.rb` too.
 
@@ -422,7 +424,7 @@ require "census"
 ```
 <!-- SPDX-SnippetEnd -->
 
-List every DLL that the gems' extensions need, and not only those that fledge's warning lists, since fledge doesn't warn of a DLL that a gem carries for its own extension. Take the gems in the order of their dependencies. When a DLL comes before one it needs, `Fiddle.dlopen` raises a `Fiddle::DLError` that says `No such file or directory`, though the file is there. Some gems have a folder of files for each version of Ruby, such as `lib/tally/4.1.0`. Take the DLLs in the one for your app's Ruby.
+List every DLL that fledge's warning lists, in the same order. Add those of a gem that needs only DLLs of its own and doesn't load them by path, which the warning leaves out. When a DLL comes before one it needs, `Fiddle.dlopen` raises a `Fiddle::DLError` that says `No such file or directory`, though the file is there. Some gems have a folder of files for each version of Ruby, such as `lib/tally/4.1.0`. Take the DLLs in the one for your app's Ruby.
 
 ## Windows: the C++ runtime of a precompiled gem
 

@@ -510,11 +510,45 @@ class LinkageTest < Minitest::Test
         assert_empty linkage.problems(linkage.read("#{gem} 1.0.0", { "lib/a.so" => needing, "lib/b.so" => needing }), [carrier]), os
       end
       assert_equal [
-"Windows doesn't look in one gem's folder for a DLL that another gem needs. The app stops with a LoadError unless each of these is " \
-  "loaded before the extension that needs it: #{dll} of carrier. To load it in time, see " \
+"Windows doesn't look in gems' folders for the DLLs that their extensions need. The app stops with a LoadError unless each of these is " \
+  "loaded before the files that need it: #{dll.upcase} of carrier. To load it in time, see " \
   "https://github.com/setdef/Fledge/blob/trunk/docs/how-to/native-gems.md#windows-the-dlls-that-a-gems-extension-needs",
 ], linkage.warnings, os
     end
+  end
+
+  # Whoever loads the DLLs needs every one, in an order that works: those
+  # that the gem carries itself, and those that a dependency's DLL needs of
+  # its own gem, though that gem borrows none. A gem that needs only its own
+  # may load them itself, which Fledge can't tell, so they go unsaid.
+  def test_the_warning_lists_every_dll_that_has_to_be_loaded_each_after_those_it_needs
+    linkage = Fledge::Linkage.new(os: "windows", provided: %w[x64-ucrt-ruby400.dll])
+    plain = Binaries.pe(needed: %w[KERNEL32.dll])
+    needing_gmp = Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll])
+    tally = linkage.read("tally 1.0.0", { "lib/libgmp-10.dll" => plain, "lib/libxml2-16.dll" => needing_gmp }, name: "tally")
+    census = linkage.read("census 1.0.0", {
+"lib/census.so" => Binaries.pe(needed: %w[x64-ucrt-ruby400.dll KERNEL32.dll api-ms-win-crt-heap-l1-1-0.dll libxml2-16.dll]),
+"lib/households.so" => Binaries.pe(needed: %w[MSVCP140.dll KERNEL32.dll]),
+"lib/MSVCP140.dll" => plain,
+"lib/unneeded.dll" => plain,
+}, name: "census")
+    alone = linkage.read("alone 1.0.0", { "lib/alone.so" => needing_gmp, "lib/libgmp-10.dll" => plain }, name: "alone")
+
+    assert_empty [[alone], [census, [tally]], [tally]].flat_map { |gem, dependencies = []| linkage.problems(gem, dependencies) }
+    assert_equal ["libgmp-10.dll of tally, libxml2-16.dll of tally, MSVCP140.dll of census"],
+      linkage.warnings.map { |warning| warning[/that need it: (.*?)\. To load them in time/, 1] }
+  end
+
+  # Two DLLs that need each other are both listed, though no order of them
+  # works.
+  def test_dlls_that_need_each_other_are_listed_once
+    linkage = Fledge::Linkage.new(os: "windows")
+    circle = { "lib/libgmp-10.dll" => Binaries.pe(needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll]), "lib/libxml2-16.dll" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) }
+    carrier = linkage.read("carrier 1.0.0", circle, name: "carrier")
+    needing = linkage.read("ext 1.0.0", { "lib/ext.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) }, name: "ext")
+
+    assert_empty linkage.problems(carrier) + linkage.problems(needing, [carrier])
+    assert_equal %w[libgmp-10.dll libxml2-16.dll], linkage.warnings.flat_map { |warning| warning.scan(/(\S+) of carrier/).flatten }.sort
   end
 
   # What the gem, the runtime, or the project's visual-c-runtime gives the

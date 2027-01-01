@@ -28,7 +28,7 @@ module Fledge
     @needed: Array[String]
     @visual_c_runtime: String?
     @visual_c: Array[String]
-    @borrowed: BorrowedDlls
+    @dlls_to_load: DllsToLoad
 
     def initialize: (os: String, ?cpu: String?, ?provided: Array[String], ?system: Array[String], ?visual_c_runtime: String?, ?shipped: Array[String]) -> void
 
@@ -58,9 +58,11 @@ module Fledge
 
     private def provided?: (String library) -> bool
 
+    private def borrowed: (String library, Array[GemBinaries] dependencies) -> GemFile?
+
     private def system?: (String library) -> bool
 
-    private def refusal: (String library, GemBinaries gem, Array[GemBinaries] dependencies) -> [Symbol, String]?
+    private def refusal: (String path, String library, GemBinaries gem, Array[GemBinaries] dependencies) -> [Symbol, String]?
 
     private def unprovided: (String library, bool compiled) -> [Symbol, String]?
 

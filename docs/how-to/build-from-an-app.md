@@ -161,6 +161,27 @@ A game whose `Gemfile` has the engine's gems alone, and whose `Gemfile.lock` has
 > [!WARNING]
 > When RubyGems.org has a gem of the same name and version as one of the engine's, with other contents, Bundler stops with `Bundler found mismatched checksums` once a person adds a gem to a game that has a `Gemfile.lock`. Give a gem that you don't publish a name that no gem on RubyGems.org has.
 
+## Run a game while you make it
+
+To try a change, [build the game](#build-a-game-from-inside-the-engine), and run the app in the output folder.
+
+With an engine that you don't sign for a Mac, a person can also run a game from its folder, once the engine has built it. Have the engine run its `fledge` twice there:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge bundle install --no-cache
+$ fledge bundle exec ruby main.rb
+```
+<!-- SPDX-SnippetEnd -->
+
+The first installs the game's gems in the person's cache. Run it with a network, since Bundler can download a gem that Ruby carries, and again after the `Gemfile` changes. It compiles each gem with an extension that came as source, so it needs [a compiler](native-gems.md#compile-from-source) for one, though a build takes the engine's compiled gem. Keep `--no-cache`: without it, Bundler deletes from `vendor/cache` each `.gem` file that the game doesn't use, and stops at a gem that Ruby carries.
+
+With a Mac engine that you sign, don't run a game from its folder when the engine has a gem with compiled code. `vendor/cache` has the [signed `.gem` file](signing.md#the-gem-files-in-a-signed-mac-app), and `Gemfile.lock` the published SHA-256, so `install` stops with `Bundler found mismatched checksums`, and `exec` doesn't find the gem. Build the game, and run the app.
+
 ## Build for another system
 
 `fledge build --target` [builds for another platform](every-platform.md) from inside the engine too, when each of the engine's gems is Ruby alone, is locked as source, or has a build for that platform on RubyGems.org. Have the engine run its `fledge` twice in the game's folder, the first time with a network:

@@ -10,6 +10,13 @@ module Fledge
       # Where RubyGems keeps the .gem file of each gem that it installed.
       CACHES = "{,ruby/}lib/ruby/gems/*/cache/*.gem"
 
+      # The same, from the folder that has the app, a folder or a bundle.
+      IN_APPS = "{*,*.app/Contents/Resources}/#{CACHES}".freeze
+
+      def self.signs?(path)
+        File.fnmatch?(IN_APPS, path, File::FNM_PATHNAME | File::FNM_EXTGLOB)
+      end
+
       def initialize(folder, work:)
         @gems = Dir.glob(CACHES, base: folder).sort.map { |path| GemFile.new(File.join(folder, path)) }.select(&:code?)
         @gems.each { |gem| gem.place(work) }

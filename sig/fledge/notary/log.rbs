@@ -20,6 +20,10 @@ module Fledge
       # any. +folder+ holds what was submitted, or is +nil+ for no advice.
       def advice: (String? folder) -> Array[String]
 
+      private def about_archives: (Array[String] paths) -> String
+
+      private def about_gems: (Array[String] paths) -> String
+
       private def line: (Hash[String, String] issue) -> String
 
       private def errors: () -> Array[String]

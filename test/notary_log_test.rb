@@ -36,6 +36,25 @@ class NotaryLogTest < Minitest::Test
     end
   end
 
+  # fledge signs the code in the .gem files of the app's gems, and in no other.
+  def test_an_issue_inside_a_gem_file_that_fledge_signs_has_other_advice
+    kept = ["Cool App.app/Contents/Resources/lib", "Cool-arm64-darwin/lib", "Cool-arm64-darwin/ruby/lib"].map { |lib| "#{lib}/ruby/gems/4.1.0+5/cache/heron-1.0.0.gem" }
+    other = "Cool App.app/Contents/Resources/app/lib/ruby/gems/4.1.0+5/cache/heron-1.0.0.gem"
+    Dir.mktmpdir do |dir|
+      [*kept, other].each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), "gem")
+      end
+      advice = log(*[*kept, other].map { |path| issue("sent.zip/#{path}/data.tar.gz/lib/heron.o") }).advice(dir)
+
+      assert_equal 2, advice.size
+      assert_includes advice.first, "fledge doesn't sign the code there: #{other}. If"
+      assert_equal "Apple also looks inside the .gem file that the app has of a gem. fledge signs the programs and libraries there, but not an object file, " \
+        "or code in an archive inside the gem: #{kept.join(', ')}. Use another version of the gem. Otherwise take out or replace what Apple refuses in a " \
+        "copy of the gem, which your Gemfile takes with path:. The app then has no .gem file of it. Then build again.", advice.last
+    end
+  end
+
   def test_a_warning_and_a_file_in_no_archive_need_no_advice
     in_folder do |dir|
       assert_empty log(issue(TOOL, severity: "warning"), issue("Cool App.app.zip/Cool App.app/Contents/Resources/app/tools.zip")).advice(dir)

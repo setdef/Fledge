@@ -3,8 +3,14 @@ module Fledge
     # The .gem files of an app's gems that have code of macOS's in them.
     class GemFiles
       CACHES: String
+      IN_APPS: String
 
       @gems: Array[GemFile]
+
+      # Whether a signer signs the code in the .gem file at +path+, from the folder
+      # that has the app: it is one of the app's gems', and not one that the
+      # project has among its files.
+      def self.signs?: (String path) -> bool
 
       # Those of the app in +folder+, before its code is signed. Unpacks into
       # +work+ each whose code isn't what the app has installed, to be signed

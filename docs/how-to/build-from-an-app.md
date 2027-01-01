@@ -34,7 +34,7 @@ $ BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --local --redownload
 ```
 <!-- SPDX-SnippetEnd -->
 
-In PowerShell, set the variable first, with `$env:BUNDLE_NO_BUILD_EXTENSION = 1`. Leave `--local` out when the engine has other gems from a server. `--redownload` has Bundler install again a gem that is in Fledge's cache already, since it doesn't write the SHA-256 of one that it finds there. [What the script runs](#what-the-script-runs) explains the rest.
+In PowerShell, set the variable first, with `$env:BUNDLE_NO_BUILD_EXTENSION = 1`. Leave `--local` out when the engine has other gems from a server, or a gem that depends on one that Ruby carries, as `irb` depends on `erb`. `--redownload` has Bundler install again a gem that is in Fledge's cache already, since it doesn't write the SHA-256 of one that it finds there. [What the script runs](#what-the-script-runs) explains the rest.
 
 ## Build a game from inside the engine
 

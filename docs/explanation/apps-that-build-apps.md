@@ -28,15 +28,15 @@ An engine is the exception. To lock a game's gems, Bundler has to see each one's
 
 Before Apple notarizes an app, it looks at all the code in it, inside archives too. A gem that its author compiled, such as `sqlite3`, has code in its `.gem` file that you didn't sign, and Apple refuses the app for it. So when Fledge signs a Mac engine, it signs the code in those files too. The file's contents change, and with them its SHA-256.
 
-A lockfile is a list of SHA-256s, and a gem server gives the one of the file that the author published. So a game's lockfile could say one of two things of such a gem. If it had the SHA-256 of the engine's file, Bundler would stop the first time that a person adds a gem, since RubyGems.org gives another. It would also be wrong again with the next version of the engine, because a signature holds the time at which it was made.
+A lockfile is a list of SHA-256s, and a gem server gives the one of the file that the author published. So a game's lockfile could have either of two for such a gem. If it had the SHA-256 of the engine's file, Bundler would stop the first time that a person adds a gem, since RubyGems.org gives another. It would also be wrong again with the next version of the engine, because a signature holds the time at which it was made.
 
 The published SHA-256 has neither fault. It's the one in your project's `Gemfile.lock`, which ships in the engine, so the engine copies it from there into the game's. The Fledge in the engine then takes the engine's file for it, though the file's SHA-256 is another, and says so. It can't check that file against anything. It doesn't need to: whoever could change a file in your app could as well change the gem that is unpacked beside it.
 
 ## Why the program locks the gems as it does
 
-Most of the engine's program is about one file, the game's `Gemfile.lock`. Bundler writes it, as it does for you, and the rest keeps Bundler from being surprised.
+Most of the engine's program is about one file, the game's `Gemfile.lock`. Bundler writes it, as it does for you, and the rest of the program is there so that Bundler writes the same file whatever is on the person's computer.
 
-- **The gems are copied into the game's `vendor/cache`** because Bundler looks there, and treats the folder as its own: it deletes each file that the game doesn't use. Copies can be deleted.
+- **The gems are copied into the game's `vendor/cache`** because Bundler looks there. It also deletes each file there that the game doesn't use, which a copy can stand.
 - **Bundler installs into an empty folder** because it writes a gem's SHA-256 only when it installs the gem. In the person's cache it could find the gem installed by an earlier run, and leave the SHA-256 empty, or find another build of it.
 - **Extensions aren't compiled** because nothing that Bundler installs here is used. `fledge build` takes the engine's compiled gems, and compiles the rest for the game's Ruby.
 - **Bundler doesn't ask a server while the game has the engine's gems alone,** so the first game can be locked with no network. Once a person has added a gem, a server is the only place to get it. Then Bundler takes the SHA-256s that the server gives, and installs nothing.

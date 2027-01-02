@@ -10,6 +10,36 @@ The examples build `Engine`, a console app that builds the game in a folder. A t
 
 Set [`build-tools`](../reference/fledge-kdl.md#build-tools) in the engine's `fledge.kdl`:
 
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+build-tools #true
+```
+<!-- SPDX-SnippetEnd -->
+
+The engine then holds Fledge in its `tools/fledge` folder, with nothing of Fledge's in its `Gemfile`. Build it with the `fledge` app of a release, on each system that people run it on.
+
+If one of the engine's gems is on no gem server, put its `.gem` file in the engine's `vendor/cache`, and have Bundler write `Gemfile.lock` from the files there:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --local --redownload
+```
+<!-- SPDX-SnippetEnd -->
+
+In PowerShell, set the variable first, with `$env:BUNDLE_NO_BUILD_EXTENSION = 1`. Leave `--local` out when the engine has other gems from a server. `--redownload` has Bundler install again a gem that is in Fledge's cache already, since it doesn't write the SHA-256 of one that it finds there. [What the script runs](#what-the-script-runs) explains the rest.
+
+## Build a game from inside the engine
+
+This is the whole of the engine's program. It gives the game the engine's gems, has Bundler write the game's `Gemfile.lock`, and builds the game:
+
 [`examples/engine/main.rb`](../../examples/engine/main.rb)
 
 The game's folder needs a `main.rb` and a [`fledge.kdl`](../reference/fledge-kdl.md). The engine can write the `fledge.kdl` too:

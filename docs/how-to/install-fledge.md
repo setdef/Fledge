@@ -7,7 +7,7 @@ In this guide, you install `fledge` on your computer: as a gem, with a package m
 | Install it with | On | When |
 | - | - | - |
 | [The gem](#install-it-as-a-gem) | every computer in [the table of archives](#pick-the-archive-for-your-computer) | you have Ruby, or a project should list Fledge in its `Gemfile` |
-| [Homebrew](#install-it-with-homebrew) | macOS 26 or later on Apple silicon, or Linux with glibc: 2.28 or later on x86-64, 2.39 or later on ARM64 | you install your other tools with Homebrew |
+| [Homebrew](#install-it-with-homebrew) | macOS 26 or later on Apple silicon, or Linux on x86-64 with glibc 2.28 or later | you install your other tools with Homebrew |
 | [Scoop](#install-it-with-scoop) | Windows 11 on x64 | you install your other tools with Scoop |
 | [mise](#install-it-with-mise) | every computer in [the table of archives](#pick-the-archive-for-your-computer) | everyone who works on a project, and its CI, should build with one version of Fledge |
 | [The archive](#install-it-from-the-archive) | every computer in that table | you use none of these package managers |
@@ -199,9 +199,6 @@ brew install setdef/tap/fledge
 <!-- SPDX-SnippetEnd -->
 
 `fledge --version` then prints `fledge` and the version.
-
-> [!WARNING]
-> **On ARM64 Linux with a glibc older than 2.39, such as Ubuntu 22.04's, `brew install` succeeds and `fledge` doesn't start.** It stops with ``version `GLIBC_2.38' not found``.
 
 The full name tells Homebrew which repository has Fledge's formula, and that you trust it. The short name doesn't, so `brew install` stops:
 

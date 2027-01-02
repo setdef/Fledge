@@ -211,25 +211,9 @@ $ spctl --assess --type execute --verbose "dist/Cool App-arm64-darwin/Cool App.a
 
 ## The `.gem` files in a signed Mac app
 
-This section is about an app with [`build-tools`](../reference/fledge-kdl.md#build-tools). Any other app [doesn't have these files](../reference/differences.md#the-gems-gem-files), so `gem pristine` run in it installs a gem's published code, which doesn't have your signature.
+Most apps [don't have these files](../reference/differences.md#the-gems-gem-files), and this section isn't about them. An app with [`build-tools`](../reference/fledge-kdl.md#build-tools) has the `.gem` file of each of its gems, for the apps that it builds. Apple looks inside those files too, so fledge signs the compiled code in them as it signs the rest of the app's. You change nothing in the `Gemfile` for it, whether a gem was published compiled, as `nokogiri` and `sqlite3` are, or has one compiled program in it.
 
-An app that makes others has the `.gem` file of each of its gems, in the `cache` folder beside the gems, and gives them to the apps that it makes. Apple looks inside these files too, and refuses an app for compiled code there that you didn't sign. So with `--sign`, fledge signs the code in them as it signs the rest of the app's. You change nothing in the `Gemfile` for it, whether a gem was published compiled, as `nokogiri` and `sqlite3` are, or has one compiled program in it.
-
-A `.gem` file with such code differs from the one that its author published:
-
-- **Each compiled program and library** has your signature in place of the author's.
-- **A bundle** in the gem, such as a `.app`, also gets `_CodeSignature/CodeResources`, where macOS keeps the rest of a bundle's signature.
-- **The checksums** in the file fit its new contents, so RubyGems accepts it.
-- **A signature that the author made with `gem cert`** is left out, since it says that the file is as the author made it. fledge says which gems' files lost one.
-
-Everything else is as the author packed it: the other files, and the gem's metadata. A `.gem` file with no such code is the published file, and so is every one in an app that you build without `--sign`, or for another system.
-
-Your app finds its gems, their versions, and their files as it does without `--sign`. The difference matters to:
-
-- **Somebody who checks a file's SHA-256.** It isn't the one that the gem server gives, and it changes with each build, since a signature has the time in it. The published SHA-256 is in the app's `app/Gemfile.lock`.
-- **Somebody who wants the gem itself.** Get it from its gem server, and don't publish the file from the app: it's the author's gem with your signature on its code.
-- **Somebody who runs `gem pristine` in the app.** It puts back code that you signed. It compiles a gem that has an extension again, with that Mac's compiler, and you didn't sign what that makes.
-- **The program of your app.** [Build an app from another app](build-from-an-app.md) has a script that works with these files.
+A signed `.gem` file is no longer the one that its author published. [The `.gem` files of an app that builds others](../reference/built-app.md#the-gem-files-of-an-app-that-builds-others) lists how it differs, and for whom that matters.
 
 ## Windows: sign with a certificate in your store
 

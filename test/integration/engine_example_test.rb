@@ -4,12 +4,12 @@ require_relative "../test_helper"
 require "open3"
 require "rubygems/package"
 
-# examples/engine/main.rb, the program of an engine, run by this Ruby with this
-# Ruby's Bundler in place of the engine's fledge, which builds nothing here.
+# The programs of examples/engine, run by this Ruby. main.rb has this Ruby's
+# Bundler in place of the engine's fledge, which builds nothing here.
 # The engine's Gemfile.lock has a published SHA-256 that its .gem file doesn't,
 # as in a signed Mac app.
 class EngineExampleTest < Minitest::Test
-  PROGRAM = File.join(File.expand_path("../..", __dir__), "examples", "engine", "main.rb")
+  ENGINE = File.join(File.expand_path("../..", __dir__), "examples", "engine")
 
   PUBLISHED = { "erb (6.1.0)" => "e" * 64, "page (1.0.0)" => "a" * 64 }.freeze
 
@@ -47,7 +47,7 @@ class EngineExampleTest < Minitest::Test
     @game = File.join(@dir, "game")
     FileUtils.mkdir_p([@game, File.join(@dir, "engine", "app")])
     File.write(File.join(@dir, "fledge.rb"), FLEDGE)
-    FileUtils.cp(PROGRAM, File.join(@dir, "engine", "app"))
+    FileUtils.cp(File.join(ENGINE, "main.rb"), File.join(@dir, "engine", "app"))
     File.write(File.join(@dir, "engine", "app", "Gemfile.lock"), "CHECKSUMS\n#{PUBLISHED.map { |gem, sum| "  #{gem} sha256=#{sum}\n" }.join}")
     write_gem
   end
@@ -88,6 +88,28 @@ class EngineExampleTest < Minitest::Test
     assert_equal 2, calls.size
   end
 
+  def test_the_script_puts_the_engines_downloads_where_the_persons_cache_lacks_them
+    { "v1/SHA256SUMS" => "sums", "kit.tar.gz" => "kit" }.each { |path, text| write(File.join(@dir, "engine", "app", "downloads", path), text) }
+    write(File.join(@dir, "cache", "fledge", "runtimes", "kit.tar.gz"), "the person's")
+
+    play
+
+    assert_equal ["sums", "the person's"], %w[v1/SHA256SUMS kit.tar.gz].map { |path| File.read(File.join(@dir, "cache", "fledge", "runtimes", path)) }
+  end
+
+  def test_a_game_plays_in_its_folder_and_its_status_is_the_programs
+    write(File.join(@game, "main.rb"), "puts Dir.children('.')\nexit 3\n")
+
+    output, status = Open3.capture2e(Gem.ruby, File.join(ENGINE, "play.rb"), @game)
+
+    assert_equal ["main.rb\n", 3], [output.delete("\r"), status.exitstatus]
+  end
+
+  private def write(path, text)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
+  end
+
   private def play
     output, status = run_script
 
@@ -102,6 +124,7 @@ class EngineExampleTest < Minitest::Test
       "BUNDLE_FROZEN" => nil,
       "ENGINE_GEM" => File.join(@dir, "page-1.0.0.gem"),
       "CALLS" => File.join(@dir, "calls"),
+      "XDG_CACHE_HOME" => File.join(@dir, "cache"),
     }
     Bundler.with_unbundled_env do
       Open3.capture2e(env.merge(extra), Gem.ruby, "-r", File.join(@dir, "fledge.rb"), File.join(@dir, "engine", "app", "main.rb"),

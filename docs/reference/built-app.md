@@ -66,7 +66,28 @@ greet-x86_64-linux/
 
 The app holds Ruby's headers so that a program can compile with `mkmf` where the computer has a compiler, as it can under `ruby`. fledge leaves out the rest of what the runtime holds for compiling gems.
 
-An app has each gem once, unpacked. It doesn't have the `.gem` file that the gem came in, which RubyGems keeps in the `cache` folder beside the gems, whether the gem is yours or came with Ruby. [The gems' `.gem` files](differences.md#the-gems-gem-files) says what that changes for a program, and what to do if yours needs one. An app with [`build-tools`](fledge-kdl.md#build-tools) has all of the files, since it gives them to the apps that it makes. `fledge build` leaves `notices` whole, and a Windows app has a `.gem` file there: the source of `win32ole`, part of which Ruby has under the Artistic License. Outfit puts it there for that license.
+An app has each gem once, unpacked. It doesn't have the `.gem` file that the gem came in, which RubyGems keeps in the `cache` folder beside the gems, whether the gem is yours or came with Ruby. [The gems' `.gem` files](differences.md#the-gems-gem-files) says what that changes for a program, and what to do if yours needs one. Two kinds of app have such files:
+
+- An app with [`build-tools`](fledge-kdl.md#build-tools) has all of them ([The `.gem` files of an app that builds others](#the-gem-files-of-an-app-that-builds-others)).
+- A Windows app has one in `notices`, the source of `win32ole`, part of which Ruby has under the Artistic License. Outfit puts it there for that license.
+
+### The `.gem` files of an app that builds others
+
+An app with [`build-tools`](fledge-kdl.md#build-tools) has the `.gem` file of each of its gems, in the `cache` folder beside the gems, and gives them to the apps that it builds. Each of your gems' files is the published one, except in a Mac app that you build with `--sign`. Apple looks inside these files, and refuses an app for compiled code there that the app's developer didn't sign, so fledge signs that code. A `.gem` file that has compiled code, as those of `nokogiri` and `sqlite3` can, then differs from the published one:
+
+- **Each compiled program and library** has your signature in place of the author's.
+- **A bundle** in the gem, such as a `.app`, also gets `_CodeSignature/CodeResources`, where macOS keeps the rest of a bundle's signature.
+- **The checksums** in the file fit its new contents, so RubyGems accepts it.
+- **A signature that the author made with `gem cert`** is left out, since it says that the file is as the author made it. The build says which gems' files lost one.
+
+Everything else is as the author packed it: the other files, and the gem's metadata. The app finds its gems, their versions, and their files as it does without `--sign`. The difference matters to:
+
+- **Somebody who checks a file's SHA-256.** It isn't the one that the gem server gives, and it changes with each build, since a signature has the time in it. The published SHA-256 is in the app's `app/Gemfile.lock`.
+- **Somebody who wants the gem itself.** Get it from its gem server, and don't publish the file from the app: it's the author's gem with your signature on its code.
+- **Somebody who runs `gem pristine` in the app.** It puts back code that you signed. It compiles a gem that has an extension again, with that Mac's compiler, and you didn't sign what that makes.
+- **Somebody who runs Bundler on a project with these files.** Where `Gemfile.lock` has the published SHA-256, Bundler stops with `Bundler found mismatched checksums`. The Fledge in the app [takes the file all the same](fledge-kdl.md#what-a-build-takes-from-the-app).
+
+The files of Ruby's gems come with Outfit's ruby. Some, such as those of `rdoc` and `nkf`, aren't the files that RubyGems.org has for the same versions, whether or not the app is signed.
 
 ### The project's files
 
@@ -198,7 +219,8 @@ An app has two bills of materials, and each describes what its author released, 
 
 When you compare them with the app's files, expect these differences:
 
-- They list files that the app doesn't have: the [`.gem` files](differences.md#the-gems-gem-files) of Ruby's gems, and what the runtime holds for compiling gems, such as static libraries.
+- They list files that the app doesn't have: the [`.gem` files](differences.md#the-gems-gem-files) of Ruby's gems, what the runtime holds for compiling gems, such as static libraries, and what only a build uses, such as the runtime's `tools` folder.
+- Fledge's lists the launcher as `launcher`, and an app has it under the name of each of its programs.
 - Outfit's lists its own `bin/ruby`, which Fledge replaces.
 - In an app that you sign, compiled files have another SHA-256.
 - Neither lists your project or its gems.

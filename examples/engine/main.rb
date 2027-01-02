@@ -51,4 +51,18 @@ unless FileUtils.uptodate?(lockfile, [gemfile]) && lock == with_sums.(lock)
   File.write(lockfile, with_sums.(File.read(lockfile)))
 end
 
+# What a build downloads, if the engine has it in its folder downloads, goes in
+# the person's cache, so that the build needs no network.
+downloads = File.join(__dir__, "downloads")
+caches = ENV["XDG_CACHE_HOME"].to_s
+caches = File.join(Dir.home, ".cache") if caches.empty?
+Dir.glob("**/*", base: downloads).each do |path|
+  file = File.join(downloads, path)
+  kept = File.join(caches, "fledge", "runtimes", path)
+  next if File.directory?(file) || File.file?(kept)
+
+  FileUtils.mkdir_p(File.dirname(kept))
+  FileUtils.cp(file, kept)
+end
+
 system(fledge, "build", "--out", out, game, exception: true)

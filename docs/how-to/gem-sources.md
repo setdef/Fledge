@@ -74,7 +74,7 @@ $ BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --redownload
 ```
 <!-- SPDX-SnippetEnd -->
 
-In PowerShell, set the variable first, with `$env:BUNDLE_NO_BUILD_EXTENSION = 1`. It has Bundler compile nothing. With `--local` too, Bundler doesn't ask a server, and every gem has to be in `vendor/cache`. Bundler hashes only the gems it installs, those for your computer, and can lock another platform's `.gem` file there with no checksum, so keep none of a gem that no server has.
+In PowerShell, set the variable first, with `$env:BUNDLE_NO_BUILD_EXTENSION = 1`. It has Bundler compile nothing. With `--local` too, Bundler doesn't ask a server. Every gem then has to be in `vendor/cache`, also one that Ruby carries, such as `erb`, when a gem of yours depends on it, or Bundler stops with `Missing gem file`. Bundler hashes only the gems it installs, those for your computer, and can lock another platform's `.gem` file there with no checksum, so keep none of a gem that no server has.
 
 A version that only a Ruby ships, as a default gem, is one no server holds, and the lockfile can have no checksum for it. fledge says so; pin the gem in the `Gemfile` to a released version, and lock again.
 

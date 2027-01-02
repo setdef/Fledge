@@ -59,9 +59,9 @@ class StepInputs
   # a test runs its own tier again, on each platform, and not both. A unit
   # test that lists every test file has the same answer on each system, and
   # the gate runs it on every push. The integration tests compile the code
-  # of examples/phone_extension, and run the program of examples/engine.
+  # of examples/phone_extension, and run the programs of examples/engine.
   UNIT = [*TESTS, "!test/integration/**/*"].freeze
-  INTEGRATION = [*TESTS, "examples/phone_extension/phone.rb", "examples/engine/main.rb", "!test/*_test.rb"].freeze
+  INTEGRATION = [*TESTS, "examples/phone_extension/phone.rb", "examples/engine/*", "!test/*_test.rb"].freeze
 
   # What writes and builds an Android project on a desktop host: the
   # project's code, its templates, the command, the app it writes, and the

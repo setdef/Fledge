@@ -319,6 +319,19 @@ class FledgeAppBuildTest < Minitest::Test
     end
   end
 
+  # A game runs on the engine's Ruby, with the engine's gems, before anything was
+  # locked or built for it.
+  def test_an_app_with_build_tools_runs_a_project_from_its_folder
+    Dir.mktmpdir do |dir|
+      game = game(dir, "require 'press'\nrequire 'kiln'\nputs Kiln::VERSION\n")
+
+      out, status = Open3.capture2e(bare, File.join(engine, @platform.executable("Play")), game, unsetenv_others: true)
+
+      assert_equal [0, "1.0.0\n"], [status.exitstatus, out.delete("\r")]
+      assert_equal %w[fledge.kdl main.rb], Dir.children(game).sort
+    end
+  end
+
   # A server has the engine's compiled gem as its author published it, and
   # lacks the engine's other. Then the server is gone.
   def test_a_person_adds_a_gem_to_a_project_that_an_app_builds
@@ -425,7 +438,7 @@ class FledgeAppBuildTest < Minitest::Test
   # The folder with the .gem files of the engine's gems.
   private def engines_gems = File.join(File.dirname(engine), "gems")
 
-  # The folder of an app built with build-tools, with the program of
+  # The folder of an app built with build-tools, with the programs of
   # examples/engine and with two gems that no server has, built once for every
   # test of the run.
   private def engine
@@ -453,8 +466,7 @@ class FledgeAppBuildTest < Minitest::Test
       FileUtils.mkdir_p(File.join(project, "vendor"))
       FileUtils.cp_r(gems, File.join(project, "vendor", "cache"))
       File.write(File.join(project, "Gemfile"), GEMFILE)
-      File.write(File.join(project, "main.rb"), engine_program)
-      File.write(File.join(project, "fledge.kdl"), "name Engine\nbuild-tools #true\n")
+      FileUtils.cp(Dir.glob(File.join(ROOT, "examples", "engine", "*")), project)
     end
   end
 
@@ -514,10 +526,6 @@ class FledgeAppBuildTest < Minitest::Test
   private def assert_sealed(bundle)
     out, status = Open3.capture2e("codesign", "--verify", "--strict", "--deep", "--verbose=2", bundle)
     assert_predicate status, :success?, out
-  end
-
-  private def engine_program
-    File.read(File.join(ROOT, "examples", "engine", "main.rb"))
   end
 
   # A gem compiled where the app is built needs the glibc it compiled

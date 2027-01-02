@@ -3,3 +3,5 @@
 
 name "Engine"
 build-tools #true
+program "main.rb" name="Engine"
+program "play.rb" name="Play"

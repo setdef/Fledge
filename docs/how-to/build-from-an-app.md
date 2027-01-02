@@ -1,44 +1,24 @@
 # Build an app from another app
 
-An app you ship can build other apps, on a computer with no Ruby: a game engine can turn a person's game into an app of its own. In this guide, you put Fledge in such an app, and have it build a person's project with `fledge build`. The new app gets the gems that your app has, compiled as they are there, and any others that the person chooses.
+An app you ship can build other apps, on a computer with no Ruby: a game engine can turn a person's game into an app of its own. In this guide, you put Fledge in such an app, and have it run a person's project and build it. The new app gets the gems that your app has, compiled as they are there, and any others that the person adds.
 
-The examples build `Engine`, a console app that builds the game in a folder. A tool that developers install as a gem [gets Fledge another way](build-apps-from-your-own-tool.md).
+The examples make `Engine`, a console app that builds the game in a folder. [Apps that build other apps](../explanation/apps-that-build-apps.md) explains why it's done this way. A tool that developers install as a gem [gets Fledge another way](build-apps-from-your-own-tool.md), and an app that runs other people's projects without building them doesn't need Fledge in it.
 
 <a id="from-inside-an-app-on-a-computer-with-no-ruby"></a>
 
 ## Put Fledge in your app
 
-Set [`build-tools`](../reference/fledge-kdl.md#build-tools) in the engine's `fledge.kdl`:
+Write the engine's `fledge.kdl`. [`build-tools`](../reference/fledge-kdl.md#build-tools) puts Fledge in the app, in its `tools/fledge` folder, and each `program` is one that a person can run:
 
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```kdl
-build-tools #true
-```
-<!-- SPDX-SnippetEnd -->
+[`examples/engine/fledge.kdl`](../../examples/engine/fledge.kdl)
 
-The engine then holds Fledge in its `tools/fledge` folder, with nothing of Fledge's in its `Gemfile`. Build it with the `fledge` app of a release, on each system that people run it on.
+Leave Fledge out of the engine's `Gemfile`. Build the engine with the `fledge` app of a release, on each system that people run it on.
 
-If one of the engine's gems is on no gem server, put its `.gem` file in the engine's `vendor/cache`, and have Bundler write `Gemfile.lock` from the files there:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```console
-$ BUNDLE_NO_BUILD_EXTENSION=1 fledge bundle install --local --redownload
-```
-<!-- SPDX-SnippetEnd -->
-
-In PowerShell, set the variable first, with `$env:BUNDLE_NO_BUILD_EXTENSION = 1`. Leave `--local` out when the engine has other gems from a server. `--redownload` has Bundler install again a gem that is in Fledge's cache already, since it doesn't write the SHA-256 of one that it finds there. [What the script runs](#what-the-script-runs) explains the rest.
+If one of the engine's gems is on no gem server, put its `.gem` file in the engine's `vendor/cache`, and [have Bundler write its SHA-256](gem-sources.md#no-network-or-a-gem-no-server-has) in `Gemfile.lock`.
 
 ## Build a game from inside the engine
 
-This is the whole of the engine's program. It gives the game the engine's gems, has Bundler write the game's `Gemfile.lock`, and builds the game:
+Copy this program, which is the engine's `main.rb`. It gives the game the engine's gems, has Bundler write the game's `Gemfile.lock`, and builds the game:
 
 [`examples/engine/main.rb`](../../examples/engine/main.rb)
 
@@ -58,37 +38,54 @@ icon "art/icon"
 ```
 <!-- SPDX-SnippetEnd -->
 
-`fledge` prints the path of each file it writes. The first build downloads the runtime of the game's platform, unless [the engine carries it](#build-with-no-network).
+The game's `fledge.kdl` starts from nothing, so write in it what the engine's has for the engine's gems:
 
-The game's `fledge.kdl` starts from nothing, so write in it what the engine's own has for the engine's gems, such as [`system-libraries` and `system-typelibs`](../reference/fledge-kdl.md#linux), and the same [`accept-additional-license-obligations`](../reference/fledge-kdl.md#accept-additional-license-obligations), [`ruby`](../reference/fledge-kdl.md#ruby), and [`macos { minimum-version }`](../reference/fledge-kdl.md#macos). With another `minimum-version`, a build for macOS compiles each gem again. A macOS library or a Microsoft DLL that the game asks for there comes from the engine.
+- [`system-libraries` and `system-typelibs`](../reference/fledge-kdl.md#linux), and what else the gems need of a system;
+- [`accept-additional-license-obligations`](../reference/fledge-kdl.md#accept-additional-license-obligations). A macOS library or a Microsoft DLL that the game asks for there comes from the engine;
+- [`ruby`](../reference/fledge-kdl.md#ruby) and [`macos { minimum-version }`](../reference/fledge-kdl.md#macos). With others than the engine's, the build compiles the gems again.
 
-### What the script runs
+Then a person builds the game with the engine:
 
-`fledge bundle` is [Bundler, on the app's Ruby](gem-sources.md#run-bundler-with-fledge). It finds the engine's gems in the game's `vendor/cache`, and writes the game's `Gemfile.lock`, whose SHA-256 of each gem `fledge build` checks.
-
-- **`install --local`** locks the engine's gems alone, and doesn't ask a server.
-- **`lock`** locks the gems that a person added too, with the SHA-256 that RubyGems.org gives for each. It doesn't install gems or hash their files, so the SHA-256 of a gem that no server has stays empty.
-- **The engine's SHA-256s** then replace what Bundler wrote for the engine's gems. In a signed Mac app, a gem that came compiled has [another SHA-256 than the one its author published](signing.md#the-gem-files-in-a-signed-mac-app). The published one is in the engine's `Gemfile.lock`, so the game's `Gemfile.lock` agrees with RubyGems.org, and stays right when you sign the next version of the engine. `fledge build` takes such a gem from the engine, and says so.
-- **`XDG_CACHE_HOME`** gives Bundler an empty folder to install in. Bundler writes the SHA-256 only of a gem that it installs, and in the person's cache it could find the gem installed already, or another build of it.
-- **`BUNDLE_NO_BUILD_EXTENSION`** has Bundler compile nothing. Bundler says that a gem's extensions were not built, which is no fault: `fledge build` sees to them.
-
-Bundler deletes from the game's `vendor/cache` each `.gem` file that the game doesn't use, so the script gives it copies. Never point Bundler's `cache_path` setting at the engine's own files, or Bundler deletes those.
-
-The script copies only `.gem` files that the engine runs on, so each is for this computer's platform or for every platform. Don't add another platform's: Bundler can lock that one without its SHA-256, and `fledge build` then refuses the lockfile. A gem that the engine takes from git or from a folder has no `.gem` file, so the script passes over it: write its line in the game's `Gemfile` as [Ship gems from private servers, git, and folders](gem-sources.md) says. For one from git, Bundler needs git and the repository.
-
-## Gems with an extension
-
-A gem that was compiled for the engine goes in the game as it is, so the person needs no compiler for it. The build says so:
-
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ Engine ~/rocket_run ~/builds
 ```
-Using game_core 1.0.0 from Engine, compiled earlier
-```
+<!-- SPDX-SnippetEnd -->
 
-When something differs, such as the game's `ruby` or the gem's version, the build says what, and compiles the gem. [What a build takes from the app](../reference/fledge-kdl.md#what-a-build-takes-from-the-app) lists what has to be the same. A gem with an extension that the person adds needs [a compiler](native-gems.md#compile-from-source), unless it's published compiled for their computer.
+The engine prints what it does, and then the path of each file that it wrote. The first build downloads the runtime of the game's platform, unless [the engine carries it](#build-with-no-network).
+
+A gem that was compiled for the engine goes in the game as it is, so the person doesn't need a compiler for it, and the build says `Using game_core 1.0.0 from Engine, compiled earlier`. When something differs, such as the game's `ruby`, the build says what, and compiles the gem. [What a build takes from the app](../reference/fledge-kdl.md#what-a-build-takes-from-the-app) lists what has to be the same.
+
+## Run a game while a person makes it
+
+A game doesn't have to be built to run. This program starts it from its folder, on the engine's Ruby:
+
+[`examples/engine/play.rb`](../../examples/engine/play.rb)
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ Play ~/rocket_run
+```
+<!-- SPDX-SnippetEnd -->
+
+The game gets the engine's gems, as the engine loads them. This works before the first build, with no `Gemfile` and no network, and for an engine that is signed or not.
+
+It doesn't get a gem that the person added to the game's `Gemfile`, and a `require` of one stops with a `LoadError`. Have the engine build such a game, and start the app that it built.
+
+> [!WARNING]
+> Don't have a person run the game with the engine's `fledge bundle exec`. It stops, since the engine's gems aren't installed where Bundler looks, and `fledge bundle install` can stop with `Bundler found mismatched checksums`: some of the engine's `.gem` files [aren't the published ones](../reference/built-app.md#the-gem-files-of-an-app-that-builds-others).
 
 ## Let a person add gems
 
-A person adds a gem to the game's `Gemfile`, as in any Ruby project:
+A person adds a gem to the game's `Gemfile`, which the first build writes, as in any Ruby project:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -100,7 +97,9 @@ gem "rainbow"
 ```
 <!-- SPDX-SnippetEnd -->
 
-The next build asks RubyGems.org for it, writes `Gemfile.lock` again, and keeps the gem's file in the person's cache, in `~/.cache/fledge/gems`, so later builds don't download it. The engine's gems stay at the engine's versions, since the script writes each one's version in the `Gemfile`. When a new version of the engine has other versions, write those lines again.
+The next build asks RubyGems.org for it, writes `Gemfile.lock` again, and keeps the gem's file in the person's cache, in `~/.cache/fledge/gems`, so later builds don't download it. A gem with an extension needs [a compiler](native-gems.md#compile-from-source), unless it's published compiled for the person's computer.
+
+The engine's gems stay at the engine's versions, since the program writes each one's version in the game's `Gemfile`. When a later version of your engine has other versions, have it write those lines again.
 
 > [!WARNING]
 > When RubyGems.org has a gem of the same name and version as one of the engine's, with other contents, Bundler stops with `Bundler found mismatched checksums` once a person adds a gem to a game that has a `Gemfile.lock`. Give a gem that you don't publish a name that no gem on RubyGems.org has.
@@ -144,7 +143,7 @@ Each project is then [built with Xcode or Gradle](phones.md), which the person i
 
 ## Build with no network
 
-Once `Gemfile.lock` is written, a build downloads only what [Build without reaching GitHub](runtimes.md) lists. The engine can carry those files and put them in the person's cache. To collect them, in the engine's project, on macOS or Linux, or in Git Bash on Windows:
+Once `Gemfile.lock` is written, a build downloads only what [Build without reaching GitHub](runtimes.md) lists. Put those files in a folder of the engine's, `downloads`, and the engine's program copies what the person's cache lacks from there. To collect them, in the engine's project, on macOS or Linux, or in Git Bash on Windows:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -160,38 +159,35 @@ $ fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first build fills an empty cache with the files for this platform, and the last one puts `downloads` in the engine. To carry another platform's too, build something for it with the same `XDG_CACHE_HOME` before you copy, and copy the cache's `tools` folder too when a gem compiles for it, or for a windowed Mac app built on Linux or Windows. If git ignores `downloads`, list it in the engine's [`ship-ignored`](../reference/fledge-kdl.md#ship-ignored). Collect the files again when you upgrade Fledge.
+The first build fills an empty cache with the files for this platform, and the last one puts `downloads` in the engine. For x86-64 Linux, they add 27 MB to it. If git ignores `downloads`, list it in the engine's [`ship-ignored`](../reference/fledge-kdl.md#ship-ignored). Collect the files again when you upgrade Fledge.
 
-Then have the engine copy what the person's cache lacks, before it runs `fledge build`:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-downloads = File.join(__dir__, "downloads")
-base = ENV["XDG_CACHE_HOME"].to_s
-base = File.join(Dir.home, ".cache") if base.empty?
-Dir.glob("**/*", base: downloads).each do |path|
-  file = File.join(downloads, path)
-  kept = File.join(base, "fledge", "runtimes", path)
-  next if File.directory?(file) || File.file?(kept)
-
-  FileUtils.mkdir_p(File.dirname(kept))
-  FileUtils.cp(file, kept)
-end
-```
-<!-- SPDX-SnippetEnd -->
-
-`fledge` still checks the SHA-256 of each file. For x86-64 Linux, they add 27 MB to the engine.
+To carry another platform's too, build something for it with the same `XDG_CACHE_HOME` before you copy. Copy the cache's `tools` folder too when a gem compiles for that platform, or for a windowed Mac app built on Linux or Windows.
 
 These still need a network: a gem that a person adds, a gem from git, and `fledge bundle lock --add-platform`. So with no network, a game can be built for another platform only when its `Gemfile.lock` has that platform already.
+
+## Sign the engine
+
+[Sign the engine](signing.md) as you sign any app. You change nothing in its programs: a signed Mac engine runs and builds games as an unsigned one does.
+
+A game isn't signed by you. To have the engine sign it for the person, add `--sign` and the person's identity to the engine's `fledge build`.
+
+<a id="what-the-script-runs"></a>
+
+## Change the program
+
+The engine's `main.rb` is yours to change. Keep these parts of it, each of which prevents a failure that is hard to find later. [The explanation](../explanation/apps-that-build-apps.md#why-the-program-locks-the-gems-as-it-does) has the reasons.
+
+- **Copy the `.gem` files, and never point Bundler's `cache_path` setting at the engine's.** Bundler deletes each file there that the game doesn't use.
+- **Copy only files that the engine runs on.** Bundler can lock another platform's file without its SHA-256, and `fledge build` then refuses the lockfile.
+- **Give Bundler an empty `XDG_CACHE_HOME`, and set `BUNDLE_NO_BUILD_EXTENSION`.** Bundler then says that extensions were not built, and `fledge build` sees to them.
+- **Write the SHA-256s of the engine's `Gemfile.lock` in the game's** after Bundler has run.
+
+The program passes over a gem that the engine takes from git or from a folder, since it has no `.gem` file. Write its line in the game's `Gemfile`, as [Ship gems from private servers, git, and folders](gem-sources.md) says. For one from git, Bundler needs git and the repository.
 
 ## Move from `--from`
 
 If your engine runs `fledge build --from`, which `fledge` refuses, change it to an ordinary build:
 
-1. Run [the script](#build-a-game-from-inside-the-engine) where the engine ran `fledge build --from`.
-2. Write in each game's `fledge.kdl` what `--from` took from the engine: `system-libraries`, `system-typelibs`, and the rest of what its gems need of a system, `accept-additional-license-obligations`, `macos { minimum-version }`, and `ruby`.
+1. Run [the program](#build-a-game-from-inside-the-engine) where the engine ran `fledge build --from`.
+2. Write in each game's `fledge.kdl` what `--from` took from the engine, which the same section lists.
 3. [Carry the downloads](#build-with-no-network), so that a game still builds without a network.

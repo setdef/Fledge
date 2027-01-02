@@ -65,7 +65,7 @@ Your program finds each gem, its version, its files, and its license as it does 
 - **`Gem::Specification#cache_file`** returns the path where the file would be, and no file is there.
 - **`gem pristine`** downloads the file from RubyGems.org, or from the servers that the person gave RubyGems, and installs the gem again. With no network, or for a gem that no server has, it says `Skipped rainbow-3.1.1, it was not found from cache and remote sources`, leaves the gem as it is, and exits with status 0. For `rdoc` and `nkf`, at the versions that Ruby carries, RubyGems.org has other files than Ruby's, and `gem pristine` installs those.
 - **`gem unpack`** downloads the file too, and fails without it. `bundle pristine` doesn't download it, and says that it doesn't exist. `gem check` reports it missing for every gem.
-- **Bundler, when your program runs it on a project that has a `vendor/cache`.** Bundler doesn't install a gem that the app has, so it needs the gem's file from the app where the project's folder lacks it. `bundle install` with an up-to-date `Gemfile.lock` stops with a message such as `Missing gem file 'rake-13.4.2.gem'`. `bundle cache`, and a `bundle install` that writes `Gemfile.lock`, download the files into the app's folder. That fails where the person can't write there, and a signed Mac app's signature no longer fits.
+- **Bundler, when your program runs it on a project that has a `vendor/cache`,** looks in the app for the file of a gem that the app has and the project's folder lacks. `bundle install` with an up-to-date `Gemfile.lock` then stops with a message such as `Missing gem file 'rake-13.4.2.gem'`.
 - **Files that only Ruby's `.gem` files have.** Ruby doesn't install every file of a gem that it carries, so some were in the `.gem` file alone, such as the C headers in `ext` of `bigdecimal`, `fiddle`, and `nkf`. An app doesn't have them.
 
 What to do depends on what your program needs.
@@ -88,9 +88,7 @@ file = File.join(__dir__, "gem-files", File.basename(spec.cache_file))
 ```
 <!-- SPDX-SnippetEnd -->
 
-**It runs `bundle install` on other projects:** add `--no-cache`, and Bundler leaves `vendor/cache` and the app's folder as they are.
-
-**It fills other projects' `vendor/cache`:** set [`build-tools`](fledge-kdl.md#build-tools), which puts all of the files in the app, and Fledge with them.
+**It runs Bundler on other projects:** give Bundler [a folder for the gems outside the app](#the-gem-folders), as any app that runs Bundler should. `bundle install` and `bundle cache` then work with a `vendor/cache`.
 
 **A person runs `gem pristine` with no network:** copy the file to `spec.cache_file` before you run it, in an app whose folder the person can write.
 
@@ -113,11 +111,30 @@ What to do: set in your code what you'd have set in the environment, such as `Ru
 
 ### The gem folders
 
-`Gem.dir` is the runtime's gem folder, and `Gem.path` holds it alone: never the person's `GEM_HOME` or `GEM_PATH`, nor `Gem.user_dir` (under `~/.gem`, or under `XDG_DATA_HOME`). So a gem the person installed with another Ruby never shadows one of the app's. `gem install` run from the app installs into the runtime's gem folder.
+`Gem.dir` is the runtime's gem folder, and `Gem.path` holds it alone: never the person's `GEM_HOME` or `GEM_PATH`, nor `Gem.user_dir` (under `~/.gem`, or under `XDG_DATA_HOME`). So a gem the person installed with another Ruby never shadows one of the app's. `gem install` run from the app installs into the runtime's gem folder. So does Bundler, when your program runs it on another project: a gem that the project needs and the app lacks goes in the app. Where the person can't write in the app's folder, that fails, and a signed Mac app's signature no longer fits.
 
 In an app with a `Gemfile`, the gems' entries in `$LOAD_PATH` and `$LOADED_FEATURES`, and the values Bundler puts in `ENV` (`GEM_HOME`, the bundle's folder at the front of `PATH`, `BUNDLE_BIN_PATH`, `BUNDLER_SETUP`, `RUBYLIB`, and `RUBYOPT`), hold paths in the runtime's gem folder, where under `bundle exec` they hold paths in your `GEM_HOME`. The same gems load, in the same order, from each.
 
-What to do: find a gem's files with `Gem.loaded_specs["rainbow"].full_gem_path` or `Gem::Specification.find_by_name`, never by building a path from `GEM_HOME`.
+What to do: find a gem's files with `Gem.loaded_specs["rainbow"].full_gem_path` or `Gem::Specification.find_by_name`, never by building a path from `GEM_HOME`. To run Bundler on another project, give it a folder outside the app for the gems, with `BUNDLE_PATH`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+gems = File.join(Dir.home, ".cache", "greet", "gems")
+Bundler.with_unbundled_env do
+  # Wrong: Bundler installs what the app lacks into the app's folder.
+  # system("bundle", "install", chdir: project, exception: true)
+
+  # Right: Bundler writes nothing in the app.
+  system({ "BUNDLE_PATH" => gems }, "bundle", "install", chdir: project, exception: true)
+end
+```
+<!-- SPDX-SnippetEnd -->
+
+Bundler then installs every gem that the project needs there, also those that the app has. With no network, it takes those that aren't in the folder yet from the project's `vendor/cache`, and stops when one isn't there either.
 
 ### Fledge's RubyGems defaults
 

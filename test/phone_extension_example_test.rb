@@ -5,15 +5,16 @@ require "json"
 require "open3"
 require "rbconfig"
 require "tmpdir"
-require_relative "support/documented_phone"
 
-# What docs/how-to/phones.md gives an extconf.rb to learn its phone by, run
+# What examples/phone_extension gives an extconf.rb to learn its phone by, run
 # with this Ruby's mkmf for each phone, and for a desktop. RbConfig is set to
 # what each one's Ruby has, and the compiler is a stand-in that defines Apple's
 # macros as clang does for the options Fledge gives it
 # (Fledge::MobileExtensions::IOSTriple).
 # test/integration/mobile_extensions_build_test.rb has the real compilers.
-class DocumentedPhoneTest < Minitest::Test
+class PhoneExtensionExampleTest < Minitest::Test
+  PHONE = File.expand_path("../examples/phone_extension/phone.rb", __dir__)
+
   # Answers a preprocessor's command line: the lines of the source, given
   # last, whose condition is true.
   PREPROCESSOR = <<~'RUBY'
@@ -23,7 +24,7 @@ class DocumentedPhoneTest < Minitest::Test
     puts File.read(ARGV.last)[/^#if (\w+)\n/] && macros.fetch($1) ? "yes" : "no"
   RUBY
 
-  def test_the_documented_extconf_knows_each_phone_and_that_a_desktop_is_none
+  def test_an_extconf_knows_each_phone_and_that_a_desktop_is_none
     phones = {
       ["arm64-darwin", flags("arm64-apple-ios15.0")] => "iphone",
       ["arm64-darwin", flags("arm64-apple-ios15.0-simulator")] => "simulator",
@@ -47,9 +48,10 @@ class DocumentedPhoneTest < Minitest::Test
       preprocessor = File.join(dir, "preprocessor.rb")
       File.write(preprocessor, PREPROCESSOR)
       File.write(File.join(dir, "extconf.rb"), <<~RUBY)
+        load #{PHONE.dump}
         found = #{computers.inspect}.map do |arch, options|
           RbConfig::CONFIG.update("arch" => arch, "CPP" => "#{RbConfig.ruby} #{preprocessor} \#{options}")
-          eval(#{DocumentedPhone.ruby.dump} + "\\nphone")
+          phone
         end
         require "json"
         File.write("found.json", JSON.generate(found))

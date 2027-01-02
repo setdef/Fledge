@@ -5,7 +5,6 @@ require "json"
 require "open3"
 require "stringio"
 require_relative "../support/android"
-require_relative "../support/documented_phone"
 require_relative "../support/ios"
 require_relative "../support/phone_builds"
 require_relative "../support/unpacked_runtimes"
@@ -72,24 +71,35 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => %w[IOS 15.0], "ios-arm64-simulator" => %w[IOSSIMULATOR 15.0] }, platforms)
   end
 
-  # A gem whose extconf.rb and C code each ask as docs/how-to/phones.md says
-  # to, and which holds both answers as text.
-  WHICH_PHONE = <<~RUBY
-    #{DocumentedPhone.ruby}
-    File.write("phone.c", <<~C)
+  # A gem whose extconf.rb asks as examples/phone_extension does, and whose C code
+  # asks the compiler. It holds both answers as text.
+  WHICH_PHONE = <<~'RUBY'
+    require "mkmf"
+    require_relative "phone"
+    File.write("answer.c", <<~C)
       #include <ruby.h>
-      \#{#{DocumentedPhone.c.dump}}
-      void Init_phone(void) { rb_define_global_const("PHONE", rb_str_new_cstr("extconf.rb: \#{phone.inspect.delete('"')}, C: " PHONE)); }
+      #ifdef __APPLE__
+      #include <TargetConditionals.h>
+      #endif
+      #if defined(__ANDROID__)
+      #define PHONE "Android"
+      #elif TARGET_OS_SIMULATOR
+      #define PHONE "the Simulator"
+      #elif TARGET_OS_IOS
+      #define PHONE "an iPhone"
+      #endif
+      void Init_phone(void) { rb_define_global_const("PHONE", rb_str_new_cstr("extconf.rb: #{phone.inspect.delete('"')}, C: " PHONE)); }
     C
     create_makefile("phone/phone")
   RUBY
+  PHONE = File.expand_path("../../examples/phone_extension/phone.rb", __dir__)
 
-  def test_a_gem_that_asks_as_documented_knows_the_iphone_and_the_simulator
+  def test_a_gem_that_asks_as_the_example_knows_the_iphone_and_the_simulator
     assert_equal({ "ios-arm64" => "extconf.rb: iphone, C: an iPhone", "ios-arm64-simulator" => "extconf.rb: simulator, C: the Simulator" },
       which_phone(real_runtimes("ios"), ios))
   end
 
-  def test_a_gem_that_asks_as_documented_knows_each_android_phone
+  def test_a_gem_that_asks_as_the_example_knows_each_android_phone
     runtimes = real_runtimes("android")
     android_ndk
 
@@ -99,7 +109,7 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # What the gem answers on each target of +phone+.
   private def which_phone(runtimes, phone)
-    gem = extconf_gem("phone", WHICH_PHONE)
+    gem = extconf_gem("phone", WHICH_PHONE, { "phone.rb" => File.read(PHONE) })
     compile(runtimes, phone, { gem => Fledge::PathPackage.new(gem) }).targets.transform_values do |target|
       File.binread(target.libraries.fetch(0).path)[/extconf\.rb: [\w -]+, C: [\w ]+/]
     end

@@ -152,7 +152,7 @@ fledge compiles each gem's extension for the phone's processors (an iPhone and t
 
 - **iOS:** Xcode's compilers do it, on the Mac. On Linux and Windows, fledge takes the extensions that `fledge ios vendor` [compiled on a Mac](compile-once-on-a-mac.md), and refuses to write the project of an app with any other gem that has one.
 - **Android:** the NDK's do, on a Mac, x86-64 Linux, or x64 Windows. fledge takes the NDK at the path in `ANDROID_NDK_ROOT` or `ANDROID_NDK_HOME`, and stops with an error when that folder has no toolchain for this computer. With neither set, it takes the newest NDK in the `ndk` folders of the SDKs at the paths in `ANDROID_HOME` and `ANDROID_SDK_ROOT`, `~/Library/Android/sdk`, `~/Android/Sdk`, and, on Windows, `%LOCALAPPDATA%\Android\Sdk`. Fledge's Android runtime is built with NDK r30.
-- **Android on Windows:** fledge runs the `make` on `PATH`, or else the NDK's, so you don't need MSYS2 unless a gem's build needs a shell: one that runs a shell command does, and so does any build in a folder with a space in its name. For those, install Git for Windows or MSYS2, and add its `usr\bin` folder to `PATH`. An `extconf.rb` that runs CMake needs CMake on `PATH`, and fledge has it write Makefiles, as it does elsewhere, unless `CMAKE_GENERATOR` names another generator. A Rust extension's build runs a shell, so it needs one of those two.
+- **Android on Windows:** fledge runs the `make` on `PATH`, or else the NDK's, so you don't need MSYS2 unless a gem's build needs a shell: one that runs a shell command does, and so does any build in a folder with a space in its name. For those, install Git for Windows or MSYS2, and add its `usr\bin` folder to `PATH`. A gem that a Rakefile builds needs MSYS2 itself when a gem that it depends on has an extension, as a gem that uses `ffi-compiler` depends on `ffi`: the Rakefile runs on your computer, so fledge compiles that gem for your computer first. An `extconf.rb` that runs CMake needs CMake on `PATH`, and fledge has it write Makefiles, as it does elsewhere, unless `CMAKE_GENERATOR` names another generator. A Rust extension's build runs a shell, so it needs one of those two.
 - **Rust:** install Rust's standard library for each target with `rustup target add aarch64-apple-ios aarch64-apple-ios-sim` or `rustup target add aarch64-linux-android x86_64-linux-android`.
 
 A compiled library a gem carries for a desktop, such as a Linux `.so` or a macOS `.bundle`, cannot load on a phone, and fledge refuses the gem.
@@ -163,67 +163,7 @@ Some gems carry a C library's source and compile it, as `sqlite3` does with SQLi
 
 Such a gem's build can need a tool that you have to install. `sqlite3`'s stops without `pkg-config`, which you install on a Mac with `brew install pkgconf`, and on Debian and Ubuntu with `sudo apt-get install pkgconf`. fledge has `pkg-config` find the libraries that the gem built, and none of your computer's, which no phone can load.
 
-### A gem that needs to know the phone
-
-Your gem's C code can tell as it compiles, which is all that many gems need. Android's compiler defines `__ANDROID__`. Apple's `<TargetConditionals.h>` defines `TARGET_OS_IOS`, which is 1 on iOS and 0 on a Mac, and `TARGET_OS_SIMULATOR`, which is 1 for the Simulator alone:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```c
-#ifdef __APPLE__
-#include <TargetConditionals.h>
-#endif
-
-#if defined(__ANDROID__)
-#define PHONE "Android"
-#elif TARGET_OS_SIMULATOR
-#define PHONE "the Simulator"
-#elif TARGET_OS_IOS
-#define PHONE "an iPhone"
-#else
-#define PHONE "none"
-#endif
-```
-<!-- SPDX-SnippetEnd -->
-
-An `extconf.rb` needs to know when it chooses between libraries compiled for each phone, for example. fledge runs it once for each:
-
-| Compiling for | `RbConfig::CONFIG["arch"]` and `RUBY_PLATFORM` |
-| - | - |
-| Android's `arm64-v8a` | `aarch64-linux-android` |
-| Android's `x86_64` | `x86_64-linux-android` |
-| an iPhone, or the Simulator | `arm64-darwin`, as on a Mac |
-
-For iOS, have mkmf ask the compiler for Apple's macros:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-require "mkmf"
-
-def apple?(macro)
-  egrep_cpp(/^yes$/, "#include <TargetConditionals.h>\n#if #{macro}\nyes\n#endif\n")
-end
-
-phone =
-  case RbConfig::CONFIG["arch"]
-  when "aarch64-linux-android" then "arm64-v8a"
-  when "x86_64-linux-android" then "x86_64"
-  when /darwin/
-    if apple?("TARGET_OS_SIMULATOR") then "simulator"
-    elsif apple?("TARGET_OS_IOS") then "iphone"
-    end
-  end
-```
-<!-- SPDX-SnippetEnd -->
-
-`phone` is `nil` on a desktop. [What a gem's build reads of the platform](native-gems.md#what-a-gems-build-reads-of-the-platform) lists what each platform constant is in a build, and says how to start a program from one. Don't look for the phone in the compiler's command, `RbConfig::CONFIG["CC"]`: its options can change from one version of Fledge to the next.
+<a id="a-gem-that-needs-to-know-the-phone"></a>
 
 ### A gem that calls what iOS doesn't have
 
@@ -241,7 +181,7 @@ fledge ios project: It calls system, which iOS doesn't have. If the gem has a bu
 ```
 <!-- SPDX-SnippetEnd -->
 
-Look for the option in the gem's documentation. A build option holds for the project's desktop builds too.
+Look for the option in the gem's documentation. A build option holds for the project's desktop builds too. If the gem is yours, [Write a gem that apps can ship](write-a-gem.md#know-which-phone-the-gem-compiles-for) says how its code can tell which phone it compiles for.
 
 ## The main thread
 

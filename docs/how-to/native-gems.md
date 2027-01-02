@@ -1,6 +1,25 @@
 # Ship gems with C extensions
 
-A gem with a C extension, such as `sqlite3` or `nokogiri`, arrives in one of two forms: precompiled, as a build for one platform, or as source that compiles when it installs. `fledge build` handles both, and checks that every compiled file can load on a computer other than yours. This guide covers what each platform needs from you.
+A gem with a C extension, such as `sqlite3` or `nokogiri`, arrives in one of two forms: precompiled, as a build for one platform, or as source that compiles when it installs. `fledge build` handles both, and checks that every compiled file can load on a computer other than yours. This guide covers what each platform needs from you. If you are the author of a gem, see [Write a gem that apps can ship](write-a-gem.md).
+
+## Find what the build said
+
+When `fledge build` refuses a gem, or warns of one, the message says which gem, which file, and what to do. For more, look up its words here:
+
+| The build says | Go to |
+| - | - |
+| `This computer has no MSYS2` | [Windows without MSYS2](#windows-without-msys2) |
+| `did not compile` | [Compile from source](#compile-from-source), or, with `--target`, [When a gem doesn't compile](#when-a-gem-doesnt-compile) |
+| `its build left no shared library` | the warning in [Compile from source](#compile-from-source) |
+| `needs` a library, `which neither ... provides` | [Libraries from another gem](#libraries-from-another-gem), and then [Linux: libraries from the distribution](#linux-libraries-from-the-distribution) or [macOS: libraries from this computer](#macos-libraries-from-this-computer) |
+| `of glibc, so it was built for Linux with glibc` | [Linux with musl](#linux-with-musl) |
+| `none of the gems' compiled files needs` a library that you listed | take the entry out of `fledge.kdl`. For `libgcc_s.so.1`, see [Linux with musl](#linux-with-musl). |
+| `needs glibc`, `runs only on Linux with glibc` | [Linux: the glibc an app needs](#linux-the-glibc-an-app-needs) |
+| `needs GLIBCXX`, `of libstdc++` | [Linux: the libstdc++ an app needs](#linux-the-libstdc-an-app-needs) |
+| `needs macOS` | [macOS: the oldest macOS](#macos-the-oldest-macos) |
+| `needs these DLLs, which Windows finds only once Ruby code has loaded them` | [Windows: the DLLs that a gem's extension needs](#windows-the-dlls-that-a-gems-extension-needs) |
+| `of GCC's C++ runtime` | [Windows: the C++ runtime of a precompiled gem](#windows-the-c-runtime-of-a-precompiled-gem) |
+| `of Microsoft's Visual C++ runtime` | [Windows: Microsoft's Visual C++ runtime](#windows-microsofts-visual-c-runtime) |
 
 ## Compile from source
 
@@ -29,7 +48,7 @@ Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux o
 
 ### Windows without MSYS2
 
-On a Windows computer without MSYS2, fledge builds an app when none of its gems has to be compiled there: each is Ruby alone, or `Gemfile.lock` locks [its precompiled build](#use-a-precompiled-build) for the app's platform. That goes for [an app for another platform](#compile-for-another-platform) too. For an Android project, a gem that has to be compiled [needs MSYS2 or Git for Windows](phones.md#gems-with-extensions) only when its build runs a shell.
+On a Windows computer without MSYS2, fledge builds an app when none of its gems has to be compiled there: each is Ruby alone, or `Gemfile.lock` locks [its precompiled build](#use-a-precompiled-build) for the app's platform. That goes for [an app for another platform](#compile-for-another-platform) too. An Android project takes MSYS2 only for [some gems](phones.md#gems-with-extensions).
 
 fledge can't compile a gem there for a Windows or a Linux app, even when a C compiler and `make` are on `PATH`. It stops before it compiles anything, and lists every gem of the app that has to be compiled:
 
@@ -98,9 +117,11 @@ For a Linux app, the first build also downloads the system's files that a gem co
 | `x86_64-linux-musl` | musl 1.2.3 and GCC's libraries, from the release of [musl-toolchain](https://github.com/bazel-contrib/musl-toolchain) | 86 MB | 34 MB |
 | `aarch64-linux-musl` | the same for ARM64 | 79 MB | 29 MB |
 
-A gem compiled with them for Linux with glibc needs glibc 2.28 at most, so it runs wherever the app's runtime does. One for Linux with musl needs neither `libstdc++` nor `libgcc_s` on the computer that runs the app, unless the gem carries the shared standard library of Rust, as `ferro-std` does ([Linux with musl](#linux-with-musl)).
+A gem compiled with them for Linux with glibc needs glibc 2.28 at most, so it runs wherever the app's runtime does. One for Linux with musl needs neither `libstdc++` nor `libgcc_s` on the computer that runs the app, unless the gem carries a library that needs one of them ([Linux with musl](#linux-with-musl)).
 
 fledge keeps the downloads and what it unpacks in its cache, in `~/.cache/fledge/runtimes/tools`, or below `XDG_CACHE_HOME` when that is set. You can delete the folder: the next build that needs one downloads it again. A computer that can't reach the internet takes them [from a folder, a mirror, or a copied cache](runtimes.md#llvm-mingw-for-gems-compiled-for-another-platform).
+
+<a id="what-a-gems-build-reads-of-the-platform"></a>
 
 ### What compiles
 
@@ -112,31 +133,7 @@ A gem compiles whether an `extconf.rb`, a Rakefile, CMake, or a `configure` scri
 
 For such a gem, lock a build for the platform when the gem publishes one, or build the app on that platform.
 
-### What a gem's build reads of the platform
-
-A gem's `extconf.rb`, its Rakefile, and what they load choose sources and flags for the platform as they do when the gem compiles there. These are true too while a gem [compiles for a phone](phones.md#gems-with-extensions):
-
-| In the gem's build | What it is |
-| - | - |
-| `RUBY_PLATFORM`, `Ruby::PLATFORM`, `RbConfig::CONFIG["arch"]` | the platform that the gem compiles for |
-| `CROSS_COMPILING` | your computer's platform. It is `nil` when a gem compiles for your computer's platform. |
-| `RUBY_DESCRIPTION`, `File::ALT_SEPARATOR` | your computer's |
-
-The programs that the build starts run on your computer. If you write such a gem, choose how to start one by your computer's platform, which `CROSS_COMPILING || RUBY_PLATFORM` is in every build:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-computer = CROSS_COMPILING || RUBY_PLATFORM
-script = computer.match?(/mingw|mswin/) ? ["cmd", "/c", "generate.bat"] : ["sh", "generate.sh"]
-system(*script, exception: true)
-```
-<!-- SPDX-SnippetEnd -->
-
-Windows can't start a script such as a library's `configure` by its path. When Ruby in a build on Windows starts a file that way, and its first line has `sh`, `bash`, or `dash` as its interpreter, fledge starts it with `sh`.
+If the gem is yours, [choose its sources and programs by the platform that it compiles for](write-a-gem.md#choose-by-the-platform-that-the-gem-compiles-for).
 
 ### Gems written in Rust
 
@@ -189,39 +186,17 @@ Run it on any computer, commit the lockfile, and build again. fledge picks the b
 
 ## Libraries from another gem
 
-A gem's compiled file can need a shared library that another gem carries, as `ferro-kdl`'s extension needs the libraries of `ferro-std` and `ferro-rb_sys`. Whether fledge accepts the gem depends on the platform:
+A gem's compiled file can need a shared library that another gem carries, as `ferro-kdl`'s extension needs the libraries of `ferro-std` and `ferro-rb_sys`. fledge accepts that when the gem depends on the other one, and the system's loader can find the library by the name that the file needs. Otherwise it refuses the gem, and says which file needs which library. When a gem that it depends on has a library of that name that can't serve, the message also says which, why, and what would change that.
 
-| Platform | fledge accepts a library that |
-| - | - |
-| Linux with glibc | a gem it depends on carries, when the library's SONAME is the name that the file needs |
-| macOS | a gem it depends on carries, when the library's install name is the name that the file needs, and that name begins with `@rpath/` |
-| Windows | a gem it depends on carries, when the DLL's file name is the name that the file needs, in any case, and the DLL isn't for another Ruby. A DLL that needs another Ruby's DLL, such as `x64-ucrt-ruby340.dll`, can't load in the app. Unless the DLL is the extension of the gem that carries it, fledge also [warns](#windows-the-dlls-that-a-gems-extension-needs), since the app runs only when Ruby code loads the DLL first. |
-| Linux with musl | a gem it depends on carries, when the library's file name is the name that the file needs, in the same case |
+What can serve is for the two gems' authors to change, so what you do depends on whose gems they are:
 
-A gem depends on those its gemspec lists with `add_dependency`, and on those they depend on in turn. A library that only some other gem of your app carries doesn't count, and neither does one for another processor or system. For a program that a gem carries, such as an `.exe`, no other gem's library counts, a dependency's included.
-
-The program runs in a process of its own, which doesn't have the libraries that Ruby loaded in the app's. It may find a dependency's library another way: Windows searches `PATH` for the DLLs that a program needs, and a gem's Ruby can add a folder there before it starts the program. fledge can't tell whether that happens, so it refuses the gem. Build the gem so that it carries the library where the program finds it, or links it statically.
-
-When fledge refuses a gem for a library that another gem carries, list that gem in the refused gem's gemspec with `add_dependency`. The message says so for each library that fledge would accept from a dependency. On macOS, those are the ones that the file needs by a name that begins with `@rpath/`.
-
-A gem that the refused one depends on can have a library with that file name that fledge doesn't accept for a reason in this table. The message then says which gem and which file, what is wrong, and what to change, unless it's a program that needs the library:
-
-| Platform | The library |
-| - | - |
-| Linux with glibc | has no SONAME, or another one than the name that the file needs |
-| macOS | has no install name, or another one than the name that the file needs, or neither name begins with `@rpath/` |
-| Windows | is for another Ruby |
-
-If you write such a gem for macOS or Linux, require the gem that carries the library before your extension. Once Ruby has loaded the library, the system's loader gives it to each file that needs that name, whichever folder it is in.
-
-Give the library the kind of name that fledge looks for: a SONAME on Linux with glibc, and an install name that begins with `@rpath/` on macOS. The loaders also find a loaded library by other names, which fledge doesn't accept: glibc's by the file name that it searched for, and macOS's by an install name that is an absolute path.
-
-On Linux with musl, have an extension of the gem that carries the library need it too, and give that extension a run path to the library's folder, such as `$ORIGIN`. musl's loader knows a library by its file name only when the loader itself found the file, so it doesn't give other files a library that Ruby code opened by its path.
+- **Somebody else's:** look for a version of each that fits together, as with `fledge bundle update`. If there is none, send the message to the author of the refused gem, with a link to [Use a library that another gem carries](write-a-gem.md#use-a-library-that-another-gem-carries).
+- **Yours:** that section has the rules for each platform.
 
 > [!WARNING]
-> fledge doesn't check how a gem's Ruby loads its files, or in which order. When your gem requires its extension first, `fledge build` succeeds, and the app stops with a `LoadError`.
+> Adding the gem that has the library to your `Gemfile` doesn't help. A gem gets libraries only from those that its gemspec lists, and from those that they depend on.
 
-On Windows that is enough only when the DLL is the extension of the gem that you require, which Ruby loads by its path. The gem that carries any other DLL also has to [load it by its path](#windows-the-dlls-that-a-gems-extension-needs).
+fledge can't see whether the gems' Ruby loads the library in time. When it doesn't, the build succeeds, and the app stops with a `LoadError` as it requires the gem. On Windows, the build [warns you where that can happen](#windows-the-dlls-that-a-gems-extension-needs).
 
 ## Run paths
 
@@ -234,7 +209,7 @@ In a desktop app, for every compiled file of every gem that is in the format its
 | Linux | `$ORIGIN` and `${ORIGIN}`, alone or followed by a path | absolute paths, and paths relative to the working directory |
 | macOS | `@loader_path`, alone or followed by a path | absolute paths, paths relative to the working directory, and `@executable_path`, which leads from whichever program loads the file |
 
-On Linux, a file left with none lists `$ORIGIN`, its own folder. On macOS, fledge deletes the entries and signs the file ad hoc again, as Apple Silicon runs only signed code. Each part of a universal file keeps only its own run paths that are relative to the file, whichever run paths the other parts list. fledge tells a file's format by its first bytes, so a file that only begins like a Mach-O file, such as a Java class file, ships as it is. A file with nothing to take out ships byte for byte as its gem has it, and so does a file for another system, such as a macOS file in a gem that a Linux app carries. A Windows app's files have no run paths to take out. The compiled files of your project that no gem's folder holds ship as you have them, and so does the `.gem` file in the app's `cache` folder, but for [the signatures in a signed Mac app](signing.md#the-gem-files-in-a-signed-mac-app).
+On Linux, a file left with none lists `$ORIGIN`, its own folder. On macOS, fledge deletes the entries and signs the file ad hoc again, as Apple Silicon runs only signed code. Each part of a universal file keeps only its own run paths that are relative to the file, whichever run paths the other parts list. fledge tells a file's format by its first bytes, so a file that only begins like a Mach-O file, such as a Java class file, ships as it is. A file with nothing to take out ships byte for byte as its gem has it, and so does a file for another system, such as a macOS file in a gem that a Linux app carries. A Windows app's files have no run paths to take out. The compiled files of your project that no gem's folder holds ship as you have them.
 
 On macOS, fledge looks for the libraries you list in `libraries` of `accept-additional-license-obligations` on your computer with the run paths the gems' files came with, so a library in a folder that only an absolute run path leads to is found. Every step after that search uses the files as they ship: the check that each library a file needs is where the app loads it, and the files written into the app. A gem whose library only a run path that goes could reach is refused, unless [a gem it depends on](#libraries-from-another-gem) carries the library too, and the message says which run path was taken out. Build the gem so that its files reach the library through a run path relative to the file, such as `@loader_path/../vendor`.
 
@@ -334,7 +309,21 @@ A C++ extension that fledge compiles on musl runs on a Linux with musl that lack
 
 A Rust extension that fledge compiles on musl runs on a Linux with musl that lacks GCC's `libgcc_s.so.1`, which Alpine also installs with a package of its own: fledge links GCC's static unwinder into it, from the `libgcc_eh.a` and `libgcc.a` of your compiler, which Alpine's `gcc` package installs.
 
-A gem can also carry a Rust library that fledge didn't compile. `ferro-std`, which `ferro-kdl` depends on, carries the shared standard library of the Rust that compiled it (`libstd-*.so`), and that library needs `libgcc_s.so.1`. fledge refuses such a gem, naming the library, until you list `libgcc_s.so.1`:
+An app with `ferro-std` 0.1.5 or later, which Ferro's gems depend on, needs nothing beyond musl, since that gem carries a `libgcc_s.so.1`. If your project lists `libgcc_s.so.1` in `system-libraries` for an earlier `ferro-std`, update the gem that you use, here `ferro-kdl`, which takes the later one from 0.9.1 on:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge bundle update ferro-kdl
+```
+<!-- SPDX-SnippetEnd -->
+
+Then take the entry out of `fledge.kdl`, unless another gem needs it: a build for musl refuses an entry that nothing needs.
+
+A gem can carry a library that needs `libgcc_s.so.1`, and not `libgcc_s.so.1` itself, as `ferro-std` did before 0.1.5 with Rust's shared standard library. fledge refuses such a gem, naming the library, until you list `libgcc_s.so.1`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -348,9 +337,9 @@ linux {
 ```
 <!-- SPDX-SnippetEnd -->
 
-On a Linux with musl that lacks the library, the app says so when it starts, and exits with status 72. On Alpine, install it with `apk add libgcc`.
+On a Linux with musl that lacks the library, the app says so when it starts, and exits with status 72. On Alpine, a person installs it with `apk add libgcc`.
 
-The entry can stay in `fledge.kdl` when you build the app for Linux with glibc. Every Linux with glibc has `libgcc_s.so.1`, so that build passes over the entry, and its app is the same as without it. [`linux`](../reference/fledge-kdl.md#linux) says which entries a build for glibc passes over.
+Such an entry can stay in `fledge.kdl` when you build the app for Linux with glibc. Every Linux with glibc has `libgcc_s.so.1`, so that build passes over the entry, and its app is the same as without it. [`linux`](../reference/fledge-kdl.md#linux) says which entries a build for glibc passes over.
 
 ## macOS: the oldest macOS
 
@@ -452,34 +441,9 @@ A windowed app has no console to show the error in. Start it in a Command Prompt
 
 Windows gives an extension a DLL that's already loaded under the name it needs, so load the DLL by its absolute path first. This works under `ruby main.rb` too.
 
-### In a gem you write
+<a id="in-a-gem-you-write"></a>
 
-Load each DLL that your gem carries before your extension. Here `census` carries `tally.dll` beside its extension:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-# lib/census.rb
-
-# Wrong: in an app, Windows doesn't search PATH.
-# ENV["PATH"] = "#{File.expand_path("census", __dir__)};#{ENV["PATH"]}"
-
-# Right: Windows finds the DLL among those already loaded.
-if Gem.win_platform?
-  require "fiddle"
-  Fiddle.dlopen(File.expand_path("census/tally.dll", __dir__))
-end
-
-require "census/census"
-```
-<!-- SPDX-SnippetEnd -->
-
-Fiddle is a gem that Ruby carries, so list it in the gemspec with `spec.add_dependency "fiddle"`. When the DLL needs another DLL, load that one before it.
-
-When another gem carries the DLL, that gem has to load it so, and yours has to require that gem before your extension. When the DLL is that gem's extension, such as `tally.so`, Ruby loads it by its path as your gem requires `tally`.
+If you are the gem's author, [have the gem do it](write-a-gem.md#load-your-dlls-by-their-path). Otherwise do it in your app.
 
 ### In an app that uses such a gem
 

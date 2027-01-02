@@ -199,9 +199,7 @@ An app has two bills of materials, and each describes what its author released, 
 When you compare them with the app's files, expect these differences:
 
 - They list files that the app doesn't have: the [`.gem` files](differences.md#the-gems-gem-files) of Ruby's gems, and what the runtime holds for compiling gems, such as static libraries.
-- Fledge's lists the runtime's launcher, `launcher`, or `launcher.exe` and `launcherw.exe` on Windows. The app has a copy under each of your programs' names instead, which on Windows also has the program's version information in it, and its icon when it has one.
-- Fledge's lists, for Windows and for the opt-in Linux runtimes, the files of the runtime's `tools` folder, which are for `fledge build`, such as NSIS and AppImage's runtime. No app has them there.
-- Outfit's lists its own `bin/ruby`, which Fledge replaces, and `RUBY_DESCRIPTION`, which `fledge build` reads and leaves out.
+- Outfit's lists its own `bin/ruby`, which Fledge replaces.
 - In an app that you sign, compiled files have another SHA-256.
 - Neither lists your project or its gems.
 

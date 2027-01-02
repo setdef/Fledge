@@ -7,7 +7,7 @@ In this guide, you install `fledge` on your computer: as a gem, with a package m
 | Install it with | On | When |
 | - | - | - |
 | [The gem](#install-it-as-a-gem) | every computer in [the table of archives](#pick-the-archive-for-your-computer) | you have Ruby, or a project should list Fledge in its `Gemfile` |
-| [Homebrew](#install-it-with-homebrew) | macOS 26 or later on Apple silicon, or Linux on x86-64 with glibc 2.28 or later | you install your other tools with Homebrew |
+| [Homebrew](#install-it-with-homebrew) | macOS 26 or later on Apple silicon, or Linux with glibc, 2.28 or later on x86-64, and 2.39 or later on ARM64 | you install your other tools with Homebrew |
 | [Scoop](#install-it-with-scoop) | Windows 11 on x64 | you install your other tools with Scoop |
 | [mise](#install-it-with-mise) | every computer in [the table of archives](#pick-the-archive-for-your-computer) | everyone who works on a project, and its CI, should build with one version of Fledge |
 | [The archive](#install-it-from-the-archive) | every computer in that table | you use none of these package managers |

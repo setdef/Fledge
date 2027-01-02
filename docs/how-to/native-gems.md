@@ -29,7 +29,7 @@ Only a Mac compiles gems for a Mac app or an iOS app. To build either on Linux o
 
 ### Windows without MSYS2
 
-On a Windows computer without MSYS2, fledge builds an app when none of its gems has to be compiled there: each is Ruby alone, or `Gemfile.lock` locks [its precompiled build](#use-a-precompiled-build) for the app's platform. That goes for [an app for another platform](#compile-for-another-platform) too. For an Android project, a gem that has to be compiled for the phone [needs MSYS2 or Git for Windows](phones.md#gems-with-extensions) only when its build runs a shell. A gem that a Rakefile builds needs MSYS2 when a gem it depends on has an extension, since fledge compiles that one for your computer too.
+On a Windows computer without MSYS2, fledge builds an app when none of its gems has to be compiled there: each is Ruby alone, or `Gemfile.lock` locks [its precompiled build](#use-a-precompiled-build) for the app's platform. That goes for [an app for another platform](#compile-for-another-platform) too. For an Android project, a gem that has to be compiled [needs MSYS2 or Git for Windows](phones.md#gems-with-extensions) only when its build runs a shell.
 
 fledge can't compile a gem there for a Windows or a Linux app, even when a C compiler and `make` are on `PATH`. It stops before it compiles anything, and lists every gem of the app that has to be compiled:
 

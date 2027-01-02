@@ -241,7 +241,7 @@ class StepInputs
   SITE = %w[
     *.md
     docs/**/*
-    examples/engine/main.rb
+    examples/{engine,own_tool}/**/*
     LICENSE
     LICENSES/**/*
     .config/rdoculous/**/*

@@ -30,4 +30,7 @@ section "Where to start" path="docs/*.md"
 section "How-to guides" path="docs/how-to/**"
 section "Reference" path="docs/reference/**"
 section "Explanation" path="docs/explanation/**"
+// The code that the guides have readers copy, each file with a page that shows
+// it. The other examples keep the pages of their READMEs, below.
+section "Code to copy" path="examples/{engine,own_tool}/**" mode="files" with-files="rb,kdl"
 section "The project"

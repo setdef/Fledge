@@ -3,18 +3,18 @@
 require "digest"
 require_relative "test_helper"
 
-# The code that docs/how-to/build-apps-from-your-own-tool.md gives a tool
-# to get the fledge of a release, run as the page shows it, but for its
-# downloads, which come from a folder that stands in for the release.
-class OwnToolPageTest < Minitest::Test
-  PAGE = File.expand_path("../docs/how-to/build-apps-from-your-own-tool.md", __dir__)
+# examples/own_tool, the code with which a tool gets the fledge of a release
+# and builds an app, but for its downloads, which come from a folder that stands
+# in for the release.
+class OwnToolExampleTest < Minitest::Test
+  LIB = File.expand_path("../examples/own_tool/lib/my_tool", __dir__)
 
   def setup
     @dir = Dir.mktmpdir
-    File.write(File.join(@dir, "fledge.rb"), File.read(PAGE)[/^```ruby\n(.*?)^```$/m, 1])
-    @namespace = Module.new
-    @namespace.module_eval(File.read(File.join(@dir, "fledge.rb")), File.join(@dir, "fledge.rb"))
-    @fledge = @namespace::MyTool::Fledge
+    namespace = Module.new
+    %w[fledge.rb build.rb].each { |file| load(File.join(LIB, file), namespace) }
+    @tool = namespace::MyTool
+    @fledge = @tool::Fledge
     @cache = ENV.fetch("XDG_CACHE_HOME", nil)
     ENV["XDG_CACHE_HOME"] = File.join(@dir, "cache")
   end
@@ -65,5 +65,23 @@ class OwnToolPageTest < Minitest::Test
 
     assert_match(/isn't the file that Fledge/, error.message)
     assert_empty Dir.glob("**/fledge-*", base: File.join(@dir, "cache"))
+  end
+
+  def test_a_build_gives_the_path_of_the_archive
+    assert_equal "/games/Rocket.tar.gz", build_with("puts '/games/Rocket.tar.gz', '/games/Rocket.dmg'")
+  end
+
+  def test_a_build_that_fails_is_an_error
+    error = assert_raises(RuntimeError) { build_with("exit 1") }
+
+    assert_equal "fledge build exited with 1", error.message
+  end
+
+  # What the tool answers when its fledge does what +script+ does: Ruby, which
+  # takes the word build for the script of that name.
+  private def build_with(script)
+    @fledge.define_singleton_method(:program) { Gem.ruby }
+    File.write(File.join(@dir, "build"), script)
+    Dir.chdir(@dir) { @tool.build("game", "games") }
   end
 end

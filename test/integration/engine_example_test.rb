@@ -4,12 +4,12 @@ require_relative "../test_helper"
 require "open3"
 require "rubygems/package"
 
-# The script of docs/how-to/build-from-an-app.md, run by this Ruby with this
+# examples/engine/main.rb, the program of an engine, run by this Ruby with this
 # Ruby's Bundler in place of the engine's fledge, which builds nothing here.
 # The engine's Gemfile.lock has a published SHA-256 that its .gem file doesn't,
 # as in a signed Mac app.
-class AppFromAnAppGuideTest < Minitest::Test
-  GUIDE = File.join(File.expand_path("../..", __dir__), "docs", "how-to", "build-from-an-app.md")
+class EngineExampleTest < Minitest::Test
+  PROGRAM = File.join(File.expand_path("../..", __dir__), "examples", "engine", "main.rb")
 
   PUBLISHED = { "erb (6.1.0)" => "e" * 64, "page (1.0.0)" => "a" * 64 }.freeze
 
@@ -47,7 +47,7 @@ class AppFromAnAppGuideTest < Minitest::Test
     @game = File.join(@dir, "game")
     FileUtils.mkdir_p([@game, File.join(@dir, "engine", "app")])
     File.write(File.join(@dir, "fledge.rb"), FLEDGE)
-    File.write(File.join(@dir, "engine", "app", "main.rb"), File.read(GUIDE)[/^```ruby\n(.*?)^```$/m, 1])
+    FileUtils.cp(PROGRAM, File.join(@dir, "engine", "app"))
     File.write(File.join(@dir, "engine", "app", "Gemfile.lock"), "CHECKSUMS\n#{PUBLISHED.map { |gem, sum| "  #{gem} sha256=#{sum}\n" }.join}")
     write_gem
   end

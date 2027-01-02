@@ -300,7 +300,7 @@ class FledgeAppBuildTest < Minitest::Test
   # An app built with build-tools builds new apps with its gems, one of them
   # compiled for this platform and one with an extension, neither on a gem
   # server, with the Fledge in its tools folder, no compiler, and no network,
-  # as the script in docs/how-to/build-from-an-app.md does. On a Mac, the app
+  # as examples/engine does. On a Mac, the app
   # is signed, so its file of the compiled gem isn't the published one. The person's
   # RUBYOPT names a file Ruby can't load, which would stop any Ruby that read
   # it.
@@ -425,8 +425,8 @@ class FledgeAppBuildTest < Minitest::Test
   # The folder with the .gem files of the engine's gems.
   private def engines_gems = File.join(File.dirname(engine), "gems")
 
-  # The folder of an app built with build-tools, with the script that the
-  # guide gives and with two gems that no server has, built once for every
+  # The folder of an app built with build-tools, with the program of
+  # examples/engine and with two gems that no server has, built once for every
   # test of the run.
   private def engine
     fledge = self.fledge
@@ -453,7 +453,7 @@ class FledgeAppBuildTest < Minitest::Test
       FileUtils.mkdir_p(File.join(project, "vendor"))
       FileUtils.cp_r(gems, File.join(project, "vendor", "cache"))
       File.write(File.join(project, "Gemfile"), GEMFILE)
-      File.write(File.join(project, "main.rb"), documented_engine)
+      File.write(File.join(project, "main.rb"), engine_program)
       File.write(File.join(project, "fledge.kdl"), "name Engine\nbuild-tools #true\n")
     end
   end
@@ -516,9 +516,8 @@ class FledgeAppBuildTest < Minitest::Test
     assert_predicate status, :success?, out
   end
 
-  # The engine's script that the how-to guide gives.
-  private def documented_engine
-    File.read(File.join(ROOT, "docs", "how-to", "build-from-an-app.md"))[/^```ruby\n(.*?)^```$/m, 1]
+  private def engine_program
+    File.read(File.join(ROOT, "examples", "engine", "main.rb"))
   end
 
   # A gem compiled where the app is built needs the glibc it compiled

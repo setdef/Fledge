@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.12] - 2027-01-02
+
 ### Changed
 
 - PyPA's manylinux images 2027.01.01-2, from 2027.01.01-1.
@@ -1171,7 +1173,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.11...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.37.12...HEAD
+[0.37.12]: https://github.com/setdef/Fledge/releases/tag/v0.37.12
 [0.37.11]: https://github.com/setdef/Fledge/releases/tag/v0.37.11
 [0.37.10]: https://github.com/setdef/Fledge/releases/tag/v0.37.10
 [0.37.9]: https://github.com/setdef/Fledge/releases/tag/v0.37.9

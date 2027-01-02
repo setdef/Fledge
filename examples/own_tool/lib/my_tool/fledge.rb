@@ -17,7 +17,7 @@ module MyTool
   # The fledge program of one release of Fledge, downloaded once and kept.
   module Fledge
     # The release of Fledge that the tool uses.
-    VERSION = "0.37.11"
+    VERSION = "0.37.12"
     # How long a download may wait for the server.
     SECONDS = 60
 

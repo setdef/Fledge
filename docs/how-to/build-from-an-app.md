@@ -36,13 +36,13 @@ The game's `fledge.kdl` starts from nothing, so write in it what the engine's ow
 
 `fledge bundle` is [Bundler, on the app's Ruby](gem-sources.md#run-bundler-with-fledge). It finds the engine's gems in the game's `vendor/cache`, and writes the game's `Gemfile.lock`, whose SHA-256 of each gem `fledge build` checks.
 
-- **`install --local --no-cache`** locks the engine's gems alone, and doesn't ask a server. With `--no-cache`, Bundler leaves `vendor/cache` as it is. Without it, Bundler looks for the `.gem` file of each gem to put there, and stops at one that Ruby carries, such as `erb`, which `irb` depends on.
+- **`install --local`** locks the engine's gems alone, and doesn't ask a server.
 - **`lock`** locks the gems that a person added too, with the SHA-256 that RubyGems.org gives for each. It doesn't install gems or hash their files, so the SHA-256 of a gem that no server has stays empty.
-- **The engine's SHA-256s** then replace what Bundler wrote for the engine's gems. In a signed Mac app, a gem that came compiled has [another SHA-256 than the one its author published](signing.md#the-gem-files-in-a-signed-mac-app). The published one is in the engine's `Gemfile.lock`, so the game's `Gemfile.lock` agrees with RubyGems.org, and stays right when you sign the next version of the engine. `fledge build` takes such a gem from the engine, and says so. Before `install`, the script takes the engine's SHA-256s out of the game's `Gemfile.lock`, since Bundler would stop at the signed file. The rest of the file stays, such as a platform that a person added.
+- **The engine's SHA-256s** then replace what Bundler wrote for the engine's gems. In a signed Mac app, a gem that came compiled has [another SHA-256 than the one its author published](signing.md#the-gem-files-in-a-signed-mac-app). The published one is in the engine's `Gemfile.lock`, so the game's `Gemfile.lock` agrees with RubyGems.org, and stays right when you sign the next version of the engine. `fledge build` takes such a gem from the engine, and says so.
 - **`XDG_CACHE_HOME`** gives Bundler an empty folder to install in. Bundler writes the SHA-256 only of a gem that it installs, and in the person's cache it could find the gem installed already, or another build of it.
 - **`BUNDLE_NO_BUILD_EXTENSION`** has Bundler compile nothing. Bundler says that a gem's extensions were not built, which is no fault: `fledge build` sees to them.
 
-The script gives Bundler copies of the engine's `.gem` files. Never point Bundler's `cache_path` setting at the engine's files instead: `fledge bundle install` without `--no-cache` deletes from that folder each `.gem` file that the game doesn't use.
+Bundler deletes from the game's `vendor/cache` each `.gem` file that the game doesn't use, so the script gives it copies. Never point Bundler's `cache_path` setting at the engine's own files, or Bundler deletes those.
 
 The script copies only `.gem` files that the engine runs on, so each is for this computer's platform or for every platform. Don't add another platform's: Bundler can lock that one without its SHA-256, and `fledge build` then refuses the lockfile. A gem that the engine takes from git or from a folder has no `.gem` file, so the script passes over it: write its line in the game's `Gemfile` as [Ship gems from private servers, git, and folders](gem-sources.md) says. For one from git, Bundler needs git and the repository.
 
@@ -72,36 +72,8 @@ gem "rainbow"
 
 The next build asks RubyGems.org for it, writes `Gemfile.lock` again, and keeps the gem's file in the person's cache, in `~/.cache/fledge/gems`, so later builds don't download it. The engine's gems stay at the engine's versions, since the script writes each one's version in the `Gemfile`. When a new version of the engine has other versions, write those lines again.
 
-A game whose `Gemfile` has the engine's gems alone, and whose `Gemfile.lock` has a platform from [`lock --add-platform`](#build-for-another-system), needs a server when a compiled gem of the engine changes version. Until then, the build stops with `Your current platform (arm64-darwin-25) is not included in the lockfile's platforms`, since `install --local` has this computer's build of the gem alone. With a network, have the engine run `fledge bundle lock` in the game's folder, which keeps the platform. With no network, delete the game's `Gemfile.lock`, and add the platform again later.
-
 > [!WARNING]
 > When RubyGems.org has a gem of the same name and version as one of the engine's, with other contents, Bundler stops with `Bundler found mismatched checksums` once a person adds a gem to a game that has a `Gemfile.lock`. Give a gem that you don't publish a name that no gem on RubyGems.org has.
-
-## Run a game while you make it
-
-To try a change, [build the game](#build-a-game-from-inside-the-engine), and run the app in the output folder.
-
-A person can also run a game from its folder, once the engine has built it, when each `.gem` file that the engine put in the game's `vendor/cache` is the one that the gem's author published. Some aren't:
-
-- **`rdoc` and `nkf`, at the versions that Ruby carries,** in any engine. Ruby's `.gem` file of each differs from the one on RubyGems.org. An engine with `irb` has `rdoc`, which `irb` depends on.
-- **Each gem with compiled code,** in a Mac engine that you sign, which has [signed `.gem` files](signing.md#the-gem-files-in-a-signed-mac-app).
-
-When the game has one of these, don't run it from its folder. `Gemfile.lock` has the published SHA-256, so `fledge bundle install` stops with `Bundler found mismatched checksums`, and `fledge bundle exec` doesn't find the gem. Build the game, and run the app.
-
-When the game has none of them, have the engine run its `fledge` twice in the game's folder:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```console
-$ fledge bundle install --no-cache
-$ fledge bundle exec ruby main.rb
-```
-<!-- SPDX-SnippetEnd -->
-
-The first installs the game's gems in the person's cache. Run it with a network, since Bundler can download a gem that Ruby carries, and again after the `Gemfile` changes. It compiles each gem with an extension that came as source, so it needs [a compiler](native-gems.md#compile-from-source) for one, though a build takes the engine's compiled gem. Keep `--no-cache`: without it, Bundler deletes from `vendor/cache` each `.gem` file that the game doesn't use, and stops at a gem that Ruby carries.
 
 ## Build for another system
 

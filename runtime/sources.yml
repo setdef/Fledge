@@ -275,13 +275,13 @@ llvm-mingw:
 # under one tag, which is the version, and each digest is quay.io's for
 # that tag.
 manylinux:
-  version: 2027.01.01-1
+  version: 2027.01.01-2
   images:
     "2.28":
-      x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2027.01.01-1@sha256:25a0492751807be11cf3023bb14f61d2a92c02f517ef386af7dc3939ae416d98
-      aarch64-linux: quay.io/pypa/manylinux_2_28_aarch64:2027.01.01-1@sha256:6d8820c6ccd319ce76c5159937d908c4b6b1520be61f7510fab5aa7c5babdb21
+      x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2027.01.01-2@sha256:8b07e7e2192a5b19e30453e93b3e7298989f8f8170a1b067a4c997d94a721851
+      aarch64-linux: quay.io/pypa/manylinux_2_28_aarch64:2027.01.01-2@sha256:b646bdac16619cbb3eb9aa48439b707942ec821a51803d12df3478cb1c2739cb
     "2.39":
-      aarch64-linux: quay.io/pypa/manylinux_2_39_aarch64:2027.01.01-1@sha256:2366c2d84e139f44d58f0787d2951c6612037e233617e48856b15c588b096f3f
+      aarch64-linux: quay.io/pypa/manylinux_2_39_aarch64:2027.01.01-2@sha256:2e747dbe5df0ac5bcef903c105a7325f4099c716c7e07734028b39195146145d
 
 # The Ruby that runs the builder in the manylinux image, which has none
 # (.github/scripts/linux-runtime.sh): jdx/ruby's relocatable build of Ruby

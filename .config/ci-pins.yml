@@ -13,14 +13,14 @@
 # architecture, a single program, by the SHA-256 that GitHub records for
 # the asset.
 mise:
-  version: 2026.12.23
+  version: 2027.1.1
   hosts:
     x86_64-linux-musl:
-      url: https://github.com/jdx/mise/releases/download/v2026.12.23/mise-v2026.12.23-linux-x64-musl
-      sha256: e02e4b389c13a8fae2d1b1afcf8f090ead5cad0d38adbeb8b5dd77610669c0f2
+      url: https://github.com/jdx/mise/releases/download/v2027.1.1/mise-v2027.1.1-linux-x64-musl
+      sha256: 37143f34488fb0ac6869736f22226e81e0704e0414cae544a57c3b78cb8970c6
     aarch64-linux-musl:
-      url: https://github.com/jdx/mise/releases/download/v2026.12.23/mise-v2026.12.23-linux-arm64-musl
-      sha256: 8eb8d16c4fe0860d6b67b1d5179be8b7078d26563587038efc8618f233a040fc
+      url: https://github.com/jdx/mise/releases/download/v2027.1.1/mise-v2027.1.1-linux-arm64-musl
+      sha256: 06a1c22859dee7c68e887580dd274bd6d2c16f985d67c2d3e3b8de9a8f693b7f
 
 # pym, the command of setdef/PokaYokeMutation, which pym.yml runs over
 # lib/ each week: its platform gem for the runner, by the SHA-256 GitHub
